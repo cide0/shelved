@@ -87,6 +87,8 @@ Railway watches `main`. Each push builds the app from its Dockerfile and deploys
 - At most 5 accounts per hour can be created from the same internet connection.
 - Users sign up and log in with only a username and password. No email address is stored.
 - Passwords have at least 8 characters. There are no other password rules.
+- After 10 wrong passwords for the same username from the same internet connection, further attempts from there are blocked for 15 minutes.
+- Usernames have up to 30 characters. Upper and lower case make no difference, so “Anna” and “anna” are the same name.
 - Logged-in users can change their password after entering the current one.
 - Users stay logged in until 30 days after their last visit.
 - Users who forget their password get a reset link from the admin and set a new password with it. Each link works only once and for 24 hours. The app itself sends no emails.
@@ -504,6 +506,7 @@ The interface follows the design of Spotify: a similar font, rounded borders, th
 - The page behind a password reset link has the same style. It shows the username of the account, one field for the new password and the button “Save password”. After saving, it says that the password is changed and offers “Log in”.
 - If a reset link was already used or is older than 24 hours, the page says: “This link no longer works. Contact an admin to get a new one.”
 - If something is missing or wrong in a form, a short red message appears below that field.
+- Every password field has an eye icon that shows or hides the typed characters.
 - For logged-in users, the main page is the shelf itself. It contains only their own shelf, the menu buttons and one row above the shelf, with the text “Your shelf” on the left and a search bar on the right.
 - On mobile, the text “Your shelf” is centered, and the search bar is centered below it.
 - The text “Your shelf” is smaller than the text in the app’s logo: 28 px on computers and 24 px on phones. Titles of friends’ shelves, like “Anna’s shelf”, have the same size.
@@ -828,12 +831,14 @@ Four choices are still open and are made during this step:
 
 ### Step 4: Accounts
 
-- [ ] Add sign-up with username, password and the ALTCHA captcha
-- [ ] Limit new accounts to 5 per hour from the same internet connection. On Railway, the visitor’s address is in the header [`X-Real-IP`](https://docs.railway.com/networking/public-networking/specs-and-limits.md)
-- [ ] Add login, logout and staying logged in until 30 days after the last visit
-- [ ] Create the admin account when the app starts and there is none
-- [ ] Refuse every page and every backend call without a login, apart from the ones needed to log in, sign up and reset a password
-- [ ] Create the two test accounts and log in to all three accounts at their addresses (Elias)
+- [x] Add sign-up with username, password and the ALTCHA captcha
+- [x] Limit new accounts to 5 per hour from the same internet connection. On Railway, the visitor’s address is in the header [`X-Real-IP`](https://docs.railway.com/networking/public-networking/specs-and-limits.md)
+- [x] Add login, logout and staying logged in until 30 days after the last visit
+- [x] Block further login attempts for 15 minutes after 10 wrong passwords
+- [x] Add the eye icon to all password fields
+- [x] Create the admin account when the app starts and there is none
+- [x] Refuse every page and every backend call without a login, apart from the ones needed to log in, sign up and reset a password
+- [x] Create the two test accounts and log in to all three accounts at their addresses (Elias)
 
 **Gets:** Accounts, Keys and passwords; from Design, the points about login, sign-up and form errors; `design/screens/log-in-and-sign-up`
 

@@ -1,0 +1,116 @@
+import { and, eq, gt, lte, sql } from 'drizzle-orm'
+import type { User } from '../../shared/accounts.ts'
+import type { Database } from './database.ts'
+import { hashPassword, isPassword } from './passwords.ts'
+import { signUps, users } from './schema.ts'
+
+/** The columns of a user that may leave the backend. The password hash is not one of them. */
+export const userFields = { id: users.id, username: users.username, isAdmin: users.isAdmin }
+
+/** Every username from outside goes through this first. */
+export const cleanUsername = (value: unknown): string =>
+  typeof value === 'string' ? value.replace(/\p{Cc}/gu, '').trim() : ''
+
+export function usernameProblem(username: string): string | undefined {
+  // Letters, numbers, punctuation and symbols can be seen, but for example no zero-width spaces.
+  if (!/[\p{L}\p{N}\p{P}\p{S}]/u.test(username)) return 'Enter a username.'
+  if ([...username].length > 30) return 'Use at most 30 characters.'
+}
+
+export function passwordProblem(password: string): string | undefined {
+  if ([...password].length < 8) return 'Use at least 8 characters.'
+  // Only protects the server.
+  if (password.length > 1000) return 'Use at most 1000 characters.'
+}
+
+const hasUsername = (username: string) => eq(sql`lower(${users.username})`, sql`lower(${username})`)
+
+/** The name as the database compares it. JavaScript has another lower case for letters like "İ". */
+export async function lowerCase(db: Database, username: string): Promise<string> {
+  const { rows } = await db.execute<{ name: string }>(sql`select lower(${username}) as name`)
+  return rows[0]!.name
+}
+
+export const isTaken = async (db: Database, username: string): Promise<boolean> =>
+  (await db.$count(users, hasUsername(username))) > 0
+
+const accountsPerHour = 5
+const anHourAgo = sql`now() - interval '1 hour'`
+
+/** Expects a username and a password without problems. */
+export async function createAccount(
+  db: Database,
+  { username, password, network }: { username: string; password: string; network: string },
+): Promise<User | 'taken' | 'limit'> {
+  const passwordHash = await hashPassword(password)
+  return db.transaction(async (tx) => {
+    // Sign-ups from the same connection wait here for each other, so that each one counts all others.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`sign-up ${network}`}))`)
+    const recent = and(eq(signUps.network, network), gt(signUps.createdAt, anHourAgo))
+    if ((await tx.$count(signUps, recent)) >= accountsPerHour) return 'limit'
+
+    // The unique index decides when two people choose the same name at the same time.
+    const [user] = await tx
+      .insert(users)
+      .values({ username, passwordHash })
+      .onConflictDoNothing()
+      .returning(userFields)
+    if (!user) return 'taken'
+    await tx.insert(signUps).values({ network })
+    return user
+  })
+}
+
+/** Addresses are not kept longer than the limit needs them. */
+export async function deleteOldSignUps(db: Database): Promise<void> {
+  await db.delete(signUps).where(lte(signUps.createdAt, anHourAgo))
+}
+
+export async function checkLogin(
+  db: Database,
+  username: string,
+  password: string,
+): Promise<User | undefined> {
+  const [found] = await db
+    .select({ user: userFields, passwordHash: users.passwordHash })
+    .from(users)
+    .where(hasUsername(username))
+  if (await isPassword(password, found?.passwordHash)) return found?.user
+}
+
+const isAdmin = eq(users.isAdmin, true)
+
+/** Creates the admin when there is none yet. Otherwise the settings change nothing. */
+export async function createAdmin(
+  db: Database,
+  settings: { username?: string; password?: string },
+  log: (message: string) => void = console.log,
+): Promise<void> {
+  if ((await db.$count(users, isAdmin)) > 0) return
+  const fail = (reason: string) => log(`There is no admin account yet, and none was created: ${reason}`)
+
+  const username = cleanUsername(settings.username)
+  const password = settings.password ?? ''
+  const wrongUsername = usernameProblem(username)
+  if (wrongUsername) return fail(`ADMIN_USERNAME cannot be used. ${wrongUsername}`)
+  const wrongPassword = passwordProblem(password)
+  if (wrongPassword) return fail(`ADMIN_PASSWORD cannot be used. ${wrongPassword}`)
+  if (password === 'your-admin-password') {
+    return fail('ADMIN_PASSWORD is still the example from .env.example. Set your own password.')
+  }
+
+  const passwordHash = await hashPassword(password)
+  const result = await db.transaction(async (tx) => {
+    // Two apps can start at the same time, for example during a deploy.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('admin'))`)
+    if ((await tx.$count(users, isAdmin)) > 0) return 'exists'
+    const created = await tx
+      .insert(users)
+      .values({ username, passwordHash, isAdmin: true })
+      .onConflictDoNothing()
+      .returning({ id: users.id })
+    return created.length > 0 ? 'created' : 'taken'
+  })
+  if (result === 'created') log('Created the admin account.')
+  if (result === 'taken') fail('Another user already has the name in ADMIN_USERNAME. Set another one.')
+}

@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can open its start page, see whether everything it needs is running and get a first look at its design.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, log in, see whether everything the app needs is running and get a first look at its design.
 
 It does not use any outside services yet.
 
@@ -12,22 +12,41 @@ The app has its own PostgreSQL database, which runs next to it in Docker.
 
 ## Current Features
 
+### Accounts
+
+- **Sign up:** Create an account with only a username and a password. You are logged in right away and don't have to confirm anything.
+  - Each username exists only once, no matter how it is capitalized. It has up to 30 characters.
+  - The password needs at least 8 characters. There are no other rules for it.
+  - "I'm not a robot" keeps bots away. When you tick it, your browser solves a small calculation, which usually takes a few seconds at most. It uses ALTCHA (https://altcha.org), which runs inside the app and not as an outside service.
+  - If something is missing or wrong, a short red text below the field tells you what to do.
+- **Log in:** You stay logged in until 30 days after your last visit, separately in each browser. Upper and lower case don't matter in your username, only in your password.
+  - After 10 wrong passwords for the same username, this username is blocked for 15 minutes, but only for logins from the same internet connection. The page tells you how many minutes are left. Whoever is already logged in stays logged in.
+- **Show the password:** The eye in a password field shows what you typed, and another click hides it again.
+- **Log out:** The button on the start page logs you out in this browser. Your other devices stay logged in.
+- **Only with an account:** Without a login, every address leads to the login page.
+- **Admin account:** The app creates it when it starts and there is no admin yet, with the name and password from the settings. Later changes to these settings don't change the account.
+
+Notes: At most 5 accounts per hour can be created from the same internet connection. The check for robots is valid for 10 minutes, after that you tick the box again. Wrong passwords count for 15 minutes, and a successful login or a restart of the app clears them. If you forget your password, there is no way to reset it yet.
+
 ### Pages
 
+- **Login and sign-up:** The only pages you can open without an account. A button leads from one to the other.
 - **Start page:** Shows whether the app is ready to use and what it is going to look like.
   - "Backend" and "Database" each say "Connected" or "Not connected".
   - The page checks again every few seconds, so you never have to reload it.
   - If the backend can't be reached, the database is shown as "Unknown", because only the backend can ask it.
-  - "Colors" and "Elements" show the colors, buttons and input fields of the app, for example an input field with an error. Apart from "Open overlay", the buttons don't do anything yet.
+  - "Colors" and "Elements" show the colors, buttons and input fields of the app, for example an input field with an error. Apart from "Open overlay" and the eye in the password fields, the buttons don't do anything yet.
   - "Open overlay" opens a sample window on top of the page. You close it with the X, the Esc key or a click beside it.
   - On phones, the elements come first and the colors are below them.
 
 ### Data
 
-- The database is still empty, as there is nothing to save yet.
-- Locally, it is kept in a Docker volume on your computer. It stays there when you stop the app, until you run `make db-reset`.
+- **Accounts:** The database contains your username and your password. The password is saved as a hash, which nobody can turn back into the password. No email address is saved.
+- **Logins:** Your browser keeps a cookie that is only used for your login. The database knows how long it is valid.
+- **Internet addresses:** The address you sign up from is saved for about an hour, only for the limit of new accounts and without a link to your account. The limit for wrong passwords saves nothing in the database.
+- Locally, the database is kept in a Docker volume on your computer. It stays there when you stop the app, until you run `make db-reset`.
 
-Notes: When the app starts, it waits for the database first. Until then, the start page shows the backend as "Not connected".
+Notes: When the app starts, it waits for the database first. Until then, the page says that shelved can't be reached, and opens by itself as soon as it can.
 
 ## Setup
 
@@ -38,8 +57,8 @@ Notes: When the app starts, it waits for the database first. Until then, the sta
 
 2. Copy `.env.example` to `.env` and fill in your values, without spaces, quotation marks or the `$` sign (`make setup` creates the file for you if it doesn't exist yet):
    - `GOOGLE_BOOKS_API_KEY` - Your Google Books API key (not used yet)
-   - `ADMIN_USERNAME` - The name of the admin account (not used yet)
-   - `ADMIN_PASSWORD` - The first password of the admin account (not used yet)
+   - `ADMIN_USERNAME` - The name of the admin account, with up to 30 characters
+   - `ADMIN_PASSWORD` - The first password of the admin account, with at least 8 characters. If it still has the value from `.env.example`, no admin is created and `make logs` tells you so
    - `POSTGRES_USER` - The user of the local database, works as it is
    - `POSTGRES_PASSWORD` - The password of the local database, works as it is
    - `POSTGRES_DB` - The name of the local database, works as it is
@@ -51,7 +70,7 @@ Notes: When the app starts, it waits for the database first. Until then, the sta
 
 4. Open your browser and go to http://localhost:3000.
 
-Notes: The ports 3000 and 5432 have to be free on your computer, and 3001 too for `make prod`. With a database program, you can open the local database at `127.0.0.1:5432`. After a change to `.env`, run `make down` and `make up` again.
+Notes: The ports 3000 and 5432 have to be free on your computer, and 3001 too for `make prod`. With a database program, you can open the local database at `127.0.0.1:5432`. After a change to `.env`, run `make down` and `make up` again. The local app and `make prod` share their accounts.
 
 ## Make Targets
 

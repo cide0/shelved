@@ -1,15 +1,25 @@
 import { join } from 'node:path'
-import express, { type Express } from 'express'
+import express, { type ErrorRequestHandler, type Express } from 'express'
 import type { Status } from '../../shared/status.ts'
-import { isDatabaseConnected, type Pool } from './database.ts'
+import { accountRoutes, refuseOtherSites, requireLogin } from './accountRoutes.ts'
+import { createCaptcha, type Captcha } from './captcha.ts'
+import { isDatabaseConnected, isUnreachable, withoutValues, type Database } from './database.ts'
 
 interface Options {
-  pool: Pool
+  db: Database
   // Folder of the built frontend. Not set in local development, where Vite serves it.
   frontendDir?: string
+  // Behind Railway's proxy: every page is served over https, and X-Real-IP can be trusted.
+  onRailway?: boolean
+  captcha?: Captcha
 }
 
-export function createApp({ pool, frontendDir }: Options): Express {
+export function createApp({
+  db,
+  frontendDir,
+  onRailway = false,
+  captcha = createCaptcha(),
+}: Options): Express {
   const app = express()
   app.disable('x-powered-by')
 
@@ -17,10 +27,14 @@ export function createApp({ pool, frontendDir }: Options): Express {
     response.set('Cache-Control', 'no-store')
     next()
   })
+  // Everything below needs a login, apart from the calls listed next to requireLogin.
+  app.use('/api', requireLogin(db, onRailway), refuseOtherSites, express.json())
+
+  app.use('/api', accountRoutes({ db, captcha, onRailway }))
 
   app.get('/api/status', async (_request, response) => {
     const status: Status = {
-      database: (await isDatabaseConnected(pool)) ? 'connected' : 'disconnected',
+      database: (await isDatabaseConnected(db)) ? 'connected' : 'disconnected',
     }
     response.json(status)
   })
@@ -28,9 +42,25 @@ export function createApp({ pool, frontendDir }: Options): Express {
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: 'Not found' })
   })
+  app.use('/api', answerError)
 
   if (frontendDir) serveFrontend(app, frontendDir)
   return app
+}
+
+// Four parameters tell Express that this handles errors.
+const answerError: ErrorRequestHandler = (error, _request, response, _next) => {
+  if (error.status >= 400 && error.status < 500) {
+    response.status(error.status).json({ error: 'This request is not valid.' })
+    return
+  }
+  if (isUnreachable(error)) {
+    console.error('The database cannot be reached.')
+    response.status(503).json({ error: 'The database cannot be reached.' })
+    return
+  }
+  console.error(withoutValues(error))
+  response.status(500).json({ error: 'Something went wrong.' })
 }
 
 function serveFrontend(app: Express, frontendDir: string): void {

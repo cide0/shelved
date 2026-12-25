@@ -1,7 +1,15 @@
 import type { Server } from 'node:http'
 import { fileURLToPath } from 'node:url'
+import { createAdmin, deleteOldSignUps } from './accounts.ts'
 import { createApp } from './app.ts'
-import { applyMigrations, createPool, waitForDatabase } from './database.ts'
+import {
+  applyMigrations,
+  createDatabase,
+  createPool,
+  waitForDatabase,
+  withoutValues,
+} from './database.ts'
+import { deleteExpiredSessions } from './sessions.ts'
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url))
 
@@ -9,6 +17,7 @@ const connectionString = process.env.DATABASE_URL
 if (!connectionString) throw new Error('DATABASE_URL is not set')
 
 const pool = createPool(connectionString)
+const db = createDatabase(pool)
 let server: Server | undefined
 
 function shutDown(): void {
@@ -26,13 +35,30 @@ process.on('SIGINT', shutDown)
 try {
   await waitForDatabase(pool)
   await applyMigrations(pool, path('../migrations'))
+  await createAdmin(db, {
+    username: process.env.ADMIN_USERNAME,
+    password: process.env.ADMIN_PASSWORD,
+  })
 } catch (error) {
-  console.error('The database could not be prepared, so the app does not start.', error)
+  console.error('The database could not be prepared, so the app does not start.', withoutValues(error))
   process.exit(1)
 }
 
+async function cleanUp(): Promise<void> {
+  try {
+    await deleteExpiredSessions(db)
+    await deleteOldSignUps(db)
+  } catch (error) {
+    console.error('Old sessions and addresses could not be deleted.', withoutValues(error))
+  }
+}
+await cleanUp()
+setInterval(cleanUp, 10 * 60_000).unref()
+
 const app = createApp({
-  pool,
+  db,
+  // Railway sets this variable itself, in every deployment.
+  onRailway: process.env.RAILWAY_ENVIRONMENT_NAME !== undefined,
   frontendDir: process.env.NODE_ENV === 'production' ? path('../../frontend/dist') : undefined,
 })
 const port = Number(process.env.PORT ?? 3000)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { ref, useId } from 'vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -13,19 +13,42 @@ const { type = 'text' } = defineProps<{
 const value = defineModel<string>({ required: true })
 
 const id = useId()
+const shown = ref(false)
+
+// A shown password is a text for the browser, which must not correct it or send it to a spell checker.
+const exactly = { autocapitalize: 'none', autocorrect: 'off', spellcheck: false } as const
 </script>
 
 <template>
   <div class="field">
     <label :for="id">{{ label }}</label>
-    <input
-      v-bind="$attrs"
-      :id="id"
-      v-model="value"
-      :type="type"
-      :aria-invalid="error ? true : undefined"
-      :aria-describedby="error || hint ? `${id}-text` : undefined"
-    />
+    <div class="box">
+      <input
+        v-bind="{ ...(type === 'password' && exactly), ...$attrs }"
+        :id="id"
+        v-model="value"
+        :type="shown ? 'text' : type"
+        :class="{ password: type === 'password' }"
+        :aria-invalid="error ? true : undefined"
+        :aria-describedby="error || hint ? `${id}-text` : undefined"
+      />
+      <!-- Without the mousedown, a click leaves the cursor in the input. -->
+      <button
+        v-if="type === 'password'"
+        type="button"
+        :aria-label="shown ? 'Hide password' : 'Show password'"
+        @mousedown.prevent
+        @click="shown = !shown"
+      >
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M2.5 12C4.5 8 8 5.5 12 5.5s7.5 2.5 9.5 6.5c-2 4-5.5 6.5-9.5 6.5S4.5 16 2.5 12Z" />
+            <circle cx="12" cy="12" r="3" />
+            <path v-if="shown" d="M4 4l16 16" />
+          </g>
+        </svg>
+      </button>
+    </div>
     <p v-if="error" :id="`${id}-text`" class="error" role="alert">{{ error }}</p>
     <p v-else-if="hint" :id="`${id}-text`">{{ hint }}</p>
   </div>
@@ -41,6 +64,10 @@ label {
   display: block;
   margin-bottom: 8px;
   font-weight: 600;
+}
+
+.box {
+  position: relative;
 }
 
 input {
@@ -70,6 +97,44 @@ input:focus-visible {
 
 input[aria-invalid] {
   border-color: var(--color-danger);
+}
+
+/* Long passwords end before the button. */
+.password {
+  padding-right: 48px;
+}
+
+/* Edge has a button of its own. */
+.password::-ms-reveal {
+  display: none;
+}
+
+button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  place-items: center;
+  transition: color 0.15s;
+}
+
+@media (hover: hover) {
+  button:hover {
+    color: var(--color-text);
+  }
+}
+
+button:focus-visible {
+  color: var(--color-text);
+  outline-offset: -8px;
 }
 
 p {

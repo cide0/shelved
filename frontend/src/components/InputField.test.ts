@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import InputField from './InputField.vue'
 
 const props = { label: 'Password', modelValue: '' }
@@ -71,5 +71,80 @@ describe('input field', () => {
     expect(description(field)).toBe('At least 8 characters')
     expect(field.get('input').attributes('aria-invalid')).toBeUndefined()
     expect(field.find('[role="alert"]').exists()).toBe(false)
+  })
+})
+
+describe('password field', () => {
+  const open = (attrs = {}) =>
+    mount(InputField, {
+      props: { ...props, type: 'password', modelValue: 'correct horse' },
+      attrs,
+      attachTo: document.body,
+    })
+
+  it('shows and hides the typed characters', async () => {
+    const field = open()
+    const [input, button] = [field.get('input'), field.get('button')]
+    expect(input.attributes('type')).toBe('password')
+    expect(button.attributes('aria-label')).toBe('Show password')
+    const eye = button.html()
+
+    await button.trigger('click')
+    expect(input.attributes('type')).toBe('text')
+    expect(button.attributes('aria-label')).toBe('Hide password')
+    expect(button.html()).not.toBe(eye)
+    expect(input.element.value).toBe('correct horse')
+
+    await button.trigger('click')
+    expect(input.attributes('type')).toBe('password')
+    expect(button.html()).toBe(eye)
+    expect(input.element.value).toBe('correct horse')
+    expect(field.emitted('update:modelValue')).toBeUndefined()
+    field.unmount()
+  })
+
+  it('does not send the form', async () => {
+    const onSubmit = vi.fn((event: Event) => event.preventDefault())
+    const form = mount(
+      {
+        components: { InputField },
+        setup: () => ({ onSubmit }),
+        template:
+          '<form @submit="onSubmit"><InputField label="A" type="password" model-value="" /></form>',
+      },
+      { attachTo: document.body },
+    )
+    await form.get('button').trigger('click')
+    expect(form.get('input').attributes('type')).toBe('text')
+    expect(onSubmit).not.toHaveBeenCalled()
+    form.unmount()
+  })
+
+  it('keeps the cursor in the field when the button is pressed', () => {
+    const field = open()
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    field.get('button').element.dispatchEvent(press)
+    // Otherwise the browser would move the focus to the button.
+    expect(press.defaultPrevented).toBe(true)
+    field.unmount()
+  })
+
+  it('stays a password for browsers and phones while it is shown', async () => {
+    const field = open({ autocomplete: 'current-password' })
+    await field.get('button').trigger('click')
+    // No capital first letter, no corrections, and nothing sent to a spell checker.
+    expect(field.get('input').attributes()).toMatchObject({
+      autocomplete: 'current-password',
+      autocapitalize: 'none',
+      autocorrect: 'off',
+      spellcheck: 'false',
+    })
+    field.unmount()
+  })
+
+  it('is the only type with the button', () => {
+    const field = mount(InputField, { props })
+    expect(field.find('button').exists()).toBe(false)
+    expect(field.get('input').attributes('spellcheck')).toBeUndefined()
   })
 })

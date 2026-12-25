@@ -3,7 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import pg from 'pg'
 import { describe, expect, it, vi } from 'vitest'
-import { applyMigrations, waitForDatabase, type Pool } from './database.ts'
+import {
+  applyMigrations,
+  isDatabaseConnected,
+  waitForDatabase,
+  type Database,
+  type Pool,
+} from './database.ts'
 
 const fakePool = (query: () => Promise<unknown>) => ({ query }) as unknown as Pool
 
@@ -14,6 +20,20 @@ function databaseError(code: string): Error {
 }
 
 const quick = { retryDelay: 1, log: () => {} }
+
+describe('isDatabaseConnected', () => {
+  const fakeDatabase = (execute: () => Promise<unknown>) => ({ execute }) as unknown as Database
+
+  it('is true when the database answers', async () => {
+    expect(await isDatabaseConnected(fakeDatabase(async () => ({})))).toBe(true)
+  })
+
+  it('is false when it cannot be reached or does not answer in time', async () => {
+    const refused = async () => Promise.reject(new Error('connect ECONNREFUSED'))
+    expect(await isDatabaseConnected(fakeDatabase(refused))).toBe(false)
+    expect(await isDatabaseConnected(fakeDatabase(() => new Promise(() => {})), 10)).toBe(false)
+  })
+})
 
 describe('waitForDatabase', () => {
   it('returns at once when the database answers', async () => {

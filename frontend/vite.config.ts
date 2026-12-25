@@ -2,7 +2,10 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    // The captcha is a custom element and not a Vue component.
+    vue({ template: { compilerOptions: { isCustomElement: (tag) => tag === 'altcha-widget' } } }),
+  ],
   cacheDir: '/tmp/vite',
   server: {
     host: true,

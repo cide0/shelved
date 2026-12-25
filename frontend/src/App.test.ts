@@ -1,71 +1,279 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
+import { createMemoryHistory, type Router } from 'vue-router'
 import App from './App.vue'
+import { createAppRouter } from './router.ts'
+import { api, unreachable, user } from './session.ts'
 
-const fetchMock = vi.fn<typeof fetch>()
-let page: VueWrapper | undefined
+// The real widget needs a browser. Its events are sent by hand below.
+vi.mock('altcha/external', () => {
+  vi.stubGlobal('$altcha', { algorithms: new Map() })
+  return {}
+})
 
-const answer = (database: string) => async () => Response.json({ database })
+const mira = { id: 7, username: 'Mira', isAdmin: false }
 
-function rows(): string[] {
-  return page!.findAll('li').map((row) => row.text().replace(/\s+/g, ' '))
+type Answer = () => Response | Promise<Response>
+const json = (status: number, body: unknown) => () => Response.json(body, { status })
+
+let answers: Record<string, Answer>
+const fetchMock = vi.fn<typeof fetch>(async (path) => answers[path as string]!())
+let page: VueWrapper
+let router: Router
+// Ends the router's watcher after each test.
+let scope = effectScope()
+
+async function open(address: string): Promise<void> {
+  const history = createMemoryHistory()
+  history.replace(address)
+  scope = effectScope()
+  router = scope.run(() => createAppRouter(history))!
+  page = mount(App, { global: { plugins: [router] }, attachTo: document.body })
+  await flushPromises()
+}
+
+const address = () => router.currentRoute.value.fullPath
+const button = (text: string) => page.findAll('button').find((button) => button.text() === text)!
+const input = (label: string) => {
+  const id = page.findAll('label').find((element) => element.text() === label)!.attributes('for')
+  return page.get<HTMLInputElement>(`[id="${id}"]`)
+}
+const errors = () => page.findAll('[role="alert"]').map((element) => element.text())
+const submit = async () => {
+  await page.get('form').trigger('submit')
+  await flushPromises()
+}
+const sent = (path: string) => {
+  const [call] = fetchMock.mock.calls.filter(([called]) => called === path)
+  return JSON.parse(call![1]!.body as string)
 }
 
 beforeEach(() => {
-  vi.useFakeTimers()
+  user.value = undefined
+  answers = {
+    '/api/me': json(401, { error: 'Log in first.' }),
+    '/api/status': json(200, { database: 'connected' }),
+  }
   vi.stubGlobal('fetch', fetchMock)
 })
 
 afterEach(() => {
-  page?.unmount()
-  fetchMock.mockReset()
-  vi.unstubAllGlobals()
+  page.unmount()
+  scope.stop()
+  fetchMock.mockClear()
   vi.useRealTimers()
 })
 
-describe('start page', () => {
-  it('says that it is checking until the first answer', () => {
-    fetchMock.mockReturnValue(new Promise(() => {}))
-    page = mount(App)
-    expect(rows()).toEqual(['Backend Checking…', 'Database Checking…'])
+describe('pages', () => {
+  it.each(['/', '/some/page', '/login'])('without a login, %s leads to the login page', async (path) => {
+    await open(path)
+    expect(address()).toBe('/login')
+    expect(page.text()).toContain('Forgot your password? Contact an admin.')
   })
 
-  it('shows backend and database as connected', async () => {
-    fetchMock.mockImplementation(answer('connected'))
-    page = mount(App)
-    await flushPromises()
-    expect(fetchMock.mock.calls[0]![0]).toBe('/api/status')
-    expect(rows()).toEqual(['Backend Connected', 'Database Connected'])
+  it('shows the sign-up page without a login', async () => {
+    await open('/sign-up')
+    expect(address()).toBe('/sign-up')
+    expect(page.text()).toContain('At least 8 characters')
   })
 
-  it('shows only the database as not connected when the backend says so', async () => {
-    fetchMock.mockImplementation(answer('disconnected'))
-    page = mount(App)
+  it.each(['/', '/some/page', '/login', '/sign-up'])(
+    'with a login, %s leads to the start page',
+    async (path) => {
+      answers['/api/me'] = json(200, mira)
+      await open(path)
+      expect(address()).toBe('/')
+      expect(button('Log out').exists()).toBe(true)
+    },
+  )
+
+  it('leads to the login page when a later call is refused', async () => {
+    answers['/api/me'] = json(200, mira)
+    await open('/')
+    answers['/api/something'] = json(401, { error: 'Log in first.' })
+    await api('/something')
     await flushPromises()
-    expect(rows()).toEqual(['Backend Connected', 'Database Not connected'])
+    expect(address()).toBe('/login')
   })
 
-  it.each([
-    ['cannot be reached', async () => Promise.reject(new TypeError('Failed to fetch'))],
-    ['answers with an error', async () => new Response('', { status: 502 })],
-  ])('shows the backend as not connected when it %s', async (_name, response) => {
-    fetchMock.mockImplementation(response)
-    page = mount(App)
-    await flushPromises()
-    expect(rows()).toEqual(['Backend Not connected', 'Database Unknown'])
-  })
-
-  it('updates by itself, and stops when the page is left', async () => {
-    fetchMock.mockImplementation(answer('disconnected'))
-    page = mount(App)
-    await flushPromises()
-    fetchMock.mockImplementation(answer('connected'))
+  it('says that the app cannot be reached, and tries again', async () => {
+    vi.useFakeTimers()
+    answers['/api/me'] = () => Promise.reject(new TypeError('Failed to fetch'))
+    await open('/')
+    expect(page.text()).toBe('shelved can’t be reached. Trying again…')
+    answers['/api/me'] = json(502, {})
     await vi.advanceTimersByTimeAsync(3000)
-    expect(rows()).toEqual(['Backend Connected', 'Database Connected'])
+    expect(unreachable.value).toBe(true)
+    answers['/api/me'] = json(200, mira)
+    await vi.advanceTimersByTimeAsync(3000)
+    await flushPromises()
+    expect(button('Log out').exists()).toBe(true)
+  })
+})
 
-    const calls = fetchMock.mock.calls.length
-    page.unmount()
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect(fetchMock).toHaveBeenCalledTimes(calls)
+describe('login page', () => {
+  it('logs in and leads to the start page', async () => {
+    await open('/login')
+    await input('Username').setValue('mira')
+    await input('Password').setValue('correct horse')
+    answers['/api/login'] = json(200, mira)
+    await submit()
+    expect(sent('/api/login')).toEqual({ username: 'mira', password: 'correct horse' })
+    expect(user.value).toEqual(mira)
+    expect(address()).toBe('/')
+  })
+
+  it('works with password managers', async () => {
+    await open('/login')
+    expect(input('Username').attributes('autocomplete')).toBe('username')
+    expect(input('Password').attributes('autocomplete')).toBe('current-password')
+    expect(button('Log in').attributes('type')).toBe('submit')
+    expect(button('Sign up').attributes('type')).toBe('button')
+  })
+
+  it('shows an error below its field, keeps the values and goes to the field', async () => {
+    await open('/login')
+    await input('Username').setValue('mira')
+    await input('Password').setValue('wrong horse')
+    answers['/api/login'] = json(400, { errors: { password: 'Wrong username or password.' } })
+    await submit()
+    expect(errors()).toEqual(['Wrong username or password.'])
+    expect(input('Password').attributes('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(input('Password').element)
+    expect(input('Username').element.value).toBe('mira')
+    expect(address()).toBe('/login')
+  })
+
+  it('blocks the buttons while it waits, and sends the form once', async () => {
+    await open('/login')
+    let finish = (_response: Response) => {}
+    answers['/api/login'] = () => new Promise((resolve) => (finish = resolve))
+    fetchMock.mockClear()
+    await submit()
+    await submit()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(button('Log in').attributes()).toHaveProperty('disabled')
+    expect(button('Sign up').attributes()).toHaveProperty('disabled')
+    finish(Response.json({ errors: { password: 'x' } }, { status: 400 }))
+    await flushPromises()
+    expect(button('Log in').attributes()).not.toHaveProperty('disabled')
+  })
+
+  it.each<[string, Answer]>([
+    ['cannot be reached', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['answers with something else', () => new Response('Bad gateway', { status: 502 })],
+    ['answers without a reason', json(500, { error: 'Something went wrong.' })],
+  ])('says so when the backend %s', async (_name, answer) => {
+    await open('/login')
+    answers['/api/login'] = answer
+    await submit()
+    expect(errors()).toEqual(['Something went wrong. Try again in a moment.'])
+  })
+
+  it('leads to the sign-up page and back', async () => {
+    await open('/login')
+    await button('Sign up').trigger('click')
+    await flushPromises()
+    expect(address()).toBe('/sign-up')
+    await button('Log in').trigger('click')
+    await flushPromises()
+    expect(address()).toBe('/login')
+  })
+})
+
+describe('sign-up page', () => {
+  const reset = vi.fn()
+  const box = () => page.get<HTMLInputElement>('altcha-widget input')
+
+  async function widget(state: string, payload: string | null = null): Promise<void> {
+    const event = new CustomEvent('statechange', { detail: { state, payload } })
+    page.get('altcha-widget').element.dispatchEvent(event)
+    await flushPromises()
+  }
+
+  beforeEach(async () => {
+    reset.mockReset()
+    await open('/sign-up')
+    // The real widget brings its own checkbox.
+    const element = page.get('altcha-widget').element
+    element.innerHTML = '<input type="checkbox" />'
+    Object.assign(element, { reset })
+  })
+
+  it('sends the solved captcha with the form', async () => {
+    await input('Username').setValue('Mira')
+    await input('Password').setValue('correct horse')
+    await widget('verified', 'solved')
+    answers['/api/sign-up'] = json(201, mira)
+    await submit()
+    expect(sent('/api/sign-up')).toEqual({
+      username: 'Mira',
+      password: 'correct horse',
+      captcha: 'solved',
+    })
+    expect(address()).toBe('/')
+  })
+
+  it('waits for the calculation', async () => {
+    await widget('verifying')
+    expect(button('Sign up').attributes()).toHaveProperty('disabled')
+    await widget('verified', 'solved')
+    expect(button('Sign up').attributes()).not.toHaveProperty('disabled')
+  })
+
+  it('suggests a new password to password managers', () => {
+    expect(input('Username').attributes('autocomplete')).toBe('username')
+    expect(input('Password').attributes('autocomplete')).toBe('new-password')
+  })
+
+  it('keeps the captcha when only a name or password is wrong', async () => {
+    await widget('verified', 'solved')
+    answers['/api/sign-up'] = json(400, { errors: { username: 'This username is already taken.' } })
+    await submit()
+    expect(errors()).toEqual(['This username is already taken.'])
+    expect(reset).not.toHaveBeenCalled()
+  })
+
+  it('lets the user tick again when the captcha is refused', async () => {
+    await widget('verified', 'solved')
+    const captcha = 'This check is no longer valid. Tick the box again.'
+    answers['/api/sign-up'] = json(400, { errors: { captcha } })
+    await submit()
+    expect(errors()).toEqual([captcha])
+    expect(reset).toHaveBeenCalledOnce()
+    await widget('unverified')
+    expect(errors()).toEqual([captcha])
+    await widget('verifying')
+    expect(errors()).toEqual([])
+  })
+
+  it('goes to the box when only the captcha is wrong, and connects it with the error', async () => {
+    const captcha = 'Tick the box to show that you are not a robot.'
+    answers['/api/sign-up'] = json(400, { errors: { captcha } })
+    await submit()
+    expect(document.activeElement).toBe(box().element)
+    expect(box().attributes('aria-invalid')).toBe('true')
+    expect(page.get(`[id="${box().attributes('aria-describedby')}"]`).text()).toBe(captcha)
+
+    await widget('verifying')
+    expect(box().attributes('aria-invalid')).toBeUndefined()
+    expect(box().attributes('aria-describedby')).toBeUndefined()
+  })
+
+  it('goes to the first wrong field when the captcha is wrong too', async () => {
+    answers['/api/sign-up'] = json(400, { errors: { captcha: 'x', password: 'y' } })
+    await submit()
+    expect(document.activeElement).toBe(input('Password').element)
+    expect(box().attributes('aria-invalid')).toBe('true')
+  })
+
+  it('says so when the calculation is too old or fails', async () => {
+    await widget('expired')
+    expect(errors()).toEqual(['This check is no longer valid. Tick the box again.'])
+    await widget('error')
+    expect(errors()).toEqual(['The check did not work. Tick the box again.'])
+    await widget('verifying')
+    expect(errors()).toEqual([])
   })
 })
