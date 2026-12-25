@@ -6,10 +6,14 @@ defineProps<{
   title: string
   /** Keeps its height, whatever is shown inside. */
   steady?: boolean
+  /** Shows a button that leads to what was open before. */
+  canGoBack?: boolean
 }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; back: [] }>()
 
 const dialog = useTemplateRef('dialog')
+const heading = useTemplateRef('heading')
+const content = useTemplateRef('content')
 const titleId = useId()
 
 // The browser keeps the focus out of the page behind a modal dialog, sends Esc only to the topmost
@@ -35,6 +39,14 @@ function click() {
   if (pressedBeside) emit('close')
   pressedBeside = false
 }
+
+defineExpose({
+  /** After the overlay has changed to something else: shows its beginning, and lets it be read out. */
+  startAgain: () => {
+    content.value!.scrollTop = 0
+    heading.value!.focus()
+  },
+})
 </script>
 
 <template>
@@ -48,15 +60,22 @@ function click() {
     @click.self="click"
   >
     <div class="panel" :class="{ steady }">
-      <header>
-        <h2 :id="titleId">{{ title }}</h2>
+      <header :class="{ back: canGoBack }">
+        <IconButton v-if="canGoBack" label="Back" @click="emit('back')">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+            <path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" />
+          </svg>
+        </IconButton>
+        <h2 :id="titleId" ref="heading" tabindex="-1">{{ title }}</h2>
         <IconButton label="Close" @click="emit('close')">
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
             <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" />
           </svg>
         </IconButton>
       </header>
-      <div class="content"><slot /></div>
+      <div ref="content" class="content"><slot /></div>
+      <!-- Stays visible while the content scrolls. -->
+      <slot name="footer" />
     </div>
   </dialog>
 </template>
@@ -109,17 +128,27 @@ header {
   padding: 16px 16px 16px 24px;
 }
 
+.back {
+  gap: 10px;
+  padding-left: 16px;
+}
+
 h2 {
   min-width: 0;
+  flex: 1;
   margin: 0;
   overflow-wrap: break-word;
   font-size: 1.5rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.2;
+  outline: none;
 }
 
 .content {
+  /* Otherwise what is positioned inside, such as a text for screen readers, does not scroll with the
+     rest and makes the whole dialog longer. */
+  position: relative;
   display: grid;
   overflow-y: auto;
   align-content: start;

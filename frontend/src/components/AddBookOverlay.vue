@@ -1,0 +1,264 @@
+<script setup lang="ts">
+import { computed, nextTick, reactive, ref, useId, useTemplateRef, watch } from 'vue'
+import { readIsbn, type Book, type Cover, type FoundBook, type OwnDetails } from '../../../shared/books.ts'
+import { addBook, loadCover } from '../books.ts'
+import { useSending } from '../sending.ts'
+import AppButton from './AppButton.vue'
+import AppOverlay from './AppOverlay.vue'
+import BookCover from './BookCover.vue'
+import BookFields from './BookFields.vue'
+import BookSearch from './BookSearch.vue'
+import GoogleLink from './GoogleLink.vue'
+import GoogleNote from './GoogleNote.vue'
+import OwnFields from './OwnFields.vue'
+
+const emit = defineEmits<{ close: []; added: [book: Book] }>()
+
+// "edit" are the fields with the details of a found book, "type" the same fields for a book of one's own.
+const step = ref<'search' | 'details' | 'edit' | 'type'>('search')
+const title = computed(() => {
+  if (step.value === 'search') return 'Add a book'
+  return step.value === 'type' ? 'Type in a book' : 'Add this book'
+})
+
+const searchText = ref('')
+const noDetails = { title: '', author: '', isbn: '', pages: '' }
+/** The result that the user has clicked, and its details as the user has changed them. */
+const chosen = ref<FoundBook>()
+const found = ref({ ...noDetails })
+/** Undefined until the user changes the field. Until then, it shows the ISBN from the search. */
+const ownIsbn = ref<string>()
+const searchedIsbn = computed(() => (readIsbn(searchText.value) ? searchText.value.trim() : ''))
+const typedIsbn = computed({
+  get: () => ownIsbn.value ?? searchedIsbn.value,
+  set: (isbn) => (ownIsbn.value = isbn),
+})
+const typed = ref({ ...noDetails, isbn: typedIsbn })
+const details = computed(() => (step.value === 'type' ? typed.value : found.value))
+// These stay the same when the user goes back and chooses another edition.
+const own = ref<OwnDetails>({ owned: true, timesRead: 0, rating: null, comment: '' })
+
+const isbn = computed(() => readIsbn(found.value.isbn) ?? null)
+// With the ISBN of another book, it is no longer the book that was found at Google.
+const googleId = computed(() => {
+  const old = chosen.value?.isbn
+  return isbn.value && old && isbn.value !== old ? null : (chosen.value?.googleId ?? null)
+})
+// The cover depends only on these two, here and when the book is added.
+const coverKey = computed(() => `${isbn.value} ${googleId.value}`)
+const cover = ref<Cover | null>(null)
+const searchingCover = ref(false)
+watch(coverKey, async (key) => {
+  const { coverUrl = null, isbn: oldIsbn, googleId: oldId } = chosen.value ?? {}
+  const isUnchanged = isbn.value === oldIsbn && googleId.value === oldId
+  // The small one from the list, until the other one is known.
+  cover.value = coverUrl && isUnchanged ? { url: coverUrl, googleId: googleId.value } : null
+  searchingCover.value = Boolean(isbn.value || googleId.value)
+  if (!searchingCover.value) return
+  await loadCover(isbn.value, googleId.value, (answer) => {
+    if (coverKey.value === key) cover.value = answer
+  })
+  if (coverKey.value === key) searchingCover.value = false
+})
+const coverId = computed(() => googleId.value ?? cover.value?.googleId)
+
+const formId = useId()
+const overlay = useTemplateRef('overlay')
+const form = useTemplateRef('form')
+/** The button that led to the next step. It gets the focus again on the way back. */
+let opener: HTMLElement | null
+
+async function show(next: typeof step.value) {
+  if (step.value === 'search') opener = document.activeElement as HTMLElement | null
+  adding.errors = {}
+  step.value = next
+  await nextTick()
+  overlay.value!.startAgain()
+  const { author } = details.value
+  if (next === 'edit' && !author) form.value!.querySelector<HTMLElement>('[name="author"]')!.focus()
+  else if (next === 'edit' || next === 'type') form.value!.querySelector('input')!.focus()
+}
+
+function choose(book: FoundBook) {
+  const { title, author, isbn, pages } = book
+  chosen.value = book
+  found.value = { title, author, isbn: isbn ?? '', pages: pages ? String(pages) : '' }
+  // Without an author, the book cannot be added as it is.
+  void show(author ? 'details' : 'edit')
+}
+
+async function goBack() {
+  if (step.value === 'edit' && found.value.author) return show('details')
+  step.value = 'search'
+  await nextTick()
+  opener?.focus()
+}
+
+const adding = reactive(
+  useSending(async () => {
+    const id = step.value === 'type' ? null : googleId.value
+    const errors = await addBook({ ...details.value, googleId: id, ...own.value }, (book) => emit('added', book))
+    const isInFields = errors && (errors.title || errors.author || errors.isbn || errors.pages)
+    if (isInFields && step.value === 'details') step.value = 'edit'
+    return errors
+  }),
+)
+
+const isbnText = computed(() => isbn.value && `ISBN ${isbn.value.slice(0, 3)}-${isbn.value.slice(3)}`)
+const pagesText = computed(() => {
+  const { pages } = found.value
+  return pages && (pages === '1' ? '1 page' : `${pages} pages`)
+})
+</script>
+
+<template>
+  <AppOverlay
+    ref="overlay"
+    :title="title"
+    :steady="step === 'search'"
+    :can-go-back="step !== 'search'"
+    @close="emit('close')"
+    @back="goBack"
+  >
+    <!-- Stays in the page, so that the results are still there on the way back. -->
+    <BookSearch v-show="step === 'search'" v-model="searchText" @choose="choose" />
+
+    <form v-if="step !== 'search'" :id="formId" ref="form" class="book" novalidate @submit.prevent="adding.send">
+      <!-- Stays in the page while the details are edited, so that the cover is not loaded again. -->
+      <div v-if="step !== 'type'" v-show="step === 'details'" class="details">
+        <div class="picture">
+          <BookCover :key="coverKey" :title="found.title" :url="cover?.url ?? null" :searching="searchingCover" />
+        </div>
+        <div class="text">
+          <strong>{{ found.title }}</strong>
+          <span class="author">{{ found.author }}</span>
+          <small v-if="isbnText">{{ isbnText }}</small>
+          <small v-if="pagesText">{{ pagesText }}</small>
+          <AppButton variant="outlined" @click="show('edit')">Edit</AppButton>
+        </div>
+      </div>
+      <BookFields v-if="step !== 'details'" v-model="details" :errors="adding.errors" />
+      <GoogleNote v-if="step !== 'type' && coverId">
+        <GoogleLink :id="coverId" :title="found.title" />
+      </GoogleNote>
+      <OwnFields v-model="own" :errors="adding.errors" />
+    </form>
+
+    <template #footer>
+      <div v-show="step === 'search'" class="footer">
+        <div class="type">
+          <span>Can’t find your book?</span>
+          <AppButton variant="outlined" @click="show('type')">Type it in</AppButton>
+        </div>
+      </div>
+      <div v-if="step !== 'search'" class="footer add">
+        <p v-if="adding.errors.form" class="error" role="alert">{{ adding.errors.form }}</p>
+        <AppButton type="submit" :form="formId" :disabled="adding.sending">Add to shelf</AppButton>
+      </div>
+    </template>
+  </AppOverlay>
+</template>
+
+<style scoped>
+.book {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+.details {
+  display: flex;
+  gap: 20px;
+}
+
+.picture {
+  width: 108px;
+  flex: none;
+}
+
+.text {
+  display: grid;
+  min-width: 0;
+  align-content: center;
+  justify-items: start;
+  line-height: 1.35;
+}
+
+strong {
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+strong,
+.author {
+  overflow-wrap: anywhere;
+}
+
+.author {
+  margin-top: 4px;
+}
+
+small {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.text button {
+  min-height: 44px;
+  margin-top: 10px;
+  padding-inline: 20px;
+}
+
+.footer {
+  /* At the bottom, also below a short list. */
+  margin-top: auto;
+  padding: 0 24px;
+}
+
+.type {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0 24px;
+  border-top: 1px solid var(--color-surface-hover);
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  gap: 16px;
+}
+
+.type button {
+  flex: none;
+}
+
+.add {
+  display: grid;
+  padding: 14px 24px 20px;
+  border-top: 1px solid var(--color-surface-hover);
+  gap: 12px;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+
+@media (max-width: 600px) {
+  .picture {
+    width: 92px;
+  }
+}
+
+/* An ISBN fits next to it in one line. */
+@media (max-width: 350px) {
+  .details {
+    gap: 14px;
+  }
+
+  .picture {
+    width: 72px;
+  }
+}
+</style>

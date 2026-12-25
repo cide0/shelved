@@ -483,7 +483,7 @@ The coin balance is shown in the menu bar, on the button that opens the shop.
 This is how the app gets the data, the cover and the spine color of a book.
 
 1. **Read the barcode.** The barcode on a book contains its ISBN. The [barcode-detector](https://www.npmjs.com/package/barcode-detector) package reads it in the browser from the camera picture. The camera needs a secure address, which Railway provides.
-2. **Find the book.** The backend searches the [German National Library](https://www.dnb.de/EN/sru), which is free, needs no key and [allows its data to be stored](https://www.dnb.de/businessmodel). If it has no match, for example for some English books, the backend searches [Google Books](https://developers.google.com/books/docs/v1/using). The user picks the right edition from the results.
+2. **Find the book.** The backend always searches [Google Books](https://developers.google.com/books/docs/v1/using), which knows English books much better, and the [German National Library](https://www.dnb.de/EN/sru), which knows German editions and their page counts much better, at the same time. The library is free, needs no key and [allows its data to be stored](https://www.dnb.de/businessmodel). The results are in one list with two parts, first Google’s, then the library’s, because [Google’s rules](https://developers.google.com/books/branding) forbid reordering its results or mixing them with others. If one of the two can’t be reached or Google’s daily limit is used up, the other one’s results are shown. The user picks the right edition from the results.
 3. **Find the cover.** The backend looks up the ISBN at [Open Library](https://openlibrary.org/dev/docs/api/covers) first, then at Google Books. The app stores the address of the cover image, not the image itself, because [Google’s terms](https://developers.google.com/terms) forbid permanent copies.
 4. **Get the spine color.** When a book is added, the backend loads the cover once into memory, shrinks it and picks out its main colors with [node-vibrant](https://www.npmjs.com/package/node-vibrant). The strongest color becomes the spine color. If the cover has only white, gray or black, the most common of these is used. The image is then discarded.
 5. **Keep the title readable.** The backend picks white or dark text for the spine, whichever stands out more. The spine color and text color are stored with the book, so the shelf loads without reading any cover again.
@@ -883,13 +883,13 @@ Four choices are still open and are made during this step:
 
 ### Step 8: Finding and adding books
 
-- [ ] Search by title, author and ISBN in the German National Library, then in Google Books
-- [ ] Find the cover at Open Library, then at Google Books, and pick the spine color and the text color
-- [ ] Add the plus button and the overlay with search, results, details and “Edit”
-- [ ] Add “Type it in” for books that are not found
-- [ ] Save the book with owned or not, times read, rating, comment, a random height and, without a cover, a random plain color
-- [ ] Show the Google logo and the link next to everything from Google Books
-- [ ] Show added books as a simple row on the shelf until step 9
+- [x] Search by title, author and ISBN in Google Books and the German National Library at the same time, and show both in one list with two parts
+- [x] Find the cover at Open Library, then at Google Books, and pick the spine color and the text color
+- [x] Add the plus button and the overlay with search, results, details and “Edit”
+- [x] Add “Type it in” for books that are not found
+- [x] Save the book with owned or not, times read, rating, comment, a random height and, without a cover, a random plain color
+- [x] Show the Google logo and the link next to everything from Google Books
+- [x] Show added books as a simple row on the shelf until step 9
 
 **Gets:** from Books, “Adding a book”, “Read mark”, “Books that are not owned”, “Rating and comment” and “Covers and books without one”; points 2 to 5 and the Google conditions from Book data and covers; from Design, the points about adding a book; `design/screens/add-a-book`
 

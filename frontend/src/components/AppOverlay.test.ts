@@ -105,6 +105,15 @@ describe('overlay', () => {
     expect(document.activeElement).toBe(opener)
   })
 
+  it('has a button that leads back only when there is somewhere to go', async () => {
+    const overlay = open()
+    expect(overlay.find('button[aria-label="Back"]').exists()).toBe(false)
+    await overlay.setProps({ canGoBack: true })
+    await overlay.get('button[aria-label="Back"]').trigger('click')
+    expect(overlay.emitted('back')).toHaveLength(1)
+    expect(closings(overlay)).toBe(0)
+  })
+
   it('closes only the inner one when two are open', async () => {
     const page = mount(
       {

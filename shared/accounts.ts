@@ -28,5 +28,10 @@ export interface FormErrors {
   picture?: string
   captcha?: string
   link?: string
+  title?: string
+  author?: string
+  isbn?: string
+  pages?: string
+  comment?: string
   form?: string
 }

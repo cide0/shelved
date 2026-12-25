@@ -8,6 +8,7 @@ const { type = 'text' } = defineProps<{
   /** Only for screen readers, when an icon or a placeholder says enough. */
   labelHidden?: boolean
   type?: 'text' | 'password'
+  multiline?: boolean
   hint?: string
   /** Shown in red in place of the hint. */
   error?: string
@@ -26,7 +27,17 @@ const exactly = { autocapitalize: 'none', autocorrect: 'off', spellcheck: false 
     <label v-if="!labelHidden" :for="id">{{ label }}</label>
     <div class="box" :class="{ icon: $slots.icon }">
       <slot name="icon" />
+      <textarea
+        v-if="multiline"
+        v-bind="$attrs"
+        :id="id"
+        v-model="value"
+        rows="2"
+        :aria-invalid="error ? true : undefined"
+        :aria-describedby="error || hint ? `${id}-text` : undefined"
+      />
       <input
+        v-else
         v-bind="{ ...(type === 'password' && exactly), ...$attrs }"
         :id="id"
         v-model="value"
@@ -74,7 +85,8 @@ label {
   position: relative;
 }
 
-input {
+input,
+textarea {
   display: block;
   width: 100%;
   height: 48px;
@@ -88,18 +100,29 @@ input {
   transition: border-color 0.15s;
 }
 
+textarea {
+  height: auto;
+  min-height: 70px;
+  padding-block: 10px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
 @media (hover: hover) {
-  input:hover {
+  input:hover,
+  textarea:hover {
     border-color: var(--color-text);
   }
 }
 
-input:focus-visible {
+input:focus-visible,
+textarea:focus-visible {
   border-color: var(--color-accent);
   outline-offset: -1px;
 }
 
-input[aria-invalid] {
+input[aria-invalid],
+textarea[aria-invalid] {
   border-color: var(--color-danger);
 }
 

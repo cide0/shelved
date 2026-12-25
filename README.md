@@ -4,9 +4,9 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture and look at your own shelf, which is still empty.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture and put your books on your own shelf.
 
-It does not use any outside services yet.
+It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
 The app has its own PostgreSQL database, which runs next to it in Docker.
 
@@ -27,7 +27,7 @@ The app has its own PostgreSQL database, which runs next to it in Docker.
   - Each link works once and for 24 hours. Your old password keeps working until you have set a new one.
   - Opening the link doesn't use it up. If it was already used, is too old or was replaced by a newer one, the page tells you that it no longer works.
 - **Log out:** "Log out" is in the menu of the profile button at the top right. It logs you out in this browser. Your other devices stay logged in.
-- **Only with an account:** Without a login, every address leads to the login page. A button there leads to the sign-up page, and another one back.
+- **Only with an account:** Without a login, every address except a reset link leads to the login page. A button there leads to the sign-up page, and another one back.
 - **Admin account:** The app creates it when it starts and there is no admin yet, with the name and password from `.env`. Later changes in this file don't change the account. The admin can change the name and the password in the app, but can't delete the account. What only the admin can do is described under "Admin page".
 
 Notes: At most 5 accounts per hour can be created from the same internet connection. The check for robots is valid for 10 minutes, after that you tick the box again. Wrong passwords count for 15 minutes, and a successful login or a restart of the app clears them.
@@ -60,10 +60,35 @@ Notes: A picture can have up to 20 MB and 50 megapixels. Other formats, such as 
 
 Notes: You see a link only until you close the overlay. After that, you can create a new one. The admin account itself has no trash can.
 
+### Adding books
+
+The round button with the plus at the top right adds a book to your shelf.
+
+- **Search:** Type a title, an author or an ISBN, or a mix of title and author. From three characters on, the search starts by itself when you stop typing. Enter starts it at once, also for shorter texts. For a very short title, add the author, for example "Es King".
+  - It always asks Google Books and the German National Library, which knows nearly all books from Germany, at the same time. The books from Google Books are at the top, those from the library are below with their own heading.
+  - Each part starts with 5 books. The button below them, for example "Show 15 more", shows the rest.
+  - Books from Google Books have a link to the book there. They keep the order in which Google sends them, so books about a novel can come before the novel itself.
+  - Books from the library start with exact titles, then come the books with the most editions. Of each book, the newest edition is at the top. If you type the full name of an author, you see one edition of each of their books first. Translations are also found by their original title.
+  - If both have the same edition, you see it once. Only if Google Books doesn't know the number of pages, but the library does, it is in both parts.
+  - A part in which nothing fits is left out. If one of the two is slow or can't be reached, you only see the books of the other one. Press Enter to ask both again.
+  - An ISBN works with 10 or 13 digits, with or without hyphens. If a digit is wrong, a short red text tells you so.
+- **Add this book:** Click a result to see its details, and "Add to shelf" to add it. With "Edit" you can change the title, the author, the ISBN and the number of pages first.
+  - If you enter the ISBN of another book, the cover changes with it, and the link to the old book at Google Books disappears.
+  - The arrow at the top left leads back to your results.
+- **Type in a book:** "Type it in" lets you enter a book yourself. Title and author are required, the ISBN and the pages are not. If you searched for an ISBN, it is already filled in. It goes away when you search for something else, unless you changed it.
+- **Your own details:** For each book, you can save if you own it, how many times you have read it (up to 99), a rating with 1 to 5 stars and a comment with up to 500 characters. All of them are optional.
+  - A short text below the comment tells you when you come close to the limit.
+  - Another click on the same star takes your rating back.
+- **Cover:** The app looks for the cover at Open Library first, then at Google Books. While it looks, a small circle turns on the empty cover. If there is none, you see a plain cover with the title.
+- **Color:** The book on your shelf gets the strongest color of its cover, and a large area counts more than a small one. If the cover is almost only white, gray and black, it gets the most common of these. Books without a cover get one of six colors by chance.
+
+Notes: The search shows up to 20 books from Google Books and 30 from the library. Not every book has a cover, a year or a number of pages there. You can't change or delete a book on your shelf yet.
+
 ### Your shelf
 
 - **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall.
   - The logo at the top left always leads back to your shelf and shows all of it again. On phones, the small icon of the app takes its place.
+- **Your books:** They stand in a row from left to right and from top to bottom, in the order you added them. Books with more pages are wider. The new one has a purple frame until you add the next one or reload the page.
 - **Zoom:** Turn the mouse wheel or use two fingers on a trackpad. On phones, you pinch with two fingers. The place under the mouse or between your fingers stays where it is.
   - Only the shelf gets bigger, not the menu bar or the text.
   - The page starts with the whole shelf in the middle, and you can't zoom out any further than that.
@@ -74,12 +99,15 @@ Notes: You see a link only until you close the overlay. After that, you can crea
   - "Settings" opens on top of your shelf. The X, the Esc key or a click beside it closes it again.
 - **Address:** Each shelf has its own address with a fixed number, for example `/shelf/7`.
 
-Notes: You can't add books yet. You only see your own shelf so far, so every other address leads there too.
+Notes: You only see your own shelf so far, so every other address except a reset link leads there too. When all three compartments are full, further books are saved but not shown yet.
 
 ### Data
 
 - **Accounts:** The database contains your username and your password. The password is saved as a hash, which nobody can turn back into the password. No email address is saved.
 - **Profile pictures:** Only the small square version is saved in the database, 256 pixels wide and high. The file you upload is not kept, and everything hidden in it, such as the place where a photo was taken, is removed. Your browser keeps pictures it has already loaded.
+- **Books:** The database contains the details of your books, your own details about them, the color and height on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Only you can see your books, and they are deleted together with your account.
+- **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
+- **Covers:** Your browser loads the pictures straight from Open Library and Google Books, so these services see your internet address then, as with any website you visit. Open Library passes this on to the Internet Archive (https://archive.org), where its covers are stored.
 - **Logins:** Your browser keeps a cookie that is only used for your login. The database knows how long it is valid.
 - **Reset links:** The database only holds a hash of each link, which nobody can turn back into the link, and how long it is valid. It is deleted when the link is used, replaced or too old.
 - **Internet addresses:** The address you sign up from is saved for about an hour, only for the limit of new accounts and without a link to your account. The limit for wrong passwords saves nothing in the database.
@@ -95,7 +123,7 @@ Notes: When the app starts, it waits for the database first. Until then, the pag
    - A Google Books API key: create a project at https://console.cloud.google.com/projectcreate, enable the Books API at https://console.cloud.google.com/apis/library/books.googleapis.com and create an API key at https://console.cloud.google.com/apis/credentials. Under "API restrictions", allow only the Books API.
 
 2. Copy `.env.example` to `.env` and fill in your values, without spaces, quotation marks or the `$` sign (`make setup` creates the file for you if it doesn't exist yet):
-   - `GOOGLE_BOOKS_API_KEY` - Your Google Books API key (not used yet)
+   - `GOOGLE_BOOKS_API_KEY` - Your Google Books API key. Without it, or when its daily limit is reached, the search only shows books from the German National Library, and covers only come from Open Library. Google shows your limit in the Google Cloud console under "Quotas" of the Books API
    - `ADMIN_USERNAME` - The name of the admin account, with up to 30 characters
    - `ADMIN_PASSWORD` - The first password of the admin account, with at least 8 characters. If it still has the value from `.env.example`, no admin is created and `make logs` tells you so
    - `POSTGRES_USER` - The user of the local database, works as it is

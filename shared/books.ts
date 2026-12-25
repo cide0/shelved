@@ -1,0 +1,81 @@
+// What the backend and the browser tell each other about books.
+
+/** What a book is, no matter who has it. */
+export interface BookDetails {
+  title: string
+  /** Several authors are separated by commas. */
+  author: string
+  /** Always 13 digits without hyphens. */
+  isbn: string | null
+  pages: number | null
+  /** The book at Google Books, if its details or its cover come from there. */
+  googleId: string | null
+}
+
+export interface FoundBook extends BookDetails {
+  year: number | null
+  /** Only filled in when the cover is already known. */
+  coverUrl: string | null
+}
+
+export interface SearchResult {
+  books: FoundBook[]
+  /** Whether a service could not be asked, so that there may be more books. */
+  incomplete: boolean
+}
+
+export interface Cover {
+  url: string
+  /** The book at Google Books, if the cover comes from there. */
+  googleId: string | null
+}
+
+/** What a user can say about a book of their own. */
+export interface OwnDetails {
+  owned: boolean
+  timesRead: number
+  /** 1 to 5 stars. */
+  rating: number | null
+  comment: string
+}
+
+/** The form for adding a book, with the texts as they were typed in. The backend finds the cover. */
+export interface BookForm extends OwnDetails {
+  title: string
+  author: string
+  isbn: string
+  pages: string
+  googleId: string | null
+}
+
+/** A book on a shelf. */
+export interface Book extends BookDetails, OwnDetails {
+  id: number
+  coverUrl: string | null
+  /** Colors like #7A5BD0. */
+  spineColor: string
+  textColor: string
+  /** On the shelf, in its pixels. */
+  height: number
+}
+
+/** For the title and for the author. */
+export const maxText = 300
+export const maxPages = 9999
+export const maxTimesRead = 99
+export const maxComment = 500
+
+/** Returns the 13 digits of an ISBN, however it is written, or nothing when it is none. */
+export function readIsbn(text: string): string | undefined {
+  const isbn = text.replace(/^\s*ISBN(-1[03])?:?/i, '').replace(/[\s\p{Pd}]/gu, '').toUpperCase()
+  if (/^\d{9}[\dX]$/.test(isbn)) {
+    const sum = [...isbn].reduce((sum, digit, i) => sum + (10 - i) * (digit === 'X' ? 10 : Number(digit)), 0)
+    if (sum % 11) return
+    const start = `978${isbn.slice(0, 9)}`
+    return start + ((10 - (weigh(start) % 10)) % 10)
+  }
+  if (/^97[89]\d{10}$/.test(isbn) && weigh(isbn) % 10 === 0) return isbn
+}
+
+const weigh = (digits: string) =>
+  [...digits].reduce((sum, digit, i) => sum + Number(digit) * (i % 2 ? 3 : 1), 0)

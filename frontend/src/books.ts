@@ -1,0 +1,26 @@
+import { json, call } from './session.ts'
+import type { Book, BookForm, Cover, SearchResult } from '../../shared/books.ts'
+
+export const loadBooks = (use: (books: Book[]) => void) => call('/books', undefined, use)
+
+// The backend may have to wait for several outside services.
+const patient = (signal?: AbortSignal): AbortSignal => {
+  const timeout = AbortSignal.timeout(40_000)
+  return signal ? AbortSignal.any([signal, timeout]) : timeout
+}
+
+export const searchBooks = (text: string, signal: AbortSignal, use: (result: SearchResult) => void) =>
+  call(`/books/search?${new URLSearchParams({ q: text })}`, { signal: patient(signal) }, use)
+
+/** Hands over the address of the cover for each ISBN that has one. */
+export const loadCovers = (isbns: string[], use: (covers: Record<string, string>) => void) =>
+  call(`/books/covers?isbns=${isbns}`, { signal: patient() }, use)
+
+/** Hands over the cover that a book gets when it is added, or null. */
+export const loadCover = (isbn: string | null, googleId: string | null, use: (cover: Cover | null) => void) => {
+  const search = new URLSearchParams({ ...(isbn && { isbn }), ...(googleId && { googleId }) })
+  return call(`/books/cover?${search}`, { signal: patient() }, use)
+}
+
+export const addBook = (form: BookForm, use: (book: Book) => void) =>
+  call('/books', { ...json('POST', form), signal: patient() }, use)

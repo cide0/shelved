@@ -217,6 +217,11 @@ p {
   line-height: 1.2;
 }
 
+/* Starts where the question starts. */
+li:has(.question) p {
+  padding-left: 0;
+}
+
 .error {
   color: var(--color-danger);
 }

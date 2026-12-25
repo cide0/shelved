@@ -45,6 +45,16 @@ describe('input field', () => {
     expect(field.emitted('update:modelValue')).toEqual([['mira']])
   })
 
+  it('can have several lines', async () => {
+    const field = mount(InputField, { props: { ...props, modelValue: 'a', multiline: true, error: 'Too long.' } })
+    const area = field.get('textarea')
+    expect(field.find('input').exists()).toBe(false)
+    expect(area.element.value).toBe('a')
+    expect(area.attributes()).toMatchObject({ id: field.get('label').attributes('for'), 'aria-invalid': 'true' })
+    await area.setValue('a\nb')
+    expect(field.emitted('update:modelValue')).toEqual([['a\nb']])
+  })
+
   it('is a text input unless it is for a password', () => {
     expect(mount(InputField, { props }).get('input').attributes('type')).toBe('text')
     const password = mount(InputField, { props: { ...props, type: 'password' } })

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// The empty shelf, 1100 px wide. The compartments between the boards are open at the back.
+// The shelf, 1100 px wide. The compartments between the boards are open at the back. What stands on it
+// comes from outside.
 // Each board and post shows another part of its picture, so that no two look the same.
 const lid = '-130px -330px'
 const rightPost = '-260px -420px'
@@ -28,6 +29,7 @@ const compartments = [
       <div class="post" :style="{ backgroundPosition: rightPost }" />
     </div>
     <div class="floor" />
+    <slot />
   </div>
 </template>
 

@@ -1,0 +1,292 @@
+import type { Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Book, SearchResult } from '../../shared/books.ts'
+import { createApp } from './app.ts'
+import { createCaptcha } from './captcha.ts'
+import { findCover, findCovers } from './covers.ts'
+import type { Database } from './database.ts'
+import { books, users } from './schema.ts'
+import { searchBooks } from './search.ts'
+import { createSession } from './sessions.ts'
+import { createTestDatabase } from './testDatabase.ts'
+
+// The outside services have tests of their own.
+vi.mock('./covers.ts')
+vi.mock('./search.ts')
+
+let db: Database
+let server: Server
+let url: string
+let mira: { id: number; cookie: string }
+
+async function createUser(username: string) {
+  const [user] = await db.insert(users).values({ username, passwordHash: 'x' }).returning()
+  return { id: user!.id, cookie: `shelved_session=${await createSession(db, user!.id)}` }
+}
+
+beforeAll(async () => {
+  db = await createTestDatabase()
+})
+beforeEach(async () => {
+  await db.delete(users)
+  mira = await createUser('Mira')
+  const app = createApp({ db, captcha: createCaptcha() })
+  await new Promise<void>((resolve) => {
+    server = app.listen(0, '127.0.0.1', () => resolve())
+  })
+  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/books`
+  vi.mocked(findCover).mockResolvedValue(undefined)
+  vi.mocked(findCovers).mockResolvedValue({})
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+afterEach(() => {
+  vi.clearAllMocks()
+  server.closeAllConnections()
+  server.close()
+})
+
+const get = async (path: string, cookie = mira.cookie) => {
+  const response = await fetch(url + path, { headers: { cookie } })
+  return { status: response.status, body: (await response.json()) as any }
+}
+
+const form = {
+  title: 'Momo',
+  author: 'Michael Ende',
+  isbn: '978-3-522-20210-7',
+  pages: '304',
+  googleId: null,
+  owned: true,
+  timesRead: 2,
+  rating: 5,
+  comment: 'Every year.',
+}
+const cover = {
+  url: 'https://covers.openlibrary.org/b/id/1-L.jpg',
+  googleId: null,
+  spineColor: '#A31C0E',
+  textColor: '#FFFFFF',
+}
+
+async function add(fields: object = {}, cookie = mira.cookie) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: new URL(url).origin, cookie },
+    body: JSON.stringify({ ...form, ...fields }),
+  })
+  return { status: response.status, body: (await response.json()) as any }
+}
+
+describe('adding a book', () => {
+  it('saves everything with the cover that the backend found', async () => {
+    vi.mocked(findCover).mockResolvedValue(cover)
+    const { status, body } = await add()
+    expect(status).toBe(201)
+    expect(body).toEqual({
+      id: expect.any(Number),
+      title: 'Momo',
+      author: 'Michael Ende',
+      isbn: '9783522202107',
+      pages: 304,
+      coverUrl: cover.url,
+      googleId: null,
+      spineColor: '#A31C0E',
+      textColor: '#FFFFFF',
+      height: expect.any(Number),
+      owned: true,
+      timesRead: 2,
+      rating: 5,
+      comment: 'Every year.',
+    })
+    expect(findCover).toHaveBeenCalledWith('9783522202107', null)
+    expect((await get('')).body).toEqual([body])
+    const [saved] = await db.select().from(books)
+    expect(saved).toMatchObject({ ownerId: mira.id, addedAt: expect.any(Date) })
+  })
+
+  it('needs only a title and an author', async () => {
+    const { status, body } = await add({ isbn: '', pages: ' ', rating: null, timesRead: 0, comment: '', owned: false })
+    expect(status).toBe(201)
+    expect(body).toMatchObject({ isbn: null, pages: null, rating: null, timesRead: 0, comment: '', owned: false })
+  })
+
+  it('chooses a plain color without a cover, and always a random height', async () => {
+    const added: Book[] = []
+    for (let i = 0; i < 40; i++) added.push((await add()).body)
+    expect(added.every(({ coverUrl }) => coverUrl === null)).toBe(true)
+    expect(new Set(added.map(({ spineColor }) => spineColor)).size).toBeGreaterThan(2)
+    const heights = added.map(({ height }) => height)
+    expect(new Set(heights).size).toBeGreaterThan(10)
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(110)
+    expect(Math.max(...heights)).toBeLessThanOrEqual(152)
+  })
+
+  it('takes no cover, color, height or owner from the browser', async () => {
+    const other = await createUser('Jonas')
+    const { body } = await add({
+      coverUrl: 'https://evil.example/x.jpg',
+      spineColor: 'red;}',
+      height: 9000,
+      ownerId: other.id,
+      id: 77,
+    })
+    expect(body.coverUrl).toBeNull()
+    expect(body.spineColor).toMatch(/^#[0-9A-F]{6}$/)
+    expect(body.height).toBeLessThan(153)
+    expect((await get('', other.cookie)).body).toEqual([])
+    expect((await get('')).body).toHaveLength(1)
+  })
+
+  it('keeps the link to Google Books when the details or the cover come from there', async () => {
+    expect((await add({ googleId: '-Ff2DwAAQBAJ' })).body.googleId).toBe('-Ff2DwAAQBAJ')
+    vi.mocked(findCover).mockResolvedValue({ ...cover, googleId: 'XvApAQAAMAAJ' })
+    expect((await add()).body.googleId).toBe('XvApAQAAMAAJ')
+    vi.mocked(findCover).mockClear()
+    expect((await add({ googleId: '../../x?key=' })).status).toBe(400)
+    expect(findCover).not.toHaveBeenCalled()
+  })
+
+  it('tidies up the texts', async () => {
+    const { body } = await add({ title: '  Mo\u0000mo \n und ', author: ' Ende ', comment: '  One.\r\n\r\nTwo.\u0007 ' })
+    expect(body).toMatchObject({ title: 'Momo und', author: 'Ende', comment: 'One.\n\nTwo.' })
+  })
+
+  it.each([
+    ['title', ' ', 'Enter a title.'],
+    ['title', '\u200b', 'Enter a title.'],
+    ['title', 5, 'Enter a title.'],
+    ['title', 'a'.repeat(301), 'Use at most 300 characters.'],
+    ['author', '', 'Enter an author.'],
+    ['author', 'a'.repeat(301), 'Use at most 300 characters.'],
+    ['isbn', '978-3-522-20210-8', 'This is no valid ISBN. Check the digits.'],
+    ['isbn', 'x', 'This is no valid ISBN. Check the digits.'],
+    ['pages', '0', 'Use a number from 1 to 9999.'],
+    ['pages', '10000', 'Use a number from 1 to 9999.'],
+    ['pages', '12.5', 'Use a number from 1 to 9999.'],
+    ['pages', '0x10', 'Use a number from 1 to 9999.'],
+    ['pages', 'many', 'Use a number from 1 to 9999.'],
+    ['comment', 'a'.repeat(501), 'Use at most 500 characters.'],
+  ])('refuses the %s "%s"', async (field, value, error) => {
+    expect(await add({ [field]: value })).toEqual({ status: 400, body: { errors: { [field]: error } } })
+    expect(await db.$count(books)).toBe(0)
+  })
+
+  it.each([
+    { timesRead: -1 },
+    { timesRead: 100 },
+    { timesRead: 1.5 },
+    { timesRead: '2' },
+    { rating: 0 },
+    { rating: 6 },
+    { rating: 2.5 },
+    { owned: 'yes' },
+  ])('refuses %o, which the form never sends', async (fields) => {
+    expect((await add(fields)).status).toBe(400)
+    expect(await db.$count(books)).toBe(0)
+  })
+
+  it('names all problems at once', async () => {
+    const { body } = await add({ title: '', author: '', pages: '-1' })
+    expect(Object.keys(body.errors)).toEqual(['title', 'author', 'pages'])
+  })
+})
+
+describe('the books of a user', () => {
+  it('are in the order in which they were added, and only their own', async () => {
+    const jonas = await createUser('Jonas')
+    await add({ title: 'Momo' })
+    await add({ title: 'Emma' }, jonas.cookie)
+    await add({ title: 'Faust' })
+    expect((await get('')).body.map(({ title }: Book) => title)).toEqual(['Momo', 'Faust'])
+    expect((await get('', jonas.cookie)).body.map(({ title }: Book) => title)).toEqual(['Emma'])
+  })
+
+  it('are deleted together with the account', async () => {
+    await add()
+    await db.delete(users).where(eq(users.id, mira.id))
+    expect(await db.$count(books)).toBe(0)
+  })
+
+  it('need a login', async () => {
+    for (const path of ['', '/search?q=momo', '/cover?isbn=9783522202107', '/covers?isbns=9783522202107']) {
+      expect((await get(path, '')).status).toBe(401)
+    }
+    expect((await add({}, '')).status).toBe(401)
+    expect(searchBooks).not.toHaveBeenCalled()
+  })
+})
+
+describe('the search', () => {
+  const none: SearchResult = { books: [], incomplete: false }
+  const search = (q: string) => get(`/search?q=${encodeURIComponent(q)}`)
+
+  it('hands over what was found', async () => {
+    const book = { title: 'Momo', author: 'Michael Ende', isbn: null, pages: 304, year: 2018, googleId: null, coverUrl: null }
+    vi.mocked(searchBooks).mockResolvedValueOnce({ books: [book], incomplete: true })
+    expect(await search(' ende & "momo" ')).toEqual({ status: 200, body: { books: [book], incomplete: true } })
+    expect(vi.mocked(searchBooks).mock.lastCall![0]).toBe('ende & "momo"')
+  })
+
+  it('says so when no service is reachable', async () => {
+    vi.mocked(searchBooks).mockResolvedValueOnce(undefined)
+    expect(await search('momo')).toEqual({
+      status: 503,
+      body: { errors: { form: 'The book search can’t be reached right now. Try again in a moment, or type the book in.' } },
+    })
+  })
+
+  it('asks nobody without a text, and shortens a very long one', async () => {
+    expect((await search(' ')).body).toEqual(none)
+    expect((await get('/search')).body).toEqual(none)
+    expect((await get('/search?q=a&q=b')).body).toEqual(none)
+    expect(searchBooks).not.toHaveBeenCalled()
+    vi.mocked(searchBooks).mockResolvedValueOnce(none)
+    await search('a'.repeat(1000))
+    expect(vi.mocked(searchBooks).mock.lastCall![0]).toHaveLength(200)
+  })
+
+  it('stops when the browser does not wait any longer', async () => {
+    let signal: AbortSignal | undefined
+    vi.mocked(searchBooks).mockImplementationOnce((_text, given) => {
+      signal = given
+      return new Promise((_resolve, reject) => given.addEventListener('abort', () => reject(given.reason)))
+    })
+    const controller = new AbortController()
+    const answer = fetch(`${url}/search?q=momo`, { headers: { cookie: mira.cookie }, signal: controller.signal })
+    await vi.waitFor(() => expect(signal).toBeDefined())
+    controller.abort()
+    await expect(answer).rejects.toThrow()
+    await vi.waitFor(() => expect(signal!.aborted).toBe(true))
+    expect(console.error).not.toHaveBeenCalled()
+  })
+})
+
+describe('covers', () => {
+  it('come for many books at once', async () => {
+    vi.mocked(findCovers).mockResolvedValueOnce({ 9783522202107: 'https://covers.openlibrary.org/b/id/1-M.jpg' })
+    const { body } = await get('/covers?isbns=9783522202107,9783522202107,3551551677,nonsense')
+    expect(body).toEqual({ 9783522202107: 'https://covers.openlibrary.org/b/id/1-M.jpg' })
+    expect(findCovers).toHaveBeenCalledWith(['9783522202107', '9783551551672'])
+    // As many as a search can find.
+    await get(`/covers?isbns=${'nonsense,'.repeat(49)}9783522202107,9783551551672`)
+    expect(findCovers).toHaveBeenLastCalledWith(['9783522202107'])
+  })
+
+  it('are only missing when Open Library is not reachable', async () => {
+    vi.mocked(findCovers).mockRejectedValueOnce(new Error('fetch failed'))
+    expect(await get('/covers?isbns=9783522202107')).toEqual({ status: 200, body: {} })
+  })
+
+  it('come for a single book, without its colors', async () => {
+    vi.mocked(findCover).mockResolvedValueOnce(cover)
+    expect((await get('/cover?isbn=978-3-522-20210-7&googleId=XvApAQAAMAAJ')).body).toEqual({
+      url: cover.url,
+      googleId: null,
+    })
+    expect(findCover).toHaveBeenLastCalledWith('9783522202107', 'XvApAQAAMAAJ')
+    expect((await get('/cover?isbn=https://evil.example&googleId=../x')).body).toBeNull()
+    expect(findCover).toHaveBeenLastCalledWith(null, null)
+  })
+})

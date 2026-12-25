@@ -206,10 +206,14 @@ section .row p:not(:empty) {
   color: var(--color-danger);
 }
 
-/* The errors have two lines here. */
+/* The errors have two lines here, and stay clearly apart from the next label. */
 @media (max-width: 600px) {
   section .row {
-    min-height: 82px;
+    min-height: 98px;
+  }
+
+  section .row > div {
+    margin-bottom: -4px;
   }
 }
 

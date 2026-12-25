@@ -21,6 +21,7 @@ const emit = defineEmits<{
         <img src="/shelved-logo.svg" alt="shelved" width="137" height="30" draggable="false" />
       </picture>
     </RouterLink>
+    <slot />
     <ProfileMenu />
   </header>
 </template>

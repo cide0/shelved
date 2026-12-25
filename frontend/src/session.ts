@@ -35,7 +35,7 @@ export async function loadUser(): Promise<void> {
 }
 
 /** Hands over what the backend answers, or null for nothing. Returns what is wrong when it did not work. */
-async function call<Answer>(
+export async function call<Answer>(
   path: string,
   options: RequestInit | undefined,
   use?: (answer: Answer) => void,
@@ -58,7 +58,7 @@ async function call<Answer>(
 const send = (path: string, options: RequestInit) =>
   call<User | null>(path, options, (answer) => (user.value = answer))
 
-const json = (method: string, fields: object): RequestInit => ({
+export const json = (method: string, fields: object): RequestInit => ({
   method,
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(fields),

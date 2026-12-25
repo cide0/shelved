@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { createMemoryHistory, type Router } from 'vue-router'
 import App from './App.vue'
+import { addDialogs } from './components/testDialog.ts'
 import { createAppRouter } from './router.ts'
 import html from '../index.html?raw'
 import { api, unreachable, user } from './session.ts'
@@ -51,9 +52,11 @@ const sent = (path: string) => {
 }
 
 beforeEach(() => {
+  addDialogs()
   user.value = undefined
   answers = {
     '/api/me': json(401, { error: 'Log in first.' }),
+    '/api/books': json(200, []),
   }
   vi.stubGlobal('fetch', fetchMock)
   // jsdom has no layout, so the shelf is never measured here.
@@ -413,5 +416,50 @@ describe('sign-up page', () => {
     expect(errors()).toEqual(['The check did not work. Tick the box again.'])
     await widget('verifying')
     expect(errors()).toEqual([])
+  })
+})
+
+describe('own shelf', () => {
+  const momo = {
+    id: 1,
+    title: 'Momo',
+    author: 'Michael Ende',
+    pages: 304,
+    height: 130,
+    spineColor: '#7A5BD0',
+    textColor: '#FFFFFF',
+  }
+  const found = () => page.findAll('[aria-label="Books"] li')
+
+  it('shows the books of the user', async () => {
+    answers['/api/me'] = json(200, mira)
+    answers['/api/books'] = json(200, [momo, { ...momo, id: 2, title: 'Jim Knopf' }])
+    await open('/')
+    expect(found().map((book) => book.text())).toEqual(['Momo by Michael Ende', 'Jim Knopf by Michael Ende'])
+    expect(found()[0]!.attributes('style')).toMatch(/height: 130px/)
+  })
+
+  it('says so when they cannot be loaded', async () => {
+    answers['/api/me'] = json(200, mira)
+    answers['/api/books'] = json(500, {})
+    await open('/')
+    expect(errors()).toEqual(['Your books can’t be loaded. Reload the page to try again.'])
+  })
+
+  it('highlights a new book, says its title and closes the overlay', async () => {
+    answers['/api/me'] = json(200, mira)
+    answers['/api/books'] = json(200, [{ ...momo, id: 2, title: 'Jim Knopf' }])
+    await open('/')
+    const plus = page.get<HTMLButtonElement>('button[aria-label="Add a book"]')
+    plus.element.focus()
+    await plus.trigger('click')
+    await button('Type it in').trigger('click')
+    answers['/api/books'] = json(201, momo)
+    await page.get('form.book').trigger('submit')
+    await flushPromises()
+    expect(page.find('dialog').exists()).toBe(false)
+    expect(document.activeElement).toBe(plus.element)
+    expect(found().map((book) => book.classes('new'))).toEqual([false, true])
+    expect(page.get('[role="status"]').text()).toBe('“Momo” is on your shelf now.')
   })
 })

@@ -52,6 +52,38 @@ export const resetLinks = pgTable('reset_links', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 })
 
+// The books on the shelves. A user's books are deleted together with the account.
+export const books = pgTable(
+  'books',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    ownerId: integer('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    author: text('author').notNull(),
+    // Always 13 digits.
+    isbn: text('isbn'),
+    pages: integer('pages'),
+    // The address at Open Library or Google Books. The picture itself is never saved.
+    coverUrl: text('cover_url'),
+    // Only for books whose details or cover come from Google Books, as they need a link to it.
+    googleId: text('google_id'),
+    // Colors like #7A5BD0.
+    spineColor: text('spine_color').notNull(),
+    textColor: text('text_color').notNull(),
+    // Random, and chosen only once.
+    height: integer('height').notNull(),
+    owned: boolean('owned').notNull(),
+    timesRead: integer('times_read').notNull(),
+    // 1 to 5 stars.
+    rating: integer('rating'),
+    comment: text('comment').notNull(),
+    addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('books_owner_id_index').on(table.ownerId)],
+)
+
 // The accounts created in the last hour, only for the limit per internet connection. It is not
 // connected with the users, so nobody can see later who used which connection.
 export const signUps = pgTable('sign_ups', {

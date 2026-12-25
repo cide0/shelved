@@ -1,4 +1,4 @@
-// Turns an uploaded file into the small picture that is saved with a user.
+// Opens all pictures that come from outside: profile pictures and covers of books.
 import sharp from 'sharp'
 
 // The content decides which format a file has. Only these three can be opened: the others are rare or
@@ -17,12 +17,35 @@ const maxPixels = 50_000_000
 // One picture after the other, so that several large ones together do not fill up the memory.
 let queue: Promise<unknown> = Promise.resolve()
 
-/** Returns the picture as a small square WebP, or the text that says why the file cannot be used. */
-export function shrinkPicture(file: Buffer): Promise<Buffer | string> {
-  const result = queue.then(() => shrink(file))
+function inTurn<Result>(open: () => Promise<Result>): Promise<Result> {
+  const result = queue.then(open)
   queue = result
   return result
 }
+
+/** Returns the picture as a small square WebP, or the text that says why the file cannot be used. */
+export const shrinkPicture = (file: Buffer): Promise<Buffer | string> => inTurn(() => shrink(file))
+
+/** Returns the pixels of a much smaller version of a cover, or nothing when the file is no cover. */
+export const readPixels = (file: Buffer): Promise<Uint8ClampedArray | undefined> =>
+  inTurn(async () => {
+    try {
+      const { width, height } = await sharp(file, { limitInputPixels: maxPixels }).metadata()
+      // Some services answer with an empty picture when they have none.
+      if (width < 30 || height < 30) return
+      const pixels = await sharp(file, { failOn: 'error', limitInputPixels: maxPixels })
+        .resize(100, 100, { fit: 'inside' })
+        .toColorspace('srgb')
+        .flatten({ background: 'white' })
+        .ensureAlpha()
+        .raw()
+        .timeout({ seconds: 10 })
+        .toBuffer()
+      return new Uint8ClampedArray(pixels)
+    } catch {
+      return
+    }
+  })
 
 async function shrink(file: Buffer): Promise<Buffer | string> {
   try {
