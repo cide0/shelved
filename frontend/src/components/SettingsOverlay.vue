@@ -1,0 +1,204 @@
+<script setup lang="ts">
+import { nextTick, reactive, ref, useTemplateRef } from 'vue'
+import { useSending } from '../sending.ts'
+import { deleteAccount, savePicture, saveSettings, user } from '../session.ts'
+import AppButton from './AppButton.vue'
+import AppOverlay from './AppOverlay.vue'
+import DeleteQuestion from './DeleteQuestion.vue'
+import InputField from './InputField.vue'
+import UserPicture from './UserPicture.vue'
+
+const emit = defineEmits<{ close: [] }>()
+
+const fileInput = useTemplateRef('fileInput')
+const picture = reactive(
+  useSending(async () => {
+    const input = fileInput.value!
+    const file = input.files![0]!
+    // Otherwise choosing the same file again would do nothing.
+    input.value = ''
+    return savePicture(file)
+  }),
+)
+
+const newName = ref(user.value!.username)
+const username = reactive(
+  useSending(async () => {
+    const errors = await saveSettings('/me/username', { username: newName.value })
+    // Without the spaces around it, for example.
+    if (!errors) newName.value = user.value!.username
+    return errors
+  }),
+)
+
+const currentPassword = ref('')
+const newPassword = ref('')
+const password = reactive(
+  useSending(async () => {
+    const fields = { currentPassword: currentPassword.value, newPassword: newPassword.value }
+    const errors = await saveSettings('/me/password', fields)
+    if (!errors) currentPassword.value = newPassword.value = ''
+    return errors
+  }),
+)
+
+const asking = ref(false)
+const deleteButton = useTemplateRef('deleteButton')
+const account = reactive(useSending(deleteAccount))
+
+async function cancel() {
+  asking.value = false
+  account.errors = {}
+  await nextTick()
+  deleteButton.value!.$el.focus()
+}
+</script>
+
+<template>
+  <AppOverlay title="Settings" @close="emit('close')">
+    <div class="sections">
+      <section>
+        <h3>Profile picture</h3>
+        <div class="row">
+          <UserPicture v-if="user" :user="user" :size="72" />
+          <div>
+            <!-- With these types, iPhones convert their photos to JPEG. -->
+            <input
+              ref="fileInput"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              @change="picture.send()"
+            />
+            <AppButton variant="outlined" :disabled="picture.sending" @click="fileInput!.click()">
+              Upload picture
+            </AppButton>
+            <p role="status">{{ picture.sending ? 'Uploading…' : picture.done ? 'Saved.' : '' }}</p>
+            <p v-if="picture.errors.picture ?? picture.errors.form" class="error" role="alert">
+              {{ picture.errors.picture ?? picture.errors.form }}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <form novalidate @submit.prevent="username.send" @input="username.done = false">
+        <InputField
+          v-model="newName"
+          label="Username"
+          name="username"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          :error="username.errors.username"
+        />
+        <div class="row">
+          <AppButton type="submit" :disabled="username.sending">Save username</AppButton>
+          <p role="status">{{ username.done ? 'Saved.' : '' }}</p>
+        </div>
+        <p v-if="username.errors.form" class="error" role="alert">{{ username.errors.form }}</p>
+      </form>
+
+      <form novalidate @submit.prevent="password.send" @input="password.done = false">
+        <h3>Password</h3>
+        <!-- Tells password managers whose password it is. -->
+        <input type="text" name="username" autocomplete="username" :value="user?.username" readonly hidden />
+        <InputField
+          v-model="currentPassword"
+          label="Current password"
+          type="password"
+          name="current-password"
+          autocomplete="current-password"
+          :error="password.errors.currentPassword"
+        />
+        <InputField
+          v-model="newPassword"
+          label="New password"
+          type="password"
+          name="new-password"
+          autocomplete="new-password"
+          :error="password.errors.newPassword"
+        />
+        <div class="row">
+          <AppButton type="submit" :disabled="password.sending">Change password</AppButton>
+          <p role="status">{{ password.done ? 'Changed.' : '' }}</p>
+        </div>
+        <p v-if="password.errors.form" class="error" role="alert">{{ password.errors.form }}</p>
+      </form>
+
+      <section v-if="!user?.isAdmin">
+        <h3>Account</h3>
+        <DeleteQuestion
+          v-if="asking"
+          question="Delete your account?"
+          text="Your account and shelf will be gone for good."
+          :deleting="account.sending"
+          @delete="account.send()"
+          @cancel="cancel"
+        />
+        <AppButton v-else ref="deleteButton" variant="danger" @click="asking = true">
+          Delete account
+        </AppButton>
+        <p v-if="account.errors.form" class="error" role="alert">{{ account.errors.form }}</p>
+      </section>
+    </div>
+  </AppOverlay>
+</template>
+
+<style scoped>
+.sections {
+  display: grid;
+  gap: 28px;
+}
+
+section,
+form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+/* Not wider than its text. */
+section > button {
+  justify-self: start;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+form .row {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+
+section .row p:not(:empty) {
+  margin-top: 4px;
+}
+
+.error {
+  color: var(--color-danger);
+}
+
+/* The button next to the picture still fits into one line. */
+@media (max-width: 340px) {
+  section .row {
+    gap: 8px;
+  }
+}
+</style>

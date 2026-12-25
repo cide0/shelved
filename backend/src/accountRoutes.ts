@@ -1,18 +1,38 @@
-import { Router, type CookieOptions, type Request, type RequestHandler, type Response } from 'express'
-import type { FormErrors, User } from '../../shared/accounts.ts'
 import {
+  raw,
+  Router,
+  type CookieOptions,
+  type ErrorRequestHandler,
+  type Request,
+  type RequestHandler,
+  type Response,
+} from 'express'
+import { maxPictureSize, pictureTooLarge, type FormErrors, type User } from '../../shared/accounts.ts'
+import {
+  accountKey,
   checkLogin,
   cleanUsername,
   createAccount,
+  deleteUser,
+  findPicture,
   isTaken,
-  lowerCase,
   passwordProblem,
+  setPassword,
+  setPicture,
+  setUsername,
   usernameProblem,
 } from './accounts.ts'
 import type { Captcha } from './captcha.ts'
 import type { Database } from './database.ts'
 import { createLoginLimit } from './loginLimit.ts'
-import { createSession, deleteSession, findSession, sessionDays } from './sessions.ts'
+import { shrinkPicture } from './pictures.ts'
+import {
+  createSession,
+  deleteOtherSessions,
+  deleteSession,
+  findSession,
+  sessionDays,
+} from './sessions.ts'
 import { visitorNetwork } from './visitor.ts'
 
 declare global {
@@ -79,10 +99,25 @@ export function accountRoutes({ db, captcha, onRailway }: Options): Router {
   const loginLimit = createLoginLimit()
   const refuse = (response: Response, errors: FormErrors, status = 400) =>
     void response.status(status).json({ errors })
+  const taken: FormErrors = { username: 'This username is already taken.' }
 
   async function logIn(response: Response, user: User): Promise<void> {
     setSessionCookie(response, await createSession(db, user.id), onRailway)
     response.json(user)
+  }
+
+  /** The login and the change of a password share the limit for wrong passwords. */
+  async function tryPassword(request: Request, username: string, password: string) {
+    const network = visitorNetwork(request, onRailway)
+    const key = await accountKey(db, username)
+    const minutes = loginLimit.attempt(network, key)
+    if (minutes > 0) {
+      const time = minutes === 1 ? '1 minute' : `${minutes} minutes`
+      return { blocked: `Too many wrong passwords. Try again in ${time}.` }
+    }
+    const user = await checkLogin(db, username, password)
+    if (user) loginLimit.clear(network, key)
+    return { user }
   }
 
   router.get('/captcha', async (_request, response) => {
@@ -100,7 +135,6 @@ export function accountRoutes({ db, captcha, onRailway }: Options): Router {
 
     // After a taken name, the solved captcha still works for another try.
     const notValid = { captcha: 'This check is no longer valid. Tick the box again.' }
-    const taken = { username: 'This username is already taken.' }
     const solved = await captcha.check(payload)
     if (!solved) return refuse(response, notValid)
     if (await isTaken(db, username)) return refuse(response, taken)
@@ -125,17 +159,9 @@ export function accountRoutes({ db, captcha, onRailway }: Options): Router {
     }
     if (Object.values(errors).some(Boolean)) return refuse(response, errors)
 
-    const network = visitorNetwork(request, onRailway)
-    const name = await lowerCase(db, username)
-    const minutes = loginLimit.attempt(network, name)
-    if (minutes > 0) {
-      const time = minutes === 1 ? '1 minute' : `${minutes} minutes`
-      const blocked = { password: `Too many wrong passwords. Try again in ${time}.` }
-      return refuse(response, blocked, 429)
-    }
-    const user = await checkLogin(db, username, password)
+    const { user, blocked } = await tryPassword(request, username, password)
+    if (blocked) return refuse(response, { password: blocked }, 429)
     if (!user) return refuse(response, { password: 'Wrong username or password.' })
-    loginLimit.clear(network, name)
     await logIn(response, user)
   })
 
@@ -148,11 +174,81 @@ export function accountRoutes({ db, captcha, onRailway }: Options): Router {
     response.json(response.locals.user)
   })
 
+  router.put('/me/username', async (request, response) => {
+    const { username } = readForm(request)
+    const problem = usernameProblem(username)
+    if (problem) return refuse(response, { username: problem })
+    const user = await setUsername(db, response.locals.user!.id, username)
+    if (user === 'taken') return refuse(response, taken)
+    response.json(user)
+  })
+
+  router.put('/me/password', async (request, response) => {
+    const { currentPassword, newPassword } = readForm(request)
+    const errors: FormErrors = {
+      currentPassword: currentPassword ? undefined : 'Enter your current password.',
+      newPassword: passwordProblem(newPassword),
+    }
+    if (Object.values(errors).some(Boolean)) return refuse(response, errors)
+
+    const { id, username } = response.locals.user!
+    const { user, blocked } = await tryPassword(request, username, currentPassword)
+    if (blocked) return refuse(response, { currentPassword: blocked }, 429)
+    if (!user) return refuse(response, { currentPassword: 'Wrong password.' })
+    await db.transaction(async (tx) => {
+      await setPassword(tx, id, newPassword)
+      // Whoever knew the old password is logged out.
+      await deleteOtherSessions(tx, id, sessionToken(request))
+    })
+    response.json(user)
+  })
+
+  const answerTooLarge: ErrorRequestHandler = (error, _request, response, next) =>
+    error.status === 413 ? refuse(response, { picture: pictureTooLarge }, 413) : next(error)
+
+  router.use(
+    '/me/picture',
+    raw({ type: 'application/octet-stream', limit: maxPictureSize }),
+    answerTooLarge,
+  )
+  router.put('/me/picture', async (request, response) => {
+    const file: unknown = request.body
+    const picture = await shrinkPicture(Buffer.isBuffer(file) ? file : Buffer.alloc(0))
+    if (typeof picture === 'string') return refuse(response, { picture })
+    response.json(await setPicture(db, response.locals.user!.id, picture))
+  })
+
+  router.delete('/me', async (_request, response) => {
+    if (!(await deleteUser(db, response.locals.user!.id))) {
+      return void response.status(403).json({ error: 'The admin account cannot be deleted.' })
+    }
+    response.clearCookie(cookieName, cookieOptions(onRailway)).sendStatus(204)
+  })
+
+  router.get('/users/:id/picture', async (request, response, next) => {
+    const { id } = request.params
+    const found = /^\d{1,9}$/.test(id) ? await findPicture(db, Number(id)) : undefined
+    if (!found) return next()
+    // With the version in the address, a new picture has a new address, so browsers can keep this one.
+    const isCurrent = request.query.v === found.version
+    response
+      .set('Cache-Control', isCurrent ? 'private, max-age=31536000, immutable' : 'private, no-cache')
+      .set('X-Content-Type-Options', 'nosniff')
+      .type('image/webp')
+      .send(found.picture)
+  })
+
   return router
 }
 
 function readForm(request: Request) {
-  const { username, password, captcha } = request.body ?? {}
+  const { username, password, currentPassword, newPassword, captcha } = request.body ?? {}
   const text = (value: unknown) => (typeof value === 'string' ? value : '')
-  return { username: cleanUsername(username), password: text(password), captcha: text(captcha) }
+  return {
+    username: cleanUsername(username),
+    password: text(password),
+    currentPassword: text(currentPassword),
+    newPassword: text(newPassword),
+    captcha: text(captcha),
+  }
 }

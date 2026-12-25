@@ -860,10 +860,10 @@ Four choices are still open and are made during this step:
 
 ### Step 6: Settings and profile picture
 
-- [ ] Add the Settings overlay with changing the username and the password
-- [ ] Add uploading a profile picture, which is shrunk, saved in PostgreSQL and replaces the old one
-- [ ] Show the picture or the first letter of the username everywhere
-- [ ] Add deleting the own account, but not for the admin
+- [x] Add the Settings overlay with changing the username and the password
+- [x] Add uploading a profile picture, which is shrunk, saved in PostgreSQL and replaces the old one
+- [x] Show the picture or the first letter of the username everywhere
+- [x] Add deleting the own account, but not for the admin
 
 **Gets:** Accounts, Profile pictures; from Admin page, the point about the admin account; from Design, the points about Settings and the profile button; `design/screens/profile-menu`
 

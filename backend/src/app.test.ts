@@ -7,7 +7,9 @@ import { solveChallenge, type Challenge } from 'altcha-lib'
 import { deriveKey } from 'altcha-lib/algorithms/pbkdf2'
 import { DrizzleQueryError, sql } from 'drizzle-orm'
 import pg from 'pg'
+import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { User } from '../../shared/accounts.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
 import { createDatabase, createPool, type Database } from './database.ts'
@@ -49,12 +51,15 @@ async function start(options: Partial<Parameters<typeof createApp>[0]> = {}): Pr
 
 const get = (path: string, cookie = '') => fetch(url + path, { headers: { cookie } })
 
-const post = (path: string, body: unknown = {}, headers: Record<string, string> = {}) =>
+const send = (method: string, path: string, body: unknown, headers: Record<string, string> = {}) =>
   fetch(url + path, {
-    method: 'POST',
+    method,
     headers: { 'content-type': 'application/json', origin: url, ...headers },
     body: JSON.stringify(body),
   })
+
+const post = (path: string, body: unknown = {}, headers?: Record<string, string>) =>
+  send('POST', path, body, headers)
 
 async function solveCaptcha(): Promise<string> {
   const challenge = (await (await get('/api/captcha')).json()) as Challenge
@@ -66,6 +71,8 @@ const mira = { username: 'Mira', password: 'correct horse' }
 
 const signUp = async (fields: object = {}, headers?: Record<string, string>) =>
   post('/api/sign-up', { ...mira, captcha: await solveCaptcha(), ...fields }, headers)
+
+const userIn = async (response: Response) => (await response.json()) as User
 
 /** The cookie as the browser sends it back. */
 const cookieOf = (response: Response) => response.headers.get('set-cookie')!.split(';')[0]!
@@ -81,6 +88,11 @@ describe('without a login', () => {
     ['GET', '/api/login'],
     ['POST', '/api/login/more'],
     ['GET', '/api//me'],
+    ['PUT', '/api/me/username'],
+    ['PUT', '/api/me/password'],
+    ['PUT', '/api/me/picture'],
+    ['DELETE', '/api/me'],
+    ['GET', '/api/users/1/picture'],
   ])('%s %s is refused', async (method, path) => {
     await start()
     const response = await fetch(url + path, { method })
@@ -103,7 +115,7 @@ describe('sign-up', () => {
     const response = await signUp({ username: ' Mira ' })
     expect(response.status).toBe(201)
     const user = await response.json()
-    expect(user).toEqual({ id: expect.any(Number), username: 'Mira', isAdmin: false })
+    expect(user).toEqual({ id: expect.any(Number), username: 'Mira', isAdmin: false, picture: null })
     expect(await (await get('/api/me', cookieOf(response))).json()).toEqual(user)
   })
 
@@ -341,6 +353,286 @@ describe('login limit', () => {
     await signUp()
     await statuses(11, { password: '' })
     expect((await logIn(mira)).status).toBe(200)
+  })
+})
+
+describe('changing the username', () => {
+  const rename = (cookie: string, username: unknown) =>
+    send('PUT', '/api/me/username', { username }, { cookie })
+
+  it('changes it at once, also for the login', async () => {
+    await start()
+    const response = await signUp()
+    const cookie = cookieOf(response)
+    const { id } = await userIn(response)
+    const answer = await rename(cookie, ' Mirabel ')
+    expect(answer.status).toBe(200)
+    const user = { id, username: 'Mirabel', isAdmin: false, picture: null }
+    expect(await answer.json()).toEqual(user)
+    expect(await (await get('/api/me', cookie)).json()).toEqual(user)
+    expect((await post('/api/login', { ...mira, username: 'mirabel' })).status).toBe(200)
+    expect((await post('/api/login', mira)).status).toBe(400)
+    // The old name is free again.
+    expect((await signUp()).status).toBe(201)
+  })
+
+  it('allows another upper and lower case, and the same name again', async () => {
+    await start()
+    const cookie = cookieOf(await signUp())
+    for (const username of ['mIRA', 'mIRA']) {
+      expect(await (await rename(cookie, username)).json()).toMatchObject({ username })
+    }
+  })
+
+  it('refuses the name of somebody else, whatever its upper and lower case', async () => {
+    await start()
+    await signUp({ username: 'Noah' })
+    const cookie = cookieOf(await signUp())
+    const response = await rename(cookie, 'nOAH')
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ errors: { username: 'This username is already taken.' } })
+    expect(await (await get('/api/me', cookie)).json()).toMatchObject({ username: 'Mira' })
+  })
+
+  it.each([
+    [' ', 'Enter a username.'],
+    [undefined, 'Enter a username.'],
+    [['Mirabel'], 'Enter a username.'],
+    ['x'.repeat(31), 'Use at most 30 characters.'],
+  ])('has the same rules as the sign-up: %o', async (username, problem) => {
+    await start()
+    const response = await rename(cookieOf(await signUp()), username)
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ errors: { username: problem } })
+  })
+})
+
+describe('changing the password', () => {
+  const change = (cookie: string, fields: object = {}, headers = {}) => {
+    const body = { currentPassword: mira.password, newPassword: 'better horse', ...fields }
+    return send('PUT', '/api/me/password', body, { cookie, ...headers })
+  }
+
+  it('needs the new password from then on', async () => {
+    await start()
+    const response = await change(cookieOf(await signUp()))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ username: 'Mira' })
+    expect((await post('/api/login', mira)).status).toBe(400)
+    expect((await post('/api/login', { ...mira, password: 'better horse' })).status).toBe(200)
+  })
+
+  it('logs out all other browsers of this user, but not this one and nobody else', async () => {
+    await start()
+    const phone = cookieOf(await signUp())
+    const desktop = cookieOf(await post('/api/login', mira))
+    const noah = cookieOf(await signUp({ username: 'Noah' }))
+    await change(desktop)
+    const statuses = []
+    for (const cookie of [phone, desktop, noah]) statuses.push((await get('/api/me', cookie)).status)
+    expect(statuses).toEqual([401, 200, 200])
+  })
+
+  it('changes nothing with a wrong current password', async () => {
+    await start()
+    const phone = cookieOf(await signUp())
+    const cookie = cookieOf(await post('/api/login', mira))
+    const response = await change(cookie, { currentPassword: 'wrong horse' })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ errors: { currentPassword: 'Wrong password.' } })
+    expect((await get('/api/me', phone)).status).toBe(200)
+    expect((await post('/api/login', mira)).status).toBe(200)
+  })
+
+  it('names everything that is missing at once, and does not count it as a wrong password', async () => {
+    await start()
+    const cookie = cookieOf(await signUp())
+    vi.mocked(isPassword).mockClear()
+    for (let i = 0; i < 11; i++) {
+      const response = await change(cookie, { currentPassword: '', newPassword: 'short' })
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({
+        errors: {
+          currentPassword: 'Enter your current password.',
+          newPassword: 'Use at least 8 characters.',
+        },
+      })
+    }
+    expect(isPassword).not.toHaveBeenCalled()
+    expect((await change(cookie, { newPassword: { length: 9 } })).status).toBe(400)
+    expect((await change(cookie)).status).toBe(200)
+  })
+
+  it('shares the limit for wrong passwords with the login', async () => {
+    await start()
+    const cookie = cookieOf(await signUp())
+    for (let i = 0; i < 5; i++) {
+      expect((await change(cookie, { currentPassword: 'wrong horse' })).status).toBe(400)
+      expect((await post('/api/login', { ...mira, password: 'wrong horse' })).status).toBe(400)
+    }
+    vi.mocked(isPassword).mockClear()
+    const blocked = 'Too many wrong passwords. Try again in 15 minutes.'
+    const response = await change(cookie)
+    expect(response.status).toBe(429)
+    expect(await response.json()).toEqual({ errors: { currentPassword: blocked } })
+    expect(await (await post('/api/login', mira)).json()).toEqual({ errors: { password: blocked } })
+    expect(isPassword).not.toHaveBeenCalled()
+  })
+
+  it('does not get new tries with a new username', async () => {
+    await start()
+    const cookie = cookieOf(await signUp())
+    for (let i = 0; i < 10; i++) await change(cookie, { currentPassword: 'wrong horse' })
+    await send('PUT', '/api/me/username', { username: 'Mirabel' }, { cookie })
+    expect((await change(cookie)).status).toBe(429)
+    expect((await post('/api/login', { ...mira, username: 'Mirabel' })).status).toBe(429)
+  })
+
+  it('clears the wrong tries', async () => {
+    await start()
+    const cookie = cookieOf(await signUp())
+    for (let i = 0; i < 9; i++) await change(cookie, { currentPassword: 'wrong horse' })
+    expect((await change(cookie, { newPassword: mira.password })).status).toBe(200)
+    expect((await change(cookie, { currentPassword: 'wrong horse' })).status).toBe(400)
+    expect((await change(cookie)).status).toBe(200)
+  })
+})
+
+describe('profile pictures', () => {
+  const draw = (background: string) =>
+    sharp({ create: { width: 30, height: 20, channels: 3, background } }).png().toBuffer()
+  const upload = (cookie: string, body: Buffer<ArrayBuffer>, headers: Record<string, string> = {}) =>
+    fetch(`${url}/api/me/picture`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/octet-stream', origin: url, cookie, ...headers },
+      body,
+    })
+  const address = ({ id, picture }: User) => `/api/users/${id}/picture?v=${picture}`
+
+  it('saves a picture that all logged-in users can see', async () => {
+    await start()
+    const cookie = cookieOf(await signUp())
+    const response = await upload(cookie, await draw('red'))
+    expect(response.status).toBe(200)
+    const user = await userIn(response)
+    expect(user).toMatchObject({ username: 'Mira', picture: expect.stringMatching(/^[0-9a-f]{32}$/) })
+    expect(await (await get('/api/me', cookie)).json()).toEqual(user)
+
+    const noah = cookieOf(await signUp({ username: 'Noah' }))
+    const picture = await get(address(user), noah)
+    expect(picture.status).toBe(200)
+    expect(picture.headers.get('content-type')).toBe('image/webp')
+    expect(picture.headers.get('x-content-type-options')).toBe('nosniff')
+    const file = Buffer.from(await picture.arrayBuffer())
+    expect(await sharp(file).metadata()).toMatchObject({ format: 'webp', width: 256, height: 256 })
+
+    expect((await get(address(user))).status).toBe(401)
+  })
+
+  it('replaces the old one, which has another address then', async () => {
+    await start()
+    const cookie = cookieOf(await signUp())
+    const first = await userIn(await upload(cookie, await draw('red')))
+    const second = await userIn(await upload(cookie, await draw('blue')))
+    expect(second.id).toBe(first.id)
+    expect(second.picture).not.toBe(first.picture)
+    const picture = Buffer.from(await (await get(address(second), cookie)).arrayBuffer())
+    const { dominant } = await sharp(picture).stats()
+    expect(dominant.b).toBeGreaterThan(dominant.r)
+  })
+
+  it('lets browsers keep a picture, but only at its own address', async () => {
+    await start()
+    const cookie = cookieOf(await signUp())
+    const old = await userIn(await upload(cookie, await draw('red')))
+    const user = await userIn(await upload(cookie, await draw('blue')))
+    const caching = async (path: string) => (await get(path, cookie)).headers.get('cache-control')
+    expect(await caching(address(user))).toBe('private, max-age=31536000, immutable')
+    // Otherwise the new picture would stay in the browser as the old one.
+    expect(await caching(address(old))).toBe('private, no-cache')
+    expect(await caching(`/api/users/${user.id}/picture`)).toBe('private, no-cache')
+
+    const { headers } = await get(address(old), cookie)
+    const again = await fetch(url + address(old), {
+      // As a browser asks. Without max-age, fetch would ask for a complete answer.
+      headers: { cookie, 'if-none-match': headers.get('etag')!, 'cache-control': 'max-age=0' },
+    })
+    expect(again.status).toBe(304)
+  })
+
+  it('answers 404 when there is no picture or no such user', async () => {
+    await start()
+    const response = await signUp()
+    const { id } = await userIn(response)
+    for (const user of [id, 999999, '99999999999999', '-1', '1.5', 'x', '%00']) {
+      const answer = await get(`/api/users/${user}/picture`, cookieOf(response))
+      expect([user, answer.status]).toEqual([user, 404])
+      expect(answer.headers.get('cache-control')).toBe('no-store')
+    }
+  })
+
+  it('refuses a file that is no picture, and keeps the old one', async () => {
+    await start()
+    const cookie = cookieOf(await signUp())
+    const user = await userIn(await upload(cookie, await draw('red')))
+    const problem = { errors: { picture: 'This file can’t be used. Choose a JPEG, PNG or WebP picture.' } }
+    for (const file of [Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), Buffer.alloc(0)]) {
+      const response = await upload(cookie, file)
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual(problem)
+    }
+    const form = await send('PUT', '/api/me/picture', { picture: 'x' }, { cookie })
+    expect(await form.json()).toEqual(problem)
+    expect(await (await get('/api/me', cookie)).json()).toEqual(user)
+  })
+
+  it('refuses more than 20 MB', async () => {
+    await start()
+    const cookie = cookieOf(await signUp())
+    const limit = 20 * 1024 * 1024
+    // Not a picture either, but it was read.
+    expect((await upload(cookie, Buffer.alloc(limit))).status).toBe(400)
+    const response = await upload(cookie, Buffer.alloc(limit + 1))
+    expect(response.status).toBe(413)
+    expect(await response.json()).toEqual({
+      errors: { picture: 'This file is too large. Use at most 20 MB.' },
+    })
+  })
+
+  it('is refused from other websites', async () => {
+    await start()
+    const cookie = cookieOf(await signUp())
+    const response = await upload(cookie, await draw('red'), { origin: 'https://example.com' })
+    expect(response.status).toBe(403)
+  })
+})
+
+describe('deleting the own account', () => {
+  const remove = (cookie: string) => send('DELETE', '/api/me', undefined, { cookie })
+
+  it('removes the user, the picture and all logins', async () => {
+    await start()
+    const phone = cookieOf(await signUp())
+    const cookie = cookieOf(await post('/api/login', mira))
+    const noah = cookieOf(await signUp({ username: 'Noah' }))
+    const response = await remove(cookie)
+    expect(response.status).toBe(204)
+    expect(response.headers.get('set-cookie')).toMatch(/^shelved_session=; /)
+    for (const old of [phone, cookie]) expect((await get('/api/me', old)).status).toBe(401)
+    expect((await get('/api/me', noah)).status).toBe(200)
+    expect(await db.select({ name: users.username }).from(users)).toEqual([{ name: 'Noah' }])
+    expect(await db.$count(sessions)).toBe(1)
+    expect((await post('/api/login', mira)).status).toBe(400)
+  })
+
+  it('is refused for the admin', async () => {
+    await start()
+    const cookie = cookieOf(await signUp())
+    await db.update(users).set({ isAdmin: true })
+    const response = await remove(cookie)
+    expect(response.status).toBe(403)
+    expect(await response.json()).toEqual({ error: 'The admin account cannot be deleted.' })
+    expect((await get('/api/me', cookie)).status).toBe(200)
   })
 })
 

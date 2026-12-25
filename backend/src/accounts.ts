@@ -1,11 +1,16 @@
-import { and, eq, gt, lte, sql } from 'drizzle-orm'
+import { and, eq, gt, isNotNull, lte, sql } from 'drizzle-orm'
 import type { User } from '../../shared/accounts.ts'
 import type { Database } from './database.ts'
 import { hashPassword, isPassword } from './passwords.ts'
 import { signUps, users } from './schema.ts'
 
 /** The columns of a user that may leave the backend. The password hash is not one of them. */
-export const userFields = { id: users.id, username: users.username, isAdmin: users.isAdmin }
+export const userFields = {
+  id: users.id,
+  username: users.username,
+  isAdmin: users.isAdmin,
+  picture: users.pictureVersion,
+}
 
 /** Every username from outside goes through this first. */
 export const cleanUsername = (value: unknown): string =>
@@ -25,10 +30,17 @@ export function passwordProblem(password: string): string | undefined {
 
 const hasUsername = (username: string) => eq(sql`lower(${users.username})`, sql`lower(${username})`)
 
-/** The name as the database compares it. JavaScript has another lower case for letters like "İ". */
-export async function lowerCase(db: Database, username: string): Promise<string> {
-  const { rows } = await db.execute<{ name: string }>(sql`select lower(${username}) as name`)
-  return rows[0]!.name
+/**
+ * What the wrong passwords for a name are counted for: the account, so that a new name does not give
+ * new tries, or the name itself when there is no such account. The database makes it lower case, as
+ * JavaScript does that differently for letters like "İ".
+ */
+export async function accountKey(db: Database, username: string): Promise<string> {
+  const id = sql`select 'id ' || ${users.id} from ${users} where ${hasUsername(username)}`
+  const { rows } = await db.execute<{ key: string }>(
+    sql`select coalesce((${id}), 'name ' || lower(${username})) as key`,
+  )
+  return rows[0]!.key
 }
 
 export const isTaken = async (db: Database, username: string): Promise<boolean> =>
@@ -76,6 +88,48 @@ export async function checkLogin(
     .from(users)
     .where(hasUsername(username))
   if (await isPassword(password, found?.passwordHash)) return found?.user
+}
+
+/** Expects a username without problems. */
+export async function setUsername(db: Database, id: number, username: string): Promise<User | 'taken'> {
+  try {
+    const [user] = await db.update(users).set({ username }).where(eq(users.id, id)).returning(userFields)
+    return user!
+  } catch (error) {
+    // The unique index refused it. The own name in another upper and lower case is no problem for it.
+    const cause = (error as Error).cause as { code?: string } | undefined
+    if (cause?.code === '23505') return 'taken'
+    throw error
+  }
+}
+
+/** Expects a password without problems. */
+export async function setPassword(db: Database, id: number, password: string): Promise<void> {
+  const passwordHash = await hashPassword(password)
+  await db.update(users).set({ passwordHash }).where(eq(users.id, id))
+}
+
+/** Expects a picture from shrinkPicture. It replaces the old one. */
+export async function setPicture(db: Database, id: number, picture: Uint8Array): Promise<User> {
+  const [user] = await db.update(users).set({ picture }).where(eq(users.id, id)).returning(userFields)
+  return user!
+}
+
+export async function findPicture(db: Database, id: number) {
+  const [found] = await db
+    .select({ picture: users.picture, version: users.pictureVersion })
+    .from(users)
+    .where(and(eq(users.id, id), isNotNull(users.picture)))
+  return found
+}
+
+/** Deletes a user with everything that belongs to them. The admin stays, and the answer is false then. */
+export async function deleteUser(db: Database, id: number): Promise<boolean> {
+  const deleted = await db
+    .delete(users)
+    .where(and(eq(users.id, id), eq(users.isAdmin, false)))
+    .returning({ id: users.id })
+  return deleted.length > 0
 }
 
 const isAdmin = eq(users.isAdmin, true)

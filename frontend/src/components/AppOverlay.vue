@@ -114,9 +114,11 @@ h2 {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 4px 24px 28px;
+  /* When something gets the focus, the text below it can be seen too. */
+  scroll-padding-block: 28px 72px;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) {
   dialog {
     padding: 16px;
   }

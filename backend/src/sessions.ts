@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { and, eq, gt, lte, sql } from 'drizzle-orm'
+import { and, eq, gt, lte, ne, sql } from 'drizzle-orm'
 import type { User } from '../../shared/accounts.ts'
 import { userFields } from './accounts.ts'
 import type { Database } from './database.ts'
@@ -38,6 +38,13 @@ export async function findSession(
 
 export async function deleteSession(db: Database, token: string): Promise<void> {
   await db.delete(sessions).where(eq(sessions.tokenHash, hash(token)))
+}
+
+/** Logs a user out everywhere apart from the browser with this token. */
+export async function deleteOtherSessions(db: Database, userId: number, token: string): Promise<void> {
+  await db
+    .delete(sessions)
+    .where(and(eq(sessions.userId, userId), ne(sessions.tokenHash, hash(token))))
 }
 
 export async function deleteExpiredSessions(db: Database): Promise<void> {

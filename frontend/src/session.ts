@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import type { FormErrors, User } from '../../shared/accounts.ts'
+import { maxPictureSize, pictureTooLarge, type FormErrors, type User } from '../../shared/accounts.ts'
 
 /** The logged-in user, null without a login, and undefined until the backend has answered. */
 export const user = ref<User | null>()
@@ -28,15 +28,14 @@ export async function loadUser(): Promise<void> {
   }
 }
 
-/** Sends the login or sign-up form. Returns what is wrong, or nothing when the user is logged in. */
-export async function logIn(path: string, fields: object): Promise<FormErrors | undefined> {
+/**
+ * Sends what the user entered. The backend answers with the user as they are from then on, or with
+ * nothing when the account is gone. Returns what is wrong, or nothing when it worked.
+ */
+async function send(path: string, options: RequestInit): Promise<FormErrors | undefined> {
   try {
-    const response = await api(path, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(fields),
-    })
-    const answer = await response.json()
+    const response = await api(path, options)
+    const answer = response.status === 204 ? null : await response.json()
     if (response.ok) {
       user.value = answer
       return
@@ -47,6 +46,31 @@ export async function logIn(path: string, fields: object): Promise<FormErrors | 
   }
   return { form: 'Something went wrong. Try again in a moment.' }
 }
+
+const json = (method: string, fields: object): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(fields),
+})
+
+/** Sends the login or sign-up form. */
+export const logIn = (path: string, fields: object) => send(path, json('POST', fields))
+
+export const saveSettings = (path: string, fields: object) => send(path, json('PUT', fields))
+
+export async function savePicture(file: File): Promise<FormErrors | undefined> {
+  if (file.size > maxPictureSize) return { picture: pictureTooLarge }
+  return send('/me/picture', {
+    method: 'PUT',
+    // The backend finds out itself what is in the file.
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+    // A large photo takes a while with a slow connection.
+    signal: AbortSignal.timeout(120_000),
+  })
+}
+
+export const deleteAccount = () => send('/me', { method: 'DELETE' })
 
 export async function logOut(): Promise<void> {
   const response = await api('/logout', { method: 'POST' })

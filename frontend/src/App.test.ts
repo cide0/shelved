@@ -12,7 +12,7 @@ vi.mock('altcha/external', () => {
   return {}
 })
 
-const mira = { id: 7, username: 'Mira', isAdmin: false }
+const mira = { id: 7, username: 'Mira', isAdmin: false, picture: null }
 
 type Answer = () => Response | Promise<Response>
 const json = (status: number, body: unknown) => () => Response.json(body, { status })

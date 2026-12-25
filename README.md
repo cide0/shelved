@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, log in and look at your own shelf, which is still empty.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture and look at your own shelf, which is still empty.
 
 It does not use any outside services yet.
 
@@ -24,9 +24,24 @@ The app has its own PostgreSQL database, which runs next to it in Docker.
 - **Show the password:** The eye in a password field shows what you typed, and another click hides it again.
 - **Log out:** "Log out" is in the menu of the profile button at the top right. It logs you out in this browser. Your other devices stay logged in.
 - **Only with an account:** Without a login, every address leads to the login page. A button there leads to the sign-up page, and another one back.
-- **Admin account:** The app creates it when it starts and there is no admin yet, with the name and password from the settings. Later changes to these settings don't change the account.
+- **Admin account:** The app creates it when it starts and there is no admin yet, with the name and password from `.env`. Later changes in this file don't change the account. The admin can change the name and the password in the app, but can't delete the account.
 
 Notes: At most 5 accounts per hour can be created from the same internet connection. The check for robots is valid for 10 minutes, after that you tick the box again. Wrong passwords count for 15 minutes, and a successful login or a restart of the app clears them. If you forget your password, there is no way to reset it yet.
+
+### Settings
+
+"Settings" is in the menu of the profile button at the top right.
+
+- **Profile picture:** "Upload picture" lets you choose a JPEG, PNG or WebP picture. It is saved right away and replaces your old one.
+  - The app cuts out the middle of your picture as a small square and shows it as a circle. Photos from phones are turned the right way.
+  - All logged-in users can see your picture. Without one, you have a circle with the first letter of your username.
+- **Username:** Type a new name and click "Save username". The same rules as for signing up apply. You log in with the new name from then on, and somebody else can take your old one.
+  - You can also change only the upper and lower case of your name.
+- **Password:** Enter your current password and a new one, and click "Change password". This logs you out everywhere else, only the browser you are using stays logged in.
+  - Wrong passwords count for the same limit as at the login, so after 10 of them you have to wait for 15 minutes.
+- **Delete account:** The app asks you once more before it deletes your account with your picture and your shelf for good. After that, you are back on the login page. The admin account doesn't have this button.
+
+Notes: A picture can have up to 20 MB and 50 megapixels. Other formats, such as HEIC or GIF, don't work, but iPhones turn their photos into JPEG themselves. You can replace your picture, but not remove it.
 
 ### Your shelf
 
@@ -35,10 +50,11 @@ Notes: At most 5 accounts per hour can be created from the same internet connect
 - **Zoom:** Turn the mouse wheel or use two fingers on a trackpad. On phones, you pinch with two fingers. The place under the mouse or between your fingers stays where it is.
   - Only the shelf gets bigger, not the menu bar or the text.
   - The page starts with the whole shelf in the middle, and you can't zoom out any further than that.
-- **Move the view:** When you are zoomed in, hold the mouse button and drag, or swipe with one finger. The shelf never leaves the screen completely.
+- **Move the view:** When you are zoomed in, hold the mouse button and drag, or swipe with one finger. You can't move further than to the edges of the shelf. In a low window, though, you may only see the inside of an empty compartment and no wood.
   - When you change the size of the window or turn your phone, the same part of the shelf stays in the middle.
-- **Profile button:** The round button at the top right shows the first letter of your username. Its menu opens when you move the mouse over it, click it or tap it on phones.
+- **Profile button:** The round button at the top right shows your profile picture, or the first letter of your username. Its menu opens when you move the mouse over it, click it or tap it on phones.
   - After a click or tap, it stays open until you click beside it, click the button again or press the Esc key.
+  - "Settings" opens on top of your shelf. The X, the Esc key or a click beside it closes it again.
 - **Address:** Each shelf has its own address with a fixed number, for example `/shelf/7`.
 
 Notes: You can't add books yet. You only see your own shelf so far, so every other address leads there too.
@@ -46,6 +62,7 @@ Notes: You can't add books yet. You only see your own shelf so far, so every oth
 ### Data
 
 - **Accounts:** The database contains your username and your password. The password is saved as a hash, which nobody can turn back into the password. No email address is saved.
+- **Profile pictures:** Only the small square version is saved in the database, 256 pixels wide and high. The file you upload is not kept, and everything hidden in it, such as the place where a photo was taken, is removed. Your browser keeps pictures it has already loaded.
 - **Logins:** Your browser keeps a cookie that is only used for your login. The database knows how long it is valid.
 - **Internet addresses:** The address you sign up from is saved for about an hour, only for the limit of new accounts and without a link to your account. The limit for wrong passwords saves nothing in the database.
 - Locally, the database is kept in a Docker volume on your computer. It stays there when you stop the app, until you run `make db-reset`.

@@ -9,7 +9,7 @@ const { variant = 'accent' } = defineProps<{ variant?: 'accent' | 'outlined' | '
 <style scoped>
 button {
   min-height: 48px;
-  padding: 8px 28px;
+  padding: 8px 24px;
   border: 1px solid transparent;
   border-radius: 24px;
   background: none;

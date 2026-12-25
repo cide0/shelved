@@ -10,7 +10,7 @@ const emit = defineEmits<{
 
 <template>
   <header>
-    <RouterLink to="/" @click="emit('home')">
+    <RouterLink to="/" draggable="false" @click="emit('home')">
       <picture>
         <source
           srcset="/shelved-favicon.svg"
@@ -18,7 +18,7 @@ const emit = defineEmits<{
           width="48"
           height="48"
         />
-        <img src="/shelved-logo.svg" alt="shelved" width="137" height="30" />
+        <img src="/shelved-logo.svg" alt="shelved" width="137" height="30" draggable="false" />
       </picture>
     </RouterLink>
     <ProfileMenu />

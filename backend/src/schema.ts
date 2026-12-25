@@ -1,6 +1,17 @@
 // All database tables, defined with Drizzle. After a change, run `make migration`.
-import { sql } from 'drizzle-orm'
-import { boolean, index, integer, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { sql, type SQL } from 'drizzle-orm'
+import {
+  boolean,
+  customType,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core'
+
+const bytes = customType<{ data: Uint8Array }>({ dataType: () => 'bytea' })
 
 export const users = pgTable(
   'users',
@@ -9,6 +20,10 @@ export const users = pgTable(
     username: text('username').notNull(),
     passwordHash: text('password_hash').notNull(),
     isAdmin: boolean('is_admin').notNull().default(false),
+    // Only loaded to send it to a browser.
+    picture: bytes('picture'),
+    // Changes with each new picture. PostgreSQL takes care of it.
+    pictureVersion: text('picture_version').generatedAlwaysAs((): SQL => sql`md5(${users.picture})`),
   },
   // Each username exists only once, whatever its upper and lower case.
   (table) => [uniqueIndex('users_username_unique').on(sql`lower(${table.username})`)],

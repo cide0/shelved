@@ -2,7 +2,13 @@ import { sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Database } from './database.ts'
 import { sessions, users } from './schema.ts'
-import { createSession, deleteExpiredSessions, deleteSession, findSession } from './sessions.ts'
+import {
+  createSession,
+  deleteExpiredSessions,
+  deleteOtherSessions,
+  deleteSession,
+  findSession,
+} from './sessions.ts'
 import { createTestDatabase } from './testDatabase.ts'
 
 let db: Database
@@ -28,7 +34,7 @@ describe('sessions', () => {
   it('lead to their user, without the password', async () => {
     const token = await createSession(db, userId)
     expect(await findSession(db, token)).toEqual({
-      user: { id: userId, username: 'Mira', isAdmin: false },
+      user: { id: userId, username: 'Mira', isAdmin: false, picture: null },
       renewed: false,
     })
   })
@@ -68,6 +74,16 @@ describe('sessions', () => {
     await deleteSession(db, phone)
     expect(await findSession(db, phone)).toBeUndefined()
     expect(await findSession(db, desktop)).toBeDefined()
+  })
+
+  it('end everywhere else, but not for other users', async () => {
+    const [phone, desktop] = [await createSession(db, userId), await createSession(db, userId)]
+    const [other] = await db.insert(users).values({ username: 'Noah', passwordHash: '-' }).returning()
+    const noah = await createSession(db, other!.id)
+    await deleteOtherSessions(db, userId, desktop)
+    expect(await findSession(db, phone)).toBeUndefined()
+    expect(await findSession(db, desktop)).toBeDefined()
+    expect(await findSession(db, noah)).toBeDefined()
   })
 
   it('are cleaned up once they are over', async () => {

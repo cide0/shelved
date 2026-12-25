@@ -2,23 +2,9 @@ import { enableAutoUnmount, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 import AppOverlay from './AppOverlay.vue'
+import { addDialogs } from './testDialog.ts'
 
-// jsdom has no modal dialogs. This stands in for the two parts of the browser the overlay relies
-// on: showModal() moves the focus in, and close() gives it back to where it was before.
-const focusBefore = new WeakMap<HTMLDialogElement, Element | null>()
-
-beforeEach(() => {
-  HTMLDialogElement.prototype.showModal = function () {
-    focusBefore.set(this, document.activeElement)
-    this.open = true
-    this.querySelector<HTMLElement>('button, input')?.focus()
-  }
-  HTMLDialogElement.prototype.close = function () {
-    this.open = false
-    ;(focusBefore.get(this) as HTMLElement | null)?.focus()
-  }
-})
-
+beforeEach(addDialogs)
 enableAutoUnmount(afterEach)
 
 function open(): VueWrapper {

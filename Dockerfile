@@ -18,7 +18,10 @@ COPY frontend frontend
 RUN npm run build
 
 FROM base AS production-packages
-RUN npm ci --omit=dev
+# The program parts of sharp are optional packages: when the download of one breaks off, npm goes on
+# without it and reports no error. The second run repeats only that download, as above. If sharp still
+# does not work, the build fails here, and Railway keeps the running version.
+RUN npm ci --omit=dev; npm ci --omit=dev && node -e "require('sharp')"
 
 # What Railway runs: one container with the backend and the built frontend.
 FROM base AS production

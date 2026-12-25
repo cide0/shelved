@@ -7,6 +7,7 @@ import {
   createAdmin,
   deleteOldSignUps,
   passwordProblem,
+  userFields,
   usernameProblem,
 } from './accounts.ts'
 import type { Database } from './database.ts'
@@ -61,9 +62,21 @@ describe('password rules', () => {
   })
 })
 
+describe('userFields', () => {
+  it('leaves out the password, and the picture, which would be loaded with every call', () => {
+    expect(Object.values(userFields)).not.toContain(users.passwordHash)
+    expect(Object.values(userFields)).not.toContain(users.picture)
+  })
+})
+
 describe('createAccount', () => {
   it('creates a normal user with a number as id', async () => {
-    expect(await create('Mira')).toEqual({ id: expect.any(Number), username: 'Mira', isAdmin: false })
+    expect(await create('Mira')).toEqual({
+      id: expect.any(Number),
+      username: 'Mira',
+      isAdmin: false,
+      picture: null,
+    })
   })
 
   it('refuses a name that exists already, whatever its upper and lower case', async () => {
@@ -127,6 +140,7 @@ describe('createAdmin', () => {
       id: expect.any(Number),
       username: 'Boss',
       isAdmin: true,
+      picture: null,
     })
     // Creating it does not count for the limit.
     expect(await db.$count(signUps)).toBe(1)

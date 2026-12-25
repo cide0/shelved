@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import { logOut, user } from '../session.ts'
 import IconButton from './IconButton.vue'
+import SettingsOverlay from './SettingsOverlay.vue'
+import UserPicture from './UserPicture.vue'
 
 const menu = useTemplateRef('menu')
 // Opened by the mouse, it closes when the mouse leaves. After a click, it stays open.
 const opened = ref<'hover' | 'click'>()
 
-// Stands in for a profile picture.
-const letter = computed(() => [...(user.value?.username ?? '')][0]?.toUpperCase())
+// The entry of the menu that is open as an overlay.
+const overlay = ref<'settings'>()
 
 function close() {
   // The focus does not get lost together with the entries.
@@ -16,6 +18,12 @@ function close() {
     menu.value!.querySelector('button')!.focus()
   }
   opened.value = undefined
+}
+
+function openOverlay(name: typeof overlay.value) {
+  // First, as the overlay later gives the focus back to where it is now.
+  close()
+  overlay.value = name
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -58,14 +66,24 @@ onUnmounted(() => {
   >
     <IconButton
       label="Your profile"
-      class="profile"
       :aria-expanded="Boolean(opened)"
       @click="opened = opened === 'click' ? undefined : 'click'"
     >
-      {{ letter }}
+      <UserPicture v-if="user" :user="user" :size="48" />
     </IconButton>
     <div v-if="opened" class="dropdown">
       <ul @click="close">
+        <li>
+          <button type="button" @click="openOverlay('settings')">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <circle cx="12" cy="12" r="2.8" />
+              <path
+                d="M10.1 4.2L10.6 1.7Q12 0.8 13.4 1.7L13.9 4.2Q14.8 5.3 16.1 5.1L18.3 3.7Q19.9 4.1 20.3 5.7L18.9 7.9Q18.7 9.2 19.8 10.1L22.3 10.6Q23.2 12 22.3 13.4L19.8 13.9Q18.7 14.8 18.9 16.1L20.3 18.3Q19.9 19.9 18.3 20.3L16.1 18.9Q14.8 18.7 13.9 19.8L13.4 22.3Q12 23.2 10.6 22.3L10.1 19.8Q9.2 18.7 7.9 18.9L5.7 20.3Q4.1 19.9 3.7 18.3L5.1 16.1Q5.3 14.8 4.2 13.9L1.7 13.4Q0.8 12 1.7 10.6L4.2 10.1Q5.3 9.2 5.1 7.9L3.7 5.7Q4.1 4.1 5.7 3.7L7.9 5.1Q9.2 5.3 10.1 4.2Z"
+              />
+            </svg>
+            Settings
+          </button>
+        </li>
         <li>
           <button type="button" @click="logOut">
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
@@ -77,17 +95,13 @@ onUnmounted(() => {
       </ul>
     </div>
   </div>
+  <!-- Outside of the menu, which would open again with the mouse over the overlay. -->
+  <SettingsOverlay v-if="user && overlay === 'settings'" @close="overlay = undefined" />
 </template>
 
 <style scoped>
 .menu {
   position: relative;
-}
-
-.profile {
-  background: var(--color-surface-hover);
-  font-size: 1.25rem;
-  font-weight: 700;
 }
 
 /* Starts right at the button, so that the mouse does not leave the menu on its way to the list. */
