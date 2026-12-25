@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, log in, see whether everything the app needs is running and get a first look at its design.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, log in and look at your own shelf, which is still empty.
 
 It does not use any outside services yet.
 
@@ -22,22 +22,26 @@ The app has its own PostgreSQL database, which runs next to it in Docker.
 - **Log in:** You stay logged in until 30 days after your last visit, separately in each browser. Upper and lower case don't matter in your username, only in your password.
   - After 10 wrong passwords for the same username, this username is blocked for 15 minutes, but only for logins from the same internet connection. The page tells you how many minutes are left. Whoever is already logged in stays logged in.
 - **Show the password:** The eye in a password field shows what you typed, and another click hides it again.
-- **Log out:** The button on the start page logs you out in this browser. Your other devices stay logged in.
-- **Only with an account:** Without a login, every address leads to the login page.
+- **Log out:** "Log out" is in the menu of the profile button at the top right. It logs you out in this browser. Your other devices stay logged in.
+- **Only with an account:** Without a login, every address leads to the login page. A button there leads to the sign-up page, and another one back.
 - **Admin account:** The app creates it when it starts and there is no admin yet, with the name and password from the settings. Later changes to these settings don't change the account.
 
 Notes: At most 5 accounts per hour can be created from the same internet connection. The check for robots is valid for 10 minutes, after that you tick the box again. Wrong passwords count for 15 minutes, and a successful login or a restart of the app clears them. If you forget your password, there is no way to reset it yet.
 
-### Pages
+### Your shelf
 
-- **Login and sign-up:** The only pages you can open without an account. A button leads from one to the other.
-- **Start page:** Shows whether the app is ready to use and what it is going to look like.
-  - "Backend" and "Database" each say "Connected" or "Not connected".
-  - The page checks again every few seconds, so you never have to reload it.
-  - If the backend can't be reached, the database is shown as "Unknown", because only the backend can ask it.
-  - "Colors" and "Elements" show the colors, buttons and input fields of the app, for example an input field with an error. Apart from "Open overlay" and the eye in the password fields, the buttons don't do anything yet.
-  - "Open overlay" opens a sample window on top of the page. You close it with the X, the Esc key or a click beside it.
-  - On phones, the elements come first and the colors are below them.
+- **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall.
+  - The logo at the top left always leads back to your shelf and shows all of it again. On phones, the small icon of the app takes its place.
+- **Zoom:** Turn the mouse wheel or use two fingers on a trackpad. On phones, you pinch with two fingers. The place under the mouse or between your fingers stays where it is.
+  - Only the shelf gets bigger, not the menu bar or the text.
+  - The page starts with the whole shelf in the middle, and you can't zoom out any further than that.
+- **Move the view:** When you are zoomed in, hold the mouse button and drag, or swipe with one finger. The shelf never leaves the screen completely.
+  - When you change the size of the window or turn your phone, the same part of the shelf stays in the middle.
+- **Profile button:** The round button at the top right shows the first letter of your username. Its menu opens when you move the mouse over it, click it or tap it on phones.
+  - After a click or tap, it stays open until you click beside it, click the button again or press the Esc key.
+- **Address:** Each shelf has its own address with a fixed number, for example `/shelf/7`.
+
+Notes: You can't add books yet. You only see your own shelf so far, so every other address leads there too.
 
 ### Data
 

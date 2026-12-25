@@ -1,7 +1,7 @@
 import { access } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { DrizzleQueryError, sql } from 'drizzle-orm'
+import { DrizzleQueryError } from 'drizzle-orm'
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
@@ -18,20 +18,6 @@ export function createPool(connectionString: string): Pool {
 }
 
 export const createDatabase = (pool: Pool): Database => drizzle(pool, { schema })
-
-export async function isDatabaseConnected(db: Database, timeout = 2000): Promise<boolean> {
-  let timer: NodeJS.Timeout | undefined
-  const tooLate = new Promise<boolean>((resolve) => {
-    timer = setTimeout(() => resolve(false), timeout)
-  })
-  const answer = db.execute(sql`select 1`).then(
-    () => true,
-    () => false,
-  )
-  const connected = await Promise.race([answer, tooLate])
-  clearTimeout(timer)
-  return connected
-}
 
 // PostgreSQL answered, but with something other than "starting up" (57P03) or
 // "too many connections" (class 53), so trying again would not change anything.

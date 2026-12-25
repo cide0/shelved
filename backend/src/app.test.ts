@@ -72,16 +72,15 @@ const cookieOf = (response: Response) => response.headers.get('set-cookie')!.spl
 
 describe('without a login', () => {
   it.each([
-    ['GET', '/api/status'],
     ['GET', '/api/me'],
     ['POST', '/api/logout'],
     ['GET', '/api/unknown'],
     ['DELETE', '/api/unknown'],
     ['GET', '/api'],
-    ['GET', '/API/Status'],
+    ['GET', '/API/Me'],
     ['GET', '/api/login'],
     ['POST', '/api/login/more'],
-    ['GET', '/api//status'],
+    ['GET', '/api//me'],
   ])('%s %s is refused', async (method, path) => {
     await start()
     const response = await fetch(url + path, { method })
@@ -91,10 +90,10 @@ describe('without a login', () => {
 
   it('a made-up or expired session is refused', async () => {
     await start()
-    expect((await get('/api/status', 'shelved_session=made-up')).status).toBe(401)
+    expect((await get('/api/me', 'shelved_session=made-up')).status).toBe(401)
     const cookie = cookieOf(await signUp())
     await db.update(sessions).set({ expiresAt: sql`now()` })
-    expect((await get('/api/status', cookie)).status).toBe(401)
+    expect((await get('/api/me', cookie)).status).toBe(401)
   })
 })
 
@@ -197,7 +196,9 @@ describe('login and logout', () => {
     expect(await response.json()).toMatchObject({ username: 'Mira' })
     const cookie = response.headers.get('set-cookie')!
     expect(cookie).toMatch(/^shelved_session=[\w-]{43}; Max-Age=2592000; Path=\/; Expires=[^;]+; HttpOnly; SameSite=Lax$/)
-    expect((await get('/api/status', cookieOf(response))).status).toBe(200)
+    const visit = await get('/api/me', cookieOf(response))
+    expect(visit.status).toBe(200)
+    expect(visit.headers.get('cache-control')).toBe('no-store')
   })
 
   it('sends the cookie only over https on Railway', async () => {
@@ -367,15 +368,6 @@ describe('calls from other websites', () => {
       body: new URLSearchParams(mira),
     })
     expect(response.status).toBe(400)
-  })
-})
-
-describe('GET /api/status', () => {
-  it('reports the database as connected, and is never cached', async () => {
-    await start()
-    const response = await get('/api/status', cookieOf(await signUp()))
-    expect(await response.json()).toEqual({ database: 'connected' })
-    expect(response.headers.get('cache-control')).toBe('no-store')
   })
 })
 

@@ -1,0 +1,62 @@
+// The numbers behind zooming and moving the shelf. No page code in here.
+export interface Point {
+  x: number
+  y: number
+}
+
+export interface Size {
+  width: number
+  height: number
+}
+
+/** The part of the page that shows the shelf, and the shelf itself at scale 1. */
+export interface Sizes {
+  room: Size
+  content: Size
+}
+
+/** Where the top left corner of the shelf is in the room, and how big the shelf is drawn. */
+export interface View extends Point {
+  scale: number
+}
+
+const margin = 16
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
+const middle = ({ width, height }: Size): Point => ({ x: width / 2, y: height / 2 })
+
+/** The start: everything is visible and in the middle. It never gets smaller than this. */
+export function wholeView({ room, content }: Sizes): View {
+  const scale = Math.min(
+    (room.width - 2 * margin) / content.width,
+    (room.height - margin) / content.height,
+  )
+  return {
+    scale,
+    x: (room.width - content.width * scale) / 2,
+    y: (room.height - content.height * scale) / 2,
+  }
+}
+
+/** Zooms, and moves what is seen at one point to another point, as far as the limits allow it. */
+export function changeView(view: View, sizes: Sizes, from: Point, to: Point, factor = 1): View {
+  const whole = wholeView(sizes)
+  const scale = clamp(view.scale * factor, whole.scale, Math.max(2, 1.5 * whole.scale))
+  // The shelf always covers the place that it has at the start. So it cannot get lost, zooming out
+  // ends in the middle, and a point on the shelf can stay in place whenever the user zooms in.
+  const hold = (position: number, start: number, size: number) =>
+    clamp(position, start - size * (scale - whole.scale), start)
+  const move = (axis: 'x' | 'y') => to[axis] - (from[axis] - view[axis]) * (scale / view.scale)
+  return {
+    scale,
+    x: hold(move('x'), whole.x, sizes.content.width),
+    y: hold(move('y'), whole.y, sizes.content.height),
+  }
+}
+
+/** After a change of the window size: the same place stays in the middle, or everything visible. */
+export function resizeView(view: View, before: Sizes, after: Sizes): View {
+  if (view.scale === wholeView(before).scale) return wholeView(after)
+  return changeView(view, after, middle(before.room), middle(after.room))
+}

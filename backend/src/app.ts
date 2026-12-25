@@ -1,9 +1,8 @@
 import { join } from 'node:path'
 import express, { type ErrorRequestHandler, type Express } from 'express'
-import type { Status } from '../../shared/status.ts'
 import { accountRoutes, refuseOtherSites, requireLogin } from './accountRoutes.ts'
 import { createCaptcha, type Captcha } from './captcha.ts'
-import { isDatabaseConnected, isUnreachable, withoutValues, type Database } from './database.ts'
+import { isUnreachable, withoutValues, type Database } from './database.ts'
 
 interface Options {
   db: Database
@@ -31,13 +30,6 @@ export function createApp({
   app.use('/api', requireLogin(db, onRailway), refuseOtherSites, express.json())
 
   app.use('/api', accountRoutes({ db, captcha, onRailway }))
-
-  app.get('/api/status', async (_request, response) => {
-    const status: Status = {
-      database: (await isDatabaseConnected(db)) ? 'connected' : 'disconnected',
-    }
-    response.json(status)
-  })
 
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: 'Not found' })

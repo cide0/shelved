@@ -20,4 +20,6 @@
   --color-ink: #2A2530;
   --color-ink-muted: #665E6B;
   --color-ink-accent: #5F3FBA;
+  /* The background without any light, for shadows. */
+  --color-shadow: hsl(from var(--color-background) h s 0%);
 }

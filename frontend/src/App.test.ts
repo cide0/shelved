@@ -53,9 +53,10 @@ beforeEach(() => {
   user.value = undefined
   answers = {
     '/api/me': json(401, { error: 'Log in first.' }),
-    '/api/status': json(200, { database: 'connected' }),
   }
   vi.stubGlobal('fetch', fetchMock)
+  // jsdom has no layout, so the shelf is never measured here.
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
 })
 
 afterEach(() => {
@@ -66,7 +67,7 @@ afterEach(() => {
 })
 
 describe('pages', () => {
-  it.each(['/', '/some/page', '/login'])('without a login, %s leads to the login page', async (path) => {
+  it.each(['/', '/some/page', '/shelf/7', '/login'])('without a login, %s leads to the login page', async (path) => {
     await open(path)
     expect(address()).toBe('/login')
     expect(page.text()).toContain('Forgot your password? Contact an admin.')
@@ -78,15 +79,36 @@ describe('pages', () => {
     expect(page.text()).toContain('At least 8 characters')
   })
 
-  it.each(['/', '/some/page', '/login', '/sign-up'])(
-    'with a login, %s leads to the start page',
+  it.each(['/shelf/7', '/', '/some/page', '/login', '/sign-up', '/shelf', '/shelf/8', '/shelf/x', '/shelf/7/'])(
+    'with a login, %s leads to the own shelf',
     async (path) => {
       answers['/api/me'] = json(200, mira)
       await open(path)
-      expect(address()).toBe('/')
-      expect(button('Log out').exists()).toBe(true)
+      expect(address()).toBe('/shelf/7')
+      expect(page.get('h1').text()).toBe('Your shelf')
     },
   )
+
+  it('leads back to the own shelf with a click on the logo', async () => {
+    answers['/api/me'] = json(200, mira)
+    await open('/')
+    const logo = page.get('header a')
+    expect(logo.attributes('href')).toBe('/')
+    expect(logo.get('img').attributes('alt')).toBe('shelved')
+    await logo.trigger('click')
+    await flushPromises()
+    expect(address()).toBe('/shelf/7')
+  })
+
+  it('leads to the login page after logging out', async () => {
+    answers['/api/me'] = json(200, mira)
+    answers['/api/logout'] = () => new Response(null, { status: 204 })
+    await open('/')
+    await page.get('[aria-label="Your profile"]').trigger('click')
+    await button('Log out').trigger('click')
+    await flushPromises()
+    expect(address()).toBe('/login')
+  })
 
   it('leads to the login page when a later call is refused', async () => {
     answers['/api/me'] = json(200, mira)
@@ -108,12 +130,12 @@ describe('pages', () => {
     answers['/api/me'] = json(200, mira)
     await vi.advanceTimersByTimeAsync(3000)
     await flushPromises()
-    expect(button('Log out').exists()).toBe(true)
+    expect(address()).toBe('/shelf/7')
   })
 })
 
 describe('login page', () => {
-  it('logs in and leads to the start page', async () => {
+  it('logs in and leads to the own shelf', async () => {
     await open('/login')
     await input('Username').setValue('mira')
     await input('Password').setValue('correct horse')
@@ -121,7 +143,7 @@ describe('login page', () => {
     await submit()
     expect(sent('/api/login')).toEqual({ username: 'mira', password: 'correct horse' })
     expect(user.value).toEqual(mira)
-    expect(address()).toBe('/')
+    expect(address()).toBe('/shelf/7')
   })
 
   it('works with password managers', async () => {
@@ -212,7 +234,7 @@ describe('sign-up page', () => {
       password: 'correct horse',
       captcha: 'solved',
     })
-    expect(address()).toBe('/')
+    expect(address()).toBe('/shelf/7')
   })
 
   it('waits for the calculation', async () => {

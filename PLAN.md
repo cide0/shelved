@@ -848,11 +848,11 @@ Four choices are still open and are made during this step:
 
 ### Step 5: Main page and empty shelf
 
-- [ ] Add the menu bar with the logo, or the favicon on phones, and the profile button with its dropdown and “Log out”
-- [ ] Add the row with “Your shelf”
-- [ ] Draw the oak shelf without a back wall
-- [ ] Add zooming and panning, with the whole shelf visible and centered at the start on phones
-- [ ] Give each shelf an address with a fixed number
+- [x] Add the menu bar with the logo, or the favicon on phones, and the profile button with its dropdown and “Log out”
+- [x] Add the row with “Your shelf”
+- [x] Draw the oak shelf without a back wall
+- [x] Add zooming and panning, with the whole shelf visible and centered at the start on phones
+- [x] Give each shelf an address with a fixed number
 
 **Gets:** from Accounts, the point about the shelf address; from Design, the points about the main page, the menu bar, the dropdown and the shelf; `design/screens/main-page`, `design/screens/profile-menu/`, `design/arranging-preview/`, `design/oak.jpg`, `design/oak-upright.jpg`
 
