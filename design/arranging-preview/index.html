@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Arranging books preview</title>
+<meta name="claude:search" content="Clickable preview of a dark bookshelf app with a realistic oak shelf. A person drags books anywhere on three boards, lets them fall into place, tilts them to any angle, lays them down and stacks them, with a mouse or by touch and hold. A click pulls a book out of the shelf in its own angle, to turn it, open it and leaf through its pages. Drag and drop shelf mock-up, bookcase arranger.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="colors.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="spine.css">
+<link rel="stylesheet" href="book.css">
+</head>
+<body>
+<div class="app">
+<div class="strip"><span>Preview. Changes are not saved.</span><button type="button" id="again">Start over</button></div>
+<header>
+<button type="button" class="logo" aria-label="shelved, open your shelf"><picture><source media="(max-width:759px)" srcset="shelved-favicon.svg"><img src="shelved-logo.svg" alt="shelved"></picture></button>
+<div><button type="button" class="round accent" id="add" aria-label="Add a book"></button><span class="round face" aria-hidden="true">E</span></div>
+</header>
+<main>
+<div class="head"><h1>Your shelf</h1>
+<div class="search"><span></span><input id="search" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" aria-label="Search this shelf by title or author" placeholder="Search title or author"></div></div>
+<div class="view"><div class="shelf"><div class="wood"></div><div class="landing" hidden></div><div class="books"></div></div></div>
+<div class="note" role="status" hidden></div>
+</main>
+<div class="tip" hidden><b></b><small></small><span class="loan"></span></div>
+<button type="button" class="knob" aria-label="Tilt this book" hidden></button><i class="stem" hidden></i>
+<button type="button" class="pill lay" hidden></button>
+</div>
+<div class="stage" hidden>
+<div class="dim"></div>
+<div class="box" role="button" tabindex="0"></div>
+<div class="under" hidden><div></div></div>
+<div class="spread" hidden><div class="half left"></div><div class="half right"></div><div class="flip" aria-hidden="true"></div></div>
+<div class="tools"><button type="button" class="round x" data-act="close" aria-label="Close the book" data-icon="close"></button><button type="button" class="round p" data-act="prev" aria-label="Previous page" data-icon="prev"></button><button type="button" class="round n" data-act="next" aria-label="Next page" data-icon="next"></button><div class="below" hidden></div></div>
+</div>
+<div class="bench" aria-hidden="true"></div>
+<dialog aria-labelledby="dt"></dialog>
+<script src="data.js"></script>
+<script src="arrange.js"></script>
+<script src="sound.js"></script>
+<script src="spine.js"></script>
+<script src="book.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

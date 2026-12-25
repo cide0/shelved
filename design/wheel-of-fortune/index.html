@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wheel of Fortune</title>
+<meta name="claude:search" content="Working daily wheel of fortune for a dark bookshelf app, in glowing purple with gold. A person opens it from the wheel icon in the menu bar, clicks the wheel to spin it, and wins coins, respins or nothing, with ticking, confetti and coins flying up to the balance. Prize wheel, lucky spin, daily reward.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800;900&display=swap">
+<link rel="stylesheet" href="colors.css">
+<link rel="stylesheet" href="wheel-colors.css">
+<link rel="stylesheet" href="preview.css">
+<link rel="stylesheet" href="wheel.css">
+</head>
+<body>
+
+<!-- The menu bar. Only the coin balance and the wheel button belong to the wheel. -->
+<header>
+  <img class="logo" src="shelved-logo.svg" alt="shelved">
+  <img class="favicon" src="shelved-favicon.svg" alt="shelved">
+  <div class="bar">
+    <span class="coin-balance" title="Your coins">
+      <svg class="coin" data-coin-target aria-hidden="true"><use href="#coin-icon" /></svg>
+      <span data-coin-balance>0</span><span class="visually-hidden"> coins</span>
+    </span>
+    <button type="button" class="round wheel-button" id="wheel-open" aria-haspopup="dialog" aria-label="Wheel of Fortune" title="Wheel of Fortune">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="wheel-button__face">
+            <circle cx="12" cy="13" r="8.5" /><circle cx="12" cy="13" r="1.6" />
+            <path d="M12 4.5v6.9M12 14.6v6.9M3.5 13h6.9M13.6 13h6.9M6 7l4.9 4.9M13.1 14.1 18 19M18 7l-4.9 4.9M10.9 14.1 6 19" />
+          </g>
+          <path d="M9.6 1.4h4.8L12 5z" fill="currentColor" />
+        </svg>
+    </button>
+    <span class="round" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg></span>
+    <span class="round" aria-hidden="true">E</span>
+  </div>
+</header>
+
+<!-- Preview only: for trying the wheel out. -->
+<main>
+  <h1>Wheel of Fortune</h1>
+  <p>Open the wheel here or with its icon in the menu bar, then click the wheel to spin it. The settings below are only for this preview.</p>
+  <div class="tries">
+    <label for="try-result">Land on
+      <select id="try-result">
+        <option value="">Random (real chances)</option>
+        <option value="nothing">Nothing</option>
+        <option value="coins-500">500 coins</option>
+        <option value="coins-2500">2,500 coins</option>
+        <option value="coins-5000">5,000 coins</option>
+        <option value="coins-7500">7,500 coins</option>
+        <option value="respins">3 Respins</option>
+      </select>
+    </label>
+  </div>
+  <div class="actions">
+    <button type="button" class="pill pill--accent" id="try-open">Open the wheel</button>
+    <button type="button" class="pill" id="try-spins">Get 10 more spins</button>
+    <button type="button" class="pill" id="try-reset">Start over</button>
+  </div>
+</main>
+
+<!-- The wheel's overlay. -->
+<dialog class="wheel" id="wheel-dialog" aria-labelledby="wheel-title">
+  <div class="wheel__view">
+    <div class="wheel__header">
+      <h2 class="wheel__title" id="wheel-title">Wheel of Fortune</h2>
+      <!-- Until the free spin comes back: how long. Its row is kept while
+           it's off, so the wheel doesn't move when it comes or goes. -->
+      <p class="wheel__status wheel__status--off" id="wheel-status" title="Next free spin at midnight">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15.5 14" />
+        </svg>
+        <span class="visually-hidden">Next free spin in </span><span id="wheel-timer"></span>
+      </p>
+      <button type="button" class="wheel__close" id="wheel-close" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- The wheel is the spin button (wheel.js). -->
+    <div class="wheel__machine" id="wheel-machine" role="button" tabindex="0" aria-disabled="true" aria-label="Spin the wheel">
+      <!-- Light behind the wheel for the bigger wins. -->
+      <span class="wheel__rays" aria-hidden="true"></span>
+      <!-- The turning part: the fields and the pegs between them. -->
+      <svg class="wheel__disc" id="wheel-disc" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+      <!-- The won field lighting up, turned with the disc. -->
+      <svg class="wheel__glow" id="wheel-glow" viewBox="-100 -100 200 200" aria-hidden="true"><path /></svg>
+      <!-- The still rim around it. -->
+      <svg class="wheel__frame" id="wheel-frame" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+      <!-- The spins left. -->
+      <span class="wheel__hub" aria-hidden="true">
+        <span class="wheel__hub-count" id="wheel-count">0</span>
+        <span class="wheel__hub-label" id="wheel-count-label">spins</span>
+      </span>
+      <!-- The flapper the fields' edges knock aside as they pass. -->
+      <svg class="wheel__pointer" id="wheel-pointer" viewBox="0 -4 34 50" aria-hidden="true">
+        <defs>
+          <linearGradient id="wheel-pointer-gold" gradientUnits="userSpaceOnUse" x1="-6.5" y1="11.5" x2="40.5" y2="28.5">
+            <stop offset="0" style="stop-color: var(--color-gold-deep)" />
+            <stop offset="0.3" style="stop-color: var(--color-gold)" />
+            <stop offset="0.5" style="stop-color: var(--color-gold-bright)" />
+            <stop offset="0.7" style="stop-color: var(--color-gold)" />
+            <stop offset="1" style="stop-color: var(--color-gold-deep)" />
+          </linearGradient>
+          <linearGradient id="wheel-pointer-glare" gradientUnits="userSpaceOnUse" x1="-11.2" y1="9.8" x2="45.2" y2="30.2">
+            <stop offset="0.4" style="stop-color: var(--color-gold-bright); stop-opacity: 0" />
+            <stop offset="0.46" style="stop-color: var(--color-gold-bright)" />
+            <stop offset="0.5" style="stop-color: var(--color-gold-shine)" />
+            <stop offset="0.54" style="stop-color: var(--color-gold-bright)" />
+            <stop offset="0.6" style="stop-color: var(--color-gold-bright); stop-opacity: 0" />
+            <animateTransform attributeName="gradientTransform" type="translate"
+              values="-33.8 -12.2; 33.8 12.2; 33.8 12.2" keyTimes="0; 0.7; 1"
+              calcMode="spline" keySplines="0.42 0 0.58 1; 0 0 1 1" dur="2.6s" repeatCount="indefinite" />
+          </linearGradient>
+        </defs>
+        <path class="wheel__pointer-body" d="M17 45 L4.5 13.5 A13 13 0 1 1 29.5 13.5 Z" />
+        <path class="wheel__pointer-glare" d="M17 45 L4.5 13.5 A13 13 0 1 1 29.5 13.5 Z" />
+        <circle class="wheel__pointer-pin" cx="17" cy="12" r="4.2" />
+      </svg>
+      <!-- "Big win!", "Jackpot!" over the wheel. -->
+      <p class="wheel__banner" id="wheel-banner" aria-hidden="true"></p>
+    </div>
+
+    <div class="wheel__result" id="wheel-result" role="status" aria-live="polite"></div>
+  </div>
+</dialog>
+
+<!-- The coin: thick gold with a ribbed edge, a shining face and a raised
+     bookmark. Drawn only here: coins.js makes the flying coins from it too. -->
+<svg class="svg-sprite" id="coin-sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="coin-edge-gradient" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" class="coin-stop--rim" />
+      <stop offset="0.35" class="coin-stop--face" />
+      <stop offset="1" class="coin-stop--rim" />
+    </linearGradient>
+    <linearGradient id="coin-ring-gradient" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" class="coin-stop--shine" />
+      <stop offset="0.45" class="coin-stop--bright" />
+      <stop offset="1" class="coin-stop--shade" />
+    </linearGradient>
+    <linearGradient id="coin-face-gradient" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" class="coin-stop--shade" />
+      <stop offset="1" class="coin-stop--glint" />
+    </linearGradient>
+    <linearGradient id="coin-mark-gradient" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" class="coin-stop--mark" />
+      <stop offset="1" class="coin-stop--bright" />
+    </linearGradient>
+    <clipPath id="coin-edge-clip"><path d="M.9 10.7v2.6a11.1 10 0 0 0 22.2 0v-2.6z" /></clipPath>
+    <clipPath id="coin-face-clip"><ellipse cx="12" cy="11" rx="9.1" ry="8" /></clipPath>
+    <symbol id="coin-icon" viewBox="0 0 24 24">
+      <path fill="url(#coin-edge-gradient)" d="M.9 10.7v2.6a11.1 10 0 0 0 22.2 0v-2.6z" />
+      <path class="coin-ribs" clip-path="url(#coin-edge-clip)" d="M1.14 12.78v2.8M1.86 14.77v2.8M2.91 16.44v2.8M4.22 17.83v2.8M5.71 18.94v2.8M7.40 19.80v2.8M9.18 20.37v2.8M11.05 20.66v2.8M12.95 20.66v2.8M14.82 20.37v2.8M16.60 19.80v2.8M18.29 18.94v2.8M19.78 17.83v2.8M21.09 16.44v2.8M22.14 14.77v2.8M22.86 12.78v2.8" />
+      <ellipse cx="12" cy="10.7" rx="11.1" ry="10" fill="url(#coin-ring-gradient)" />
+      <ellipse class="coin-step" cx="12" cy="10.8" rx="9.2" ry="8.2" />
+      <ellipse cx="12" cy="11" rx="9.1" ry="8" fill="url(#coin-face-gradient)" />
+      <g clip-path="url(#coin-face-clip)"><path class="coin-glare" d="M3 15 15 1h3.2L3 18.5zM3 21.2 20 2l1.3 1.3L4 22.6z" /></g>
+      <path class="coin-mark-shadow" transform="translate(1.2 .5) scale(.9)" d="M9.1 6.9h5.8a.8.8 0 0 1 .8.8v9c0 .5-.6.8-1 .5L12 15.2l-2.7 2c-.4.3-1 0-1-.5v-9a.8.8 0 0 1 .8-.8z" />
+      <path fill="url(#coin-mark-gradient)" transform="translate(1.2 .05) scale(.9)" d="M9.1 6.9h5.8a.8.8 0 0 1 .8.8v9c0 .5-.6.8-1 .5L12 15.2l-2.7 2c-.4.3-1 0-1-.5v-9a.8.8 0 0 1 .8-.8z" />
+    </symbol>
+  </defs>
+</svg>
+
+<script type="module" src="preview.js"></script>
+</body>
+</html>

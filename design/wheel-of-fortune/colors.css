@@ -1,0 +1,24 @@
+/* All colors of the app, as in the plan. */
+:root{
+  --color-background:#0E0F11;
+  --color-surface:#17181B;
+  --color-surface-raised:#24262A;
+  --color-surface-hover:#32353B;
+  --color-border:#7C818A;
+  --color-text:#FFFFFF;
+  --color-text-muted:#B4B8BF;
+  --color-accent:#B69CFF;
+  --color-on-accent:#1E0F45;
+  --color-danger:#FF8F85;
+  --color-oak-light:#EBD3AB;
+  --color-oak:#D9B682;
+  --color-oak-dark:#BD945A;
+
+  /* The open book */
+  --color-paper:#F7F0DF;
+  --color-paper-edge:#E3D7BC;
+  --color-ink:#2A2530;
+  --color-ink-muted:#665E6B;
+  --color-ink-accent:#5F3FBA;
+  --color-paper-line:#DDD0B4;
+}

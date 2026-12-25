@@ -1,0 +1,72 @@
+/* PREVIEW ONLY: the menu bar and the panel around the wheel. */
+* { box-sizing: border-box; min-width: 0; }
+html { color-scheme: dark; }
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+  font: 16px/1.5 Figtree, system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+button, select { font: inherit; color: inherit; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; }
+header img { display: block; height: 28px; }
+header .favicon { display: none; width: 40px; height: 40px; }
+.bar { display: flex; align-items: center; gap: 10px; }
+.round {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+  cursor: pointer;
+}
+.round:hover { background: var(--color-surface-hover); }
+.round svg { width: 22px; height: 22px; }
+span.round { cursor: default; font-weight: 700; font-size: 19px; }
+span.round:hover { background: var(--color-surface-raised); }
+
+main {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  gap: 20px;
+  margin: 0 8px 8px;
+  padding: 40px 20px;
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+h1 { margin: 0; font-size: 34px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
+main p { max-width: 46ch; margin: 0; color: var(--color-text-muted); }
+.tries { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+label { display: grid; gap: 6px; font-weight: 600; }
+select {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-raised);
+}
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { min-height: 48px; padding: 0 22px; border: 0; border-radius: 24px; background: var(--color-surface-hover); font-weight: 700; cursor: pointer; }
+.pill--accent { background: var(--color-accent); color: var(--color-on-accent); }
+
+@media (max-width: 600px) {
+  header { padding: 10px 16px; }
+  header .logo { display: none; }
+  header .favicon { display: block; }
+  .bar { gap: 8px; }
+  main { place-content: start stretch; padding: 28px 20px; }
+}

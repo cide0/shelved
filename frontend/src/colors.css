@@ -1,0 +1,10 @@
+/* All colors of the app. */
+:root {
+  --color-background: #0e0f11;
+  --color-surface: #17181b;
+  --color-surface-raised: #24262a;
+  --color-text: #ffffff;
+  --color-text-muted: #b4b8bf;
+  --color-accent: #b69cff;
+  --color-danger: #ff8f85;
+}

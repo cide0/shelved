@@ -1,0 +1,37 @@
+{
+  "name": "shelved",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev:backend": "node --watch-path=backend/src --watch-path=backend/migrations --watch-path=shared backend/src/server.ts",
+    "dev:frontend": "vite frontend",
+    "start": "node backend/src/server.ts",
+    "typecheck": "tsc -p backend && vue-tsc -p frontend",
+    "build": "npm run typecheck && vite build frontend",
+    "test": "vitest run",
+    "migration": "drizzle-kit generate --config backend/drizzle.config.ts"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/test-utils": "^2.6.0",
+    "@vue/tsconfig": "^0.9.1",
+    "drizzle-kit": "^0.31.11",
+    "jsdom": "^31.3.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.48",
+    "vue-tsc": "^3.4.4"
+  }
+}

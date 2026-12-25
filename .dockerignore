@@ -1,0 +1,18 @@
+# Keys and passwords
+.env
+.env.*
+
+# Installed packages and build output
+**/node_modules
+**/dist
+
+# Not needed in the image
+.git
+.gitignore
+.idea
+AGENTS.md
+Makefile
+PLAN.md
+README.md
+compose.yaml
+design

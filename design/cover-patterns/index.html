@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cover patterns</title>
+<meta name="claude:search" content="Preview of random book cover patterns for a dark bookshelf app. A person unboxes one of 6,048 patterns, turns the book to see how the design wraps around the front, spine and back, and browses 28 styles in 36 colorways. Pattern generator, loot box book covers, wraparound cover designs.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="shelved-favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="colors.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="spine.css">
+</head>
+<body>
+<header><img src="shelved-logo.svg" alt="shelved"><span>Preview of the cover patterns. The books are made up.</span></header>
+<main>
+  <section class="stage">
+    <div class="turn" id="turn" tabindex="0" role="img" aria-label="The book. Drag it or use the arrow keys to turn it."><div class="book" id="book"></div></div>
+    <div class="side">
+      <h1 id="name"></h1>
+      <p id="count" role="status"></p>
+      <button type="button" class="buy" id="unbox">Unbox a random cover</button>
+      <h2>Colorway</h2><div class="swatches" id="colorways"></div>
+      <h2>Variant</h2><div class="row" id="variants"></div>
+      <h2>Book</h2><div class="row" id="sizes"></div>
+    </div>
+  </section>
+  <section><h2 class="big">One design around the whole book</h2><div class="wrap" id="wrap"></div><div class="names" id="names"><span>Back</span><span>Spine</span><span>Front</span></div></section>
+  <section><h2 class="big">On the shelf</h2><div class="scroll"><div class="shelf" id="shelf"></div></div></section>
+  <section><h2 class="big">All styles</h2><div class="styles" id="styles"></div></section>
+</main>
+<script src="spine.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

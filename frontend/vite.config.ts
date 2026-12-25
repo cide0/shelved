@@ -1,0 +1,20 @@
+import vue from '@vitejs/plugin-vue'
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  plugins: [vue()],
+  cacheDir: '/tmp/vite',
+  server: {
+    host: true,
+    port: 3000,
+    strictPort: true,
+    proxy: {
+      // The host stays as the browser sent it, just like in production.
+      '/api': { target: process.env.BACKEND_URL ?? 'http://localhost:3000', changeOrigin: false },
+    },
+  },
+  test: {
+    name: 'frontend',
+    environment: 'jsdom',
+  },
+})

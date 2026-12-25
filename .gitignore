@@ -1,0 +1,11 @@
+# Keys and passwords
+.env
+.env.*
+!.env.example
+
+# Installed packages and build output
+node_modules/
+dist/
+
+# Editor
+.idea/

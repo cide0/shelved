@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cover maker</title>
+<meta name="claude:search" content="Preview of a book cover maker for a dark bookshelf app. A person picks a base color for the front, spine and back, places up to 5 shapes on each, moves the title and picks one of 14 fonts, and then watches a short 3D animation in which the boards are cut, rolled with color and stamped, and the pages are glued into the finished hardcover book. Book designer, bookbinding animation, custom cover editor.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="shelved-favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Bangers&family=Bebas+Neue&family=Caveat:wght@600;700&family=Cinzel:wght@600;700&family=EB+Garamond:wght@500;700&family=Figtree:wght@400;600;700;800&family=Fredoka:wght@500;700&family=Grenze+Gotisch:wght@500;700&family=Josefin+Sans:wght@600;700&family=Pacifico&family=Playfair+Display:wght@600;800&family=Righteous&family=Special+Elite&display=swap">
+<link rel="stylesheet" href="colors.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <img class="logo" src="shelved-logo.svg" alt="shelved"><img class="mark" src="shelved-favicon.svg" alt="shelved">
+  <span class="coins" id="coins" role="status"></span>
+</header>
+<main>
+  <section class="stage" aria-label="Your cover">
+    <div class="head"><h1>Create a cover</h1>
+      <div class="tools"><button type="button" class="round" id="undo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12" transform="translate(0 -3)"/></svg></button><button type="button" class="pill" id="empty">Start empty</button></div>
+    </div>
+    <div class="tabs" id="tabs" role="group" aria-label="Part of the cover"></div>
+    <svg id="flat" tabindex="0" role="application" aria-label="The cover laid flat. Click a shape or the title and drag it. Arrow keys move it, Delete removes it."></svg>
+    <p class="note">Preview. The book and the coins are made up.</p>
+  </section>
+  <section class="panel" id="panel" aria-label="Colors and shapes"></section>
+  <div class="make"><button type="button" class="buy" id="make"></button></div>
+</main>
+<div class="making" id="making" hidden></div>
+<script type="module" src="maker.js"></script>
+</body>
+</html>

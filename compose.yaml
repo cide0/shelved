@@ -1,0 +1,67 @@
+name: shelved
+
+# Local development. Railway only uses the Dockerfile.
+x-dev: &dev
+  build:
+    context: .
+    target: dev
+  image: shelved-dev
+  # Files created in the mounted folders belong to you and not to root.
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+  init: true
+  volumes:
+    - ./backend:/app/backend
+    - ./frontend:/app/frontend
+    - ./shared:/app/shared
+
+services:
+  frontend:
+    <<: *dev
+    command: npm run dev:frontend
+    environment:
+      HOME: /tmp
+      BACKEND_URL: http://backend:3000
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  backend:
+    <<: *dev
+    command: npm run dev:backend
+    env_file: &settings
+      - path: .env
+        format: raw
+    environment:
+      HOME: /tmp
+      PORT: 3000
+    depends_on:
+      - db
+
+  # The same container that Railway gets, started by `make prod`.
+  prod:
+    profiles: [prod]
+    build:
+      context: .
+      target: production
+    image: shelved-prod
+    env_file: *settings
+    environment:
+      PORT: 8080
+    ports:
+      - "127.0.0.1:3001:8080"
+    depends_on:
+      - db
+
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    # Only reachable from this computer, for example with a database program.
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+
+volumes:
+  db-data:

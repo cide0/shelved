@@ -1,0 +1,8 @@
+/* Rounded spine, see spine.js. --d is the thickness of the book in pixels. --dome: 1 = curved ends as on the shelf, 0 = straight ends */
+.rounded{--dome:1;border-radius:50%/calc(var(--d)*.11*var(--dome)) calc(var(--d)*.11*var(--dome)) calc(var(--d)*.05*var(--dome)) calc(var(--d)*.05*var(--dome));
+ --shade:linear-gradient(90deg,rgba(0,0,0,.52),rgba(0,0,0,.2) 9%,rgba(255,255,255,.1) 22%,rgba(255,255,255,.3) 36%,rgba(255,255,255,.1) 50%,rgba(0,0,0,.06) 66%,rgba(0,0,0,.3) 88%,rgba(0,0,0,.58))}
+.spine{transform-style:preserve-3d}
+.whole{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.spine:not(.flat)>.whole,.spine.flat>.slat{display:none!important}
+.slat{position:absolute;left:0;top:0;height:100%;overflow:hidden;transform-origin:0 0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.slat.inside{background:linear-gradient(rgba(14,15,17,.45),rgba(14,15,17,.45)),var(--c)}
