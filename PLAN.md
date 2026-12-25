@@ -767,7 +767,7 @@ The local database is not emptied without asking Elias, because the test account
   6. Save the file and run `make up`. After later changes to `.env`, run `make down` and `make up` again.
 - [x] Check with one test search that the Google Books key works
 - [x] Test the start page and `make prod` with a new agent and the browser extension, then commit to `main`
-- [ ] Push `main` (Elias)
+- [x] Push `main` (Elias)
 
 One sub agent does the items from `AGENTS.md` to the README. The main session then asks Elias for the key and the settings, checks the key without showing it, and starts the test.
 
@@ -783,24 +783,24 @@ Elias does this by hand after pushing step 1, to see if the deploy works. The ma
 
 **Create the project**
 
-- [ ] Connect your GitHub account to Railway. This also verifies the trial.
-- [ ] Set the default region in the [workspace settings](https://railway.com/workspace)
-- [ ] On the dashboard, click **New Project**, then **GitHub repo**, and pick the shelved repository
-- [ ] Choose **Add variables**, not **Deploy Now**, so the database can be added before the first start
-- [ ] On the project canvas, click **+ New** and add **PostgreSQL**
-- [ ] Open the app’s variables and add `DATABASE_URL` with the value `${{Postgres.DATABASE_URL}}`. If the database has another name, use that instead of `Postgres`.
-- [ ] In the same place, add `GOOGLE_BOOKS_API_KEY`, `ADMIN_USERNAME` and `ADMIN_PASSWORD`. The key can be the same as on the laptop, but the admin password should be a different one.
-- [ ] Click **Deploy** at the top of the canvas. Railway finds the Dockerfile by itself.
+- [x] Connect your GitHub account to Railway. This also verifies the trial.
+- [x] Set the default region in the [workspace settings](https://railway.com/workspace)
+- [x] On the dashboard, click **New Project**, then **GitHub repo**, and pick the shelved repository
+- [x] Choose **Add variables**, not **Deploy Now**, so the database can be added before the first start
+- [x] On the project canvas, click **+ New** and add **PostgreSQL**
+- [x] Open the app’s variables and add `DATABASE_URL` with the value `${{Postgres.DATABASE_URL}}`. If the database has another name, use that instead of `Postgres`.
+- [x] In the same place, add `GOOGLE_BOOKS_API_KEY`, `ADMIN_USERNAME` and `ADMIN_PASSWORD`. The key can be the same as on the laptop, but the admin password should be a different one.
+- [x] Click **Deploy** at the top of the canvas. Railway finds the Dockerfile by itself.
 
 **Check the deploy**
 
-- [ ] When the app is running, open its settings, go to **Networking** and click **Generate Domain**
-- [ ] Open the address and check that the start page shows the backend and database as connected
-- [ ] Check in the app’s settings that `main` is the connected branch
+- [x] When the app is running, open its settings, go to **Networking** and click **Generate Domain**
+- [x] Open the address and check that the start page shows the backend and database as connected
+- [x] Check in the app’s settings that `main` is the connected branch
 
 **Protect data and costs**
 
-- [ ] Open the database, go to **Backups** and turn on **Daily**, if the trial offers it
+- [x] Open the database, go to **Backups** and turn on **Daily**, if the trial offers it
 - [ ] Before the trial ends, upgrade to Hobby in the same project. If it has already stopped, upgrade within 30 days, or Railway deletes the database.
 - [ ] After upgrading, set the spending limit on the [usage page](https://railway.com/workspace/usage)
 
@@ -817,10 +817,10 @@ Four choices are still open and are made during this step:
 
 ### Step 3: Base of the design
 
-- [ ] Add the CSS file with all color variables and the font Figtree
-- [ ] Add the logo and the favicon
-- [ ] Build the shared elements: buttons, round icon buttons, input fields with error texts, and the overlay with its three ways to close
-- [ ] Show all of them on the start page until step 5 replaces it
+- [x] Add the CSS file with all color variables and the font Figtree
+- [x] Add the logo and the favicon
+- [x] Build the shared elements: buttons, round icon buttons, input fields with error texts, and the overlay with its three ways to close
+- [x] Show all of them on the start page until step 5 replaces it
 
 **Gets:** Design with the font, colors, Logo and Favicon, without the points about single features; `design/screens/main-page/colors-and-elements.webp`, `design/logo/`
 

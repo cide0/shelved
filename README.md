@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can open its start page and see whether everything it needs is running.
+**shelved** is a web app for your books. It is at its very beginning: so far you can open its start page, see whether everything it needs is running and get a first look at its design.
 
 It does not use any outside services yet.
 
@@ -14,10 +14,13 @@ The app has its own PostgreSQL database, which runs next to it in Docker.
 
 ### Pages
 
-- **Start page:** Shows whether the app is ready to use.
+- **Start page:** Shows whether the app is ready to use and what it is going to look like.
   - "Backend" and "Database" each say "Connected" or "Not connected".
   - The page checks again every few seconds, so you never have to reload it.
   - If the backend can't be reached, the database is shown as "Unknown", because only the backend can ask it.
+  - "Colors" and "Elements" show the colors, buttons and input fields of the app, for example an input field with an error. Apart from "Open overlay", the buttons don't do anything yet.
+  - "Open overlay" opens a sample window on top of the page. You close it with the X, the Esc key or a click beside it.
+  - On phones, the elements come first and the colors are below them.
 
 ### Data
 

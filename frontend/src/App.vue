@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { Status } from '../../shared/status.ts'
+import Showcase from './Showcase.vue'
 
 type State = 'checking' | 'connected' | 'disconnected' | 'unknown'
 
@@ -44,9 +45,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main>
-    <img src="/shelved-favicon.svg" alt="" width="96" height="96" />
-    <h1>shelved</h1>
+  <header>
+    <h1><img src="/shelved-logo.svg" alt="shelved" width="137" height="30" /></h1>
     <ul role="status">
       <li v-for="row in rows" :key="row.name">
         <span>{{ row.name }}</span>
@@ -54,34 +54,44 @@ onUnmounted(() => {
         <span class="state" :class="row.state">{{ labels[row.state] }}</span>
       </li>
     </ul>
+  </header>
+  <main>
+    <Showcase />
   </main>
 </template>
 
 <style scoped>
+header,
 main {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 24px 40px;
+}
+
+header {
   display: flex;
-  min-height: 100vh;
-  min-height: 100dvh;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 24px 16px;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 0;
+}
+
+main {
+  padding-bottom: 40px;
 }
 
 h1 {
-  margin: 16px 0 32px;
-  font-size: 2.5rem;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+  margin: 0;
+  line-height: 0;
 }
 
 ul {
-  width: 100%;
-  max-width: 360px;
+  display: flex;
   margin: 0;
-  padding: 8px 20px;
-  border-radius: 16px;
+  padding: 0 24px;
+  border-radius: 24px;
   background: var(--color-surface);
+  gap: 32px;
   list-style: none;
 }
 
@@ -89,19 +99,15 @@ li {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 16px 0;
+  gap: 12px;
+  padding: 12px 0;
   font-weight: 600;
-}
-
-li + li {
-  border-top: 1px solid var(--color-surface-raised);
 }
 
 .state {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   color: var(--color-text-muted);
   font-weight: 400;
 }
@@ -124,5 +130,31 @@ li + li {
 
 .disconnected {
   color: var(--color-danger);
+}
+
+@media (max-width: 700px) {
+  header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+  }
+
+  header,
+  main {
+    padding: 16px 16px 0;
+  }
+
+  main {
+    padding-bottom: 16px;
+  }
+
+  ul {
+    display: block;
+    border-radius: 12px;
+  }
+
+  li + li {
+    border-top: 1px solid var(--color-surface-raised);
+  }
 }
 </style>

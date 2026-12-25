@@ -1,10 +1,23 @@
-/* All colors of the app. */
+/* All colors of the app. No other file has a color value of its own. */
 :root {
-  --color-background: #0e0f11;
-  --color-surface: #17181b;
-  --color-surface-raised: #24262a;
-  --color-text: #ffffff;
-  --color-text-muted: #b4b8bf;
-  --color-accent: #b69cff;
-  --color-danger: #ff8f85;
+  --color-background: #0E0F11;
+  --color-surface: #17181B;
+  --color-surface-raised: #24262A;
+  --color-surface-hover: #32353B;
+  --color-border: #7C818A;
+  --color-text: #FFFFFF;
+  --color-text-muted: #B4B8BF;
+  --color-accent: #B69CFF;
+  --color-on-accent: #1E0F45;
+  --color-danger: #FF8F85;
+  --color-badge: #FFD54A;
+  --color-oak-light: #EBD3AB;
+  --color-oak: #D9B682;
+  --color-oak-dark: #BD945A;
+  --color-paper: #F7F0DF;
+  --color-paper-edge: #E3D7BC;
+  --color-paper-line: #DDD0B4;
+  --color-ink: #2A2530;
+  --color-ink-muted: #665E6B;
+  --color-ink-accent: #5F3FBA;
 }

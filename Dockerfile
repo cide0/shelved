@@ -6,7 +6,9 @@ COPY package.json package-lock.json ./
 # Local development: the source folders are mounted by compose.yaml.
 FROM base AS dev
 # Vite and Vitest write temporary files into node_modules, and the container does not run as root.
-RUN npm ci && chmod 777 node_modules
+# The packages are installed twice: when a download of esbuild breaks off, npm goes on without it and
+# then fails with ETXTBSY. The second run takes the rest from npm's cache and only repeats that download.
+RUN npm ci --ignore-scripts; npm ci && chmod 777 node_modules
 COPY vitest.config.ts ./
 
 FROM dev AS build

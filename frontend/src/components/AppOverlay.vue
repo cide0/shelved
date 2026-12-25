@@ -1,0 +1,147 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, useId, useTemplateRef } from 'vue'
+import IconButton from './IconButton.vue'
+
+defineProps<{ title: string }>()
+const emit = defineEmits<{ close: [] }>()
+
+const dialog = useTemplateRef('dialog')
+const titleId = useId()
+
+// The browser keeps the focus out of the page behind a modal dialog, sends Esc only to the topmost
+// one, and gives the focus back to the button that opened it as soon as close() is called.
+onMounted(() => {
+  // style.css uses the width of the scroll bar, which the first open overlay hides.
+  const page = document.documentElement
+  if (!document.querySelector('dialog[open]')) {
+    page.style.setProperty('--scrollbar-width', `${window.innerWidth - page.clientWidth}px`)
+  }
+  dialog.value!.showModal()
+})
+onBeforeUnmount(() => dialog.value!.close())
+
+// Its events are used with .self, as a cancelled file selection inside sends a "cancel" event too.
+
+// The dialog itself fills the screen, so it is only hit beside the panel. A click counts when it
+// starts and ends there, and not when text was selected with the mouse and let go outside.
+let pressedBeside = false
+const isBeside = (event: MouseEvent) => event.target === dialog.value
+
+function click() {
+  if (pressedBeside) emit('close')
+  pressedBeside = false
+}
+</script>
+
+<template>
+  <dialog
+    ref="dialog"
+    :aria-labelledby="titleId"
+    @cancel.self.prevent="emit('close')"
+    @close.self="emit('close')"
+    @mousedown="pressedBeside = isBeside($event)"
+    @mouseup="pressedBeside &&= isBeside($event)"
+    @click.self="click"
+  >
+    <div class="panel">
+      <header>
+        <h2 :id="titleId">{{ title }}</h2>
+        <IconButton label="Close" @click="emit('close')">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" />
+          </svg>
+        </IconButton>
+      </header>
+      <div class="content"><slot /></div>
+    </div>
+  </dialog>
+</template>
+
+<style scoped>
+dialog {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  padding: 40px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+dialog[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Darkens the page to about a third of its brightness, whatever its colors are. */
+dialog::backdrop {
+  backdrop-filter: brightness(32%);
+  background: none;
+}
+
+.panel {
+  display: flex;
+  width: 100%;
+  max-width: 520px;
+  max-height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 16px 16px 24px;
+}
+
+h2 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: break-word;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.content {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 24px 28px;
+}
+
+@media (max-width: 600px) {
+  dialog {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel {
+    animation: appear 0.15s ease-out;
+  }
+
+  dialog::backdrop {
+    animation: fade 0.15s ease-out;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+</style>
