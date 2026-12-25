@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import express, { type ErrorRequestHandler, type Express } from 'express'
 import { accountRoutes, refuseOtherSites, requireLogin } from './accountRoutes.ts'
+import { adminRoutes } from './adminRoutes.ts'
 import { createCaptcha, type Captcha } from './captcha.ts'
 import { isUnreachable, withoutValues, type Database } from './database.ts'
 
@@ -30,6 +31,7 @@ export function createApp({
   app.use('/api', requireLogin(db, onRailway), refuseOtherSites, express.json())
 
   app.use('/api', accountRoutes({ db, captcha, onRailway }))
+  app.use('/api/admin', adminRoutes(db))
 
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: 'Not found' })

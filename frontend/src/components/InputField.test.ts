@@ -17,6 +17,17 @@ describe('input field', () => {
     expect(field.get('label').attributes('for')).toBe(field.get('input').attributes('id'))
   })
 
+  it('can have an icon in place of a visible label', () => {
+    const field = mount(InputField, {
+      props: { ...props, label: 'Search', labelHidden: true },
+      slots: { icon: '<svg />' },
+    })
+    expect(field.find('label').exists()).toBe(false)
+    expect(field.get('input').attributes('aria-label')).toBe('Search')
+    expect(field.find('svg').exists()).toBe(true)
+    expect(mount(InputField, { props }).get('input').attributes('aria-label')).toBeUndefined()
+  })
+
   it('gives every input its own id', () => {
     const form = mount({
       components: { InputField },

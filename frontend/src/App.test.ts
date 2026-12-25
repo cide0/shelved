@@ -4,6 +4,7 @@ import { effectScope } from 'vue'
 import { createMemoryHistory, type Router } from 'vue-router'
 import App from './App.vue'
 import { createAppRouter } from './router.ts'
+import html from '../index.html?raw'
 import { api, unreachable, user } from './session.ts'
 
 // The real widget needs a browser. Its events are sent by hand below.
@@ -201,6 +202,121 @@ describe('login page', () => {
     await button('Log in').trigger('click')
     await flushPromises()
     expect(address()).toBe('/login')
+  })
+})
+
+describe('page behind a reset link', () => {
+  const boss = { ...mira, id: 1, username: 'Boss', isAdmin: true }
+  const old = json(404, { errors: { link: 'This link no longer works.' } })
+  const title = () => page.get('h2').text()
+  const save = async (password = 'better horse') => {
+    await input('New password').setValue(password)
+    await submit()
+  }
+
+  beforeEach(() => {
+    answers['/api/reset-link'] = json(200, { username: 'Mira' })
+    answers['/api/reset-password'] = () => new Response(null, { status: 204 })
+  })
+
+  it('sets a new password and leads to the login page', async () => {
+    await open('/reset/secret')
+    expect(address()).toBe('/reset/secret')
+    expect(sent('/api/reset-link')).toEqual({ token: 'secret' })
+    expect(title()).toBe('Set a new password')
+    expect(page.text()).toContain('for the account Mira')
+    expect(page.text()).toContain('At least 8 characters')
+    expect(button('Log in')).toBeUndefined()
+
+    await save()
+    expect(sent('/api/reset-password')).toEqual({ token: 'secret', password: 'better horse' })
+    expect(title()).toBe('Password changed')
+    expect(document.activeElement).toBe(page.get('h2').element)
+    expect(page.find('form').exists()).toBe(false)
+    expect(address()).toBe('/reset/secret')
+    await button('Log in').trigger('click')
+    await flushPromises()
+    expect(address()).toBe('/login')
+  })
+
+  it('works with password managers', async () => {
+    await open('/reset/secret')
+    expect(input('New password').attributes('autocomplete')).toBe('new-password')
+    const hint = page.get<HTMLInputElement>('form [autocomplete="username"]').element
+    expect(hint.value).toBe('Mira')
+    // Nobody else notices it.
+    expect(hint.tabIndex).toBe(-1)
+    expect(hint.ariaHidden ?? hint.getAttribute('aria-hidden')).toBe('true')
+    // KeePassXC only uses a field like this. Otherwise, its icon covers the eye.
+    expect([hint.hidden, hint.readOnly]).toEqual([false, false])
+  })
+
+  it.each([null, boss])('says when the link no longer works, with the login %o', async (login) => {
+    if (login) answers['/api/me'] = json(200, login)
+    answers['/api/reset-link'] = old
+    await open('/reset/old')
+    expect(title()).toBe('This link no longer works')
+    expect(page.text()).toContain('Contact an admin to get a new one.')
+    expect(page.find('form').exists()).toBe(false)
+    await button('Log in').trigger('click')
+    await flushPromises()
+    // Whoever is logged in already is led on to their shelf.
+    expect(address()).toBe(login ? '/shelf/1' : '/login')
+  })
+
+  it('says so too when the link stops working while the page is open', async () => {
+    await open('/reset/secret')
+    answers['/api/reset-password'] = old
+    await save()
+    expect(title()).toBe('This link no longer works')
+    expect(document.activeElement).toBe(page.get('h2').element)
+  })
+
+  it('shows what is wrong with the password below the field', async () => {
+    await open('/reset/secret')
+    answers['/api/reset-password'] = json(400, { errors: { newPassword: 'Use at least 8 characters.' } })
+    await save('short')
+    expect(errors()).toEqual(['Use at least 8 characters.'])
+    expect(document.activeElement).toBe(input('New password').element)
+    expect(input('New password').element.value).toBe('short')
+  })
+
+  it('says when the backend does not answer', async () => {
+    const problem = ['Something went wrong. Try again in a moment.']
+    await open('/reset/secret')
+    answers['/api/reset-password'] = json(500, { error: 'x' })
+    await save()
+    expect(errors()).toEqual(problem)
+    expect(title()).toBe('Set a new password')
+    page.unmount()
+    answers['/api/reset-link'] = json(500, { error: 'x' })
+    await open('/reset/secret')
+    expect(errors()).toEqual(problem)
+  })
+
+  it('keeps the login of somebody else', async () => {
+    answers['/api/me'] = json(200, boss)
+    await open('/reset/secret')
+    expect(title()).toBe('Set a new password')
+    await save()
+    expect(title()).toBe('Password changed')
+    expect(user.value).toEqual(boss)
+  })
+
+  it('stays on the confirmation when it ended the own login', async () => {
+    answers['/api/me'] = json(200, mira)
+    await open('/reset/secret')
+    answers['/api/me'] = json(401, { error: 'Log in first.' })
+    await save()
+    expect(user.value).toBeNull()
+    expect(title()).toBe('Password changed')
+    await button('Log in').trigger('click')
+    await flushPromises()
+    expect(address()).toBe('/login')
+  })
+
+  it('does not tell other websites its address', () => {
+    expect(html).toContain('<meta name="referrer" content="same-origin" />')
   })
 })
 

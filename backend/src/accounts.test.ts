@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   checkLogin,
@@ -6,6 +6,7 @@ import {
   createAccount,
   createAdmin,
   deleteOldSignUps,
+  listUsers,
   passwordProblem,
   userFields,
   usernameProblem,
@@ -125,6 +126,24 @@ describe('checkLogin', () => {
     await create('Mira')
     expect(await checkLogin(db, 'Mira', 'wrong horse')).toBeUndefined()
     expect(await checkLogin(db, 'Mirab', 'correct horse')).toBeUndefined()
+  })
+})
+
+describe('listUsers', () => {
+  it('sorts all users from A to Z, whatever their upper and lower case', async () => {
+    const names = ['theo', 'Zoe', 'anna', 'élodie', 'Boss', 'Änne', 'elias', 'Fritz', '1st']
+    await db.insert(users).values(names.map((username) => ({ username, passwordHash: 'secret' })))
+    await db.update(users).set({ isAdmin: true, picture: Buffer.from('x') }).where(eq(users.username, 'Boss'))
+    const list = await listUsers(db)
+    expect(list.map(({ username }) => username)).toEqual([
+      '1st', 'anna', 'Änne', 'Boss', 'elias', 'élodie', 'Fritz', 'theo', 'Zoe',
+    ])
+    expect(list[3]).toEqual({
+      id: expect.any(Number),
+      username: 'Boss',
+      isAdmin: true,
+      picture: expect.stringMatching(/^[0-9a-f]{32}$/),
+    })
   })
 })
 

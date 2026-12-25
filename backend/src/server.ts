@@ -9,6 +9,7 @@ import {
   waitForDatabase,
   withoutValues,
 } from './database.ts'
+import { deleteExpiredResetLinks } from './resetLinks.ts'
 import { deleteExpiredSessions } from './sessions.ts'
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url))
@@ -47,9 +48,10 @@ try {
 async function cleanUp(): Promise<void> {
   try {
     await deleteExpiredSessions(db)
+    await deleteExpiredResetLinks(db)
     await deleteOldSignUps(db)
   } catch (error) {
-    console.error('Old sessions and addresses could not be deleted.', withoutValues(error))
+    console.error('Old sessions, reset links and addresses could not be deleted.', withoutValues(error))
   }
 }
 await cleanUp()

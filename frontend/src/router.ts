@@ -1,6 +1,7 @@
 import { watch } from 'vue'
 import { createRouter, type Router, type RouterHistory } from 'vue-router'
 import LoginPage from './LoginPage.vue'
+import ResetPage from './ResetPage.vue'
 import { loadUser, user } from './session.ts'
 import ShelfPage from './ShelfPage.vue'
 import SignUpPage from './SignUpPage.vue'
@@ -8,11 +9,17 @@ import SignUpPage from './SignUpPage.vue'
 export function createAppRouter(history: RouterHistory): Router {
   const router = createRouter({
     history,
-    // All pages need a login, apart from those marked with withoutLogin.
+    // All pages need a login, apart from those marked with withoutLogin. Only those marked with
+    // alsoWithLogin can be opened in addition to the own shelf.
     routes: [
       { path: '/shelf/:id', component: ShelfPage },
       { path: '/login', component: LoginPage, meta: { withoutLogin: true } },
       { path: '/sign-up', component: SignUpPage, meta: { withoutLogin: true } },
+      {
+        path: '/reset/:token',
+        component: ResetPage,
+        meta: { withoutLogin: true, alsoWithLogin: true },
+      },
       // Never shown itself, as the check below leads all other addresses to the own shelf.
       { path: '/:other(.*)*', component: ShelfPage },
     ],
@@ -21,6 +28,7 @@ export function createAppRouter(history: RouterHistory): Router {
   router.beforeEach(async (to) => {
     await loadUser()
     if (!user.value) return to.meta.withoutLogin ? true : '/login'
+    if (to.meta.alsoWithLogin) return
     // The number stays the same when the user gets a new name.
     const ownShelf = `/shelf/${user.value.id}`
     if (to.path !== ownShelf) return ownShelf
@@ -28,7 +36,9 @@ export function createAppRouter(history: RouterHistory): Router {
 
   // After a login or logout, and when the session ends while the app is open.
   watch(user, (now, before) => {
-    if (before !== undefined && Boolean(now) !== Boolean(before)) void router.replace(now ? '/' : '/login')
+    if (before === undefined || Boolean(now) === Boolean(before)) return
+    if (router.currentRoute.value.meta.alsoWithLogin) return
+    void router.replace(now ? '/' : '/login')
   })
 
   return router

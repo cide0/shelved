@@ -43,6 +43,14 @@ export async function accountKey(db: Database, username: string): Promise<string
   return rows[0]!.key
 }
 
+/** All users from A to Z, whatever their upper and lower case. */
+export async function listUsers(db: Database): Promise<User[]> {
+  const list = await db.select(userFields).from(users)
+  // Not sorted by the database, as its order depends on how it was set up.
+  const { compare } = new Intl.Collator('en')
+  return list.sort((a, b) => compare(a.username, b.username))
+}
+
 export const isTaken = async (db: Database, username: string): Promise<boolean> =>
   (await db.$count(users, hasUsername(username))) > 0
 

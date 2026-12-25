@@ -1,20 +1,18 @@
-import { createHash, randomBytes } from 'node:crypto'
 import { and, eq, gt, lte, ne, sql } from 'drizzle-orm'
 import type { User } from '../../shared/accounts.ts'
 import { userFields } from './accounts.ts'
 import type { Database } from './database.ts'
 import { sessions, users } from './schema.ts'
+import { createToken, hashToken } from './tokens.ts'
 
 export const sessionDays = 30
 
 const inThirtyDays = sql`now() + ${`${sessionDays} days`}::interval`
 
-const hash = (token: string) => createHash('sha256').update(token).digest('hex')
-
 /** Returns the token for the cookie. */
 export async function createSession(db: Database, userId: number): Promise<string> {
-  const token = randomBytes(32).toString('base64url')
-  await db.insert(sessions).values({ tokenHash: hash(token), userId, expiresAt: inThirtyDays })
+  const token = createToken()
+  await db.insert(sessions).values({ tokenHash: hashToken(token), userId, expiresAt: inThirtyDays })
   return token
 }
 
@@ -23,7 +21,7 @@ export async function findSession(
   db: Database,
   token: string,
 ): Promise<{ user: User; renewed: boolean } | undefined> {
-  const isSession = eq(sessions.tokenHash, hash(token))
+  const isSession = eq(sessions.tokenHash, hashToken(token))
   const [session] = await db
     .select({
       user: userFields,
@@ -37,14 +35,14 @@ export async function findSession(
 }
 
 export async function deleteSession(db: Database, token: string): Promise<void> {
-  await db.delete(sessions).where(eq(sessions.tokenHash, hash(token)))
+  await db.delete(sessions).where(eq(sessions.tokenHash, hashToken(token)))
 }
 
 /** Logs a user out everywhere apart from the browser with this token. */
 export async function deleteOtherSessions(db: Database, userId: number, token: string): Promise<void> {
   await db
     .delete(sessions)
-    .where(and(eq(sessions.userId, userId), ne(sessions.tokenHash, hash(token))))
+    .where(and(eq(sessions.userId, userId), ne(sessions.tokenHash, hashToken(token))))
 }
 
 export async function deleteExpiredSessions(db: Database): Promise<void> {

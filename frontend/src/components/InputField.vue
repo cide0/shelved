@@ -5,6 +5,8 @@ defineOptions({ inheritAttrs: false })
 
 const { type = 'text' } = defineProps<{
   label: string
+  /** Only for screen readers, when an icon or a placeholder says enough. */
+  labelHidden?: boolean
   type?: 'text' | 'password'
   hint?: string
   /** Shown in red in place of the hint. */
@@ -21,12 +23,14 @@ const exactly = { autocapitalize: 'none', autocorrect: 'off', spellcheck: false 
 
 <template>
   <div class="field">
-    <label :for="id">{{ label }}</label>
-    <div class="box">
+    <label v-if="!labelHidden" :for="id">{{ label }}</label>
+    <div class="box" :class="{ icon: $slots.icon }">
+      <slot name="icon" />
       <input
         v-bind="{ ...(type === 'password' && exactly), ...$attrs }"
         :id="id"
         v-model="value"
+        :aria-label="labelHidden ? label : undefined"
         :type="shown ? 'text' : type"
         :class="{ password: type === 'password' }"
         :aria-invalid="error ? true : undefined"
@@ -97,6 +101,23 @@ input:focus-visible {
 
 input[aria-invalid] {
   border-color: var(--color-danger);
+}
+
+input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.icon input {
+  padding-left: 44px;
+}
+
+.icon > :slotted(svg) {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  color: var(--color-text-muted);
+  pointer-events: none;
 }
 
 /* Long passwords end before the button. */

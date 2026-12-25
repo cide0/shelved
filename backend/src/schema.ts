@@ -42,6 +42,16 @@ export const sessions = pgTable(
   (table) => [index('sessions_user_id_index').on(table.userId)],
 )
 
+// The links for a new password, at most one for each user.
+export const resetLinks = pgTable('reset_links', {
+  userId: integer('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  // The token itself is only in the link.
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+})
+
 // The accounts created in the last hour, only for the limit per internet connection. It is not
 // connected with the users, so nobody can see later who used which connection.
 export const signUps = pgTable('sign_ups', {

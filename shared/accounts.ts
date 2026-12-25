@@ -1,10 +1,17 @@
-// A logged-in user, as the backend sends it to the user's own browser.
+// A user, as the backend sends it to the user's own browser and to the admin.
 export interface User {
   id: number
   username: string
   isAdmin: boolean
   /** The version of the profile picture, which changes with each new one. Null without a picture. */
   picture: string | null
+}
+
+// A new link that lets a user set a password without the old one.
+export interface ResetLink {
+  token: string
+  /** Whether an older link worked until now. */
+  replaced: boolean
 }
 
 // Also checked in the browser, before a large file is sent for nothing.
@@ -20,5 +27,6 @@ export interface FormErrors {
   newPassword?: string
   picture?: string
   captcha?: string
+  link?: string
   form?: string
 }

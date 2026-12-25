@@ -187,12 +187,30 @@ p {
   line-height: 1.2;
 }
 
+/* The button is in the middle of the picture and stays there when a text appears below it. */
+section .row {
+  align-items: start;
+}
+
+/* The text uses the space before the next part, so that the overlay does not grow and move. */
+section .row > div {
+  margin-bottom: -20px;
+  padding-top: 12px;
+}
+
 section .row p:not(:empty) {
-  margin-top: 4px;
+  margin-top: 8px;
 }
 
 .error {
   color: var(--color-danger);
+}
+
+/* The errors have two lines here. */
+@media (max-width: 600px) {
+  section .row {
+    min-height: 82px;
+  }
 }
 
 /* The button next to the picture still fits into one line. */

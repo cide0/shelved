@@ -26,6 +26,7 @@ import type { Captcha } from './captcha.ts'
 import type { Database } from './database.ts'
 import { createLoginLimit } from './loginLimit.ts'
 import { shrinkPicture } from './pictures.ts'
+import { findResetLink, useResetLink } from './resetLinks.ts'
 import {
   createSession,
   deleteOtherSessions,
@@ -45,7 +46,13 @@ declare global {
 }
 
 // The only calls that work without a login. All others are refused, also those added later.
-const publicCalls = new Set(['GET /captcha', 'POST /sign-up', 'POST /login'])
+const publicCalls = new Set([
+  'GET /captcha',
+  'POST /sign-up',
+  'POST /login',
+  'POST /reset-link',
+  'POST /reset-password',
+])
 
 const cookieName = 'shelved_session'
 
@@ -100,6 +107,8 @@ export function accountRoutes({ db, captcha, onRailway }: Options): Router {
   const refuse = (response: Response, errors: FormErrors, status = 400) =>
     void response.status(status).json({ errors })
   const taken: FormErrors = { username: 'This username is already taken.' }
+  // The same for all of them, whether they are used, replaced, too old or made up.
+  const brokenLink: FormErrors = { link: 'This link no longer works.' }
 
   async function logIn(response: Response, user: User): Promise<void> {
     setSessionCookie(response, await createSession(db, user.id), onRailway)
@@ -168,6 +177,23 @@ export function accountRoutes({ db, captcha, onRailway }: Options): Router {
   router.post('/logout', async (request, response) => {
     await deleteSession(db, sessionToken(request))
     response.clearCookie(cookieName, cookieOptions(onRailway)).sendStatus(204)
+  })
+
+  // The token is only in the body, as addresses end up in logs.
+  router.post('/reset-link', async (request, response) => {
+    const username = await findResetLink(db, readForm(request).token)
+    if (!username) return refuse(response, brokenLink, 404)
+    response.json({ username })
+  })
+
+  router.post('/reset-password', async (request, response) => {
+    const { token, password } = readForm(request)
+    const problem = passwordProblem(password)
+    if (problem) return refuse(response, { newPassword: problem })
+    const username = await useResetLink(db, token, password)
+    if (!username) return refuse(response, brokenLink, 404)
+    loginLimit.clear(visitorNetwork(request, onRailway), await accountKey(db, username))
+    response.sendStatus(204)
   })
 
   router.get('/me', (_request, response) => {
@@ -242,7 +268,7 @@ export function accountRoutes({ db, captcha, onRailway }: Options): Router {
 }
 
 function readForm(request: Request) {
-  const { username, password, currentPassword, newPassword, captcha } = request.body ?? {}
+  const { username, password, currentPassword, newPassword, captcha, token } = request.body ?? {}
   const text = (value: unknown) => (typeof value === 'string' ? value : '')
   return {
     username: cleanUsername(username),
@@ -250,5 +276,6 @@ function readForm(request: Request) {
     currentPassword: text(currentPassword),
     newPassword: text(newPassword),
     captcha: text(captcha),
+    token: text(token),
   }
 }

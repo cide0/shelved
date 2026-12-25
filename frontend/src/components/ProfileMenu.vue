@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import { logOut, user } from '../session.ts'
+import AdminOverlay from './AdminOverlay.vue'
 import IconButton from './IconButton.vue'
 import SettingsOverlay from './SettingsOverlay.vue'
 import UserPicture from './UserPicture.vue'
@@ -10,7 +11,7 @@ const menu = useTemplateRef('menu')
 const opened = ref<'hover' | 'click'>()
 
 // The entry of the menu that is open as an overlay.
-const overlay = ref<'settings'>()
+const overlay = ref<'settings' | 'admin'>()
 
 function close() {
   // The focus does not get lost together with the entries.
@@ -84,6 +85,14 @@ onUnmounted(() => {
             Settings
           </button>
         </li>
+        <li v-if="user?.isAdmin">
+          <button type="button" @click="openOverlay('admin')">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path d="M12 3l7.75 3v6c0 4.5-3 7.5-7.75 9-4.75-1.5-7.75-4.5-7.75-9V6z" />
+            </svg>
+            Admin
+          </button>
+        </li>
         <li>
           <button type="button" @click="logOut">
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
@@ -97,6 +106,7 @@ onUnmounted(() => {
   </div>
   <!-- Outside of the menu, which would open again with the mouse over the overlay. -->
   <SettingsOverlay v-if="user && overlay === 'settings'" @close="overlay = undefined" />
+  <AdminOverlay v-if="user && overlay === 'admin'" @close="overlay = undefined" />
 </template>
 
 <style scoped>

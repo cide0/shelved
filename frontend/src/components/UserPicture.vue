@@ -17,6 +17,7 @@ defineProps<{
       v-if="user.picture"
       :src="`/api/users/${user.id}/picture?v=${user.picture}`"
       alt=""
+      loading="lazy"
       draggable="false"
     />
     <template v-else>{{ [...user.username][0]?.toUpperCase() }}</template>

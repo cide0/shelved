@@ -2,7 +2,11 @@
 import { onBeforeUnmount, onMounted, useId, useTemplateRef } from 'vue'
 import IconButton from './IconButton.vue'
 
-defineProps<{ title: string }>()
+defineProps<{
+  title: string
+  /** Keeps its height, whatever is shown inside. */
+  steady?: boolean
+}>()
 const emit = defineEmits<{ close: [] }>()
 
 const dialog = useTemplateRef('dialog')
@@ -43,7 +47,7 @@ function click() {
     @mouseup="pressedBeside &&= isBeside($event)"
     @click.self="click"
   >
-    <div class="panel">
+    <div class="panel" :class="{ steady }">
       <header>
         <h2 :id="titleId">{{ title }}</h2>
         <IconButton label="Close" @click="emit('close')">
@@ -90,6 +94,11 @@ dialog::backdrop {
   overflow: hidden;
   border-radius: 12px;
   background: var(--color-surface);
+  container-type: inline-size;
+}
+
+.steady {
+  height: 640px;
 }
 
 header {
@@ -111,9 +120,15 @@ h2 {
 }
 
 .content {
+  display: grid;
   overflow-y: auto;
+  align-content: start;
   overscroll-behavior: contain;
-  padding: 4px 24px 28px;
+  padding: 4px 0 28px 24px;
+  /* The scroll bar takes its place from the empty space on the right, so nothing moves with it. */
+  grid-template-columns: calc(100cqi - 48px);
+  scrollbar-color: var(--color-border) transparent;
+  scrollbar-width: thin;
   /* When something gets the focus, the text below it can be seen too. */
   scroll-padding-block: 28px 72px;
 }

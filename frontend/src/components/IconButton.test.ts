@@ -10,10 +10,12 @@ describe('round icon button', () => {
     expect(button.find('svg').exists()).toBe(true)
   })
 
-  it('is neutral or accent', () => {
+  it('is neutral, accent or for deleting', () => {
     expect(mount(IconButton, { props: { label: 'Close' } }).classes()).toContain('neutral')
     const accent = mount(IconButton, { props: { label: 'Add', variant: 'accent' } })
     expect(accent.classes()).toContain('accent')
+    const danger = mount(IconButton, { props: { label: 'Delete', variant: 'danger' } })
+    expect(danger.classes()).toContain('danger')
   })
 
   it('reacts to clicks', async () => {

@@ -45,8 +45,10 @@ onMounted(() => cancel.value!.$el.focus())
 }
 
 .text {
+  min-width: 0;
   flex: 1;
   margin-right: 8px;
+  overflow-wrap: anywhere;
   line-height: 1.25;
 }
 

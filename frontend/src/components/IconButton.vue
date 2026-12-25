@@ -2,7 +2,7 @@
 const { variant = 'neutral' } = defineProps<{
   /** Read out by screen readers, as the icon alone says nothing to them. */
   label: string
-  variant?: 'neutral' | 'accent'
+  variant?: 'neutral' | 'accent' | 'danger'
 }>()
 </script>
 
@@ -26,6 +26,12 @@ button {
     scale 0.15s;
 }
 
+/* The red icon says enough, so the button itself looks like the others. */
+.danger {
+  background: var(--color-surface-raised);
+  color: var(--color-danger);
+}
+
 .neutral {
   background: var(--color-surface-raised);
   color: var(--color-text);
@@ -41,7 +47,8 @@ button {
     scale: 1.04;
   }
 
-  .neutral:hover {
+  .neutral:hover,
+  .danger:hover {
     background: var(--color-surface-hover);
   }
 
@@ -54,7 +61,8 @@ button:active {
   scale: 0.96;
 }
 
-.neutral:active {
+.neutral:active,
+.danger:active {
   background: var(--color-surface-hover);
 }
 

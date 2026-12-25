@@ -151,6 +151,22 @@ describe('profile menu', () => {
     expect(document.activeElement).toBe(button.element)
   })
 
+  it('has the admin page only for the admin, right above "Log out"', async () => {
+    vi.stubGlobal('fetch', async () => Response.json([]))
+    user.value!.isAdmin = true
+    const { menu, button, entries, entry } = show()
+    await button.trigger('click')
+    expect(entries()).toEqual(['Settings', 'Admin', 'Log out'])
+    entry('Admin').element.focus()
+    await entry('Admin').trigger('click')
+    await flushPromises()
+    expect(entries()).toEqual([])
+    expect(menu.get('dialog h2').text()).toBe('Admin')
+    await menu.get('[aria-label="Close"]').trigger('click')
+    expect(menu.find('dialog').exists()).toBe(false)
+    expect(document.activeElement).toBe(button.element)
+  })
+
   it('closes the settings when the login ends', async () => {
     const { menu, button, entry } = show()
     await button.trigger('click')

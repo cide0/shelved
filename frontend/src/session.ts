@@ -1,5 +1,11 @@
 import { ref } from 'vue'
-import { maxPictureSize, pictureTooLarge, type FormErrors, type User } from '../../shared/accounts.ts'
+import {
+  maxPictureSize,
+  pictureTooLarge,
+  type FormErrors,
+  type ResetLink,
+  type User,
+} from '../../shared/accounts.ts'
 
 /** The logged-in user, null without a login, and undefined until the backend has answered. */
 export const user = ref<User | null>()
@@ -28,16 +34,17 @@ export async function loadUser(): Promise<void> {
   }
 }
 
-/**
- * Sends what the user entered. The backend answers with the user as they are from then on, or with
- * nothing when the account is gone. Returns what is wrong, or nothing when it worked.
- */
-async function send(path: string, options: RequestInit): Promise<FormErrors | undefined> {
+/** Hands over what the backend answers, or null for nothing. Returns what is wrong when it did not work. */
+async function call<Answer>(
+  path: string,
+  options: RequestInit | undefined,
+  use?: (answer: Answer) => void,
+): Promise<FormErrors | undefined> {
   try {
     const response = await api(path, options)
     const answer = response.status === 204 ? null : await response.json()
     if (response.ok) {
-      user.value = answer
+      use?.(answer)
       return
     }
     if (answer.errors) return answer.errors
@@ -46,6 +53,10 @@ async function send(path: string, options: RequestInit): Promise<FormErrors | un
   }
   return { form: 'Something went wrong. Try again in a moment.' }
 }
+
+/** The backend answers with the user as they are from then on, or with nothing when the account is gone. */
+const send = (path: string, options: RequestInit) =>
+  call<User | null>(path, options, (answer) => (user.value = answer))
 
 const json = (method: string, fields: object): RequestInit => ({
   method,
@@ -76,3 +87,21 @@ export async function logOut(): Promise<void> {
   const response = await api('/logout', { method: 'POST' })
   if (response.ok) user.value = null
 }
+
+/** Finds out whose password can be set with a reset link. */
+export const openResetLink = (token: string, use: (answer: { username: string }) => void) =>
+  call('/reset-link', json('POST', { token }), use)
+
+export async function savePassword(token: string, password: string): Promise<FormErrors | undefined> {
+  const errors = await call('/reset-password', json('POST', { token, password }))
+  // This logged the user out everywhere, maybe also in this browser.
+  if (!errors && user.value) await api('/me').catch(() => {})
+  return errors
+}
+
+export const loadUsers = (use: (users: User[]) => void) => call('/admin/users', undefined, use)
+
+export const deleteUser = (id: number) => call(`/admin/users/${id}`, { method: 'DELETE' })
+
+export const createResetLink = (id: number, use: (link: ResetLink) => void) =>
+  call(`/admin/users/${id}/reset-link`, { method: 'POST' }, use)

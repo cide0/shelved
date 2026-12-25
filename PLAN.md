@@ -871,11 +871,11 @@ Four choices are still open and are made during this step:
 
 ### Step 7: Admin page and reset links
 
-- [ ] Add the entry “Admin” and the overlay with the user list and the search
-- [ ] Add deleting a user, with the question before it
-- [ ] Add creating and copying a reset link that works once and for 24 hours
-- [ ] Add the page for a new password and the page for old links
-- [ ] Refuse all admin actions in the backend for every other account
+- [x] Add the entry “Admin” and the overlay with the user list and the search
+- [x] Add deleting a user, with the question before it
+- [x] Add creating and copying a reset link that works once and for 24 hours
+- [x] Add the page for a new password and the page for old links
+- [x] Refuse all admin actions in the backend for every other account
 
 **Gets:** Admin page; from Accounts, the points about reset links and the admin; from Design, the points about the Admin overlay and the reset page; `design/screens/admin-page`, `design/screens/log-in-and-sign-up/`
 

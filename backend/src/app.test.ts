@@ -3,18 +3,20 @@ import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { inspect } from 'node:util'
 import { solveChallenge, type Challenge } from 'altcha-lib'
 import { deriveKey } from 'altcha-lib/algorithms/pbkdf2'
 import { DrizzleQueryError, sql } from 'drizzle-orm'
 import pg from 'pg'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { User } from '../../shared/accounts.ts'
+import type { ResetLink, User } from '../../shared/accounts.ts'
+import { createAdmin } from './accounts.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
 import { createDatabase, createPool, type Database } from './database.ts'
 import { isPassword } from './passwords.ts'
-import { sessions, signUps, users } from './schema.ts'
+import { resetLinks, sessions, signUps, users } from './schema.ts'
 import { createTestDatabase } from './testDatabase.ts'
 
 // Works as always, and also counts how often a password is checked.
@@ -93,6 +95,11 @@ describe('without a login', () => {
     ['PUT', '/api/me/picture'],
     ['DELETE', '/api/me'],
     ['GET', '/api/users/1/picture'],
+    ['GET', '/api/reset-link'],
+    ['GET', '/api/admin/users'],
+    ['DELETE', '/api/admin/users/1'],
+    ['POST', '/api/admin/users/1/reset-link'],
+    ['GET', '/api/admin/unknown'],
   ])('%s %s is refused', async (method, path) => {
     await start()
     const response = await fetch(url + path, { method })
@@ -636,6 +643,218 @@ describe('deleting the own account', () => {
   })
 })
 
+const boss = { username: 'Boss', password: 'admin horse' }
+
+async function logInAdmin(): Promise<string> {
+  await createAdmin(db, boss, () => {})
+  return cookieOf(await post('/api/login', boss))
+}
+
+const askForLink = (cookie: string, id: number) =>
+  post(`/api/admin/users/${id}/reset-link`, {}, { cookie })
+const linkIn = async (response: Response) => (await response.json()) as ResetLink
+
+describe('admin page', () => {
+  const list = async (cookie: string) =>
+    (await (await get('/api/admin/users', cookie)).json()) as User[]
+  const remove = (cookie: string, id: unknown) =>
+    send('DELETE', `/api/admin/users/${id}`, undefined, { cookie })
+
+  it.each([
+    ['GET', '/api/admin/users'],
+    ['GET', '/API/Admin/Users/'],
+    ['DELETE', '/api/admin/users/ID'],
+    ['POST', '/api/admin/users/ID/reset-link'],
+    // A later call is refused too, before anybody thinks of it.
+    ['GET', '/api/admin'],
+    ['PUT', '/api/admin/unknown'],
+  ])('%s %s is refused for a normal user', async (method, path) => {
+    await start()
+    await logInAdmin()
+    await signUp({ username: 'Noah' })
+    const response = await signUp()
+    // Their own account, which they could delete in the settings.
+    const { id } = await userIn(response)
+    const answer = await fetch(url + path.replace('ID', `${id}`), {
+      method,
+      headers: { cookie: cookieOf(response), origin: url },
+    })
+    expect(answer.status).toBe(403)
+    expect(await answer.json()).toEqual({ error: 'Only the admin can do this.' })
+    expect(await db.$count(users)).toBe(3)
+    expect(await db.$count(resetLinks)).toBe(0)
+  })
+
+  it('lists all users with what may leave the backend', async () => {
+    await start()
+    const cookie = await logInAdmin()
+    const { id } = await userIn(await signUp({ username: 'anna' }))
+    expect(await list(cookie)).toEqual([
+      { id, username: 'anna', isAdmin: false, picture: null },
+      { id: expect.any(Number), username: 'Boss', isAdmin: true, picture: null },
+    ])
+  })
+
+  it('deletes a user with their logins', async () => {
+    await start()
+    const cookie = await logInAdmin()
+    const response = await signUp()
+    await signUp({ username: 'Noah' })
+    const { id } = await userIn(response)
+    expect((await remove(cookie, id)).status).toBe(204)
+    expect((await list(cookie)).map(({ username }) => username)).toEqual(['Boss', 'Noah'])
+    expect((await get('/api/me', cookieOf(response))).status).toBe(401)
+    expect((await post('/api/login', mira)).status).toBe(400)
+    // Deleted in another tab, for example. The user is gone, just as wanted.
+    expect((await remove(cookie, id)).status).toBe(204)
+    expect((await remove(cookie, 999999)).status).toBe(204)
+  })
+
+  it('does not delete the admin', async () => {
+    await start()
+    const cookie = await logInAdmin()
+    const [admin] = await list(cookie)
+    const response = await remove(cookie, admin!.id)
+    expect(response.status).toBe(403)
+    expect(await response.json()).toEqual({ error: 'The admin account cannot be deleted.' })
+    expect(await list(cookie)).toEqual([admin])
+  })
+
+  it('does not know users without a number', async () => {
+    await start()
+    const cookie = await logInAdmin()
+    for (const id of ['x', '-1', '1.5', '99999999999999', '%00']) {
+      expect([id, (await remove(cookie, id)).status]).toEqual([id, 404])
+    }
+    expect((await get('/api/admin/unknown', cookie)).status).toBe(404)
+  })
+
+  it('creates reset links, and says when one replaced an older one', async () => {
+    await start()
+    const cookie = await logInAdmin()
+    const { id } = await userIn(await signUp())
+    const first = await askForLink(cookie, id)
+    expect(first.status).toBe(200)
+    const link = await linkIn(first)
+    expect(link).toEqual({ token: expect.stringMatching(/^[\w-]{43}$/), replaced: false })
+    expect(await linkIn(await askForLink(cookie, id))).toMatchObject({ replaced: true })
+    expect((await post('/api/reset-link', { token: link.token })).status).toBe(404)
+  })
+
+  it('creates no link for a user who is already gone', async () => {
+    await start()
+    const response = await askForLink(await logInAdmin(), 999999)
+    expect(response.status).toBe(404)
+    expect(await response.json()).toEqual({ errors: { form: 'This account no longer exists.' } })
+  })
+})
+
+describe('reset links', () => {
+  const open = (token: unknown) => post('/api/reset-link', { token })
+  const save = (token: string, password = 'better horse') =>
+    post('/api/reset-password', { token, password })
+  const noLongerWorks = { errors: { link: 'This link no longer works.' } }
+
+  async function createLink(): Promise<{ cookie: string; token: string; id: number }> {
+    const response = await signUp()
+    const { id } = await userIn(response)
+    const { token } = await linkIn(await askForLink(await logInAdmin(), id))
+    return { cookie: cookieOf(response), token, id }
+  }
+
+  it('say only the username, and set the password without logging in', async () => {
+    await start()
+    const { token, cookie } = await createLink()
+    for (let i = 0; i < 2; i++) {
+      const response = await open(token)
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({ username: 'Mira' })
+      expect(response.headers.get('cache-control')).toBe('no-store')
+    }
+    // Nothing has changed until then.
+    expect((await get('/api/me', cookie)).status).toBe(200)
+    expect((await post('/api/login', mira)).status).toBe(200)
+
+    const response = await save(token)
+    expect(response.status).toBe(204)
+    expect(response.headers.get('set-cookie')).toBeNull()
+    expect((await get('/api/me', cookie)).status).toBe(401)
+    expect((await post('/api/login', mira)).status).toBe(400)
+    expect((await post('/api/login', { ...mira, password: 'better horse' })).status).toBe(200)
+  })
+
+  it('look the same whether they are used, replaced, too old or made up', async () => {
+    await start()
+    const { token: replaced, id } = await createLink()
+    const admin = await logInAdmin()
+    const { token: old } = await linkIn(await askForLink(admin, id))
+    await db.update(resetLinks).set({ expiresAt: sql`now()` })
+    const { id: noah } = await userIn(await signUp({ username: 'Noah' }))
+    const { token: used } = await linkIn(await askForLink(admin, noah))
+    await save(used)
+    for (const token of [used, replaced, old, 'made-up', '', undefined, { a: 1 }]) {
+      for (const response of [await open(token), await save(token as string)]) {
+        expect(response.status).toBe(404)
+        expect(await response.json()).toEqual(noLongerWorks)
+      }
+    }
+    expect((await post('/api/login', mira)).status).toBe(200)
+  })
+
+  it('have the same rules for the password as the sign-up, and are not used up by a wrong one', async () => {
+    await start()
+    const { token } = await createLink()
+    for (const [password, problem] of [
+      ['1234567', 'Use at least 8 characters.'],
+      ['x'.repeat(1001), 'Use at most 1000 characters.'],
+    ]) {
+      const response = await save(token, password)
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ errors: { newPassword: problem } })
+    }
+    expect((await save(token)).status).toBe(204)
+  })
+
+  it('let one of many simultaneous tries through', async () => {
+    await start()
+    const { token } = await createLink()
+    const passwords = ['a', 'b', 'c', 'd'].map((letter) => letter.repeat(8))
+    const responses = await Promise.all(passwords.map((password) => save(token, password)))
+    expect(responses.map(({ status }) => status).sort()).toEqual([204, 404, 404, 404])
+  })
+
+  it('end the block for wrong passwords', async () => {
+    await start()
+    const { token } = await createLink()
+    for (let i = 0; i < 10; i++) await post('/api/login', { ...mira, password: 'wrong horse' })
+    expect((await post('/api/login', mira)).status).toBe(429)
+    await save(token)
+    expect((await post('/api/login', { ...mira, password: 'better horse' })).status).toBe(200)
+  })
+
+  it('leave the login of somebody else in the same browser alone', async () => {
+    await start()
+    const { token } = await createLink()
+    const admin = await logInAdmin()
+    expect((await post('/api/reset-link', { token }, { cookie: admin })).status).toBe(200)
+    const body = { token, password: 'better horse' }
+    const response = await post('/api/reset-password', body, { cookie: admin })
+    expect(response.status).toBe(204)
+    expect(response.headers.get('set-cookie')).toBeNull()
+    expect(await (await get('/api/me', admin)).json()).toMatchObject({ username: 'Boss' })
+  })
+
+  it('also work for the admin', async () => {
+    await start()
+    const cookie = await logInAdmin()
+    const { id } = await userIn(await get('/api/me', cookie))
+    const { token } = await linkIn(await askForLink(cookie, id))
+    expect((await save(token)).status).toBe(204)
+    expect((await get('/api/me', cookie)).status).toBe(401)
+    expect((await post('/api/login', { ...boss, password: 'better horse' })).status).toBe(200)
+  })
+})
+
 describe('calls from other websites', () => {
   it.each([
     'https://example.com',
@@ -683,6 +902,19 @@ describe('problems', () => {
     expect(response.status).toBe(500)
     expect(await response.json()).toEqual({ error: 'Something went wrong.' })
     expect(log).toHaveBeenCalledExactlyOnceWith(answer)
+  })
+
+  it('does not log the token of a reset link', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await start()
+    const error = new DrizzleQueryError('select $1', ['secret-hash'], new Error('no space left'))
+    vi.spyOn(db, 'select').mockImplementation(() => {
+      throw error
+    })
+    const response = await post('/api/reset-link', { token: 'secret-token' })
+    expect(await response.text()).not.toContain('secret')
+    expect(log).toHaveBeenCalledOnce()
+    expect(inspect(log.mock.calls)).not.toContain('secret')
   })
 
   it('answers unreadable JSON without details', async () => {

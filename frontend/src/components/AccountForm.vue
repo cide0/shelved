@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// The style that all pages around the login share: the logo and a form in one centered column.
+// The form of the login page and the sign-up page.
 import { nextTick, ref, useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { FormErrors } from '../../../shared/accounts.ts'
 import { logIn } from '../session.ts'
 import AppButton from './AppButton.vue'
+import CenteredPage from './CenteredPage.vue'
 
 const { path, fields, blocked } = defineProps<{
   /** The backend call that gets the fields. */
@@ -36,9 +37,8 @@ async function send() {
 </script>
 
 <template>
-  <main>
+  <CenteredPage>
     <form ref="form" novalidate @submit.prevent="send">
-      <h1><img src="/shelved-logo.svg" alt="shelved" width="240" height="53" /></h1>
       <div class="fields"><slot /></div>
       <p v-if="errors.form" class="error" role="alert">{{ errors.form }}</p>
       <div class="buttons">
@@ -51,31 +51,10 @@ async function send() {
       </div>
       <slot name="note" />
     </form>
-  </main>
+  </CenteredPage>
 </template>
 
 <style scoped>
-main {
-  display: grid;
-  min-height: calc(100dvh - 16px);
-  margin: 8px;
-  padding: 24px 20px;
-  border-radius: 12px;
-  background: var(--color-surface);
-  place-items: center;
-}
-
-form {
-  width: 100%;
-  max-width: 360px;
-}
-
-h1 {
-  margin: 0 0 52px;
-  line-height: 0;
-  text-align: center;
-}
-
 .fields,
 .buttons {
   display: grid;
@@ -92,16 +71,5 @@ h1 {
 .buttons {
   gap: 12px;
   margin-top: 28px;
-}
-
-@media (max-width: 600px) {
-  h1 {
-    margin-bottom: 48px;
-  }
-
-  img {
-    width: 200px;
-    height: auto;
-  }
 }
 </style>
