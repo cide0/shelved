@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // The books of a shelf in a simple row. This goes into OakShelf.
-import { computed } from 'vue'
+import { computed, shallowRef, useTemplateRef } from 'vue'
 import type { Book } from '../../../shared/books.ts'
-import { placeBooks } from '../shelf.ts'
+import { bookNear, gap, infoPlace, placeBooks, type Place } from '../shelf.ts'
+import BookInfo from './BookInfo.vue'
+import BookSpine from './BookSpine.vue'
 
 const { books } = defineProps<{
   books: Book[]
@@ -11,73 +13,104 @@ const { books } = defineProps<{
 }>()
 
 const places = computed(() => placeBooks(books))
+
+const list = useTemplateRef('list')
+// The highlighted book, and where its title and author are on the screen.
+const lit = shallowRef<{ book: Book; x: number } & ReturnType<typeof infoPlace>>()
+
+/** Where the shelf is on the screen, and how big it is drawn. */
+function measure() {
+  const { left, top, width } = list.value!.getBoundingClientRect()
+  return { left, top, scale: width / list.value!.offsetWidth }
+}
+
+function light({ book, left, width, board }: Place<Book>) {
+  if (lit.value?.book.id === book.id) return
+  const shelf = measure()
+  lit.value = {
+    book,
+    x: shelf.left + (left + width / 2) * shelf.scale,
+    ...infoPlace(board, shelf, window.innerHeight),
+  }
+}
+
+const unlight = () => (lit.value = undefined)
+
+// Only for the mouse. While its button is pressed, it moves the shelf.
+const hover = (event: PointerEvent, place: Place<Book>) =>
+  event.pointerType === 'mouse' && !event.buttons && light(place)
+const leave = (event: PointerEvent) => event.pointerType === 'mouse' && unlight()
+
+/** For fingers, which can't hover. A tap beside the books takes the highlight away. */
+function tap(event: PointerEvent) {
+  if (event.pointerType === 'mouse') return
+  const { left, top, scale } = measure()
+  const point = { x: (event.clientX - left) / scale, y: (event.clientY - top) / scale }
+  const place = bookNear(places.value, point, 12 / scale)
+  if (place) light(place)
+  else unlight()
+}
+
+defineExpose({ tap, unlight })
 </script>
 
 <template>
-  <ul aria-label="Books">
+  <ul ref="list" aria-label="Books">
+    <!-- Each one reaches over half of the gap, so that the mouse is always over one of them. -->
     <li
-      v-for="{ book, left, top, width } in places"
-      :key="book.id"
-      :class="{ new: book.id === added }"
-      :style="{
-        left: `${left}px`,
-        top: `${top}px`,
-        width: `${width}px`,
-        height: `${book.height}px`,
-        background: book.spineColor,
-        color: book.textColor,
-      }"
+      v-for="place in places"
+      :key="place.book.id"
+      :class="{ new: place.book.id === added, lit: place.book.id === lit?.book.id }"
+      :style="{ left: `${place.left - gap / 2}px`, top: `${place.top}px`, padding: `0 ${gap / 2}px` }"
+      @pointermove="hover($event, place)"
+      @pointerleave="leave"
     >
-      <span class="title">{{ book.title }}</span>
-      <span class="hidden">{{ ` by ${book.author}` }}</span>
+      <BookSpine :book="place.book" :width="place.width" />
+      <span class="hidden">{{ ` by ${place.book.author}` }}</span>
     </li>
   </ul>
+  <BookInfo v-if="lit" :key="lit.book.id" v-bind="lit" />
 </template>
 
 <style scoped>
+/* As big as the shelf, so that it shows where the shelf is on the screen. */
 ul {
+  position: absolute;
   margin: 0;
   padding: 0;
+  inset: 0;
   list-style: none;
 }
 
 li {
   position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 8px 0;
-  border-radius: 3px;
-  box-shadow: 0 3px 4px color-mix(in srgb, var(--color-shadow) 55%, transparent);
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  writing-mode: vertical-rl;
 }
 
-/* From bottom to top. */
-.title {
-  overflow: hidden;
-  max-height: 100%;
-  rotate: 180deg;
-  text-overflow: ellipsis;
+.lit {
+  filter: brightness(1.16);
 }
 
 .new {
   z-index: 1;
+}
+
+.new .spine {
   outline: 4px solid var(--color-accent);
   outline-offset: 3px;
 }
 
 /* The whole shelf is much smaller on phones. */
 @media (max-width: 759px), (max-height: 500px) {
-  .new {
+  .new .spine {
     outline-width: 7px;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  li {
+    transition: filter 0.16s;
+  }
+
   .new {
     animation: arrive 0.4s ease-out;
   }

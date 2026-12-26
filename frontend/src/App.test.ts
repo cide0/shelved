@@ -436,7 +436,7 @@ describe('own shelf', () => {
     answers['/api/books'] = json(200, [momo, { ...momo, id: 2, title: 'Jim Knopf' }])
     await open('/')
     expect(found().map((book) => book.text())).toEqual(['Momo by Michael Ende', 'Jim Knopf by Michael Ende'])
-    expect(found()[0]!.attributes('style')).toMatch(/height: 130px/)
+    expect(found()[0]!.get('.spine').attributes('style')).toMatch(/height: 130px/)
   })
 
   it('says so when they cannot be loaded', async () => {

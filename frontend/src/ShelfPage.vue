@@ -10,6 +10,7 @@ import ShelfBooks from './components/ShelfBooks.vue'
 import ZoomArea from './components/ZoomArea.vue'
 
 const area = useTemplateRef('area')
+const shelfBooks = useTemplateRef('shelfBooks')
 
 const books = ref<Book[]>([])
 const failed = ref(false)
@@ -26,11 +27,16 @@ function showNew(book: Book) {
   // It may be somewhere else than where the user has zoomed in.
   area.value?.showWhole()
 }
+
+/** Anywhere but on the shelf, it takes the highlight of a book away. */
+function press(event: PointerEvent) {
+  if (!(event.target as Element).closest('.view')) shelfBooks.value?.unlight()
+}
 </script>
 
 <template>
   <!-- A pinch on a trackpad arrives as a wheel with Ctrl. It only zooms the shelf, never the page. -->
-  <div class="page" @wheel.ctrl.prevent>
+  <div class="page" @wheel.ctrl.prevent @pointerdown="press">
     <MenuBar @home="area?.showWhole()">
       <IconButton variant="accent" label="Add a book" @click="adding = true">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
@@ -46,9 +52,9 @@ function showNew(book: Book) {
         Your books can’t be loaded. Reload the page to try again.
       </p>
       <p class="hidden" role="status">{{ added && `“${added.title}” is on your shelf now.` }}</p>
-      <ZoomArea ref="area" class="view">
+      <ZoomArea ref="area" class="view" @change="shelfBooks?.unlight()" @tap="shelfBooks?.tap($event)">
         <OakShelf>
-          <ShelfBooks :books="books" :added="added?.id" />
+          <ShelfBooks ref="shelfBooks" :books="books" :added="added?.id" />
         </OakShelf>
       </ZoomArea>
     </main>

@@ -897,10 +897,10 @@ Four choices are still open and are made during this step:
 
 ### Step 9: Books on the shelf
 
-- [ ] Draw the rounded spines with color, title, thickness from the page count and the saved height
-- [ ] Add the highlight with title and author on hovering, at the same height for each board
-- [ ] Add the first tap on phones
-- [ ] Show small cover pictures with the narrow curved edge on the left
+- [x] Draw the rounded spines with color, title, thickness from the page count and the saved height
+- [x] Add the highlight with title and author on hovering, at the same height for each board
+- [x] Add the first tap on phones
+- [x] Show small cover pictures with the narrow curved edge on the left
 
 **Gets:** from Books, “On the shelf” and “On phones”; `design/arranging-preview`, above all `spine.js` and `spine.css`; `design/screens/main-page/`
 

@@ -88,7 +88,14 @@ Notes: The search shows up to 20 books from Google Books and 30 from the library
 
 - **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall.
   - The logo at the top left always leads back to your shelf and shows all of it again. On phones, the small icon of the app takes its place.
-- **Your books:** They stand in a row from left to right and from top to bottom, in the order you added them. Books with more pages are wider. The new one has a purple frame until you add the next one or reload the page.
+- **Your books:** They stand in a row from left to right and from top to bottom, in the order you added them. You see their rounded spines, with the title from bottom to top. The new one has a purple frame until you add the next one or reload the page.
+  - Books with more pages are thicker. Everything below about 60 pages has the same smallest size, and everything above about 570 pages the same largest one. Books without a number of pages are drawn as if they had 200.
+  - Each book gets a random height when you add it and keeps it.
+  - Long titles are a little smaller. If a title still doesn't fit, it ends with three dots.
+- **Title and author:** Move the mouse over a book to highlight it and to see its title and author. They appear just below the board, at the same height for all books on it, and have the same size at every zoom.
+  - If there is no room below the board, they appear just above its books. If you have zoomed in so far that there is no room there either, they are at the bottom of the screen and cover a part of the books.
+  - Where there is little room, long titles get wider instead of higher. If a title or an author still doesn't fit, it ends with three dots.
+  - On phones, tap a book. It stays highlighted until you tap somewhere else or move the view. If you just miss a thin book, the closest one counts.
 - **Zoom:** Turn the mouse wheel or use two fingers on a trackpad. On phones, you pinch with two fingers. The place under the mouse or between your fingers stays where it is.
   - Only the shelf gets bigger, not the menu bar or the text.
   - The page starts with the whole shelf in the middle, and you can't zoom out any further than that.

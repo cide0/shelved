@@ -1,12 +1,20 @@
 <script setup lang="ts">
 // Shows its content as a whole, and lets the user zoom and move it with the mouse or the fingers.
-import { onMounted, onUnmounted, shallowRef, useTemplateRef } from 'vue'
+import { onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { changeView, resizeView, wholeView, type Point, type Sizes, type View } from '../zoom.ts'
+
+const emit = defineEmits<{
+  /** The content is now somewhere else or has another size. */
+  change: []
+  /** A click or a tap that neither moved nor zoomed the content, with the event that started it. */
+  tap: [PointerEvent]
+}>()
 
 const area = useTemplateRef('area')
 const content = useTemplateRef('content')
 const view = shallowRef<View>()
 let sizes: Sizes
+watch(view, () => emit('change'))
 
 function measure() {
   const size = (element: HTMLElement) => ({
@@ -36,17 +44,24 @@ function zoomWithWheel(event: WheelEvent) {
 
 // The pressed mouse button or the fingers on the shelf, and where they were last.
 const pointers = new Map<number, Point>()
+// Where a click or a tap started, until it turns out to be more than that.
+let start: PointerEvent | undefined
 
 function press(event: PointerEvent) {
   if (event.button) return
   // The mouse or a first finger: forget anything left over, so that it never counts as a pinch.
   if (event.isPrimary) pointers.clear()
   pointers.set(event.pointerId, pointOf(event))
+  start = pointers.size === 1 ? event : undefined
 }
 
 function move(event: PointerEvent) {
   const from = pointers.get(event.pointerId)
   if (!from || !event.buttons) return
+  // Nobody holds a finger completely still.
+  const still = event.pointerType === 'mouse' ? 4 : 9
+  if (start && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < still) return
+  start = undefined
   const to = pointOf(event)
   const [other] = [...pointers].filter(([id]) => id !== event.pointerId).map(([, point]) => point)
   pointers.set(event.pointerId, to)
@@ -56,7 +71,11 @@ function move(event: PointerEvent) {
   change(between(from), between(to), distance(to) / distance(from))
 }
 
-const release = (event: PointerEvent) => pointers.delete(event.pointerId)
+function release(event: PointerEvent) {
+  if (!pointers.delete(event.pointerId)) return
+  if (start && event.type === 'pointerup') emit('tap', start)
+  start = undefined
+}
 
 // These also count beside the shelf, as long as the movement started on it.
 const listeners = { pointermove: move, pointerup: release, pointercancel: release }
