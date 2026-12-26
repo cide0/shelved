@@ -1,18 +1,27 @@
 <script setup lang="ts">
-// The front of a book that is taken off the shelf. Without a picture, it is a plain cover in its color.
+// The front of a book that is taken off the shelf. Without a picture, it is a plain cover in its color. An unboxed cover
+// goes before both.
+import { computed } from 'vue'
 import type { Book } from '../../../shared/books.ts'
+import { drawingOf, type Covered } from '../covers.ts'
+import CoverLabel from './CoverLabel.vue'
 
-defineProps<{
-  book: Book
+const { book, shape } = defineProps<{
+  book: Covered & Pick<Book, 'title' | 'author'>
   /** The address of the cover if it is loaded. */
   picture?: string
+  /** Its width divided by its height. */
+  shape?: number
 }>()
+
+const drawing = computed(() => drawingOf(book, 'front', shape))
 </script>
 
 <template>
-  <div class="front">
-    <img v-if="picture" :src="picture" alt="" decoding="sync" draggable="false" />
-    <template v-else>
+  <div class="front" :style="{ backgroundImage: drawing }">
+    <CoverLabel v-if="drawing && book.title" :title="book.title" :author="book.author" />
+    <img v-else-if="picture && !drawing" :src="picture" alt="" decoding="sync" draggable="false" />
+    <template v-else-if="!drawing">
       <strong>{{ book.title }}</strong>
       <small>{{ book.author }}</small>
     </template>
@@ -24,7 +33,7 @@ defineProps<{
   position: absolute;
   overflow: hidden;
   border-radius: 0 4px 4px 0;
-  background: var(--book);
+  background: var(--book) 0 0 / 100% 100%;
   color: var(--on-book);
 }
 

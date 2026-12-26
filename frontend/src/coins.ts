@@ -1,4 +1,6 @@
 import { computed, ref, watch } from 'vue'
+import type { FormErrors } from '../../shared/accounts.ts'
+import type { Bought } from '../../shared/shop.ts'
 import { call, user } from './session.ts'
 
 /** How many coins the user has, as soon as the backend has said it. */
@@ -42,8 +44,28 @@ export async function loadCoins() {
   asking = false
 }
 
-/** For every request that can earn coins. It also looks after a failed one, as only its answer may be lost. */
+/** For every request that can change the balance. It also looks after a failed one, as only its answer may be lost. */
 export const earning = <Answer>(request: Promise<Answer>): Promise<Answer> => request.finally(() => void loadCoins())
+
+/** Whether it is enough for a price. Coins that are still flying don't count yet. */
+export const canPay = (price: number) => (balance.value ?? 0) >= price
+
+/** For everything that costs coins. The balance goes down as soon as the answer is here. */
+export const buying = <Answer>(
+  path: string,
+  options: RequestInit,
+  use: (answer: Answer) => void,
+): Promise<FormErrors | undefined> => {
+  const asker = user.value?.id
+  return earning(
+    call<Answer & Bought>(path, options, (answer) => {
+      if (user.value?.id !== asker) return
+      changes++
+      coins.value = answer.coins
+      use(answer)
+    }),
+  )
+}
 
 /** While the wheel is asked for a prize, the balance stays as it is. A new one could already contain the win. */
 export const holdBalance = () => void (held = true)

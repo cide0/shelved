@@ -7,6 +7,7 @@ import type { Entry, EntryForm, EntryKind, Quote } from '../../../shared/entries
 import type { Rating } from '../../../shared/friends.ts'
 import { loadAtGoogle } from '../books.ts'
 import { loanNews, type BorrowingHere } from '../borrowing.ts'
+import { colorsOf } from '../covers.ts'
 import { isCalm, isPhone } from '../device.ts'
 import { loadRatings } from '../entries.ts'
 import { useAnimations } from '../opening/animate.ts'
@@ -35,13 +36,14 @@ import {
 } from '../opening/pages.ts'
 import { playPageSound } from '../opening/pageSound.ts'
 import { useLoadedPicture } from '../opening/picture.ts'
-import { between, combine, degreesBetween, turnAround } from '../opening/rotation.ts'
+import { between, combine, degreesBetween, turnAround, turnSideways } from '../opening/rotation.ts'
 import { useDoubleClicks } from '../removing.ts'
 import type { OnScreen } from '../shelf.ts'
 import type { Standing } from '../standing.ts'
 import AppButton from './AppButton.vue'
 import BookSpread from './BookSpread.vue'
 import ClosedBook from './ClosedBook.vue'
+import CoverWindows from './CoverWindows.vue'
 import DeleteEntryOverlay from './DeleteEntryOverlay.vue'
 import EditBookOverlay from './EditBookOverlay.vue'
 import EntriesFiller from './EntriesFiller.vue'
@@ -85,7 +87,10 @@ const emit = defineEmits<{
 }>()
 
 const { animate, keepMoving } = useAnimations()
-const picture = useLoadedPicture(() => item.book.coverUrl)
+// Also below an unboxed cover, so that it is there at once when the user wants it back.
+const original = useLoadedPicture(() => item.book.coverUrl)
+const picture = computed(() => (item.book.cover ? undefined : original.value))
+const colors = computed(() => colorsOf(item.book))
 
 const layout = shallowRef(layoutFor(window.innerWidth, window.innerHeight))
 const scale = computed(() => layout.value.height / item.book.height)
@@ -358,7 +363,7 @@ const touch = () => (usesKeyboard = false)
 
 function press(event: KeyboardEvent) {
   // What is typed in a window does not mean that the user finds the way with the keyboard.
-  if (editing.value || writing.value || deleting.value || likers.value || reading.value || rating.value) return
+  if (editing.value || changingCover.value || writing.value || deleting.value || likers.value || reading.value || rating.value) return
   usesKeyboard = true
   if (event.altKey || event.ctrlKey || event.metaKey) return
   if (event.key === 'Escape') {
@@ -418,6 +423,21 @@ onUnmounted(() => {
   window.removeEventListener('keydown', press)
   window.removeEventListener('resize', measure)
 })
+
+// Changing the cover.
+
+const changingCover = ref(false)
+
+/** Turns around once, so that all of the new cover can be seen. */
+async function showCovered(book: Book) {
+  await closeWindow()
+  emit('edited', book)
+  spinning = undefined
+  await act(async () => {
+    const turned = (part: number) => combine(turnSideways(360 * (ease(part) - 1)), restRotation)
+    await animate(900, (part) => (placing.value = closedPlacing(layout.value, thickness.value, turned(part))), () => wantsToLeave)
+  })
+}
 
 // Editing and deleting.
 
@@ -482,7 +502,7 @@ const rating = ref(false)
 /** The browser gives the focus back to the button that opened the window. */
 async function closeWindow() {
   writing.value = deleting.value = likers.value = undefined
-  reading.value = rating.value = false
+  reading.value = rating.value = changingCover.value = false
   await nextTick()
   if (!usesKeyboard) dialog.value?.focus({ preventScroll: true })
   // The keyboard of a phone needs a moment to disappear.
@@ -541,8 +561,8 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
     tabindex="-1"
     :aria-label="`${item.book.title} by ${item.book.author}`"
     :style="{
-      '--book': item.book.spineColor,
-      '--on-book': item.book.textColor,
+      '--book': colors.ground,
+      '--on-book': colors.ink,
       '--width': `${layout.width}px`,
       '--height': `${layout.height}px`,
       '--x': `${layout.x}px`,
@@ -610,6 +630,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
       <LoanNote v-if="item.book.loan" class="loan" :loan="item.book.loan" />
       <div class="buttons">
         <AppButton v-if="!readOnly && !item.book.returnedFrom" variant="raised" @click="editing = true">Edit</AppButton>
+        <AppButton v-if="rights === 'all'" variant="outlined" @click="changingCover = true">Change cover</AppButton>
         <GivingBack v-if="isGivingBack" :book="item.book" @changed="showReturned" @removed="vanish" />
         <RequestButton v-if="borrowing.isAvailable(item.book.id)" :book="item.book.id" :borrowing="borrowing" />
         <PreviewButton v-if="atGoogle?.previewId" @click="reading = true" />
@@ -630,6 +651,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
     @saved="showEdited"
     @deleted="vanish"
   />
+  <CoverWindows v-if="changingCover" :book="item.book" :changed="showCovered" @close="closeWindow" />
   <ExcerptOverlay
     v-if="reading && atGoogle?.previewId"
     :google-id="atGoogle.previewId"

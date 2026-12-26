@@ -108,6 +108,25 @@ export const books = pgTable(
   (table) => [index('books_owner_id_index').on(table.ownerId)],
 )
 
+// The covers that the users have unboxed. Each user gets a pattern only once, and only one cover can be on a book. The
+// book itself keeps its original cover, so it shows that one again as soon as the other one is gone.
+export const covers = pgTable(
+  'covers',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    ownerId: integer('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    // An id from shared/patterns.ts.
+    pattern: text('pattern').notNull(),
+    // Always a book of the same user. Without one, the cover is only in their collection.
+    bookId: integer('book_id')
+      .unique()
+      .references(() => books.id, { onDelete: 'set null' }),
+  },
+  (table) => [uniqueIndex('covers_unique').on(table.ownerId, table.pattern)],
+)
+
 // The books on the wishlists.
 export const wishes = pgTable(
   'wishes',

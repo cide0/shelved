@@ -1,6 +1,6 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { prizes, type Prize, type SpinResult, type Spins } from '../../shared/wheel.ts'
-import { holdBalance, releaseBalance } from './coins.ts'
+import { buying, holdBalance, releaseBalance } from './coins.ts'
 import { call, json, user } from './session.ts'
 
 const now = ref(Date.now())
@@ -70,6 +70,13 @@ export async function loadSpins() {
     if (changes === before) show(spins)
   })
 }
+
+/** One more spin, which is kept like a won one. */
+export const buySpin = () =>
+  buying<Spins>('/wheel/spins', json('POST', { zone: timeZone() }), (spins) => {
+    changes++
+    show(spins)
+  })
 
 /** The backend saves the prize at once. The rest of the app only learns about it with stopTurning and landCoins. */
 export async function takeSpin(): Promise<{ prize?: Prize; problem?: string }> {

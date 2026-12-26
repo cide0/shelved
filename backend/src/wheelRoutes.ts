@@ -1,7 +1,8 @@
 import { Router } from 'express'
 import type { FormErrors } from '../../shared/accounts.ts'
+import { tooFewCoins } from '../../shared/shop.ts'
 import type { Database } from './database.ts'
-import { findSpins, isTimeZone, spin } from './wheel.ts'
+import { buySpin, findSpins, isTimeZone, spin } from './wheel.ts'
 
 const unknownZone: { errors: FormErrors } = { errors: { form: 'The time zone of your device is not known.' } }
 const noSpins: { errors: FormErrors } = { errors: { form: 'You have no spins left.' } }
@@ -22,6 +23,14 @@ export function wheelRoutes(db: Database): Router {
     const result = await spin(db, response.locals.user!.id, zone)
     if (result) return void response.json(result)
     response.status(409).json(noSpins)
+  })
+
+  router.post('/spins', async (request, response) => {
+    const zone: unknown = request.body?.zone
+    if (!isTimeZone(zone)) return void response.status(400).json(unknownZone)
+    const bought = await buySpin(db, response.locals.user!.id, zone)
+    if (bought) return void response.json(bought)
+    response.status(409).json({ errors: { form: tooFewCoins } satisfies FormErrors })
   })
 
   return router

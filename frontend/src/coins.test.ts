@@ -40,14 +40,15 @@ afterEach(() => {
 const show = () => mount(MenuBar, { global: { plugins: [createTestRouter()] }, slots: { default: '<button>Add</button>' } })
 
 describe('the balance in the menu bar', () => {
-  it('is to the left of the buttons and no button itself', async () => {
+  it('is the button for the shop, to the left of the others', async () => {
     balance = 1234567
     const bar = show()
-    expect(bar.find('p').exists()).toBe(false)
+    expect(bar.find('[data-balance]').exists()).toBe(false)
     await flushPromises()
-    expect(bar.get('p').text()).toBe('1,234,567 coins')
-    const [wheel, add] = bar.findAll('button')
-    expect(bar.get('p').element.nextElementSibling).toBe(wheel!.element)
+    const [shop, wheel, add] = bar.findAll('button')
+    expect(shop!.attributes()).toHaveProperty('data-balance')
+    expect(shop!.text()).toBe('Shop, you have 1,234,567 coins')
+    expect(shop!.element.nextElementSibling).toBe(wheel!.element)
     expect(wheel!.element.nextElementSibling).toBe(add!.element)
     expect(add!.text()).toBe('Add')
   })
@@ -59,7 +60,7 @@ describe('the balance in the menu bar', () => {
     balance = 1500
     await loadCoins()
     await flushPromises()
-    expect(bar.get('p').text()).toBe('1,500 coins')
+    expect(bar.get('[data-balance]').text()).toBe('Shop, you have 1,500 coins')
     expect(hop).toHaveBeenCalledTimes(1)
     balance = 700
     await loadCoins()
@@ -74,7 +75,7 @@ describe('the balance in the menu bar', () => {
     balance = 1500
     await loadCoins()
     await flushPromises()
-    expect(bar.get('p').text()).toBe('1,500 coins')
+    expect(bar.get('[data-balance]').text()).toBe('Shop, you have 1,500 coins')
     expect(hop).not.toHaveBeenCalled()
   })
 
@@ -84,7 +85,7 @@ describe('the balance in the menu bar', () => {
     await flushPromises()
     balance = 1500
     await vi.advanceTimersByTimeAsync(60_000)
-    expect(bar.get('p').text()).toBe('1,500 coins')
+    expect(bar.get('[data-balance]').text()).toBe('Shop, you have 1,500 coins')
   })
 })
 

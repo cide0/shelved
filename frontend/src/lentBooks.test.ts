@@ -282,10 +282,10 @@ describe('giving back', () => {
     books = [book(0), book(1, { loan: lent })]
     const { takeOut, page } = await open()
     await takeOut(0)
-    expect(buttons()).toEqual(['Edit'])
+    expect(buttons()).toEqual(['Edit', 'Change cover'])
     await click(named('Close the book')!)
     await takeOut(1)
-    expect(buttons()).toEqual(['Edit', 'Given back'])
+    expect(buttons()).toEqual(['Edit', 'Change cover', 'Given back'])
     page.unmount()
     const visit = await open('8')
     await visit.takeOut(1)
@@ -301,7 +301,7 @@ describe('giving back', () => {
     expect(sent).toEqual([['POST', '/api/borrowing/books/1/return', { borrower: 8 }]])
     expect(items()[1]!.classes('lent')).toBe(false)
     expect(textOf('.below .loan')).toBeUndefined()
-    expect(buttons()).toEqual(['Edit'])
+    expect(buttons()).toEqual(['Edit', 'Change cover'])
   })
 
   it('asks the borrower in the open big view, where nothing else changes', async () => {
@@ -360,7 +360,7 @@ describe('giving back', () => {
     await click(button('Keep it')!)
     expect(sent.at(-1)!.slice(0, 2)).toEqual(['PUT', '/api/borrowing/returned/9'])
     expect(document.querySelector('.question')).toBeNull()
-    expect(buttons()).toEqual(['Edit'])
+    expect(buttons()).toEqual(['Edit', 'Change cover'])
     await click(named('Open Book 9')!)
     expect(textOf('.half .marks')).toBe('ReadNot owned')
     await click(named('Next page')!)

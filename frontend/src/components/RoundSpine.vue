@@ -2,12 +2,11 @@
 // The rounded spine of the 3D book. It is as wide as the book is thick, and bulges out towards its front.
 // The elements around it need transform-style: preserve-3d.
 import { computed } from 'vue'
-import type { Book } from '../../../shared/books.ts'
 import { bulgeOf, spineStrips } from '../opening/spineArc.ts'
 import BookSpine from './BookSpine.vue'
 
 const { width, scale } = defineProps<{
-  book: Book
+  book: InstanceType<typeof BookSpine>['book']
   /** The first three are those on the shelf, and `scale` is how much bigger it is here. */
   width: number
   titleSize: number

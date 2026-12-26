@@ -8,12 +8,14 @@ import { cutText, lengthOf } from '../opening/summary.ts'
 import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
 
-const { summary, layout } = defineProps<{
+const { summary, layout, labelled } = defineProps<{
   title: string
   summary: TextPiece[]
   /** The edition that the summary comes from. */
   googleId: string
   layout: Layout
+  /** Puts it on a plain label, as the back has a pattern. */
+  labelled?: boolean
 }>()
 const emit = defineEmits<{
   /** The link has got the focus of the keyboard. */
@@ -52,13 +54,13 @@ async function fit() {
   }
 }
 onMounted(fit)
-watch(() => [layout, summary], fit)
+watch(() => [layout, summary, labelled], fit)
 
 const focus = ({ target }: FocusEvent) => (target as Element).matches(':focus-visible') && emit('reached')
 </script>
 
 <template>
-  <div class="content" :style="{ '--closed-size': layout.closedSize }">
+  <div class="content" :class="{ labelled }" :style="{ '--closed-size': layout.closedSize }">
     <p ref="paragraph" :style="{ fontSize: `${size}px` }">
       <span v-for="(piece, i) in shown" :key="i" :class="{ bold: piece.bold, italic: piece.italic }">{{ piece.text }}</span>
     </p>
@@ -81,10 +83,21 @@ const focus = ({ target }: FocusEvent) => (target as Element).matches(':focus-vi
   inset: 0;
 }
 
+/* Only as high as its text, so that the pattern can be seen around it. */
+.labelled {
+  max-height: 84%;
+  padding: 6%;
+  border: 2px solid var(--on-book);
+  border-radius: 4px;
+  background: var(--book);
+  box-shadow: 0 0 0 5px var(--book);
+  inset: 8% 10% auto;
+}
+
 p {
   overflow: hidden;
   min-height: 0;
-  flex: 1;
+  flex: 1 1 auto;
   margin: 0;
   font-weight: 500;
   line-height: 1.45;

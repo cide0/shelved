@@ -17,6 +17,7 @@ import ShelfBooks from './components/ShelfBooks.vue'
 import UserPicture from './components/UserPicture.vue'
 import WishlistOverlay from './components/WishlistOverlay.vue'
 import ZoomArea from './components/ZoomArea.vue'
+import { freeCoverOf } from './covers.ts'
 import { isPhone } from './device.ts'
 import { visitShelf } from './friends.ts'
 import { matches, wordsOf } from './matching.ts'
@@ -217,7 +218,8 @@ function showEdited(edited: Book) {
   const book = { ...edited, pose: old.pose }
   const poses = placesAfterEdit(books.value, book)
   changes++
-  books.value = books.value.map((other) => (other === old ? book : other))
+  // Its cover may have been on another one until now.
+  books.value = freeCoverOf(book, books.value.map((other) => (other === old ? book : other)))
   move(poses)
 }
 

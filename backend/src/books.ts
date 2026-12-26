@@ -10,31 +10,35 @@ import {
   type OwnDetails,
 } from '../../shared/books.ts'
 import type { Person } from '../../shared/friends.ts'
+import type { UnboxedCover } from '../../shared/shop.ts'
 import { personFields } from './accounts.ts'
 import { earn, earnOpinion, keepEarnings, remember } from './coins.ts'
 import { plainColors, type SpineColors } from './colors.ts'
 import type { FoundCover } from './covers.ts'
 import type { Database } from './database.ts'
 import { mayVisit } from './friends.ts'
-import { books, borrowRequests, loans, users } from './schema.ts'
+import { books, borrowRequests, covers, loans, users } from './schema.ts'
 
 const { ownerId, addedAt, returnedFrom, ...bookFields } = getTableColumns(books)
 const { bookId, borrowerId, ...loanFields } = getTableColumns(loans)
+const coverFields = { id: covers.id, pattern: covers.pattern }
 
 /** The books on the shelf of a user, as this viewer may see them: first their own ones, then the borrowed ones. */
 export async function listBooks(db: Database, owner: number, viewer: number): Promise<Book[]> {
   const [own, borrowed] = await Promise.all([
     db
-      .select({ book: bookFields, returnedFrom, borrower: personFields })
+      .select({ book: bookFields, returnedFrom, cover: coverFields, borrower: personFields })
       .from(books)
+      .leftJoin(covers, eq(covers.bookId, books.id))
       .leftJoin(loans, eq(bookId, books.id))
       .leftJoin(users, eq(users.id, borrowerId))
       .where(eq(ownerId, owner))
       .orderBy(asc(books.id)),
     listBorrowed(db, owner, viewer),
   ])
-  const shown = own.map(({ book, returnedFrom, borrower }) => ({
+  const shown = own.map(({ book, returnedFrom, cover, borrower }) => ({
     ...book,
+    ...(cover && { cover }),
     ...(borrower && { loan: showLoan('lent', borrower, owner, viewer) }),
     ...(returnedFrom && viewer === owner && { returnedFrom }),
   }))
@@ -44,15 +48,16 @@ export async function listBooks(db: Database, owner: number, viewer: number): Pr
 /** The same book as on the shelf of its owner, but nothing that the owner says about it. */
 async function listBorrowed(db: Database, borrower: number, viewer: number, id?: number): Promise<Book[]> {
   const list = await db
-    .select({ book: bookFields, own: loanFields, lender: personFields })
+    .select({ book: bookFields, cover: coverFields, own: loanFields, lender: personFields })
     .from(loans)
     .innerJoin(books, eq(books.id, bookId))
     .innerJoin(users, eq(users.id, ownerId))
+    .leftJoin(covers, eq(covers.bookId, books.id))
     .where(and(eq(borrowerId, borrower), id === undefined ? undefined : eq(bookId, id)))
     .orderBy(asc(bookId))
-  return list.map(({ book, own, lender }) => {
+  return list.map(({ book, cover, own, lender }) => {
     const loan = showLoan('borrowed', lender, borrower, viewer)
-    return { ...book, ...own, owned: false, loan }
+    return { ...book, ...(cover && { cover }), ...own, owned: false, loan }
   })
 }
 
@@ -80,17 +85,31 @@ export const lookOf = ({ googleId }: BookDetails, cover: FoundCover | null | und
 export const lockUser = (tx: Database, id: number) =>
   tx.select({ id: users.id }).from(users).where(eq(users.id, id)).for('no key update')
 
-/** Expects details without problems. Returns nothing if the shelf is full. */
+/** Expects details without problems. The user may have an `unboxed` cover for it. Returns nothing if the shelf is full. */
 export const addBook = (
   db: Database,
   owner: number,
   details: BookDetails & OwnDetails,
   cover: FoundCover | undefined,
+  unboxed?: number | null,
 ): Promise<Book | undefined> =>
   db.transaction(async (tx) => {
     await lockUser(tx, owner)
-    return insertBook(tx, owner, { ...details, ...lookOf(details, cover) })
+    const book = await insertBook(tx, owner, { ...details, ...lookOf(details, cover) })
+    const worn = book && unboxed && (await putOn(tx, owner, book.id, unboxed))
+    return worn ? { ...book, cover: worn } : book
   })
+
+/**
+ * Puts an unboxed cover on a book, which takes both away from what they were together with. Expects that the user and
+ * the book are locked. Returns nothing if the user has no such cover.
+ */
+async function putOn(tx: Database, owner: number, book: number, id: number): Promise<UnboxedCover | undefined> {
+  const isOwnCover = and(eq(covers.id, id), eq(covers.ownerId, owner))
+  if ((await tx.$count(covers, isOwnCover)) === 0) return
+  await tx.update(covers).set({ bookId: null }).where(eq(covers.bookId, book))
+  return (await tx.update(covers).set({ bookId: book }).where(isOwnCover).returning(coverFields))[0]
+}
 
 /** Borrowed books count too, and so do those that are lent to others. */
 export const isShelfFull = async (db: Database, owner: number): Promise<boolean> =>
@@ -187,13 +206,28 @@ async function lockBook(tx: Database, owner: number, id: number) {
   return { book, borrower }
 }
 
+/** Puts an unboxed cover on a book, or its original one with null. Returns nothing if one of them is not there. */
+export const changeCover = (
+  db: Database,
+  owner: number,
+  id: number,
+  cover: number | null,
+): Promise<Book | undefined> =>
+  db.transaction(async (tx) => {
+    await lockUser(tx, owner)
+    if (!(await lockBook(tx, owner, id))) return
+    if (cover === null) await tx.update(covers).set({ bookId: null }).where(eq(covers.bookId, id))
+    else if (!(await putOn(tx, owner, id, cover))) return
+    return (await listBooks(tx, owner, owner)).find((book) => book.id === id)
+  })
+
 /** Something that can't be done, as this user has the book. */
 export interface LentTo {
   lentTo: Person
 }
 
 /**
- * Expects details without problems. Without a `cover`, the book keeps its own one and its colors, null takes
+ * Expects details without problems. Without a `cover`, the book keeps its original one and its colors, null takes
  * it away. The open requests for a book end when it is no longer owned, which is refused while it is lent.
  * Returns nothing if the user has no such book.
  */
@@ -220,10 +254,12 @@ export async function changeBook(
     if (isRenamed) await keepEarnings(tx, owner, old, book!)
     await earnOpinion(tx, owner, old, book!)
     if (!details.owned) await tx.delete(borrowRequests).where(eq(borrowRequests.bookId, id))
-    if (!borrower) return book
+    const [cover] = await tx.select(coverFields).from(covers).where(eq(covers.bookId, id))
+    const shown = { ...book!, ...(cover && { cover }) }
+    if (!borrower) return shown
     // It may be thicker now, so the browser of the borrower finds a new place for it.
     if (details.pages !== old.pages) await tx.update(loans).set({ pose: null }).where(eq(bookId, id))
-    return { ...book!, loan: { kind: 'lent', person: borrower } }
+    return { ...shown, loan: { kind: 'lent', person: borrower } }
   })
 }
 
@@ -248,6 +284,7 @@ export const changeOpinion = (
 /** This is refused while the book is lent. Returns false if the user has no such book. */
 export const deleteBook = (db: Database, owner: number, id: number): Promise<boolean | LentTo> =>
   db.transaction(async (tx) => {
+    await lockUser(tx, owner)
     const found = await lockBook(tx, owner, id)
     if (!found) return false
     if (found.borrower) return { lentTo: found.borrower }

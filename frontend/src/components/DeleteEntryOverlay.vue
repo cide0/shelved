@@ -18,7 +18,7 @@ const deleting = reactive(useSending(() => remove()))
 </script>
 
 <template>
-  <AppOverlay :title="`Delete this ${kind}?`" small @close="emit('close')">
+  <AppOverlay :title="`Delete this ${kind}?`" size="small" @close="emit('close')">
     <p>This cannot be undone.</p>
     <p v-if="deleting.errors.form" class="error" role="alert">{{ deleting.errors.form }}</p>
     <div class="buttons">

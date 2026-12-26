@@ -10,7 +10,7 @@ const emit = defineEmits<{ close: [] }>()
 </script>
 
 <template>
-  <AppOverlay title="Ratings" small @close="emit('close')">
+  <AppOverlay title="Ratings" size="small" @close="emit('close')">
     <ul>
       <li v-for="{ person, stars } in ratings" :key="person.id">
         <UserPicture :user="person" :size="44" />

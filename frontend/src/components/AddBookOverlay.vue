@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, reactive, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onUnmounted, reactive, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import {
   noOwnDetails,
   readIsbn,
@@ -9,6 +9,7 @@ import {
   type FoundBook,
   type OwnDetails,
 } from '../../../shared/books.ts'
+import type { UnboxedCover } from '../../../shared/shop.ts'
 import type { Wish } from '../../../shared/wishes.ts'
 import { addBook, isbnText, loadCover } from '../books.ts'
 import { useSending } from '../sending.ts'
@@ -22,6 +23,7 @@ import BookSearch from './BookSearch.vue'
 import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
 import ListSwitch from './ListSwitch.vue'
+import NewCover from './NewCover.vue'
 import OwnFields from './OwnFields.vue'
 
 const { isShelfFull, addLate } = defineProps<{
@@ -60,6 +62,8 @@ const typed = ref({ ...noDetails, isbn: typedIsbn })
 const details = computed(() => (step.value === 'type' ? typed.value : found.value))
 // These stay the same when the user goes back and chooses another edition.
 const own = ref<OwnDetails>({ ...noOwnDetails })
+/** For a book that is typed in. */
+const unboxed = shallowRef<UnboxedCover>()
 const list = ref<'shelf' | 'wishlist'>('shelf')
 watch(list, () => (adding.errors = {}))
 
@@ -139,10 +143,12 @@ async function typeIsbn() {
 
 const adding = reactive(
   useSending(async () => {
-    const book = { ...details.value, googleId: step.value === 'type' ? null : googleId.value }
+    const isTyped = step.value === 'type'
+    const book = { ...details.value, googleId: isTyped ? null : googleId.value }
+    const cover = isTyped ? unboxed.value?.id : undefined
     const errors =
       list.value === 'shelf'
-        ? await addBook({ ...book, ...own.value }, (added) => (isClosed ? addLate?.(added) : emit('added', added)))
+        ? await addBook({ ...book, ...own.value, cover }, (added) => (isClosed ? addLate?.(added) : emit('added', added)))
         : await addWish(book, (wish) => emit('wished', wish))
     const isInFields = errors && (errors.title || errors.author || errors.isbn || errors.pages)
     if (isInFields && step.value === 'details') step.value = 'edit'
@@ -189,6 +195,7 @@ const pagesText = computed(() => {
       <GoogleNote v-if="step !== 'type' && coverId">
         <GoogleLink :id="coverId" :title="found.title" />
       </GoogleNote>
+      <NewCover v-if="step === 'type' && list === 'shelf'" v-model="unboxed" :book="typed" />
       <ListSwitch v-model="list" :class="{ early: step === 'details' }" />
       <OwnFields v-if="list === 'shelf'" v-model="own" :errors="adding.errors" />
     </form>

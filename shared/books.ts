@@ -1,6 +1,7 @@
 // What the backend and the browser tell each other about books.
 import type { Person } from './friends.ts'
 import type { Pose } from './shelf.ts'
+import type { UnboxedCover } from './shop.ts'
 
 /** What a book is, no matter who has it. */
 export interface BookDetails {
@@ -74,7 +75,10 @@ export interface DetailsForm {
 }
 
 /** The same for a book on the shelf. */
-export interface BookForm extends DetailsForm, OwnDetails {}
+export interface BookForm extends DetailsForm, OwnDetails {
+  /** The id of an unboxed cover for a new book. */
+  cover?: number | null
+}
 
 /** Where a lent book is. It is on two shelves then: lent on the one of its owner, borrowed on the one of the borrower. */
 export interface Loan {
@@ -94,6 +98,8 @@ export interface Book extends BookDetails, OwnDetails {
   height: number
   /** Null until the browser has found a place for it. */
   pose: Pose | null
+  /** Only while an unboxed cover is on the book. It hides the original one, which stays as it is. */
+  cover?: UnboxedCover
   /** Only while the book is lent. */
   loan?: Loan
   /**

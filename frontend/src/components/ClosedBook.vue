@@ -3,13 +3,14 @@
 // says where it is. Its depth is the width of the spine, enlarged as much as its height.
 import { computed, useTemplateRef } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
+import { drawingOf } from '../covers.ts'
 import { placingToCss, type Layout, type Placing } from '../opening/layout.ts'
 import { bulgeOf, pagesOutline } from '../opening/spineArc.ts'
 import BookBack from './BookBack.vue'
 import BookFront from './BookFront.vue'
 import RoundSpine from './RoundSpine.vue'
 
-const { width, scale, out } = defineProps<{
+const { book, layout, width, scale, out } = defineProps<{
   book: Book
   picture?: string
   /** As soon as it is known. */
@@ -34,6 +35,9 @@ const emit = defineEmits<{
 // The whole book reacts to clicks, but only the front is a button, as the back has a link of its own.
 const front = useTemplateRef('front')
 defineExpose({ front })
+
+const shape = computed(() => layout.width / layout.height)
+const drawing = computed(() => drawingOf(book, 'back', shape.value))
 
 const thickness = computed(() => width * scale)
 const outline = computed(() => ({ clipPath: pagesOutline(thickness.value) }))
@@ -60,6 +64,7 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
       class="side front"
       :book="book"
       :picture="picture"
+      :shape="shape"
       role="button"
       tabindex="0"
       :aria-label="`Open ${book.title}`"
@@ -67,13 +72,14 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
       @keydown.space.prevent="!$event.repeat && emit('open')"
     />
     <RoundSpine class="spine" v-bind="{ book, width, scale, titleSize }" :flat="out < 1" />
-    <div class="side back">
+    <div class="side back" :style="{ '--drawing': drawing }">
       <BookBack
         v-if="atGoogle?.summary && atGoogle.summaryId"
         :title="book.title"
         :summary="atGoogle.summary"
         :google-id="atGoogle.summaryId"
         :layout="layout"
+        :labelled="Boolean(drawing)"
         @reached="emit('showBack')"
       />
     </div>
@@ -143,6 +149,7 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
       color-mix(in srgb, var(--color-shadow) 18%, transparent) 5%,
       transparent 8%
     ),
+    var(--drawing, none) 0 0 / 100% 100%,
     var(--book);
   inset: 0;
   transform: rotateY(180deg) translateZ(var(--half));

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// The spine of a book as it is seen on the shelf: rounded, with the title from bottom to top.
+// The spine of a book as it is seen on the shelf: rounded, with the title from bottom to top. On an unboxed cover, the
+// title is on a small plain label.
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { Book } from '../../../shared/books.ts'
+import { colorsOf, drawingOf, type Covered } from '../covers.ts'
 import { titleSize } from '../shelf.ts'
 
 const {
@@ -9,7 +11,7 @@ const {
   scale = 1,
   titleSize: knownSize,
 } = defineProps<{
-  book: Book
+  book: Covered & Pick<Book, 'title' | 'spineColor' | 'textColor' | 'loan'>
   width: number
   /** Bigger than on the shelf, with everything on it. */
   scale?: number
@@ -21,11 +23,16 @@ const title = useTemplateRef('title')
 const fittingSize = ref(14)
 const size = computed(() => knownSize ?? fittingSize.value)
 
+const drawing = computed(() => drawingOf(book, 'spine'))
+const colors = computed(() => colorsOf(book))
+/** Of the label, above and below the title together. */
+const labelPadding = computed(() => (drawing.value ? 10 : 0))
+
 function fitTitle() {
   if (knownSize) return
   // Also counts what is cut off.
-  const length = title.value?.scrollHeight ?? 0
-  fittingSize.value = titleSize((length * 14) / size.value, book.height)
+  const length = (title.value?.scrollHeight ?? 0) - labelPadding.value
+  fittingSize.value = titleSize((length * 14) / size.value, book.height - labelPadding.value)
 }
 
 onMounted(() => {
@@ -33,23 +40,25 @@ onMounted(() => {
   // Until the font is loaded, the titles have the width of another one.
   void document.fonts?.ready.then(fitTitle)
 })
-watch(() => book.title, fitTitle, { flush: 'post' })
+watch([() => book.title, labelPadding], fitTitle, { flush: 'post' })
 </script>
 
 <template>
   <span
     class="spine"
-    :class="{ borrowed: book.loan?.kind === 'borrowed', thin: width < 32 }"
+    :class="{ borrowed: book.loan?.kind === 'borrowed', thin: width < 32, unboxed: drawing }"
     :style="{
       '--enlarged': scale,
       '--width': `${width * scale}px`,
       height: `${book.height * scale}px`,
       padding: `${8 * scale}px 0`,
-      backgroundColor: book.spineColor,
-      color: book.textColor,
+      backgroundColor: colors.ground,
+      color: colors.ink,
+      '--ground': colors.ground,
+      '--drawing': drawing,
     }"
   >
-    <span ref="title" class="title" :style="{ fontSize: `${size * scale}px` }">{{ book.title }}</span>
+    <span v-if="book.title" ref="title" class="title" :style="{ fontSize: `${size * scale}px` }">{{ book.title }}</span>
   </span>
 </template>
 
@@ -67,17 +76,20 @@ watch(() => book.title, fitTitle, { flush: 'post' })
   align-items: center;
   justify-content: flex-end;
   border-radius: 50% / var(--top) var(--top) var(--bottom) var(--bottom);
-  background-image: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--dark) 52%, transparent),
-    color-mix(in srgb, var(--dark) 20%, transparent) 9%,
-    color-mix(in srgb, var(--light) 10%, transparent) 22%,
-    color-mix(in srgb, var(--light) 30%, transparent) 36%,
-    color-mix(in srgb, var(--light) 10%, transparent) 50%,
-    color-mix(in srgb, var(--dark) 6%, transparent) 66%,
-    color-mix(in srgb, var(--dark) 30%, transparent) 88%,
-    color-mix(in srgb, var(--dark) 58%, transparent)
-  );
+  background-image:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--dark) 52%, transparent),
+      color-mix(in srgb, var(--dark) 20%, transparent) 9%,
+      color-mix(in srgb, var(--light) 10%, transparent) 22%,
+      color-mix(in srgb, var(--light) 30%, transparent) 36%,
+      color-mix(in srgb, var(--light) 10%, transparent) 50%,
+      color-mix(in srgb, var(--dark) 6%, transparent) 66%,
+      color-mix(in srgb, var(--dark) 30%, transparent) 88%,
+      color-mix(in srgb, var(--dark) 58%, transparent)
+    ),
+    var(--drawing, none);
+  background-size: 100% 100%;
   /* The shadow always falls down, however the book is turned. A lifted book sets its own depth and blur. */
   box-shadow:
     var(--frame, 0 0 transparent),
@@ -113,5 +125,21 @@ watch(() => book.title, fitTitle, { flush: 'post' })
   text-overflow: ellipsis;
   /* Otherwise a browser may round the width of each letter, and a smaller title is not shorter. */
   text-rendering: geometricPrecision;
+}
+
+/* The label. It never covers the border of a borrowed book. */
+.unboxed .title {
+  padding: calc(5px * var(--enlarged)) calc(2px * var(--enlarged));
+  border-radius: calc(3px * var(--enlarged));
+  background: linear-gradient(var(--ground) 0 0) center / min(100%, var(--room, 100%)) 100% no-repeat;
+  line-height: 1;
+}
+
+.unboxed.borrowed {
+  --room: calc(var(--width) - 14 * var(--line));
+}
+
+.unboxed.borrowed.thin {
+  --room: calc(var(--width) - 10 * var(--line));
 }
 </style>

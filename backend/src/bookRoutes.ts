@@ -21,6 +21,7 @@ import { cleanLines, isVisible } from '../../shared/text.ts'
 import {
   addBook,
   changeBook,
+  changeCover,
   changeOpinion,
   deleteBook,
   findBook,
@@ -57,8 +58,10 @@ export function bookRoutes(db: Database): Router {
   router.post('/', async (request, response) => {
     const { errors, book } = readForm(request.body ?? {})
     if (!book) return void response.status(400).json({ errors })
+    const unboxed: unknown = request.body.cover ?? null
+    if (!isIdOrNull(unboxed)) return void response.status(400).json({ errors: { form: notValid } })
     const cover = await findCoverInTime(book.isbn, book.googleId)
-    const added = await addBook(db, response.locals.user!.id, book, cover)
+    const added = await addBook(db, response.locals.user!.id, book, cover, unboxed)
     if (added) return void response.status(201).json(added)
     response.status(409).json({ errors: { form: shelfFull } satisfies FormErrors })
   })
@@ -98,6 +101,16 @@ export function bookRoutes(db: Database): Router {
     const changed = id && (await changeOpinion(db, response.locals.user!.id, id, opinion))
     if (changed) return void response.json(changed)
     response.status(404).json(notFound)
+  })
+
+  // An unboxed cover, or null for the original one.
+  router.put('/:id/cover', async (request, response) => {
+    const cover: unknown = request.body?.cover
+    if (!isIdOrNull(cover)) return void response.status(400).json({ errors: { form: notValid } })
+    const id = readId(request.params.id)
+    const changed = id && (await changeCover(db, response.locals.user!.id, id, cover))
+    if (changed) return void response.json(changed)
+    response.status(404).json({ errors: { form: 'This book or cover is no longer there.' } satisfies FormErrors })
   })
 
   router.delete('/:id', async (request, response) => {
@@ -165,6 +178,8 @@ const isInBay = (y: unknown): y is number =>
 
 // The largest number that an id can have in the database.
 export const isId = (id: unknown): id is number => Number.isInteger(id) && isBetween(id, 1, 2 ** 31 - 1)
+
+const isIdOrNull = (id: unknown): id is number | null => id === null || isId(id)
 
 export const readId = (text: string): number | undefined => {
   const id = /^\d{1,10}$/.test(text) ? Number(text) : 0

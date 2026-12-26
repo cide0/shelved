@@ -20,6 +20,8 @@ async function open() {
     failed.value = true
   }
 }
+
+defineExpose({ open })
 </script>
 
 <template>
@@ -37,7 +39,7 @@ async function open() {
   </IconButton>
   <template v-if="user && isOpen">
     <component :is="overlay" v-if="overlay" @close="isOpen = false" />
-    <AppOverlay v-else-if="failed" title="Wheel of Fortune" small @close="isOpen = false">
+    <AppOverlay v-else-if="failed" title="Wheel of Fortune" size="small" @close="isOpen = false">
       <p role="alert">The wheel can’t be loaded. Reload the page to try again.</p>
     </AppOverlay>
   </template>

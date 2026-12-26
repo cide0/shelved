@@ -152,3 +152,27 @@ it('gives everybody a free spin and keeps their coins when the wheel is added', 
   expect(old).toHaveLength(2)
   expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), last_spin: null, respins: 0 })))
 }, 20_000)
+
+it('keeps all books and their covers when covers can be unboxed', async () => {
+  const all = sql`select * from books order by id`
+  let old: unknown[] = []
+  const db = await migrateFrom(14, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code, coins, respins) values ('mira', 'x', 'ABCDEFGH', 4200, 2)`)
+    await db.execute(sql`
+      insert into books (owner_id, title, author, cover_url, spine_color, text_color, height, owned, times_read, comment)
+      select 1, 'Momo', 'Michael Ende', 'https://covers.example/1.jpg', '#7A5BD0', '#FFFFFF', 140, true, 0, '' from generate_series(1, 2)`)
+    old = (await db.execute(all)).rows
+  })
+  expect(old).toHaveLength(2)
+  expect((await db.execute(all)).rows).toEqual(old)
+  expect((await db.execute(sql`select coins, respins from users`)).rows).toEqual([{ coins: 4200, respins: 2 }])
+  expect((await db.execute(sql`select * from covers`)).rows).toEqual([])
+
+  // Each pattern once per user, and each book at most one cover.
+  const add = (pattern: string, book: number | null) =>
+    db.execute(sql`insert into covers (owner_id, pattern, book_id) values (1, ${pattern}, ${book})`)
+  await add('mushrooms-forest-3', 1)
+  await expect(add('mushrooms-forest-3', 2)).rejects.toThrow()
+  await expect(add('plaid-cherry-1', 1)).rejects.toThrow()
+}, 20_000)

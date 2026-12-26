@@ -9,7 +9,7 @@ const emit = defineEmits<{ close: [] }>()
 </script>
 
 <template>
-  <AppOverlay :title="likes.length ? 'Liked by' : 'No likes yet'" small @close="emit('close')">
+  <AppOverlay :title="likes.length ? 'Liked by' : 'No likes yet'" size="small" @close="emit('close')">
     <ul v-if="likes.length">
       <li v-for="person in likes" :key="person.id">
         <UserPicture :user="person" :size="44" />

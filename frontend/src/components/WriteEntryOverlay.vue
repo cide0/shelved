@@ -28,7 +28,7 @@ const saving = reactive(
 </script>
 
 <template>
-  <AppOverlay :title="`${entry ? 'Edit' : 'Add a'} ${kind}`" small @close="emit('close')">
+  <AppOverlay :title="`${entry ? 'Edit' : 'Add a'} ${kind}`" size="small" @close="emit('close')">
     <form novalidate @submit.prevent="saving.send">
       <div class="text">
         <LongTextField

@@ -1,0 +1,43 @@
+<script setup lang="ts">
+// The front of a book as a small picture, as wide as the element around it.
+import type { Book } from '../../../shared/books.ts'
+import { colorsOf, type Covered } from '../covers.ts'
+import BookFront from './BookFront.vue'
+
+defineProps<{
+  book: Covered & Pick<Book, 'title' | 'author' | 'spineColor' | 'textColor'>
+  picture?: string
+}>()
+</script>
+
+<template>
+  <!-- What it shows is always next to it as a text too. -->
+  <span class="cover" aria-hidden="true">
+    <BookFront
+      class="front"
+      :book="book"
+      :picture="picture"
+      :style="{ '--book': colorsOf(book).ground, '--on-book': colorsOf(book).ink }"
+    />
+  </span>
+</template>
+
+<style scoped>
+.cover {
+  position: relative;
+  display: block;
+  border-radius: 9% 5px 5px 9% / 2.6% 5px 5px 2.6%;
+  aspect-ratio: 2 / 3;
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--color-shadow) 45%, transparent);
+  container-type: inline-size;
+}
+
+/* The same as on a book that is taken off the shelf, only smaller. */
+.front {
+  --width: 100cqw;
+  --title-lines: 6;
+
+  border-radius: inherit;
+  inset: 0;
+}
+</style>

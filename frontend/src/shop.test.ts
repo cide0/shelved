@@ -1,0 +1,425 @@
+// The shop, the box with a random cover, and the covers on the books. Without animations, as if the user had asked for
+// less motion.
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Book } from '../../shared/books.ts'
+import type { OwnCover } from '../../shared/shop.ts'
+import { coins, holdBalance, landCoins, releaseBalance } from './coins.ts'
+import { letTimePass } from './components/testClock.ts'
+import { addDialogs } from './components/testDialog.ts'
+import { createTestRouter } from './components/testRouter.ts'
+import { collection } from './covers.ts'
+import { user } from './session.ts'
+import ShelfPage from './ShelfPage.vue'
+import { spinsLeft } from './spins.ts'
+
+enableAutoUnmount(afterEach)
+
+const book = (id: number, more: Partial<Book> = {}): Book => ({
+  id,
+  title: `Book ${id}`,
+  author: 'Michael Ende',
+  isbn: null,
+  pages: 200,
+  googleId: null,
+  owned: true,
+  timesRead: 0,
+  rating: null,
+  comment: '',
+  coverUrl: null,
+  spineColor: '#7A5BD0',
+  textColor: '#FFFFFF',
+  height: 140,
+  pose: { x: 100 + 32 * id, y: 121, angle: 0 },
+  ...more,
+})
+const jonas = { id: 8, username: 'Jonas', picture: null }
+const mushrooms = { id: 1, pattern: 'mushrooms-forest-3' }
+const plaid = { id: 2, pattern: 'plaid-cherry-1' }
+
+let state: { coins: number; respins: number; books: Book[]; covers: OwnCover[] }
+let sent: [method: string, path: string, body: any][]
+/** Takes the place of the next answer to something that is sent. */
+let instead: (() => Response | Promise<Response>) | undefined
+
+/** What the backend does. */
+function answer(method: string, path: string, body: any): Response {
+  if (path === '/api/covers') {
+    if (state.coins < 1000) return Response.json({ errors: { form: 'You don’t have enough coins.' } }, { status: 409 })
+    const cover = { id: 10 + state.covers.length, pattern: 'mountains-sunset-1', book: null }
+    state.covers.unshift(cover)
+    state.coins -= 1000
+    return Response.json({ cover, coins: state.coins }, { status: 201 })
+  }
+  if (path === '/api/wheel/spins') {
+    state.coins -= 3000
+    state.respins++
+    return Response.json({ coins: state.coins, wait: 9_000_000, respins: state.respins })
+  }
+  const unboxed = state.covers.find(({ id }) => id === body.cover)
+  const cover = unboxed && { id: unboxed.id, pattern: unboxed.pattern }
+  if (path === '/api/books') return Response.json(book(9, { title: body.title, ...(cover && { cover }) }), { status: 201 })
+  const id = Number(/^\/api\/books\/(\d+)\/cover$/.exec(path)?.[1])
+  if (id) return Response.json({ ...state.books.find((book) => book.id === id)!, cover })
+  return new Response(null, { status: 204 })
+}
+
+beforeEach(() => {
+  addDialogs()
+  letTimePass()
+  state = { coins: 12_500, respins: 0, books: [book(1), book(2)], covers: [] }
+  sent = []
+  instead = undefined
+  user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null }
+  vi.stubGlobal('fetch', async (path: string, { method = 'GET', body }: RequestInit = {}) => {
+    if (path.endsWith('/entries')) return Response.json({ quotes: [], notes: [] })
+    if (path.endsWith('/ratings')) return Response.json([])
+    if (path.endsWith('/google')) return new Response('', { status: 500 })
+    if (path === '/api/me/coins') return Response.json({ coins: state.coins })
+    if (path.startsWith('/api/wheel?')) return Response.json({ wait: 9_000_000, respins: state.respins })
+    if (path === '/api/shelves/8') {
+      return Response.json({ owner: jonas, books: state.books, borrowing: { available: [], asked: [], isShelfFull: false } })
+    }
+    if (method === 'GET') {
+      if (path === '/api/books') return Response.json(state.books)
+      return Response.json(path === '/api/covers' ? state.covers : { count: 0 })
+    }
+    const fields = body && JSON.parse(body as string)
+    if (path.endsWith('/poses')) return new Response(null, { status: 204 })
+    sent.push([method, path, fields])
+    const other = instead
+    instead = undefined
+    return other ? other() : answer(method, path, fields)
+  })
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduced-motion') }))
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private callback: () => void) {}
+      observe = () => this.callback()
+      disconnect() {}
+    },
+  )
+  URL.createObjectURL = () => 'blob:drawing'
+  const sizeOf = (element: HTMLElement) => (element.classList.contains('area') ? [1132, 680] : [1100, 664])
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return sizeOf(this)[0]!
+  })
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return sizeOf(this)[1]!
+  })
+})
+afterEach(() => {
+  releaseBalance()
+  user.value = null
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+/** The code that draws the patterns is loaded in between. */
+const settle = async () => {
+  await flushPromises()
+  await import('../../shared/patterns.ts')
+  await flushPromises()
+}
+async function open(id?: string) {
+  const page = mount(ShelfPage, { attachTo: document.body, props: { id }, global: { plugins: [createTestRouter()] } })
+  await settle()
+  return page
+}
+const all = <T extends HTMLElement>(selector: string) => [...document.querySelectorAll<T>(selector)]
+const one = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)
+const textOf = (element: Element | null | undefined) => element?.textContent!.replace(/\s+/g, ' ').trim()
+const button = (text: string) =>
+  all<HTMLButtonElement>('button').find((button) => textOf(button) === text || button.getAttribute('aria-label') === text)
+const click = async (text: string) => {
+  expect(button(text), text).toBeDefined()
+  button(text)!.click()
+  await settle()
+}
+const title = () => textOf(all('dialog h2').at(-1))
+const balances = () => all('[data-balance], dialog .coins').map((element) => textOf(element)!.replace('Shop, you have ', ''))
+const openShop = () => click(textOf(one('[data-balance]'))!)
+const takeOut = async (index: number) => {
+  all('[aria-label="Books"] li button')[index]!.click()
+  await settle()
+}
+/** Whether the spines on the shelf show a drawing. */
+const drawn = () =>
+  all('[aria-label="Books"] .spine').map((spine) => spine.style.getPropertyValue('--drawing') !== '')
+
+describe('the shop', () => {
+  it('opens with the balance, and sells a random cover and a spin', async () => {
+    state.covers = [{ ...mushrooms, book: null }]
+    await open()
+    await openShop()
+    expect(title()).toBe('Shop')
+    expect(balances()).toEqual(['12,500 coins', '12,500 coins'])
+    expect(all('dialog h3').map(textOf)).toEqual(['Random cover', 'Wheel spin'])
+    expect(textOf(one('dialog .covers p'))).toBe('1 of 6,048 unboxed')
+    expect(button('Random cover, 1,000 coins')!.disabled).toBe(false)
+    expect(button('Wheel spin, 3,000 coins')!.disabled).toBe(false)
+  })
+
+  it.each([
+    [2999, false, true],
+    [999, true, true],
+  ])('has gray buttons for what %i coins are not enough for', async (coins, isCoverGray, isSpinGray) => {
+    state.coins = coins
+    await open()
+    await openShop()
+    expect(button('Random cover, 1,000 coins')!.disabled).toBe(isCoverGray)
+    expect(button('Wheel spin, 3,000 coins')!.disabled).toBe(isSpinGray)
+    expect(button('Wheel spin, 3,000 coins')!.title).toBe('Not enough coins')
+  })
+
+  it('also opens on the shelf of a friend', async () => {
+    await open('8')
+    await openShop()
+    expect(title()).toBe('Shop')
+  })
+
+  it('opens the wheel with the bought spin', async () => {
+    await open()
+    await openShop()
+    await click('Wheel spin, 3,000 coins')
+    await vi.waitFor(() => expect(title()).toBe('Wheel of Fortune'))
+    expect(all('dialog')).toHaveLength(1)
+    expect(sent.map(([, path]) => path)).toEqual(['/api/wheel/spins'])
+    expect(spinsLeft.value).toBe(1)
+    expect(balances()).toEqual(['9,500 coins'])
+  })
+
+  it('says when a spin could not be bought', async () => {
+    await open()
+    await openShop()
+    instead = () => Response.json({ errors: { form: 'You don’t have enough coins.' } }, { status: 409 })
+    await click('Wheel spin, 3,000 coins')
+    expect(textOf(one('dialog [role="alert"]'))).toBe('You don’t have enough coins.')
+    expect(title()).toBe('Shop')
+  })
+})
+
+describe('the box', () => {
+  const openBox = async () => {
+    await open()
+    await openShop()
+    await click('Random cover, 1,000 coins')
+  }
+
+  it('costs nothing until it is opened', async () => {
+    await openBox()
+    expect(textOf(one('dialog .result p'))).toBe('Click the box to open it')
+    expect(document.activeElement).toBe(button('Open the box'))
+    await click('Close')
+    expect(all('dialog')).toHaveLength(0)
+    expect(sent).toEqual([])
+    expect(balances()).toEqual(['12,500 coins'])
+  })
+
+  it('shows the new cover, and takes the coins at once', async () => {
+    await openBox()
+    await click('Open the box')
+    expect(title()).toBe('Sunset mountains')
+    expect(textOf(one('dialog .result p'))).toBe('1 of 6,048 unboxed')
+    expect(balances()).toEqual(['11,500 coins'])
+    expect(document.activeElement).toBe(button('Done'))
+
+    await click('Unbox another 1,000 coins')
+    expect(button('Open the box')).toBeDefined()
+    expect(sent).toHaveLength(1)
+    await click('Open the box')
+    expect(balances()).toEqual(['10,500 coins'])
+    await click('Done')
+    expect(all('dialog')).toHaveLength(0)
+  })
+
+  it('pays only once for two clicks', async () => {
+    await openBox()
+    const box = button('Open the box')!
+    box.click()
+    box.click()
+    await settle()
+    expect(sent).toHaveLength(1)
+  })
+
+  it('stays closed when it could not be paid, and says that the cover may be there already', async () => {
+    await openBox()
+    instead = () => {
+      // The backend has done it, only its answer is lost.
+      answer('POST', '/api/covers', undefined)
+      throw new TypeError('offline')
+    }
+    await click('Open the box')
+    expect(textOf(one('dialog [role="alert"]'))).toContain('the new cover is already among your covers')
+    expect(button('Open the box')!.disabled).toBe(false)
+    expect(balances()).toEqual(['11,500 coins'])
+  })
+
+  it('can’t be closed while the answer is on its way', async () => {
+    await openBox()
+    let send = (_response: Response) => {}
+    instead = () => new Promise<Response>((resolve) => (send = resolve))
+    await click('Open the box')
+    expect(button('Close')!.disabled).toBe(true)
+    one('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }))
+    await settle()
+    expect(all('dialog')).toHaveLength(1)
+    send(answer('POST', '/api/covers', undefined))
+    await settle()
+    expect(title()).toBe('Sunset mountains')
+  })
+})
+
+it('takes coins from the right balance while the wheel hides a win', async () => {
+  await open()
+  holdBalance()
+  await openShop()
+  await click('Random cover, 1,000 coins')
+  await click('Open the box')
+  expect(coins.value).toBe(11_500)
+  state.coins += 500
+  releaseBalance({ coins: state.coins, win: 500 })
+  await flushPromises()
+  expect(balances()).toEqual(['11,500 coins'])
+  landCoins(500)
+  await flushPromises()
+  expect(balances()).toEqual(['12,000 coins'])
+})
+
+describe('changing a cover', () => {
+  beforeEach(() => {
+    state.covers = [
+      { ...plaid, book: { id: 2, title: 'Book 2' } },
+      { ...mushrooms, book: { id: 1, title: 'Book 1' } },
+      { id: 3, pattern: 'fish-ocean-2', book: null },
+    ]
+    state.books = [book(1, { cover: mushrooms }), book(2, { cover: plaid })]
+  })
+  const choices = () => all('dialog li button').map((button) => `${textOf(button.querySelector('.name'))}|${textOf(button.querySelector('small:not(.cover small)')) ?? ''}`)
+
+  it('shows the original one, the current one, and then the others with their books', async () => {
+    await open()
+    expect(drawn()).toEqual([true, true])
+    await takeOut(0)
+    await click('Change cover')
+    expect(choices()).toEqual(['Original|', 'Forest mushrooms|', 'Cherry plaid|On Book 2', 'Ocean school of fish|'])
+    expect(all('dialog li button').map((button) => button.getAttribute('aria-pressed'))).toEqual([
+      'false', 'true', 'false', 'false',
+    ])
+  })
+
+  it('takes the cover from the other book', async () => {
+    await open()
+    await takeOut(0)
+    await click('Change cover')
+    all('dialog li button')[2]!.click()
+    await settle()
+    expect(sent).toEqual([['PUT', '/api/books/1/cover', { cover: 2 }]])
+    expect(all('dialog')).toHaveLength(1)
+    await click('Close the book')
+    expect(drawn()).toEqual([true, false])
+  })
+
+  it('goes back to the original one for free', async () => {
+    await open()
+    await takeOut(0)
+    await click('Change cover')
+    all('dialog li button')[0]!.click()
+    await settle()
+    expect(sent).toEqual([['PUT', '/api/books/1/cover', { cover: null }]])
+    expect(balances()).toEqual(['12,500 coins'])
+    await click('Close the book')
+    expect(drawn()).toEqual([false, true])
+  })
+
+  it('unboxes a new one for the book, which can also wait', async () => {
+    await open()
+    await takeOut(0)
+    await click('Change cover')
+    await click('Unbox a new cover 1,000 coins')
+    await click('Open the box')
+    expect(textOf(one('dialog .result .buttons'))).toBe('Put it on the bookKeep for later')
+    await click('Keep for later')
+    expect(choices()).toHaveLength(5)
+    await click('Unbox a new cover 1,000 coins')
+    await click('Open the box')
+    await click('Put it on the book')
+    expect(sent.at(-1)).toEqual(['PUT', '/api/books/1/cover', { cover: 14 }])
+    expect(all('dialog')).toHaveLength(1)
+  })
+
+  it('says when it did not work', async () => {
+    await open()
+    await takeOut(0)
+    await click('Change cover')
+    instead = () => Response.json({ errors: { form: 'This book or cover is no longer there.' } }, { status: 404 })
+    all('dialog li button')[3]!.click()
+    await settle()
+    expect(textOf(one('dialog [role="alert"]'))).toBe('This book or cover is no longer there.')
+  })
+
+  it.each<[string, Partial<Book>, string | undefined]>([
+    ['a borrowed book', { owned: false, loan: { kind: 'borrowed', person: jonas } }, undefined],
+    ['a book that was just given back', { returnedFrom: 5 }, undefined],
+    ['the book of a friend', {}, '8'],
+  ])('is not possible for %s, but its cover can be seen', async (_name, more, id) => {
+    state.books = [book(1, { cover: mushrooms, ...more })]
+    await open(id)
+    expect(drawn()).toEqual([true])
+    await takeOut(0)
+    expect(button('Change cover')).toBeUndefined()
+    expect(all('dialog .label strong').map(textOf)).toContain('Book 1')
+  })
+})
+
+describe('typing in a book', () => {
+  const openForm = async () => {
+    await open()
+    await click('Add a book')
+    await click('Type it in')
+    const field = one<HTMLInputElement>('dialog [name="title"]')!
+    field.value = 'Momo'
+    field.dispatchEvent(new Event('input'))
+    await settle()
+  }
+
+  it('can come with an unboxed cover', async () => {
+    await openForm()
+    await click('Unbox a cover 1,000 coins')
+    await click('Open the box')
+    await click('Put it on the book')
+    expect(textOf(one('dialog .cover .name'))).toBe('Sunset mountains')
+    expect(textOf(one('dialog .cover strong'))).toBe('Momo')
+    await click('Add to shelf')
+    expect(sent.at(-1)).toMatchObject(['POST', '/api/books', { title: 'Momo', cover: 10 }])
+    expect(drawn()).toEqual([false, false, true])
+  })
+
+  it('works without one, and without coins', async () => {
+    state.coins = 0
+    await openForm()
+    expect(button('Unbox a cover 1,000 coins')!.disabled).toBe(true)
+    await click('Add to shelf')
+    expect(sent).toHaveLength(1)
+    expect(sent[0]![2]).not.toHaveProperty('cover')
+  })
+
+  it('keeps the cover in the collection when the form is closed', async () => {
+    await openForm()
+    await click('Unbox a cover 1,000 coins')
+    await click('Open the box')
+    await click('Put it on the book')
+    await click('Close')
+    expect(sent).toHaveLength(1)
+    expect(collection.value).toMatchObject([{ id: 10, book: null }])
+  })
+
+  it('has no cover on the wishlist', async () => {
+    await openForm()
+    one<HTMLInputElement>('dialog input[type="radio"][value="wishlist"]')?.click()
+    if (!one('dialog input[type="radio"]')) await click('Wishlist')
+    await settle()
+    expect(button('Unbox a cover 1,000 coins')).toBeUndefined()
+  })
+})

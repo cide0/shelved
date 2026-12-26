@@ -92,7 +92,7 @@ const show = async () => {
   await flushPromises()
   return { bar, overlay, wheel: overlay.get('.machine') }
 }
-const balance = (bar: VueWrapper) => bar.get('[data-balance]').text()
+const balance = (bar: VueWrapper) => bar.get('[data-balance]').text().replace('Shop, you have ', '')
 const button = (bar: VueWrapper) => bar.get('button[aria-label="Wheel of Fortune"]')
 const texts = (overlay: VueWrapper) => [overlay.get('.count').text(), overlay.get('.result').text()]
 

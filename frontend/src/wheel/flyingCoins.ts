@@ -106,6 +106,8 @@ function showAmount(amount: number, { x, y }: Point, coin: Element) {
 function liftBalance(real: HTMLElement): { copy: HTMLElement; letGo: () => void } {
   const copy = real.cloneNode(true) as HTMLElement
   delete copy.dataset.balance
+  // The real one is the button.
+  copy.inert = true
   copy.classList.add('balance')
   function follow() {
     const now = findBalance()

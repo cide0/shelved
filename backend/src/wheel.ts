@@ -1,8 +1,9 @@
 import { randomInt } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
+import { prices, type Bought } from '../../shared/shop.ts'
 import { allChances, prizes, type Prize, type SpinResult, type Spins } from '../../shared/wheel.ts'
 import { lockUser } from './books.ts'
-import { pay } from './coins.ts'
+import { pay, takeCoins } from './coins.ts'
 import type { Database } from './database.ts'
 import { users } from './schema.ts'
 
@@ -38,6 +39,16 @@ export async function findSpins(db: Database, user: number, zone: string): Promi
   const { lastSpin, respins } = await findUser(db, user)
   return { wait: timeUntilFree(lastSpin, zone), respins }
 }
+
+/** Buys one more spin, which is kept like a won one. Returns nothing if there are too few coins. */
+export const buySpin = (db: Database, user: number, zone: string): Promise<(Spins & Bought) | undefined> =>
+  db.transaction(async (tx) => {
+    await lockUser(tx, user)
+    if (!(await takeCoins(tx, user, prices.spin))) return
+    await tx.update(users).set({ respins: sql`${users.respins} + 1` }).where(eq(users.id, user))
+    const { coins } = await findUser(tx, user)
+    return { coins, ...(await findSpins(tx, user, zone)) }
+  })
 
 /** Takes a spin and saves what it wins, all at once. The free one goes first. Returns nothing if there is none left. */
 export const spin = (

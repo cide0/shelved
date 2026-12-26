@@ -7,8 +7,8 @@ defineProps<{
   title: string
   /** Keeps its height, whatever is shown inside. */
   steady?: boolean
-  /** For a few fields or a question. */
-  small?: boolean
+  /** "small" is for a few fields or a question. */
+  size?: 'small' | 'wide'
   /** Shows a button that leads to what was open before. */
   canGoBack?: boolean
 }>()
@@ -48,7 +48,7 @@ defineExpose({
     :aria-labelledby="titleId"
     v-on="events"
   >
-    <div class="panel" :class="{ steady, small }">
+    <div class="panel" :class="[size, { steady }]">
       <header :class="{ back: canGoBack }">
         <IconButton v-if="canGoBack" label="Back" @click="emit('back')">
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
@@ -115,6 +115,10 @@ dialog::backdrop {
 
 .small {
   max-width: 460px;
+}
+
+.wide {
+  max-width: 760px;
 }
 
 header {

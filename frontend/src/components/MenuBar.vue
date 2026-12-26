@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
-import CoinBalance from './CoinBalance.vue'
 import ProfileMenu from './ProfileMenu.vue'
+import ShopButton from './ShopButton.vue'
 import WheelButton from './WheelButton.vue'
 
 const emit = defineEmits<{
@@ -10,6 +11,8 @@ const emit = defineEmits<{
   /** Opens the own wishlist. */
   wishlist: []
 }>()
+
+const wheel = useTemplateRef('wheel')
 </script>
 
 <template>
@@ -25,8 +28,8 @@ const emit = defineEmits<{
         <img src="/shelved-logo.svg" alt="shelved" width="137" height="30" draggable="false" />
       </picture>
     </RouterLink>
-    <CoinBalance />
-    <WheelButton />
+    <ShopButton @spin="wheel?.open()" />
+    <WheelButton ref="wheel" />
     <slot />
     <ProfileMenu @wishlist="emit('wishlist')" />
   </header>
@@ -69,7 +72,7 @@ img {
   }
 }
 
-/* The logo and all buttons get smaller together, but not those in the overlays that belong to them. CoinBalance.vue does the same. */
+/* The logo and all buttons get smaller together, but not those in the overlays that belong to them. ShopButton.vue does the same. */
 @media (max-width: 379px) {
   header {
     --button: 44px;
@@ -78,7 +81,7 @@ img {
   }
 
   img,
-  header > :deep(button),
+  header > :deep(button:not([data-balance])),
   header :deep(.menu > button) {
     width: var(--button);
     height: var(--button);

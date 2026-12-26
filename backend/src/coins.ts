@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, gte, sql } from 'drizzle-orm'
 import type { Book } from '../../shared/books.ts'
 import type { Database } from './database.ts'
 import { areSameBook } from './editions.ts'
@@ -18,6 +18,16 @@ export const countCoins = async (db: Database, user: number): Promise<number> =>
 
 export const pay = (tx: Database, user: number, amount: number) =>
   tx.update(users).set({ coins: sql`${users.coins} + ${amount}` }).where(eq(users.id, user))
+
+/** Takes coins for something that is bought in the same transaction. Returns false if there are not enough. */
+export async function takeCoins(tx: Database, user: number, price: number): Promise<boolean> {
+  const paid = await tx
+    .update(users)
+    .set({ coins: sql`${users.coins} - ${price}` })
+    .where(and(eq(users.id, user), gte(users.coins, price)))
+    .returning({ id: users.id })
+  return paid.length > 0
+}
 
 /** Every quote earns coins. */
 export const earnQuote = (tx: Database, user: number) => pay(tx, user, amounts.quote)

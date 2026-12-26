@@ -1,4 +1,5 @@
-// The sounds of the wheel, made in the browser like the one of a turning page. clinks.ts has those of the coins.
+// The sounds of the wheel, made in the browser like the one of a turning page. clinks.ts has those of the coins, and
+// unboxing/sounds.ts those of the box with a new cover.
 import { startAudio } from '../audio.ts'
 
 let limiter: DynamicsCompressorNode | undefined
@@ -32,7 +33,7 @@ export function fillWithNoise(buffer: AudioBuffer): AudioBuffer {
 }
 
 /** A tone that slides from one frequency to another. */
-function tone(context: AudioContext, start: number, from: number, to: number, peak: number, length: number, type: OscillatorType = 'sine') {
+export function tone(context: AudioContext, start: number, from: number, to: number, peak: number, length: number, type: OscillatorType = 'sine') {
   const source = context.createOscillator()
   source.type = type
   source.frequency.setValueAtTime(from, start)
@@ -53,7 +54,7 @@ interface Noise {
   to?: number
 }
 
-function noise(context: AudioContext, start: number, { length, type, frequency, quality, peak, attack, to }: Noise) {
+export function noise(context: AudioContext, start: number, { length, type, frequency, quality, peak, attack, to }: Noise) {
   const source = context.createBufferSource()
   source.buffer = fillWithNoise(context.createBuffer(1, Math.floor(context.sampleRate * length), context.sampleRate))
   const filter = context.createBiquadFilter()

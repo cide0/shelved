@@ -1076,11 +1076,11 @@ Four choices are still open and are made during this step:
 
 ### Step 25: Shop and random covers
 
-- [ ] Add the shop overlay with the random cover and the wheel spin
-- [ ] Add unboxing, with the pattern drawn and paid for in the backend
-- [ ] Add “Change cover” with the original cover and all unboxed ones
-- [ ] Show the patterns with their labels on the shelf, on the book and in small pictures
-- [ ] Add the button “Unbox a cover” to the form for typing in a book
+- [x] Add the shop overlay with the random cover and the wheel spin
+- [x] Add unboxing, with the pattern drawn and paid for in the backend
+- [x] Add “Change cover” with the original cover and all unboxed ones
+- [x] Show the patterns with their labels on the shelf, on the book and in small pictures
+- [x] Add the button “Unbox a cover” to the form for typing in a book
 
 **Gets:** from Shop, the table and the point about covers, “Unboxing covers” and “Building the cover patterns”; from Books, “Covers and books without one”; from Design, the points about the shop; `design/cover-patterns`, `design/screens/shop/`, and `public/js/unbox.js` from [music-hub](https://github.com/cide0/music-hub)
 

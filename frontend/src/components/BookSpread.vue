@@ -86,7 +86,7 @@ const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, 
       />
     </div>
     <TurningSheet v-if="cover < 1" stiff :width="layout.width" :part="cover" :single="single">
-      <template #front><BookFront class="front" :book="book" :picture="picture" /></template>
+      <template #front><BookFront class="front" :book="book" :picture="picture" :shape="layout.width / layout.height" /></template>
       <template #back>
         <BookPage :size="textSize" :book="book" :ratings="ratings" v-bind="single ? { page: 'cover', left: true } : left(spread)" />
       </template>
