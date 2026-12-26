@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, become friends with other users, and visit their shelves.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, become friends with other users, visit their shelves, and see how they rated the same books.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -144,7 +144,7 @@ You can visit the shelves of your friends. They look and work like your own shel
   - Instead of "Your shelf", you see the profile picture and the name of your friend, for example "Anna's shelf".
   - Each name is a normal link, so you can also open the shelf in a new tab.
 - **Look around:** Search, zoom, and the title and author of a book work as on your own shelf. The search only finds the books of your friend.
-- **Open a book:** You can take books off the shelf, turn them around, look inside and leaf through them. You see your friend's rating, comment and quotes, but never notes. How to like a quote is described under "Opening a book".
+- **Open a book:** You can take books off the shelf, turn them around, look inside and leaf through them. You see your friend's rating, comment and quotes, but never notes. How to like a quote and what the average rating means is described under "Opening a book".
 - **Add a book:** The button with the plus still adds a book to your own shelf, and takes you there afterwards. If your shelf is full, you see that above "Add to shelf".
 
 Notes: You can't move, edit or delete books on a friend's shelf, or write in them. Your friends don't see that you visited them. If you open the address of a shelf that doesn't exist or doesn't belong to a friend, a short text says that there is no shelf for you, and a button leads back to yours. When a friendship ends, both of you can't open each other's shelves from that moment on.
@@ -165,8 +165,13 @@ Notes: You can't move, edit or delete books on a friend's shelf, or write in the
   - If your edition has no preview, the one of another edition with the same title and author opens. Its pages can look different from your book.
   - Without the button, Google Books has no preview that the app may show.
 - **Open it:** Click or tap the closed book, or press Enter. If you have turned it, it first turns back to its cover.
-- **First page:** It shows the title, the author, your rating and your comment. Below them, you see if you have read the book and how many times, and "Not owned" if it isn't yours. The ISBN is at the bottom. What you haven't filled in is left out.
+- **First page:** It shows the title, the author, your rating and your comment, or those of your friend in one of their books. Below them, you see if you have read the book and how many times, and "Not owned" if it isn't yours. The ISBN is at the bottom. What you haven't filled in is left out.
   - Long texts get a little smaller so that everything fits. If that is not enough, for example on a phone held sideways, you can scroll the page.
+- **Ratings of your friends:** Below the stars on the first page, you see the average and the number of ratings, for example "4.2 from 6 ratings". Click it to see who gave how many stars.
+  - Only your own rating and those of your friends count, also in the books of a friend. So two people can see different numbers for the same book.
+  - All editions with the same title and author count as the same book, whatever their ISBN is and also without one. Upper and lower case, accents and an ending such as ": A Novel" don't matter.
+  - Everybody counts once. If somebody has rated several editions, the one you have opened counts if it is theirs, and otherwise the one they added last.
+  - The line is missing if neither you nor a friend has rated the book.
 - **Favorite quotes:** They follow the first page. **Add a quote** opens a small window for the text and the page number it comes from. This also works for books you don't own.
   - Each quote shows who added it and its page number. They are sorted by page number, and quotes from the same page are in the order you added them.
   - The pencil changes a quote, and the trash can deletes it after the app has asked you once more.
@@ -213,7 +218,7 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 
 - **Accounts:** The database contains your username and your password. The password is saved as a hash, which nobody can turn back into the password. No email address is saved.
 - **Profile pictures:** Only the small square version is saved in the database, 256 pixels wide and high. The file you upload is not kept, and everything hidden in it, such as the place where a photo was taken, is removed. Your browser keeps pictures it has already loaded.
-- **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Your friends can see your books with your rating, your comment, whether you own them and how many times you have read them. Nobody else can. A book that you delete is removed from the database at once, and all of them are deleted together with your account.
+- **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Your friends can see your books with your rating, your comment, whether you own them and how many times you have read them. Your rating also counts in the average that your friends see in the same book, wherever they open it, and they see it there with your username and profile picture. Nobody else can see any of this or learns that you rated a book. A book that you delete is removed from the database at once, and all of them are deleted together with your account.
 - **Quotes and notes:** The database contains their text and page number, the book they belong to and who wrote them. Your notes are only ever sent to you. Everybody who can open a book sees its quotes with the username and profile picture of who wrote them, which is the owner of the book and their friends. When you delete a quote, a note or the whole book, they are removed from the database at once. All of them are also deleted together with your account.
 - **Likes:** The database contains who likes which quote. Everybody who can open the book sees the usernames and profile pictures of all who like a quote, also of people they are not friends with. A like that you take back is deleted at once, and all of them are deleted together with the quote or your account.
 - **Friends and notifications:** The database contains your friend code, who your friends are, the open friend requests and your notifications. Whoever enters your code sees your username, and your friends and everybody you sent a request to also see your profile picture. Your code is only shown to you. A declined request and a removed friend are deleted from the database at once, and all of it is deleted together with your account.

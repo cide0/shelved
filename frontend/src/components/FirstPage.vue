@@ -1,13 +1,20 @@
 <script setup lang="ts">
 // The first page of a book. Long texts get smaller until everything fits. Only if that is not enough, the
 // page scrolls.
-import { onMounted, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, useTemplateRef, watch } from 'vue'
 import type { Book } from '../../../shared/books.ts'
+import type { Rating } from '../../../shared/friends.ts'
 import { isbnText } from '../books.ts'
 import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
+import ShownStars from './ShownStars.vue'
 
-defineProps<{ book: Book }>()
+const { ratings } = defineProps<{
+  book: Book
+  /** Those of the user and their friends. */
+  ratings: Rating[]
+}>()
+const emit = defineEmits<{ raters: [] }>()
 /** The size of the texts that fits, up to 1. Until it is known, the page finds it out. */
 const size = defineModel<number>('size')
 
@@ -25,6 +32,12 @@ function fit() {
   size.value = next
 }
 onMounted(fit)
+
+/** For example "4.2". */
+const average = computed(() => {
+  const sum = ratings.reduce((sum, { stars }) => sum + stars, 0)
+  return (Math.round((sum * 10) / ratings.length) / 10).toFixed(1)
+})
 watch(size, fit, { flush: 'post' })
 </script>
 
@@ -32,11 +45,10 @@ watch(size, fit, { flush: 'post' })
   <div ref="page" class="first" :style="{ '--size': size ?? 1 }">
     <h2>{{ book.title }}</h2>
     <p class="author">{{ book.author }}</p>
-    <div v-if="book.rating" class="stars" role="img" :aria-label="`${book.rating} of 5 stars`">
-      <svg v-for="star in 5" :key="star" viewBox="0 0 24 24" :class="{ full: star <= book.rating }">
-        <path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z" />
-      </svg>
-    </div>
+    <ShownStars v-if="book.rating" class="stars" :stars="book.rating" />
+    <button v-if="ratings.length" type="button" class="average" @click="emit('raters')">
+      <b>{{ average }}</b> from {{ ratings.length }} {{ ratings.length === 1 ? 'rating' : 'ratings' }}
+    </button>
     <p v-if="book.comment" class="comment">{{ book.comment }}</p>
     <div v-if="book.timesRead || !book.owned" class="marks">
       <span v-if="book.timesRead" class="mark">
@@ -60,6 +72,9 @@ watch(size, fit, { flush: 'post' })
   display: flex;
   height: 100%;
   flex-direction: column;
+  /* Room for the frame of the keyboard, which would be cut off otherwise. */
+  margin: 0 -4px;
+  padding: 0 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
   overflow-wrap: break-word;
@@ -93,15 +108,49 @@ h2 {
 }
 
 .stars {
-  display: flex;
+  --star: calc(26px * var(--text));
+
   margin-top: calc(26px * var(--size));
   color: var(--color-ink-accent);
-  gap: 3px;
 }
 
-.stars svg {
-  width: calc(26px * var(--text));
-  height: calc(26px * var(--text));
+.average {
+  position: relative;
+  align-self: flex-start;
+  margin-top: calc(26px * var(--size));
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  font-size: calc(1rem * var(--text));
+  line-height: 1.4;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-ink-muted) 45%, transparent);
+  text-underline-offset: 4px;
+}
+
+.stars + .average {
+  margin-top: calc(8px * var(--size));
+}
+
+/* Easier to hit with a finger than the text alone. */
+.average::before {
+  position: absolute;
+  content: '';
+  inset: -11px -8px;
+}
+
+b {
+  color: var(--color-ink);
+}
+
+@media (hover: hover) {
+  .average:hover {
+    text-decoration-color: currentColor;
+  }
 }
 
 path {
@@ -110,10 +159,6 @@ path {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2;
-}
-
-.full path {
-  fill: currentColor;
 }
 
 .comment {

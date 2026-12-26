@@ -9,6 +9,13 @@ const { compare } = new Intl.Collator('en')
 /** From A to Z. */
 export const byName = (a: Person, b: Person): number => compare(a.username, b.username)
 
+/** What somebody thinks of a book. */
+export interface Rating {
+  person: Person
+  /** 1 to 5. */
+  stars: number
+}
+
 /** The shelf of a friend. */
 export interface VisitedShelf {
   owner: Person

@@ -2,6 +2,7 @@
 // The open book: the pages on both sides, or a single one on phones, and the sheet that is just turning.
 import { computed } from 'vue'
 import type { Book } from '../../../shared/books.ts'
+import type { Rating } from '../../../shared/friends.ts'
 import { lastSpread, leftPage, rightPage, type Page, type PageEvents } from '../opening/pages.ts'
 import { shadows } from '../opening/sheet.ts'
 import type { Layout } from '../opening/layout.ts'
@@ -13,6 +14,8 @@ import TurningSheet from './TurningSheet.vue'
 const { pages, layout, cover, position, width, scale } = defineProps<{
   book: Book
   pages: Page[]
+  /** Those of the user and their friends. */
+  ratings: Rating[]
   picture?: string
   width: number
   titleSize: number
@@ -51,6 +54,7 @@ const listeners: { [Name in keyof PageEvents]: (...values: PageEvents[Name]) => 
   remove: (kind, entry) => emit('remove', kind, entry),
   like: (quote) => emit('like', quote),
   likers: (quote) => emit('likers', quote),
+  raters: () => emit('raters'),
   retry: () => emit('retry'),
 }
 
@@ -70,12 +74,13 @@ const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, 
   </div>
   <div class="spread" :style="{ transform: `translateX(${moved}px)` }">
     <div v-if="!single && cover === 1" class="half left" :style="{ '--shade': shade.left }">
-      <BookPage v-model:size="textSize" :book="book" v-bind="left(spread)" v-on="listeners" />
+      <BookPage v-model:size="textSize" :book="book" :ratings="ratings" v-bind="left(spread)" v-on="listeners" />
     </div>
     <div class="half right" :style="{ '--shade': shade.right }">
       <BookPage
         v-model:size="textSize"
         :book="book"
+        :ratings="ratings"
         v-bind="right(turned ? spread + 1 : spread)"
         v-on="listeners"
       />
@@ -83,12 +88,12 @@ const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, 
     <TurningSheet v-if="cover < 1" stiff :width="layout.width" :part="cover" :single="single">
       <template #front><BookFront class="front" :book="book" :picture="picture" /></template>
       <template #back>
-        <BookPage :size="textSize" :book="book" v-bind="single ? { page: 'cover', left: true } : left(spread)" />
+        <BookPage :size="textSize" :book="book" :ratings="ratings" v-bind="single ? { page: 'cover', left: true } : left(spread)" />
       </template>
     </TurningSheet>
     <TurningSheet v-else-if="turned" :width="layout.width" :part="turned" :single="single">
-      <template #front><BookPage :size="textSize" :book="book" v-bind="right(spread)" /></template>
-      <template #back><BookPage :size="textSize" :book="book" v-bind="left(spread + 1)" /></template>
+      <template #front><BookPage :size="textSize" :book="book" :ratings="ratings" v-bind="right(spread)" /></template>
+      <template #back><BookPage :size="textSize" :book="book" :ratings="ratings" v-bind="left(spread + 1)" /></template>
     </TurningSheet>
   </div>
 </template>

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as Editions from './editions.ts'
-import { isSameBook } from './editions.ts'
+import { areSameBook, isSameBook } from './editions.ts'
 
 const isSame = (title: string, author: string, edition: { title: string; subtitle?: string; authors?: string[] }) =>
   isSameBook({ title, author }, { subtitle: '', authors: [], ...edition })
@@ -57,6 +57,26 @@ describe('the same book', () => {
     ['?', 'Michael Ende', '!', '', ['Michael Ende']],
   ])('%s by %s is not "%s", "%s"', (title, author, other, subtitle, authors) => {
     expect(isSame(title, author, { title: other, subtitle, authors })).toBe(false)
+  })
+})
+
+describe('two books in the app', () => {
+  it.each([
+    [false, 'Das Parfüm', 'Patrick Süskind', 'Das Parfüm: Die Geschichte eines Mörders', 'Patrick Süskind'],
+    [true, 'Das Parfüm', 'Patrick Süskind', 'DAS PARFUM', 'Patrick Suskind'],
+    [true, 'Altes Land: Roman', 'Dörte Hansen', 'Altes Land', 'Dörte Hansen'],
+    [true, 'Emma', 'J. K. Rowling', 'Emma', 'Joanne K. Rowling'],
+    [true, 'Good Omens', 'Terry Pratchett, Neil Gaiman', 'Good Omens', 'Neil Gaiman,Terry Pratchett'],
+    // Also words with which the search at Google leaves out books about the book.
+    [true, 'Lektüre für Minuten', 'Hermann Hesse', 'Lekture fur Minuten', 'Hermann Hesse'],
+    [true, 'Note-Book', 'A. Author', 'NOTE BOOK', 'Anna Author'],
+    [false, 'Emma', 'Jane Austen', 'Emma', 'Alexander McCall Smith'],
+    [false, 'Momo', 'Ende', 'Momo', 'Michael Ende'],
+    [false, 'Dune', 'Frank Herbert', 'Dune: Graphic Novel', 'Frank Herbert'],
+    [false, '?', 'Michael Ende', '!', 'Michael Ende'],
+  ])('is %s for %s by %s and %s by %s, in both directions', (same, title, author, otherTitle, otherAuthor) => {
+    const [one, other] = [{ title, author }, { title: otherTitle, author: otherAuthor }]
+    expect([areSameBook(one, other), areSameBook(other, one)]).toEqual([same, same])
   })
 })
 

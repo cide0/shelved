@@ -1002,8 +1002,8 @@ Four choices are still open and are made during this step:
 
 ### Step 18: Friends’ ratings
 
-- [ ] Show the average, the number and the list of ratings on the first page
-- [ ] Count all editions with the same title and author as one book
+- [x] Show the average, the number and the list of ratings on the first page
+- [x] Count all editions with the same title and author as one book
 
 **Gets:** from Books, “Rating and comment”; from Opening a book, “First page”
 

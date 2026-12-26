@@ -159,12 +159,20 @@ export function isSameBook(book: Pick<Wanted, 'title' | 'author'>, edition: Pick
   const wanted = plainTitle(book.title)
   if (!wanted) return false
   const isSameTitle = plainTitle(full) === wanted || (plainTitle(title) === wanted && !onlyVolume.test(subtitle))
-  if (!isSameTitle) return false
-
-  // The first author of a study guide is another one. Translators come after the author.
-  const names = book.author.split(',')
-  return names.some((name) => isSamePerson(name, authors[0])) && authors.some((name) => isSamePerson(names[0], name))
+  return isSameTitle && haveSameAuthor(book.author.split(','), authors)
 }
+
+type Written = Pick<BookDetails, 'title' | 'author'>
+
+/** The same for two books in the app, in both directions. They have no subtitle of their own. */
+export function areSameBook(one: Written, other: Written): boolean {
+  const title = plainTitle(one.title)
+  return title !== '' && title === plainTitle(other.title) && haveSameAuthor(one.author.split(','), other.author.split(','))
+}
+
+/** The first author of a study guide is another one. Translators come after the author. */
+const haveSameAuthor = (names: string[], others: string[]): boolean =>
+  names.some((name) => isSamePerson(name, others[0])) && others.some((name) => isSamePerson(names[0], name))
 
 /** "J. K. Rowling" is also "Joanne K. Rowling", but only a last name is not enough. */
 function isSamePerson(one = '', other = ''): boolean {

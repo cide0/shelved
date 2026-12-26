@@ -32,6 +32,8 @@ export interface PageEvents {
   like: [quote: Quote]
   /** Shows who likes a quote. */
   likers: [quote: Quote]
+  /** Shows who rated the book. */
+  raters: []
   /** Loads the quotes and notes again. */
   retry: []
 }

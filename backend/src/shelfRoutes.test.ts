@@ -1,17 +1,19 @@
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deleteUser } from './accounts.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
 import type { Database } from './database.ts'
+import type * as Editions from './editions.ts'
 import { findAtGoogle } from './editions.ts'
 import { removeFriend } from './friends.ts'
 import { books, friendships, likes, notes, quotes, users } from './schema.ts'
 import { createSession } from './sessions.ts'
 import { createTestDatabase } from './testDatabase.ts'
 
-vi.mock('./editions.ts', () => ({ findAtGoogle: vi.fn() }))
+vi.mock('./editions.ts', async (load) => ({ ...(await load<typeof Editions>()), findAtGoogle: vi.fn() }))
 
 let db: Database
 let server: Server
@@ -29,10 +31,10 @@ async function createUser(username: string) {
   return { id: user!.id, cookie: `shelved_session=${await createSession(db, user!.id)}` }
 }
 
-async function createBook(ownerId: number) {
+async function createBook(ownerId: number, more: Partial<typeof books.$inferInsert> = {}) {
   const look = { spineColor: '#A31C0E', textColor: '#FFFFFF', height: 140 }
   const details = { title: 'Momo', author: 'Michael Ende', owned: true, timesRead: 0, comment: '' }
-  return (await db.insert(books).values({ ownerId, ...details, ...look }).returning())[0]!.id
+  return (await db.insert(books).values({ ownerId, ...details, ...look, ...more }).returning())[0]!.id
 }
 
 beforeAll(async () => {
@@ -130,6 +132,7 @@ describe('the shelf of a friend', () => {
       for (const [method, path] of [
         ['GET', 'entries'],
         ['GET', 'google'],
+        ['GET', 'ratings'],
         ['PUT', `quotes/${quote}/like`],
         ['DELETE', `quotes/${quote}/like`],
       ] as const) {
@@ -182,5 +185,87 @@ describe('likes', () => {
     expect(await db.$count(likes)).toBe(1)
     await send('DELETE', `books/${book}/quotes/${other}`, undefined, mira.cookie)
     expect(await db.$count(likes)).toBe(0)
+  })
+})
+
+describe('ratings', () => {
+  /** Who gives how many stars to a book, as this user sees it. */
+  async function ratingsOf(id: number, who: typeof mira) {
+    const { status, body } = await send('GET', `books/${id}/ratings`, undefined, who.cookie)
+    expect(status).toBe(200)
+    return body.map(({ person, stars }: any) => `${person.username} ${stars}`)
+  }
+  const rate = (id: number, rating: number | null) => db.update(books).set({ rating }).where(eq(books.id, id))
+
+  it('come from the user and their friends, the own one first and the others from A to Z', async () => {
+    expect(await ratingsOf(book, mira)).toEqual([])
+    const zoe = await createUser('Zoe')
+    const anna = await createUser('anna')
+    await db.insert(friendships).values([zoe, anna].map(({ id }) => ({ firstId: mira.id, secondId: id })))
+    for (const [who, rating] of [[zoe, 1], [jonas, 3], [anna, 2]] as const) await createBook(who.id, { rating })
+    // The opened book has no stars itself.
+    expect(await ratingsOf(book, mira)).toEqual(['anna 2', 'Jonas 3', 'Zoe 1'])
+    await rate(book, 5)
+    expect(await ratingsOf(book, mira)).toEqual(['Mira 5', 'anna 2', 'Jonas 3', 'Zoe 1'])
+    expect((await send('GET', `books/${book}/ratings`)).body[0]).toEqual({ person: person(jonas, 'Jonas'), stars: 3 })
+  })
+
+  it('belong to all editions with the same title and author', async () => {
+    await rate(book, 5)
+    const other = await createBook(jonas.id, { rating: 1 })
+    for (const [title, author, isbn] of [
+      ['Momo', 'Michael Ende', '9783522202107'],
+      ['MÓMO: Roman', 'michael ende', '9783522177504'],
+      ['Momo!', 'M. Ende, A Translator', null],
+    ] as const) {
+      await db.update(books).set({ title, author, isbn }).where(eq(books.id, other))
+      expect(await ratingsOf(book, mira)).toEqual(['Mira 5', 'Jonas 1'])
+      expect(await ratingsOf(other, jonas)).toEqual(['Jonas 1', 'Mira 5'])
+    }
+    for (const [title, author] of [['Momo', 'Thomas Ende'], ['Momo 2', 'Michael Ende']] as const) {
+      // Not even the same ISBN makes it the same book.
+      await db.update(books).set({ title, author, isbn: '9783522202107' }).where(eq(books.id, other))
+      await db.update(books).set({ isbn: '9783522202107' }).where(eq(books.id, book))
+      expect(await ratingsOf(book, mira)).toEqual(['Mira 5'])
+      expect(await ratingsOf(other, jonas)).toEqual(['Jonas 1'])
+    }
+  })
+
+  it('of somebody who is not a friend do not appear at all', async () => {
+    await rate(book, 5)
+    await createBook(jonas.id, { rating: 3 })
+    const hers = await createBook(leni.id, { rating: 1 })
+    expect(await ratingsOf(book, mira)).toEqual(['Mira 5', 'Jonas 3'])
+    // On the same shelf, everybody sees those of their own friends.
+    expect(await ratingsOf(book, jonas)).toEqual(['Jonas 3', 'Leni 1', 'Mira 5'])
+    expect(await ratingsOf(hers, jonas)).toEqual(['Jonas 3', 'Leni 1', 'Mira 5'])
+    expect(await ratingsOf(hers, leni)).toEqual(['Leni 1', 'Jonas 3'])
+    expect(await send('GET', `books/${hers}/ratings`, undefined, mira.cookie)).toEqual({ status: 404, body: noBook })
+  })
+
+  it('are gone when the friendship ends', async () => {
+    await rate(book, 5)
+    const his = await createBook(jonas.id, { rating: 3 })
+    await removeFriend(db, mira.id, jonas.id)
+    expect(await ratingsOf(book, mira)).toEqual(['Mira 5'])
+    expect(await ratingsOf(his, jonas)).toEqual(['Jonas 3'])
+  })
+
+  it('count once for each person', async () => {
+    await rate(book, 5)
+    const second = await createBook(mira.id, { rating: 2, title: 'Momo: Roman' })
+    await createBook(mira.id, { title: 'momo' })
+    // The opened book counts, and otherwise the one that was added last.
+    expect(await ratingsOf(book, mira)).toEqual(['Mira 5'])
+    expect(await ratingsOf(second, mira)).toEqual(['Mira 2'])
+    expect(await ratingsOf(await createBook(jonas.id), jonas)).toEqual(['Mira 2'])
+    await rate(book, null)
+    expect(await ratingsOf(book, mira)).toEqual(['Mira 2'])
+  })
+
+  it('stay with a book whose title has no letters', async () => {
+    const odd = await createBook(mira.id, { title: '?!', rating: 4 })
+    await createBook(jonas.id, { title: '...', rating: 1 })
+    expect(await ratingsOf(odd, mira)).toEqual(['Mira 4'])
   })
 })

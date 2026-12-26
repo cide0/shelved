@@ -1,14 +1,16 @@
 import { Router, type Request, type Response } from 'express'
 import type { FormErrors } from '../../shared/accounts.ts'
+import type { Book } from '../../shared/books.ts'
 import { maxEntries, readEntry, type Entry, type EntryKind, type Quote } from '../../shared/entries.ts'
 import { notFound, notThere, readId } from './bookRoutes.ts'
 import { findBook, findReadable } from './books.ts'
 import type { Database } from './database.ts'
 import { addEntry, changeEntry, deleteEntry, likeQuote, likesOf, listEntries, unlikeQuote } from './entries.ts'
+import { listRatings } from './ratings.ts'
 
 /**
- * Everything below /api/books/:book. Friends of the owner can read the quotes and like them. Everything else is
- * only there for books on the user's own shelf.
+ * Everything below /api/books/:book. Friends of the owner can read the quotes, like them and see ratings.
+ * Everything else is only there for books on the user's own shelf.
  */
 export function entryRoutes(db: Database): Router {
   const router = Router({ mergeParams: true })
@@ -22,16 +24,21 @@ export function entryRoutes(db: Database): Router {
   }
 
   /** The same for a book that may also be on the shelf of a friend. */
-  async function findToRead(request: Request, response: Response): Promise<number | undefined> {
+  async function findToRead(request: Request, response: Response): Promise<Book | undefined> {
     const id = readId(String(request.params.book))
     const book = id && (await findReadable(db, response.locals.user!.id, id))
-    if (book) return book.id
+    if (book) return book
     response.status(404).json(notThere)
   }
 
   router.get('/entries', async (request, response) => {
     const book = await findToRead(request, response)
-    if (book) response.json(await listEntries(db, book, response.locals.user!.id))
+    if (book) response.json(await listEntries(db, book.id, response.locals.user!.id))
+  })
+
+  router.get('/ratings', async (request, response) => {
+    const book = await findToRead(request, response)
+    if (book) response.json(await listRatings(db, book, response.locals.user!.id))
   })
 
   // Two requests instead of one that switches, so that each of them can arrive twice.
@@ -39,7 +46,7 @@ export function entryRoutes(db: Database): Router {
     const book = await findToRead(request, response)
     if (!book) return
     const id = readId(request.params.id)
-    const result = id ? await likeQuote(db, book, response.locals.user!.id, id) : 'gone'
+    const result = id ? await likeQuote(db, book.id, response.locals.user!.id, id) : 'gone'
     if (result === 'liked') return void response.sendStatus(204)
     const form = result === 'own' ? 'You can’t like your own quotes.' : 'This quote is no longer in the book.'
     response.status(result === 'own' ? 409 : 404).json({ errors: { form } satisfies FormErrors })
@@ -49,7 +56,7 @@ export function entryRoutes(db: Database): Router {
     const book = await findToRead(request, response)
     if (!book) return
     const id = readId(request.params.id)
-    if (id) await unlikeQuote(db, book, response.locals.user!.id, id)
+    if (id) await unlikeQuote(db, book.id, response.locals.user!.id, id)
     response.sendStatus(204)
   })
 

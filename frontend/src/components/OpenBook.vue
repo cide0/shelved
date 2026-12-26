@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // A book that is taken off the shelf. It flies to the middle of the screen, can be turned in every direction,
 // opened and leafed through, and goes back to its spot.
-import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
 import type { Entry, EntryForm, EntryKind, Quote } from '../../../shared/entries.ts'
+import type { Rating } from '../../../shared/friends.ts'
 import { loadAtGoogle } from '../books.ts'
 import { isCalm, isPhone } from '../device.ts'
+import { loadRatings } from '../entries.ts'
 import { useAnimations } from '../opening/animate.ts'
 import { useEntries } from '../opening/entries.ts'
 import { useGestures } from '../opening/gestures.ts'
@@ -47,6 +49,7 @@ import GoogleNote from './GoogleNote.vue'
 import IconButton from './IconButton.vue'
 import LikesOverlay from './LikesOverlay.vue'
 import PreviewButton from './PreviewButton.vue'
+import RatingsOverlay from './RatingsOverlay.vue'
 import WriteEntryOverlay from './WriteEntryOverlay.vue'
 
 const { item, screen, titleSize, highlighted, byKeyboard, brightness, readOnly } = defineProps<{
@@ -106,6 +109,17 @@ const isSpread = ref(false)
 const cover = ref(0)
 const position = ref(0)
 const textSize = ref<number>()
+
+// Usually they are there long before the book is open. If not, they wait until the first page can't be seen,
+// as its texts would move while somebody reads them. Without an answer, they are just missing.
+const loadedRatings = shallowRef<Rating[]>([])
+const ratings = shallowRef<Rating[]>([])
+void loadRatings(item.book.id, (loaded) => (loadedRatings.value = loaded))
+watch([loadedRatings, () => isSpread.value && position.value < 1], ([loaded, isFirstPage]) => {
+  if (isFirstPage || ratings.value === loaded) return
+  ratings.value = loaded
+  textSize.value = undefined
+})
 
 const dialog = useTemplateRef('dialog')
 const closedBook = useTemplateRef('closedBook')
@@ -320,7 +334,7 @@ const touch = () => (usesKeyboard = false)
 
 function press(event: KeyboardEvent) {
   // What is typed in a window does not mean that the user finds the way with the keyboard.
-  if (editing.value || writing.value || deleting.value || likers.value || reading.value) return
+  if (editing.value || writing.value || deleting.value || likers.value || reading.value || rating.value) return
   usesKeyboard = true
   if (event.altKey || event.ctrlKey || event.metaKey) return
   if (event.key === 'Escape') {
@@ -418,10 +432,13 @@ function askToDelete(kind: EntryKind, entry: Entry) {
   if (!busy) deleting.value = { kind, entry }
 }
 
+/** Whether the window with the ratings is open. */
+const rating = ref(false)
+
 /** The browser gives the focus back to the button that opened the window. */
 async function closeWindow() {
   writing.value = deleting.value = likers.value = undefined
-  reading.value = false
+  reading.value = rating.value = false
   await nextTick()
   if (!usesKeyboard) dialog.value?.focus({ preventScroll: true })
   // The keyboard of a phone needs a moment to disappear.
@@ -498,13 +515,14 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
       v-if="isSpread"
       v-model:text-size="textSize"
       :book="item.book"
-      v-bind="{ pages, picture, titleSize, scale, layout, cover, position }"
+      v-bind="{ pages, ratings, picture, titleSize, scale, layout, cover, position }"
       :width="item.width"
       @turn="turn"
       @write="write"
       @remove="askToDelete"
       @like="like($event.id)"
       @likers="likers = $event"
+      @raters="rating = !busy"
       @retry="retry"
     />
     <ClosedBook
@@ -563,6 +581,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
   />
   <WriteEntryOverlay v-if="writing" v-bind="writing" :save="saveWritten" @close="closeWindow" />
   <DeleteEntryOverlay v-if="deleting" :kind="deleting.kind" :remove="removeAsked" @close="closeWindow" />
+  <RatingsOverlay v-if="rating" :ratings="ratings" @close="closeWindow" />
   <LikesOverlay v-if="likers" :likes="likers.likes" @close="closeWindow" />
 </template>
 

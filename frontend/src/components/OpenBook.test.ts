@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AtGoogle, Book, MovedBook } from '../../../shared/books.ts'
 import type { Entries, Quote } from '../../../shared/entries.ts'
-import type { Person } from '../../../shared/friends.ts'
+import type { Person, Rating } from '../../../shared/friends.ts'
 import ShelfPage from '../ShelfPage.vue'
 import { user } from '../session.ts'
 import { addDialogs } from './testDialog.ts'
@@ -38,6 +38,7 @@ const quote = (id: number, page: number, writer: Quote['writer'] = mira, likes: 
 
 let books: Book[]
 let entries: Entries | undefined
+let ratings: Rating[] | undefined | Promise<Rating[]>
 let atGoogle: AtGoogle | undefined
 let moved: MovedBook[][]
 let sent: [method: string, path: string, body: any][]
@@ -47,6 +48,7 @@ beforeEach(() => {
   addDialogs()
   books = [book(0), book(1), book(2)]
   entries = { quotes: [], notes: [] }
+  ratings = []
   atGoogle = undefined
   user.value = { ...mira, isAdmin: false }
   moved = []
@@ -54,6 +56,7 @@ beforeEach(() => {
   answer = () => new Response(null, { status: 204 })
   vi.stubGlobal('fetch', async (path: string, { method = 'GET', body }: RequestInit) => {
     if (path === '/api/books/1/entries') return entries ? Response.json(entries) : new Response('', { status: 503 })
+    if (path === '/api/books/1/ratings') return ratings ? Response.json(await ratings) : new Response('', { status: 503 })
     if (path === '/api/books/1/google') return atGoogle ? Response.json(atGoogle) : new Response('', { status: 500 })
     if (path === '/api/shelves/8') return Response.json({ owner: jonas, books })
     if (method === 'GET') return Response.json(books)
@@ -490,6 +493,80 @@ describe('likes', () => {
     expect(sent).toEqual([])
     await click(inQuote(2, '.number'))
     expect(document.querySelectorAll('dialog')[1]!.querySelector('h2')!.textContent).toBe('No likes yet')
+  })
+})
+
+describe('the ratings of friends', () => {
+  const line = () => document.querySelector<HTMLElement>('.half .average')
+  const give = (...stars: number[]) =>
+    stars.map((stars, i): Rating => ({ person: [mira, jonas][i] ?? { ...jonas, id: 10 + i }, stars }))
+
+  it.each([
+    [[5], '5.0 from 1 rating'],
+    [[5, 5, 4, 4, 4, 3], '4.2 from 6 ratings'],
+    // Exactly 4.35, which a computer can't store exactly.
+    [[...Array(13).fill(4), ...Array(7).fill(5)], '4.4 from 20 ratings'],
+    [[], undefined],
+  ])('are summed up on the first page: %j', async (stars, text) => {
+    ratings = give(...stars)
+    await takeOut()
+    await press('Enter')
+    expect(line()?.textContent.trim()).toBe(text)
+  })
+
+  it('are shown in a window, which does not turn the page', async () => {
+    ratings = give(5, 3)
+    await takeOut({ rating: 3 }, '8')
+    await press('Enter')
+    line()!.focus()
+    await click(line()!)
+    const window = () => document.querySelectorAll('dialog')[1]
+    expect(window()!.querySelector('h2')!.textContent).toBe('Ratings')
+    const rows = [...window()!.querySelectorAll('li')]
+    expect(rows.map((row) => [row.querySelector('.rating')!.textContent.trim(), row.querySelector('.stars')!.getAttribute('aria-label')])).toEqual([
+      ['Mira', '5 of 5 stars'],
+      ['Jonas', '3 of 5 stars'],
+    ])
+    // The keys belong to the window.
+    await press('ArrowRight')
+    window()!.dispatchEvent(new Event('cancel', { cancelable: true }))
+    await flushPromises()
+    expect(window()).toBeUndefined()
+    expect(line()).not.toBeNull()
+  })
+
+  it('are left out when they can’t be loaded', async () => {
+    ratings = undefined
+    await takeOut({ rating: 3 })
+    await press('Enter')
+    expect(line()).toBeNull()
+    expect(document.querySelector('.half .stars')).not.toBeNull()
+  })
+
+  it('never move the first page while it is read', async () => {
+    let arrive!: (ratings: Rating[]) => void
+    ratings = new Promise((resolve) => (arrive = resolve))
+    await takeOut()
+    await press('Enter')
+    arrive(give(4))
+    await flushPromises()
+    expect(line()).toBeNull()
+    await press('ArrowRight')
+    await press('ArrowLeft')
+    expect(line()!.textContent.trim()).toBe('4.0 from 1 rating')
+  })
+
+  it('are loaded anew when the book is opened again', async () => {
+    ratings = give(2)
+    const { onShelf } = await takeOut({ rating: 2 })
+    answer = () => Response.json(book(1, { rating: 5 }))
+    await click(button('Edit'))
+    ratings = give(5)
+    await click(button('Save'))
+    expect(dialog()).toBeNull()
+    await click(onShelf()[1]!.get('button').element)
+    await press('Enter')
+    expect(line()!.textContent.trim()).toBe('5.0 from 1 rating')
   })
 })
 
