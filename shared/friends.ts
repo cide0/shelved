@@ -20,6 +20,17 @@ export interface Rating {
 export interface VisitedShelf {
   owner: Person
   books: Book[]
+  borrowing: Borrowing
+}
+
+/** What the visitor of a shelf can borrow there. It never says who else has asked for a book or has it. */
+export interface Borrowing {
+  /** The ids of the books that can be requested right now. */
+  available: number[]
+  /** The ids of those that the visitor has already asked for. */
+  asked: number[]
+  /** Whether the visitor's own shelf is full, so that they can't ask for more. */
+  isShelfFull: boolean
 }
 
 export interface Friends {
@@ -36,12 +47,23 @@ export interface Asked {
   areFriends: boolean
 }
 
-export type NotificationKind = 'friend_request' | 'friend_accepted'
+export type NotificationKind =
+  | 'friend_request'
+  | 'friend_accepted'
+  | 'borrow_request'
+  | 'borrow_accepted'
+  | 'borrow_declined'
+  /** Somebody else got the book. */
+  | 'borrow_missed'
 
 export interface AppNotification {
   id: number
   kind: NotificationKind
-  /** The one who asked or accepted. */
+  /** The one who asked or answered. */
   person: Person
+  /** Only when it is about a book. */
+  bookTitle: string | null
+  /** The id of a request to borrow a book, as long as it is open. */
+  borrowRequest: number | null
   isNew: boolean
 }

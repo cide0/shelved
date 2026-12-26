@@ -1021,9 +1021,9 @@ Four choices are still open and are made during this step:
 
 ### Step 20: Borrow requests
 
-- [ ] Add the request button next to the title on the shelf and below the closed book
-- [ ] Add taking a request back, and accepting or declining it in the notifications
-- [ ] Block requests for books that are not owned or already lent, and when the own shelf is full
+- [x] Add the request button next to the title on the shelf and below the closed book
+- [x] Add taking a request back, and accepting or declining it in the notifications
+- [x] Block requests for books that are not owned or already lent, and when the own shelf is full
 
 **Gets:** from Lending and borrowing, “Requesting a book” and “Answering a request”; from Design, the points about borrowing and the full shelf; `design/screens/borrowing`, `design/screens/full-shelf/`, `design/screens/profile-menu/`
 

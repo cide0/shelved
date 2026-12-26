@@ -1,8 +1,10 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MovedBook } from '../../shared/books.ts'
+import type { Borrowing } from '../../shared/friends.ts'
 import AddBookOverlay from './components/AddBookOverlay.vue'
 import ShelfBooks from './components/ShelfBooks.vue'
+import { letTimePass } from './components/testClock.ts'
 import { addDialogs } from './components/testDialog.ts'
 import { createTestRouter } from './components/testRouter.ts'
 import ShelfPage from './ShelfPage.vue'
@@ -28,6 +30,10 @@ let resize: () => void
 let saved: MovedBook[][]
 let answer: () => Promise<Response>
 let isPhone: boolean
+/** What can be borrowed from Anna, the requests that were sent to her, and what the backend answers. */
+let borrowing: Borrowing
+let requests: string[]
+let requestAnswer: () => Response | Promise<Response>
 /** New books take until this is over to arrive. */
 let slow: Promise<void> | undefined
 
@@ -38,12 +44,19 @@ beforeEach(() => {
   answer = async () => new Response(null, { status: 204 })
   isPhone = false
   slow = undefined
+  borrowing = { available: [1, 2], asked: [], isShelfFull: false }
+  requests = []
+  requestAnswer = () => new Response(null, { status: 204 })
   vi.stubGlobal('fetch', async (path: string, options: RequestInit) => {
     if (path.endsWith('/entries')) return Response.json({ quotes: [], notes: [] })
     if (options?.method === 'POST') await slow
+    if (path.startsWith('/api/borrowing/')) {
+      requests.push(`${options.method} ${path.replace('/api/borrowing/books/', '')}`)
+      return requestAnswer()
+    }
     if (path === '/api/wishlist/3/shelf') return Response.json({ ...stored[0], id: 98 }, { status: 201 })
     if (path.endsWith('/wishlist')) return Response.json([wish])
-    if (path === '/api/shelves/8') return Response.json({ owner: { id: 8, username: 'Anna', picture: null }, books: stored })
+    if (path === '/api/shelves/8') return Response.json({ owner: { id: 8, username: 'Anna', picture: null }, books: stored, borrowing })
     if (path === '/api/books' && options?.method === 'POST') return Response.json({ ...stored[0], id: 99 }, { status: 201 })
     if (path !== '/api/books/poses') return Response.json(stored)
     saved.push(JSON.parse(options.body as string))
@@ -73,7 +86,7 @@ beforeEach(() => {
     return sizeOf(this)[1]!
   })
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-    { left: -6, top: 92, width: 582, height: 348 } as DOMRect,
+    { left: -6, top: 92, width: 582, height: 348, right: 576, bottom: 440 } as DOMRect,
   )
 })
 afterEach(() => {
@@ -614,5 +627,180 @@ describe('the shelf of a friend', () => {
 
     await page.get('input').setValue('book 17')
     expect(items().filter((item) => item.classList.contains('found'))).toHaveLength(1)
+  })
+})
+
+describe('borrowing a book of a friend', () => {
+  beforeEach(letTimePass)
+  const requestButton = () => document.querySelector<HTMLButtonElement>('.info button')
+  const text = () => requestButton()?.textContent!.trim()
+  const click = async () => {
+    requestButton()!.click()
+    await flushPromises()
+  }
+
+  it('is possible with a button next to the title, which only some books have', async () => {
+    const { mouse, info } = await open('8')
+    await mouse(0, 'pointermove')
+    expect(info()!.textContent).toContain('Book 0')
+    expect(requestButton()).toBeNull()
+    await mouse(1, 'pointermove')
+    expect(text()).toBe('Request to borrow')
+    await click()
+    expect(text()).toBe('Take back request')
+    // The second click of a double click.
+    await click()
+    expect(requests).toEqual(['PUT 1'])
+    await wait(520)
+    await click()
+    expect(text()).toBe('Request to borrow')
+    expect(requests).toEqual(['PUT 1', 'DELETE 1'])
+  })
+
+  it('is not possible on the own shelf', async () => {
+    const { mouse, info } = await open()
+    await mouse(1, 'pointermove')
+    expect(info()).not.toBeNull()
+    expect(requestButton()).toBeNull()
+  })
+
+  it('leaves the mouse the time to get to the button, and the box stays while it is there', async () => {
+    const { mouse, info, lit, page } = await open('8')
+    const box = async (type: string) => {
+      info()!.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse' }))
+      await page.vm.$nextTick()
+    }
+    await mouse(1, 'pointermove')
+    await mouse(1, 'pointerleave')
+    expect(lit()).toEqual([1])
+    await box('pointerenter')
+    await wait(350)
+    expect(lit()).toEqual([1])
+    await box('pointerleave')
+    await wait(350)
+    expect(lit()).toEqual([])
+    // A book without a button has nothing to go to, and another book takes over at once.
+    await mouse(0, 'pointermove')
+    await mouse(0, 'pointerleave')
+    expect(lit()).toEqual([])
+    await mouse(1, 'pointermove')
+    await mouse(1, 'pointerleave')
+    await mouse(2, 'pointermove')
+    await wait(350)
+    expect(lit()).toEqual([2])
+  })
+
+  it('stays with its book when the mouse crosses another one on the way, unless it stops there', async () => {
+    // Every box is at -6 to 576 and 92 to 440 here.
+    const { mouse, lit } = await open('8')
+    const at = (id: number, clientX: number, clientY: number) => mouse(id, 'pointermove', { clientX, clientY })
+    await at(1, 100, 20)
+    await mouse(1, 'pointerleave', { clientX: 100, clientY: 36 })
+    await at(2, 104, 38)
+    await at(2, 106, 60)
+    expect(lit()).toEqual([1])
+    await mouse(2, 'pointerleave', { clientX: 106, clientY: 80 })
+    await wait(200)
+    expect(lit()).toEqual([1])
+    await wait(150)
+    expect(lit()).toEqual([])
+    await at(1, 100, 20)
+    await mouse(1, 'pointerleave', { clientX: 100, clientY: 36 })
+    await at(2, 104, 40)
+    await wait(350)
+    expect(lit()).toEqual([2])
+    // Not on the way.
+    await mouse(2, 'pointerleave', { clientX: 104, clientY: 38 })
+    await at(1, 160, 20)
+    expect(lit()).toEqual([1])
+  })
+
+  it('works with a finger, and the second tap still opens the book', async () => {
+    const { tap, page } = await open('8')
+    await tap(...second)
+    await click()
+    expect(requests).toEqual(['PUT 1'])
+    expect(document.querySelector('dialog.stage')).toBeNull()
+    await tap(...second)
+    expect(document.querySelector('dialog.stage')).not.toBeNull()
+    page.unmount()
+  })
+
+  it('works with the keyboard, where the button comes right after its book', async () => {
+    const { info } = await open('8')
+    const books = [...document.querySelectorAll<HTMLElement>('[aria-label="Books"] button')]
+    const press = async (key: string, shiftKey = false) => {
+      const event = new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true })
+      document.activeElement!.dispatchEvent(event)
+      await flushPromises()
+      return event.defaultPrevented
+    }
+    // jsdom does not know which focus comes from the keyboard.
+    const { matches } = Element.prototype
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector) {
+      return selector === ':focus-visible' || matches.call(this, selector)
+    })
+    books[1]!.focus()
+    await flushPromises()
+    expect(await press('Tab')).toBe(true)
+    expect(document.activeElement).toBe(requestButton())
+    expect(info()).not.toBeNull()
+    // Back to the book.
+    expect(await press('Tab', true)).toBe(true)
+    expect(document.activeElement).toBe(books[1])
+    // On to the next one, which the browser does itself.
+    await press('Tab')
+    expect(await press('Tab')).toBe(false)
+    expect(document.activeElement).toBe(books[1])
+    await press('Tab')
+    await press('Escape')
+    expect(document.activeElement).toBe(books[1])
+    // A book without a button.
+    books[0]!.focus()
+    await flushPromises()
+    expect(await press('Tab')).toBe(false)
+  })
+
+  it('is blocked by a full shelf, but a request can still be taken back', async () => {
+    borrowing = { available: [1, 2], asked: [2], isShelfFull: true }
+    const { mouse, info } = await open('8')
+    await mouse(1, 'pointermove')
+    expect(requestButton()!.disabled).toBe(true)
+    expect(info()!.querySelector('[role="alert"]')!.textContent).toBe('Your shelf is full.')
+    await mouse(2, 'pointermove', { clientX: 100 })
+    expect(text()).toBe('Take back request')
+    expect(info()!.querySelector('[role="alert"]')).toBeNull()
+    await click()
+    expect(requests).toEqual(['DELETE 2'])
+    expect(requestButton()!.disabled).toBe(true)
+  })
+
+  it('says what the backend knows better', async () => {
+    const { mouse, info } = await open('8')
+    const refuse = (form: string) => (requestAnswer = () => Response.json({ errors: { form } }, { status: 409 }))
+    await mouse(1, 'pointermove')
+    refuse('This book can’t be borrowed right now.')
+    await click()
+    expect(info()!.querySelector('[role="alert"]')!.textContent).toBe('This book can’t be borrowed right now.')
+    expect(text()).toBe('Request to borrow')
+    refuse('Your shelf is full.')
+    await click()
+    // From now on, this counts for all books.
+    await mouse(2, 'pointermove')
+    expect(requestButton()!.disabled).toBe(true)
+    expect(info()!.textContent).toContain('Your shelf is full.')
+  })
+
+  it('also counts when the box is gone before the answer is here', async () => {
+    let finish = (_response: Response) => {}
+    requestAnswer = () => new Promise((resolve) => (finish = resolve))
+    const { mouse } = await open('8')
+    await mouse(1, 'pointermove')
+    await click()
+    await mouse(0, 'pointermove')
+    finish(new Response(null, { status: 204 }))
+    await flushPromises()
+    await mouse(1, 'pointermove')
+    expect(text()).toBe('Take back request')
   })
 })

@@ -4,6 +4,7 @@ import type { FormErrors } from '../../shared/accounts.ts'
 import type { Person, VisitedShelf } from '../../shared/friends.ts'
 import { personFields } from './accounts.ts'
 import { readId } from './bookRoutes.ts'
+import { listBorrowing } from './borrowing.ts'
 import { listBooks } from './books.ts'
 import type { Database } from './database.ts'
 import { mayVisit } from './friends.ts'
@@ -27,7 +28,12 @@ export function shelfRoutes(db: Database): Router {
 
   router.get('/:id', async (request, response) => {
     const owner = await findOwner(request.params.id, response)
-    if (owner) response.json({ owner, books: await listBooks(db, owner.id) } satisfies VisitedShelf)
+    if (!owner) return
+    const [books, borrowing] = await Promise.all([
+      listBooks(db, owner.id),
+      listBorrowing(db, owner.id, response.locals.user!.id),
+    ])
+    response.json({ owner, books, borrowing } satisfies VisitedShelf)
   })
 
   router.get('/:id/wishlist', async (request, response) => {

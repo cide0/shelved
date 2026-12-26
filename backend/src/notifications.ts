@@ -16,9 +16,8 @@ export async function notify(db: Database, notification: typeof notifications.$i
     .where(isTheirs)
     .orderBy(desc(notifications.id))
     .limit(maxNotifications)
-  await db
-    .delete(notifications)
-    .where(and(isTheirs, isNull(notifications.requestId), notInArray(notifications.id, latest)))
+  const isAnswered = and(isNull(notifications.requestId), isNull(notifications.borrowRequestId))
+  await db.delete(notifications).where(and(isTheirs, isAnswered, notInArray(notifications.id, latest)))
 }
 
 /** The newest ones come first. */
@@ -28,6 +27,8 @@ export async function listNotifications(db: Database, user: number): Promise<App
       id: notifications.id,
       kind: notifications.kind,
       person: personFields,
+      bookTitle: notifications.bookTitle,
+      borrowRequest: notifications.borrowRequestId,
       seen: notifications.seen,
     })
     .from(notifications)

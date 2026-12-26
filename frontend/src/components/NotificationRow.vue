@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref, useTemplateRef } from 'vue'
 import type { AppNotification } from '../../../shared/friends.ts'
+import { answerBorrowRequest } from '../borrowing.ts'
 import { answerRequest } from '../friends.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
@@ -11,7 +12,23 @@ const emit = defineEmits<{ answered: [] }>()
 
 const row = useTemplateRef('row')
 const answer = ref<'accept' | 'decline'>('accept')
-const answering = reactive(useSending(() => answerRequest(notification.person.id, answer.value)))
+const answering = reactive(
+  useSending(() => {
+    const { person, borrowRequest } = notification
+    return borrowRequest
+      ? answerBorrowRequest(borrowRequest, answer.value === 'accept')
+      : answerRequest(person.id, answer.value)
+  }),
+)
+const isOpen = notification.kind === 'friend_request' || notification.borrowRequest !== null
+
+/** What comes after the username. */
+const texts = {
+  friend_request: 'would like to be your friend.',
+  friend_accepted: 'accepted your friend request.',
+  borrow_request: 'would like to borrow',
+  borrow_declined: 'declined your request for',
+}
 
 async function send(chosen: typeof answer.value) {
   answer.value = chosen
@@ -28,14 +45,25 @@ async function send(chosen: typeof answer.value) {
     <div class="body">
       <div class="line">
         <p>
-          <strong>{{ notification.person.username }}</strong>
-          {{ notification.kind === 'friend_request' ? 'would like to be your friend.' : 'accepted your friend request.' }}
+          <template v-if="notification.kind === 'borrow_accepted'">
+            You received <strong>{{ notification.bookTitle }}</strong> from
+            <strong>{{ notification.person.username }}</strong>. It is on your shelf now.
+          </template>
+          <template v-else-if="notification.kind === 'borrow_missed'">
+            <strong>{{ notification.bookTitle }}</strong> was lent to someone else.
+          </template>
+          <template v-else>
+            <strong>{{ notification.person.username }}</strong> {{ texts[notification.kind] }}
+            <template v-if="notification.bookTitle !== null"><strong>{{ notification.bookTitle }}</strong>.</template>
+          </template>
         </p>
         <span v-if="notification.isNew" class="new">New</span>
       </div>
       <!-- When the request is gone, there is nothing left to answer. -->
-      <div v-if="notification.kind === 'friend_request' && !answering.errors.request" class="buttons">
-        <AppButton :disabled="answering.sending" @click="send('accept')">Accept</AppButton>
+      <div v-if="isOpen && !answering.errors.request" class="buttons">
+        <AppButton :disabled="answering.sending" @click="send('accept')">
+          {{ notification.borrowRequest ? 'Lend it' : 'Accept' }}
+        </AppButton>
         <AppButton variant="outlined" :disabled="answering.sending" @click="send('decline')">Decline</AppButton>
       </div>
       <p v-if="answering.errors.request ?? answering.errors.form" class="error" role="alert">

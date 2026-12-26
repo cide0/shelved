@@ -201,6 +201,39 @@ export const friendRequests = pgTable(
   ],
 )
 
+// The open requests to borrow a book. They are deleted when they are answered or taken back.
+export const borrowRequests = pgTable(
+  'borrow_requests',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    bookId: integer('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    // Who would like to borrow it.
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    uniqueIndex('borrow_requests_unique').on(table.bookId, table.userId),
+    index('borrow_requests_user_id_index').on(table.userId),
+  ],
+)
+
+// The books that are lent right now, each to one user.
+export const loans = pgTable(
+  'loans',
+  {
+    bookId: integer('book_id')
+      .primaryKey()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    borrowerId: integer('borrower_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (table) => [index('loans_borrower_id_index').on(table.borrowerId)],
+)
+
 export const notifications = pgTable(
   'notifications',
   {
@@ -216,6 +249,12 @@ export const notifications = pgTable(
     requestId: integer('request_id')
       .unique()
       .references(() => friendRequests.id, { onDelete: 'cascade' }),
+    // The same for a request to borrow a book.
+    borrowRequestId: integer('borrow_request_id')
+      .unique()
+      .references(() => borrowRequests.id, { onDelete: 'cascade' }),
+    // The book it is about, if any. Only its title, as the book itself may be gone later.
+    bookTitle: text('book_title'),
     seen: boolean('seen').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

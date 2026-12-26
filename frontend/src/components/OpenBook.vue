@@ -6,6 +6,7 @@ import type { AtGoogle, Book } from '../../../shared/books.ts'
 import type { Entry, EntryForm, EntryKind, Quote } from '../../../shared/entries.ts'
 import type { Rating } from '../../../shared/friends.ts'
 import { loadAtGoogle } from '../books.ts'
+import type { BorrowingHere } from '../borrowing.ts'
 import { isCalm, isPhone } from '../device.ts'
 import { loadRatings } from '../entries.ts'
 import { useAnimations } from '../opening/animate.ts'
@@ -50,6 +51,7 @@ import IconButton from './IconButton.vue'
 import LikesOverlay from './LikesOverlay.vue'
 import PreviewButton from './PreviewButton.vue'
 import RatingsOverlay from './RatingsOverlay.vue'
+import RequestButton from './RequestButton.vue'
 import WriteEntryOverlay from './WriteEntryOverlay.vue'
 
 const { item, screen, titleSize, highlighted, byKeyboard, brightness, readOnly } = defineProps<{
@@ -66,6 +68,8 @@ const { item, screen, titleSize, highlighted, byKeyboard, brightness, readOnly }
   brightness: number
   /** The book of a friend: the user can only read it and like its quotes. */
   readOnly: boolean
+  /** What can be borrowed on this shelf. */
+  borrowing: BorrowingHere
 }>()
 const emit = defineEmits<{
   /** It is back at its spot. */
@@ -555,6 +559,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
     <div v-if="state === 'closed'" class="below" :class="{ flat: layout.low }">
       <div class="buttons">
         <AppButton v-if="!readOnly" variant="raised" @click="editing = true">Edit</AppButton>
+        <RequestButton v-if="borrowing.isAvailable(item.book.id)" :book="item.book.id" :borrowing="borrowing" />
         <PreviewButton v-if="atGoogle?.previewId" @click="reading = true" />
         <GoogleNote v-if="item.book.googleId">
           <GoogleLink :id="item.book.googleId" :title="item.book.title" />
@@ -699,6 +704,8 @@ path {
 .buttons {
   display: flex;
   flex-wrap: wrap;
+  /* The text below the button for a request moves nothing next to it. */
+  align-items: start;
   justify-content: center;
   padding: 0 12px;
   gap: 10px 16px;
@@ -708,7 +715,10 @@ path {
   display: none;
 }
 
-.buttons > * {
+.below .buttons > * {
+  --button-place: center;
+
+  min-height: 48px;
   pointer-events: auto;
 }
 
@@ -718,13 +728,22 @@ path {
   padding: 0 0 0 12px;
 }
 
-.flat p {
+.flat > p {
   padding-right: 12px;
+}
+
+/* There is no second row for the text below the button. */
+.flat :deep(.request [role='alert']) {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
 }
 
 /* The buttons are more important than the text next to them. */
 @media (max-width: 640px) {
-  .flat p {
+  .flat > p {
     display: none;
   }
 }
@@ -736,7 +755,16 @@ path {
   }
 
   .buttons {
-    row-gap: 4px;
+    gap: 4px 10px;
+  }
+
+  .buttons :deep(.request) {
+    gap: 4px;
+  }
+
+  /* Then the buttons need the space. */
+  .below:has([role='alert']) > p {
+    display: none;
   }
 }
 

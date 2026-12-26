@@ -1,37 +1,80 @@
 <script setup lang="ts">
-// Title and author of the highlighted book. It is not a part of the shelf, so it has the same size at
-// every zoom. x is its middle on the screen, the rest comes from infoPlace.
+// Title and author of the highlighted book, and on the shelf of a friend the button to borrow it. It is not
+// a part of the shelf, so it has the same size at every zoom. x is its middle on the screen, or the edge next
+// to the book if it is `beside` it. The rest comes from infoPlace.
 import { onMounted, useTemplateRef } from 'vue'
 import type { Book } from '../../../shared/books.ts'
+import type { BorrowingHere } from '../borrowing.ts'
+import RequestButton from './RequestButton.vue'
 
-const { room } = defineProps<{ book: Book; x: number; y: number; above: boolean; room: number }>()
+const { room } = defineProps<{
+  book: Book
+  x: number
+  y: number
+  above: boolean
+  room: number
+  /** The side of the book on which it is, if not in its middle. */
+  beside?: 'left' | 'right'
+  /** Only if the user can ask for the book. */
+  borrowing?: BorrowingHere
+}>()
+
+const emit = defineEmits<{
+  /** The mouse is over the box, which can only be with a button in it. */
+  enter: []
+  leave: []
+  /** The Tab key on the button. */
+  tab: [KeyboardEvent]
+  /** The button has lost the focus. */
+  blur: []
+}>()
 
 const box = useTemplateRef('box')
 
 // If it is too high, it gets wider first. Only what still doesn't fit then is cut.
 onMounted(() => {
   const { style } = box.value!
-  const tooHigh = () => box.value!.offsetHeight > room
+  // The button may get a text below it later.
+  const hasText = !box.value!.querySelector('button') || box.value!.querySelector('[role="alert"]')
+  const tooHigh = () => box.value!.offsetHeight + (hasText ? 0 : 25) > room
   for (let width = 320; tooHigh() && width < window.innerWidth + 40; width += 40) {
     style.setProperty('--width', `${width}px`)
   }
   for (let lines = 2; tooHigh() && lines; lines--) style.setProperty('--author-lines', `${lines}`)
   for (let lines = 4; tooHigh() && lines; lines--) style.setProperty('--title-lines', `${lines}`)
 })
+
+defineExpose({
+  /** Where it is on the screen. */
+  bounds: () => box.value!.getBoundingClientRect(),
+  /** Returns false if there is no button, or none that can be clicked. */
+  focusButton() {
+    const button = box.value!.querySelector<HTMLElement>('button:enabled')
+    button?.focus({ preventScroll: true })
+    return Boolean(button)
+  },
+})
 </script>
 
 <template>
   <Teleport to="body">
-    <!-- Screen readers find both in the list of the books. -->
+    <!-- With the mouse, the button never gets the focus, which it would lose when the mouse leaves. -->
     <div
       ref="box"
       class="info"
-      :class="{ above }"
+      :class="[beside, { above, reachable: borrowing }]"
       :style="{ '--x': `${x}px`, '--y': `${y}px` }"
-      aria-hidden="true"
+      @pointerenter="$event.pointerType === 'mouse' && emit('enter')"
+      @pointerleave="$event.pointerType === 'mouse' && emit('leave')"
+      @mousedown.prevent
+      @wheel.prevent
+      @keydown.tab="emit('tab', $event)"
+      @focusout="emit('blur')"
     >
-      <p class="title">{{ book.title }}</p>
-      <p class="author">{{ book.author }}</p>
+      <!-- Screen readers find both in the list of the books. -->
+      <p class="title" aria-hidden="true">{{ book.title }}</p>
+      <p class="author" aria-hidden="true">{{ book.author }}</p>
+      <RequestButton v-if="borrowing" class="request" :book="book.id" :borrowing="borrowing" />
     </div>
   </Teleport>
 </template>
@@ -53,14 +96,32 @@ onMounted(() => {
   overflow-wrap: anywhere;
   pointer-events: none;
   /* In the middle of the book, but never outside of the screen. 100% is the size of the box. */
-  translate: clamp(var(--gap) - var(--x), -50%, 100vw - var(--gap) - var(--x) - 100%) var(--up, 0);
+  translate: clamp(var(--gap) - var(--x), var(--from, -50%), 100vw - var(--gap) - var(--x) - 100%) var(--up, 0);
 }
 
 .above {
   --up: -100%;
 }
 
-p {
+.left {
+  --from: -100%;
+}
+
+.right {
+  --from: 0%;
+}
+
+.reachable {
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.request {
+  margin-top: 8px;
+}
+
+.title,
+.author {
   display: -webkit-box;
   overflow: hidden;
   margin: 0;

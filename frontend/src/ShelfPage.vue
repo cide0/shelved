@@ -5,6 +5,7 @@ import { maxBooks, type Book } from '../../shared/books.ts'
 import type { Person } from '../../shared/friends.ts'
 import type { Wish } from '../../shared/wishes.ts'
 import { addedOnVisit, loadBooks } from './books.ts'
+import { useBorrowing } from './borrowing.ts'
 import AddBookOverlay from './components/AddBookOverlay.vue'
 import GiftIcon from './components/GiftIcon.vue'
 import IconButton from './components/IconButton.vue'
@@ -39,6 +40,7 @@ const loaded = ref(false)
 const failed = ref(false)
 /** The friend whose shelf it is. */
 const owner = shallowRef<Person>()
+const borrowing = useBorrowing()
 /** Says that there is no shelf here that the user may see. */
 const missing = ref<string>()
 /** The new book stays highlighted until the next one is added. */
@@ -48,6 +50,7 @@ async function load() {
   const errors = isVisit
     ? await visitShelf(id!, (shelf) => {
         owner.value = shelf.owner
+        borrowing.set(shelf.borrowing)
         showBooks(shelf.books)
       })
     : await loadBooks((list) => {
@@ -250,6 +253,7 @@ function press(event: PointerEvent) {
             ref="shelfBooks"
             :books="books"
             :read-only="isVisit"
+            :borrowing="borrowing"
             :added="added?.id"
             :found="found"
             :area="area"

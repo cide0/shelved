@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, and see how they rated the same books.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, ask them for books you would like to borrow, and see how they rated the same books.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -146,6 +146,7 @@ You can visit the shelves of your friends. They look and work like your own shel
   - Each name is a normal link, so you can also open the shelf in a new tab.
 - **Look around:** Search, zoom, and the title and author of a book work as on your own shelf. The search only finds the books of your friend.
 - **Open a book:** You can take books off the shelf, turn them around, look inside and leaf through them. You see your friend's rating, comment and quotes, but never notes. How to like a quote and what the average rating means is described under "Opening a book".
+- **Borrow a book:** Next to the title and author of a book, and below the closed book, there is the button **Request to borrow**. It is described under "Borrowing books".
 - **See their wishlist:** The round button with the gift next to the name opens the wishlist of your friend. It is described under "Wishlist".
 - **Add a book:** The button with the plus still adds a book to your own shelf, and takes you there afterwards. If your shelf is full, you see that below "Add to shelf" after you click it. A book for your own wishlist can be added here too.
 
@@ -168,6 +169,24 @@ The wishlist is for books you want to have. "Wishlist" is the first entry in the
 - **Wishlists of friends:** On the shelf of a friend, the round button with the gift next to the name opens their wishlist. You see the same books and links as they do, but can't change anything.
 
 Notes: A wishlist holds up to 200 books. An own link has up to 2000 characters. The title, the author and the ISBN of a book can't be changed on the wishlist, only before you add it or when it is on your shelf. Nobody gets a notification about a wish.
+
+### Borrowing books
+
+You can ask your friends for the books on their shelves. So far, the app takes care of the request and the answer. What a lent book looks like on both shelves and how it is given back will follow.
+
+- **Ask for a book:** Click **Request to borrow** on the shelf of a friend. One click is enough, and your friend gets a notification.
+  - The button is in two places: next to the title and author when you move the mouse over a book, and below the closed book after you have taken it off the shelf.
+  - On phones, tap a book once to see the button next to the title.
+  - On a keyboard, press Tab once more when a book has a frame to get to its button.
+- **Take a request back:** The same button then says **Take back request**. This works until your friend has answered, and the notification disappears from their list.
+- **Books without the button:** You can't ask for books that your friend doesn't own or has already lent.
+- **Full shelf:** While your own shelf is full, the button is gray and "Your shelf is full." appears in red below it. Requests you sent before stay valid, and you can still take them back.
+- **Answer a request:** If a friend would like to borrow one of your books, you find the request in your notifications.
+  - **Lend it** lends the book to this friend right away. If others have asked for the same book, their requests end, and they get a notification that it was lent to someone else, but not to whom.
+  - **Decline** tells your friend that you declined. They can ask you again.
+  - If the request is gone in the meantime, for example because your friend took it back, a short red text tells you so.
+
+Notes: There is no message with a request and no date for giving a book back. An open request ends without a notification when you are no longer friends, when the book is deleted or no longer marked as owned, or when one of the two accounts is deleted. A book that is already lent stays lent when a friendship ends.
 
 ### Opening a book
 
@@ -225,10 +244,10 @@ Notes: A quote or a note has up to 500 characters and needs a page number from 1
   - Upper and lower case, spaces and the hyphen don't matter. The characters 0, O, 1, I and L are never in a code, as they look alike.
   - If the other person has already sent you a request, you are friends at once.
   - If something is wrong with the code, a short red text below the field tells you.
-- **Answer a request:** It is in your notifications, with the buttons **Accept** and **Decline**. If you accept it, the other person gets a notification. If you decline it, nobody is told, and the other person can ask you again.
+- **Answer a friend request:** It is in your notifications, with the buttons **Accept** and **Decline**. If you accept it, the other person gets a notification. If you decline it, nobody is told, and the other person can ask you again.
 - **List of friends:** "Friends" shows the profile picture and username of all your friends, sorted from A to Z. A click on one of them opens their shelf.
-- **Remove a friend:** Click the small X next to the name. The app asks you once more. Your friend is not told, and you disappear from their list too. From then on, you can't open each other's shelves and wishlists.
-- **Notifications:** You get one when somebody would like to be your friend and when somebody accepted your request. The newest ones are at the top.
+- **Remove a friend:** Click the small X next to the name. The app asks you once more. Your friend is not told, and you disappear from their list too. From then on, you can't open each other's shelves and wishlists, and open requests for each other's books end.
+- **Notifications:** You get one when somebody would like to be your friend or accepted your friend request, when a friend would like to borrow one of your books, and when your own request for a book was accepted or declined or the book was lent to someone else. The newest ones are at the top.
   - The yellow number of new ones is at the profile button, next to "Notifications" in the menu and in the title of the list. While the app is open, it is updated every minute and when you come back to the page.
   - When you open the list, the number at the profile button disappears. In the list, new notifications have a yellow "New" label until you close it.
 
@@ -244,6 +263,7 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 - **Quotes and notes:** The database contains their text and page number, the book they belong to and who wrote them. Your notes are only ever sent to you. Everybody who can open a book sees its quotes with the username and profile picture of who wrote them, which is the owner of the book and their friends. When you delete a quote, a note or the whole book, they are removed from the database at once. All of them are also deleted together with your account.
 - **Likes:** The database contains who likes which quote. Everybody who can open the book sees the usernames and profile pictures of all who like a quote, also of people they are not friends with. A like that you take back is deleted at once, and all of them are deleted together with the quote or your account.
 - **Friends and notifications:** The database contains your friend code, who your friends are, the open friend requests and your notifications. Whoever enters your code sees your username, and your friends and everybody you sent a request to also see your profile picture. Your code is only shown to you. A declined request and a removed friend are deleted from the database at once, and all of it is deleted together with your account.
+- **Borrowing:** The database contains the open requests for books and who has borrowed which book. Only the owner of a book sees who has asked for it. Friends who visit the shelf can only tell that a book can't be requested, not who has it. A request that is taken back or answered is deleted at once. The notifications about it keep the title of the book, also when the book itself is deleted later. All of it is deleted together with your account.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, also of books for the wishlist, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
 - **Summary and preview:** When you take a book off the shelf, the app sends its number at Google or its ISBN to Google Books, and also its title and the last name of its author if something is missing. Your username and your internet address are not sent along. The app remembers the answers for six hours, but only in its memory and not in the database.
   - Only when you click "Google Preview", your browser connects to Google itself and loads Google's viewer. Google then sees your internet address and which book you look at, as with any website you visit. The viewer runs in a separate frame, where it can't reach your shelf or your login.

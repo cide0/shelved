@@ -3,6 +3,7 @@ import express, { type ErrorRequestHandler, type Express } from 'express'
 import { accountRoutes, refuseOtherSites, requireLogin } from './accountRoutes.ts'
 import { adminRoutes } from './adminRoutes.ts'
 import { bookRoutes } from './bookRoutes.ts'
+import { borrowRoutes } from './borrowRoutes.ts'
 import { createCaptcha, type Captcha } from './captcha.ts'
 import { isUnreachable, withoutValues, type Database } from './database.ts'
 import { entryRoutes } from './entryRoutes.ts'
@@ -40,6 +41,7 @@ export function createApp({
   app.use('/api/books/:book', entryRoutes(db))
   app.use('/api/wishlist', wishRoutes(db))
   app.use('/api/shelves', shelfRoutes(db))
+  app.use('/api/borrowing', borrowRoutes(db))
   app.use('/api/friends', friendRoutes(db))
   app.use('/api/notifications', notificationRoutes(db))
   app.use('/api/admin', adminRoutes(db))

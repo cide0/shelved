@@ -1,5 +1,5 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import NotificationsOverlay from './NotificationsOverlay.vue'
 import { letTimePass } from './testClock.ts'
 import { addDialogs } from './testDialog.ts'
@@ -10,6 +10,8 @@ const note = (id: number, kind: string, username: string, isNew: boolean) => ({
   id,
   kind,
   person: { id: id * 10, username, picture: null },
+  bookTitle: null,
+  borrowRequest: null,
   isNew,
 })
 type Answer = () => Response | Promise<Response>
@@ -122,7 +124,54 @@ it('says when a request is gone, and leaves nothing to answer', async () => {
 it('says when there are none', async () => {
   answers['GET /api/notifications'] = json(200, [])
   const { page, count } = await open()
-  expect(page.get('[role="status"]').text()).toBe('All quiet here. Friend requests will show up in this list.')
+  expect(page.get('[role="status"]').text()).toBe('All quiet here. Friend requests and requests for your books will show up in this list.')
   expect(count().exists()).toBe(false)
   expect(fetchMock).toHaveBeenCalledTimes(1)
+})
+
+describe('about books', () => {
+  const about = (id: number, kind: string, username: string, more: object = {}) => ({
+    ...note(id, kind, username, false),
+    bookTitle: 'Momo',
+    borrowRequest: null,
+    ...more,
+  })
+
+  it('say what happened to which book', async () => {
+    answers['GET /api/notifications'] = json(200, [
+      about(4, 'borrow_request', 'theo', { borrowRequest: 7 }),
+      about(3, 'borrow_accepted', 'jonas'),
+      about(2, 'borrow_declined', 'sofia'),
+      about(1, 'borrow_missed', 'leni'),
+    ])
+    const { rows, texts } = await open()
+    expect(texts().map((text) => text.replace(/\s+/g, ' '))).toEqual([
+      'theo would like to borrow Momo.',
+      'You received Momo from jonas. It is on your shelf now.',
+      'sofia declined your request for Momo.',
+      'Momo was lent to someone else.',
+    ])
+    expect(rows().map((row) => row.findAll('button').map((button) => button.text()))).toEqual([
+      ['Lend it', 'Decline'],
+      [],
+      [],
+      [],
+    ])
+  })
+
+  it('are answered by the number of the request, and say when it is gone', async () => {
+    answers['GET /api/notifications'] = json(200, [7, 8, 9].map((borrowRequest) =>
+      about(borrowRequest, 'borrow_request', 'theo', { borrowRequest })))
+    answers['POST /api/borrowing/requests/7/accept'] = done
+    answers['DELETE /api/borrowing/requests/8'] = done
+    answers['POST /api/borrowing/requests/9/accept'] = json(404, { errors: { request: 'This request no longer exists.' } })
+    const { rows, click } = await open()
+    await click(0, 'Lend it')
+    expect(rows()).toHaveLength(2)
+    await click(0, 'Decline')
+    expect(rows()).toHaveLength(1)
+    await click(0, 'Lend it')
+    expect(rows()[0]!.get('[role="alert"]').text()).toBe('This request no longer exists.')
+    expect(rows()[0]!.findAll('button')).toHaveLength(0)
+  })
 })

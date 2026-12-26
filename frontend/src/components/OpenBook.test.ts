@@ -60,7 +60,8 @@ beforeEach(() => {
     if (path === '/api/books/1/entries') return entries ? Response.json(entries) : new Response('', { status: 503 })
     if (path === '/api/books/1/ratings') return ratings ? Response.json(await ratings) : new Response('', { status: 503 })
     if (path === '/api/books/1/google') return atGoogle ? Response.json(atGoogle) : new Response('', { status: 500 })
-    if (path === '/api/shelves/8') return Response.json({ owner: jonas, books })
+    const borrowing = { available: [1], asked: [], isShelfFull }
+    if (path === '/api/shelves/8') return Response.json({ owner: jonas, books, borrowing })
     if (method === 'GET') return Response.json(books)
     const fields = body && JSON.parse(body as string)
     if (path === '/api/books/poses') return moved.push(fields), new Response(null, { status: 204 })
@@ -90,6 +91,9 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
+
+/** Whether the user's own shelf is full, while they visit Jonas. */
+let isShelfFull = false
 
 const dialog = () => document.querySelector('dialog')
 const named = (label: string) => document.querySelector<HTMLElement>(`dialog [aria-label="${label}"]`)
@@ -588,6 +592,28 @@ describe('the book of a friend', () => {
     await press('Escape')
     expect(dialog()).toBeNull()
     expect(moved).toEqual([])
+  })
+
+  it('can be requested below the closed book, which the shelf knows too', async () => {
+    const { page } = await takeOut({}, '8')
+    await click(button('Request to borrow'))
+    expect(sent).toEqual([['PUT', '/api/borrowing/books/1', undefined]])
+    expect(button('Take back request')).toBeDefined()
+    await press('Escape')
+    await flushPromises()
+    page.findAll('[aria-label="Books"] li')[1]!.element.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }),
+    )
+    await flushPromises()
+    expect(document.querySelector('.info')!.textContent).toContain('Take back request')
+  })
+
+  it('can’t be requested while the own shelf is full', async () => {
+    isShelfFull = true
+    await takeOut({}, '8')
+    isShelfFull = false
+    expect((button('Request to borrow') as HTMLButtonElement).disabled).toBe(true)
+    expect(dialog()!.querySelector('.below [role="alert"]')!.textContent).toBe('Your shelf is full.')
   })
 
   it('says when it has no quotes', async () => {

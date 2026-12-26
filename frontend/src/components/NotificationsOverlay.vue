@@ -24,7 +24,7 @@ const { list, end, remove, skipDoubleClick } = useRemoving(notifications)
     <template #beside-title><CountBadge v-if="count" :count="count" /></template>
     <p v-if="loading.errors.form" class="error" role="alert">{{ loading.errors.form }}</p>
     <p ref="end" role="status" tabindex="-1">
-      {{ loading.done && notifications.length === 0 ? 'All quiet here. Friend requests will show up in this list.' : '' }}
+      {{ loading.done && notifications.length === 0 ? 'All quiet here. Friend requests and requests for your books will show up in this list.' : '' }}
     </p>
     <ul v-if="notifications.length" ref="list" @click.capture="skipDoubleClick">
       <NotificationRow

@@ -3,22 +3,27 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import { shelf } from '../../../shared/shelf.ts'
+import { bounds, corners } from '../arrange/geometry.ts'
 import { closest, place, turn } from '../arrange/place.ts'
 import { settle } from '../arrange/settle.ts'
 import { bayAt, gap, type Moves } from '../arrange/space.ts'
+import type { BorrowingHere } from '../borrowing.ts'
 import { onScreen, useMoving } from '../moving.ts'
-import { bookNear, infoPlace } from '../shelf.ts'
+import { bookNear, headsFor, infoPlace, requestHeight } from '../shelf.ts'
 import { posesOf, standingBooks, type Poses, type Standing } from '../standing.ts'
 import BookControls from './BookControls.vue'
 import BookInfo from './BookInfo.vue'
 import OpenBook from './OpenBook.vue'
 import ShelfBook from './ShelfBook.vue'
 import type ZoomArea from './ZoomArea.vue'
+import type { Point } from '../zoom.ts'
 
-const { books, area, found, readOnly } = defineProps<{
+const { books, area, found, readOnly, borrowing } = defineProps<{
   books: Book[]
   /** The shelf of a friend: nothing can be moved or changed. */
   readOnly: boolean
+  /** What can be borrowed here, which is nothing on the own shelf. */
+  borrowing: BorrowingHere
   /** The id of the book that was just added. */
   added?: number
   /** The ids of the books that a search has found, during a search. */
@@ -47,14 +52,39 @@ const screen = computed(() => area?.view && onScreen(area))
 
 // The highlighted book, whose title and author are shown.
 const lit = ref<number>()
-const light = ({ book }: Standing) => (lit.value = book.id)
-const unlight = () => (lit.value = undefined)
+let leaving: ReturnType<typeof setTimeout> | undefined
+/** The last two places of the mouse on the highlighted book that are not close to each other. */
+let trail: Point[] = []
+const stay = () => clearTimeout(leaving)
+function light(item?: Standing) {
+  stay()
+  trail = []
+  lit.value = item?.book.id
+}
+const unlight = () => light()
+/** If there is a button next to the title, the mouse needs a moment to get there before another book, or none, takes over. */
+function lightSoon(item?: Standing) {
+  stay()
+  leaving = setTimeout(() => light(item), 300)
+}
+onUnmounted(stay)
+
 const info = computed(() => {
   const item = itemWith(lit.value)
   if (!item || !screen.value) return
   const { left, scale } = screen.value
-  const x = left + item.pose.x * scale
-  return { book: item.book, x, ...infoPlace(item, items.value, screen.value, window.innerHeight) }
+  const { book, pose } = item
+  const x = left + pose.x * scale
+  const hasButton = borrowing.isAvailable(book.id)
+  const more = hasButton ? requestHeight : 0
+  const { covers, ...spot } = infoPlace(item, items.value, screen.value, window.innerHeight, more)
+  const box = { book, borrowing: hasButton ? borrowing : undefined, ...spot }
+  if (!hasButton || !covers) return { ...box, x }
+  // Next to the book, as the button would otherwise be where the user clicks to open it.
+  const sides = bounds(corners(item, pose))
+  return x > window.innerWidth / 2
+    ? { ...box, x: left + sides.left * scale - 8, beside: 'left' as const }
+    : { ...box, x: left + sides.right * scale + 8, beside: 'right' as const }
 })
 
 // The picked book, which has a frame, a handle and a button.
@@ -158,16 +188,47 @@ function removeTaken(id: number) {
   emit('deleted', id)
 }
 
-// Only for the mouse. While its button is pressed, it moves something.
-const hover = (event: PointerEvent, item: Standing) =>
-  event.pointerType === 'mouse' && !event.buttons && item.book.id !== picked.value && light(item)
-const leave = (event: PointerEvent, { book }: Standing) =>
-  event.pointerType === 'mouse' && book.id === lit.value && unlight()
+/** Only for the mouse. While its button is pressed, it moves something. */
+function hover(event: PointerEvent, item: Standing) {
+  if (event.pointerType !== 'mouse' || event.buttons || item.book.id === picked.value) return
+  const point = { x: event.clientX, y: event.clientY }
+  if (item.book.id !== lit.value) {
+    // On the way to the button, the mouse may cross other books, for example in a pile.
+    const box = info.value?.borrowing && infoBox.value?.bounds()
+    if (box && trail[0] && headsFor(box, trail[0], point)) return lightSoon(item)
+    light(item)
+  }
+  stay()
+  const last = trail.at(-1)
+  if (!last || Math.hypot(point.x - last.x, point.y - last.y) >= 10) trail = [...trail.slice(-1), point]
+}
+
+function leave(event: PointerEvent, { book }: Standing) {
+  if (event.pointerType !== 'mouse') return
+  // The trail tells that the mouse has highlighted the book, and not the keyboard.
+  if (info.value?.borrowing && (trail.length || book.id === lit.value)) lightSoon()
+  else if (book.id === lit.value) unlight()
+}
 
 function focus(event: FocusEvent, item: Standing) {
   if (!(event.target as Element).matches(':focus-visible')) return
   area?.reveal(item.pose)
   if (item.book.id !== picked.value) light(item)
+}
+
+const infoBox = useTemplateRef('infoBox')
+const bookButton = (id: number) => elementOf(id).querySelector('button')!
+const isInInfo = (target: EventTarget | null) => Boolean((target as Element | null)?.closest('.info'))
+
+/** The button next to the title comes right after its book, although it is somewhere else on the page. */
+function goToButton(event: KeyboardEvent, { book }: Standing) {
+  if (!event.shiftKey && book.id === lit.value && infoBox.value?.focusButton()) event.preventDefault()
+}
+
+/** Back to the book. From there, the browser goes on to the next one by itself. */
+function leaveButton(event: KeyboardEvent) {
+  if (event.shiftKey) event.preventDefault()
+  bookButton(lit.value!).focus({ preventScroll: true })
 }
 
 const ways: Record<string, { right: number; down: number }> = {
@@ -212,8 +273,8 @@ function pressEsc(event: KeyboardEvent) {
   if (event.key !== 'Escape') return
   if (held.value) return cancel()
   // The focus does not get lost together with the handle and the button.
-  const isOnControls = document.activeElement?.closest('.handle, .lay')
-  const book = isOnControls && list.value!.querySelector<HTMLElement>('.picked button')
+  const isOnControls = document.activeElement?.closest('.handle, .lay, .info')
+  const book = isOnControls && list.value!.querySelector<HTMLElement>('.picked button, .lit button')
   letGo()
   if (book) book.focus()
 }
@@ -247,7 +308,8 @@ defineExpose({ grab, tap, unlight, letGo, held })
       @pointermove="hover($event, item)"
       @pointerleave="leave($event, item)"
       @focusin="focus($event, item)"
-      @focusout="item.book.id === lit && unlight()"
+      @focusout="item.book.id === lit && !isInInfo($event.relatedTarget) && unlight()"
+      @keydown.tab="goToButton($event, item)"
       @keydown="moveWithKey($event, item)"
       @click="!$event.detail && takeOut(item, true)"
     />
@@ -269,7 +331,16 @@ defineExpose({ grab, tap, unlight, letGo, held })
     @tilt="turnTo(itemWith(picked)!, controls.pose.angle + $event)"
     @turn-to="turnTo(itemWith(picked)!, $event)"
   />
-  <BookInfo v-if="info" :key="`${info.book.id} ${info.room}`" v-bind="info" />
+  <BookInfo
+    v-if="info"
+    ref="infoBox"
+    :key="`${info.book.id} ${info.room}`"
+    v-bind="info"
+    @enter="stay"
+    @leave="lightSoon()"
+    @tab="leaveButton"
+    @blur="unlight"
+  />
   <Teleport to="body">
     <OpenBook
       v-if="taken && takenItem && screen"
@@ -281,6 +352,7 @@ defineExpose({ grab, tap, unlight, letGo, held })
       :by-keyboard="taken.byKeyboard"
       :brightness="brightnessOf(taken.id)"
       :read-only="readOnly"
+      :borrowing="borrowing"
       @close="putBack(taken.id)"
       @edited="showEdited"
       @deleted="removeTaken(taken.id)"

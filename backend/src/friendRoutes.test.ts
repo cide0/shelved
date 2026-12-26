@@ -62,7 +62,14 @@ const listOf = async (who: typeof mira) => (await send(who, 'GET', 'notification
 const countOf = async (who: typeof mira) => (await send(who, 'GET', 'notifications/count')).body.count
 const wrong = (status: number, code: string) => ({ status, body: { errors: { code } } })
 
-const request = (from: typeof mira) => ({ id: expect.any(Number), kind: 'friend_request', person: from.person, isNew: true })
+const request = (from: typeof mira) => ({
+  id: expect.any(Number),
+  kind: 'friend_request',
+  person: from.person,
+  bookTitle: null,
+  borrowRequest: null,
+  isNew: true,
+})
 const accepted = (by: typeof mira) => ({ ...request(by), kind: 'friend_accepted' })
 
 describe('friend codes', () => {

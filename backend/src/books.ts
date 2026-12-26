@@ -5,7 +5,7 @@ import { plainColors, type SpineColors } from './colors.ts'
 import type { FoundCover } from './covers.ts'
 import type { Database } from './database.ts'
 import { mayVisit } from './friends.ts'
-import { books, users } from './schema.ts'
+import { books, borrowRequests, users } from './schema.ts'
 
 const { ownerId, addedAt, ...bookFields } = getTableColumns(books)
 
@@ -42,13 +42,16 @@ export const addBook = (
     return insertBook(tx, owner, { ...details, ...lookOf(details, cover) })
   })
 
+export const isShelfFull = async (db: Database, owner: number): Promise<boolean> =>
+  (await db.$count(books, eq(ownerId, owner))) >= maxBooks
+
 /** Expects that the user is locked. Returns nothing if the shelf is full. */
 export async function insertBook(
   tx: Database,
   owner: number,
   book: BookDetails & OwnDetails & ReturnType<typeof lookOf>,
 ): Promise<Book | undefined> {
-  if ((await tx.$count(books, eq(ownerId, owner))) >= maxBooks) return
+  if (await isShelfFull(tx, owner)) return
   const [added] = await tx
     .insert(books)
     // The height is in the pixels of the shelf, where a compartment is 172 high.
@@ -69,7 +72,8 @@ export const findReadable = async (db: Database, reader: number, id: number): Pr
 
 /**
  * Expects details without problems. Without a `cover`, the book keeps its own one and its colors, null takes
- * it away. Returns nothing if the user has no such book.
+ * it away. The open requests for a book end when it is no longer owned. Returns nothing if the user has no
+ * such book.
  */
 export async function changeBook(
   db: Database,
@@ -79,12 +83,15 @@ export async function changeBook(
   cover?: FoundCover | null,
 ): Promise<Book | undefined> {
   const newLook = cover !== undefined && lookOf(details, cover)
-  const [book] = await db
-    .update(books)
-    .set({ ...details, ...newLook })
-    .where(isOwn(owner, id))
-    .returning(bookFields)
-  return book
+  return db.transaction(async (tx) => {
+    const [book] = await tx
+      .update(books)
+      .set({ ...details, ...newLook })
+      .where(isOwn(owner, id))
+      .returning(bookFields)
+    if (book && !book.owned) await tx.delete(borrowRequests).where(eq(borrowRequests.bookId, id))
+    return book
+  })
 }
 
 /** Returns false if the user has no such book. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookNear, bookWidth, infoPlace, titleSize } from './shelf.ts'
+import { bookNear, bookWidth, headsFor, infoPlace, requestHeight, titleSize } from './shelf.ts'
 
 it.each([
   [80, 22],
@@ -66,18 +66,42 @@ describe('the title and author of a book', () => {
   }
 
   it('are below the board if a short one fits there', () => {
-    expect(at(191, 0.5)).toEqual({ y: 207, above: false, room: 585 })
-    expect(at(579, 1, 132)).toEqual({ y: 726, above: false, room: 66 })
+    expect(at(191, 0.5)).toEqual({ y: 207, above: false, room: 585, covers: false })
+    expect(at(579, 1, 132)).toEqual({ y: 726, above: false, room: 66, covers: false })
   })
 
   it('are above the highest book of the board otherwise', () => {
-    expect(at(579, 1, 133)).toEqual({ y: 552, above: true, room: 544 })
+    expect(at(579, 1, 133)).toEqual({ y: 552, above: true, room: 544, covers: false })
     // For example a pile.
     expect(at(579, 1, 133, 163)).toMatchObject({ y: 541, above: true })
-    expect(at(191, 5, -113)).toEqual({ y: 74, above: true, room: 66 })
+    expect(at(191, 5, -113)).toEqual({ y: 74, above: true, room: 66, covers: false })
+  })
+
+  it('need more room with a button', () => {
+    const small = { width: 30, height: 110, pose: { x: 60, y: 191 - 55, angle: 0 } }
+    const place = (more: number) => infoPlace(small, [small], { left: 0, top: 0, scale: 1 }, 300, more)
+    expect(place(0)).toMatchObject({ y: 206, above: false, covers: false })
+    expect(place(requestHeight)).toEqual({ y: 292, above: true, room: 284, covers: true })
   })
 
   it('are at the lower edge of the screen if there is no room above either', () => {
-    expect(at(191, 5, -114)).toEqual({ y: 792, above: true, room: 784 })
+    expect(at(191, 5, -114)).toEqual({ y: 792, above: true, room: 784, covers: true })
+  })
+})
+
+describe('a mouse', () => {
+  const box = { left: 100, top: 200, right: 300, bottom: 260 }
+  const from = { x: 200, y: 100 }
+  it.each([
+    ['straight down', { x: 200, y: 140 }, true],
+    ['towards a corner', { x: 160, y: 140 }, true],
+    ['into it', { x: 220, y: 230 }, true],
+    ['too far to the side', { x: 140, y: 140 }, false],
+    ['sideways', { x: 260, y: 100 }, false],
+    ['away from it', { x: 200, y: 60 }, false],
+    ['past it', { x: 200, y: 300 }, false],
+    ['only a little, which can be any way', { x: 203, y: 97 }, true],
+  ])('that moves %s', (_name, now, heads) => {
+    expect(headsFor(box, from, now)).toBe(heads)
   })
 })

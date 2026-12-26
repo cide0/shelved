@@ -45,25 +45,53 @@ export interface OnScreen {
 export const belowBoard = (pose: Pose, { top, scale }: OnScreen) =>
   top + (shelf.bays[bayAt(pose.y)]!.board + 7) * scale
 
+/** How far a mouse has to move until it is clear where it is going. */
+const clearWay = 10
+
+/** Whether a mouse that has moved in a straight line will get to a box, or is already in it. */
+export function headsFor(
+  { left, top, right, bottom }: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>,
+  from: Point,
+  now: Point,
+): boolean {
+  const [dx, dy] = [now.x - from.x, now.y - from.y]
+  if (Math.hypot(dx, dy) < clearWay) return true
+  // When the line enters and leaves the box, where 1 is now. Nobody moves the mouse exactly.
+  let [enters, leaves] = [0, Infinity]
+  for (const [start, way, min, max] of [[from.x, dx, left - 8, right + 8], [from.y, dy, top - 8, bottom + 8]] as const) {
+    if (way === 0 && (start < min || start > max)) return false
+    if (way === 0) continue
+    const times = [(min - start) / way, (max - start) / way]
+    enters = Math.max(enters, Math.min(...times))
+    leaves = Math.min(leaves, Math.max(...times))
+  }
+  return enters <= leaves && leaves >= 1
+}
+
 /** Around the box with the title and author, and its height with one line of each. */
 const infoMargin = 8
 const infoHeight = 66
+/** What the button for a request adds to it, with a text below. */
+export const requestHeight = 81
 
 /**
  * Where the title and author of a book go on a screen of this height. It is the same for all books on
  * a board. `y` is the lower edge of the box if it is `above` the books, otherwise the upper one, and
- * `room` is how high it can get.
+ * `room` is how high it can get. It needs `more` room than for two short lines if there is a button in it.
+ * Only if there is no other way, it `covers` a part of the books on the board.
  */
-export function infoPlace({ pose }: Item, items: readonly Item[], onScreen: OnScreen, screen: number) {
+export function infoPlace({ pose }: Item, items: readonly Item[], onScreen: OnScreen, screen: number, more = 0) {
+  const needed = infoHeight + more
   const below = belowBoard(pose, onScreen) + infoMargin
   const roomBelow = screen - infoMargin - below
-  if (roomBelow >= infoHeight) return { y: below, above: false, room: roomBelow }
+  if (roomBelow >= needed) return { y: below, above: false, room: roomBelow, covers: false }
   const bay = bayAt(pose.y)
   const tops = items
     .filter((item) => bayAt(item.pose.y) === bay)
     .map((item) => bounds(corners(item, item.pose)).top)
   const above = onScreen.top + Math.min(...tops) * onScreen.scale - infoMargin
-  // Zoomed in far, there may be no room above the books either. Then it covers a part of them.
-  const y = above - infoMargin >= infoHeight ? above : screen - infoMargin
-  return { y, above: true, room: y - infoMargin }
+  // Zoomed in far, there may be no room above the books either.
+  const covers = above - infoMargin < needed
+  const y = covers ? screen - infoMargin : above
+  return { y, above: true, room: y - infoMargin, covers }
 }

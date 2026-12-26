@@ -4,7 +4,7 @@ import { byName, type Asked, type Person } from '../../shared/friends.ts'
 import { personFields } from './accounts.ts'
 import type { Database } from './database.ts'
 import { notify } from './notifications.ts'
-import { friendRequests, friendships, users } from './schema.ts'
+import { books, borrowRequests, friendRequests, friendships, users } from './schema.ts'
 import { createFriendCode } from './tokens.ts'
 
 /** The code as others see it, like "K7M4-2QXP". */
@@ -66,7 +66,7 @@ export function mayVisit(db: Database, user: number, owner: PgColumn): SQL | und
  * Whatever happens between the same two users waits here for each other, so that for example two
  * requests in both directions see each other. Returns false if one of the accounts is gone.
  */
-async function lockPair(tx: Database, a: number, b: number): Promise<boolean> {
+export async function lockPair(tx: Database, a: number, b: number): Promise<boolean> {
   const locked = await tx
     .select({ id: users.id })
     .from(users)
@@ -121,7 +121,15 @@ export async function declineRequest(db: Database, user: number, from: number): 
   await db.delete(friendRequests).where(isRequest(from, user))
 }
 
-/** Nobody is told about this either. */
-export async function removeFriend(db: Database, user: number, friend: number): Promise<void> {
-  await db.delete(friendships).where(isPair(user, friend))
-}
+/** Nobody is told about this either. The open requests for each other's books end with it. */
+export const removeFriend = (db: Database, user: number, friend: number): Promise<void> =>
+  db.transaction(async (tx) => {
+    await lockPair(tx, user, friend)
+    await tx.delete(friendships).where(isPair(user, friend))
+    for (const [from, owner] of [[user, friend], [friend, user]] as const) {
+      const theirBooks = tx.select({ id: books.id }).from(books).where(eq(books.ownerId, owner))
+      await tx
+        .delete(borrowRequests)
+        .where(and(eq(borrowRequests.userId, from), inArray(borrowRequests.bookId, theirBooks)))
+    }
+  })

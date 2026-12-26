@@ -59,3 +59,20 @@ it('keeps all books when the wishlists are added', async () => {
   expect((await db.execute(all)).rows).toEqual(old)
   expect((await db.execute(sql`select * from wishes`)).rows).toEqual([])
 }, 20_000)
+
+it('keeps all notifications and open friend requests when borrowing is added', async () => {
+  let old: Record<string, unknown>[] = []
+  const all = sql`select * from notifications order by id`
+  const db = await migrateFrom(9, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code) values ('mira', 'x', 'ABCDEFGH'), ('jonas', 'x', 'ABCDEFGJ')`)
+    await db.execute(sql`insert into friend_requests (from_id, to_id) values (1, 2)`)
+    await db.execute(sql`
+      insert into notifications (user_id, kind, person_id, request_id, seen)
+      values (2, 'friend_request', 1, 1, false), (1, 'friend_accepted', 2, null, true)`)
+    old = (await db.execute<Record<string, unknown>>(all)).rows
+  })
+  expect(old).toHaveLength(2)
+  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...row, borrow_request_id: null, book_title: null })))
+  expect((await db.execute(sql`select * from friend_requests`)).rows).toHaveLength(1)
+}, 20_000)
