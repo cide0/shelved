@@ -29,6 +29,8 @@ const size = defineModel<number>('size')
       :page="page"
       @write="(kind, entry) => emit('write', kind, entry)"
       @remove="(kind, entry) => emit('remove', kind, entry)"
+      @like="emit('like', $event)"
+      @likers="emit('likers', $event)"
     />
     <LoadingPage v-else-if="page === 'loading' || page === 'failed'" :failed="page === 'failed'" @retry="emit('retry')" />
     <span v-else-if="page === 'empty'" class="hidden">This page is empty.</span>

@@ -37,5 +37,6 @@ export interface FormErrors {
   page?: string
   code?: string
   request?: string
+  shelf?: string
   form?: string
 }

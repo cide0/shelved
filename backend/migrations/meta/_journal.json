@@ -50,6 +50,13 @@
       "when": 1798297889607,
       "tag": "0006_friends",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798299835005,
+      "tag": "0007_likes",
+      "breakpoints": true
     }
   ]
 }

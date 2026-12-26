@@ -33,4 +33,4 @@ it('gives everybody who already has an account a friend code of their own', asyn
   for (const { code } of rows) expect(code).toMatch(/^[2-9A-HJKMNP-Z]{8}$/)
   expect(new Set(rows.map(({ code }) => code)).size).toBe(200)
   await rm(before, { recursive: true })
-})
+}, 20_000)

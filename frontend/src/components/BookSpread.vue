@@ -49,6 +49,8 @@ const listeners: { [Name in keyof PageEvents]: (...values: PageEvents[Name]) => 
   turn: (direction) => emit('turn', direction),
   write: (kind, entry) => emit('write', kind, entry),
   remove: (kind, entry) => emit('remove', kind, entry),
+  like: (quote) => emit('like', quote),
+  likers: (quote) => emit('likers', quote),
   retry: () => emit('retry'),
 }
 

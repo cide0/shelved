@@ -9,10 +9,10 @@ import SignUpPage from './SignUpPage.vue'
 export function createAppRouter(history: RouterHistory): Router {
   const router = createRouter({
     history,
-    // All pages need a login, apart from those marked with withoutLogin. Only those marked with
-    // alsoWithLogin can be opened in addition to the own shelf.
+    // All pages need a login, apart from those marked with withoutLogin. Only shelves and those marked with
+    // alsoWithLogin can be opened with one.
     routes: [
-      { path: '/shelf/:id', component: ShelfPage },
+      { path: '/shelf/:id', component: ShelfPage, props: true },
       { path: '/login', component: LoginPage, meta: { withoutLogin: true } },
       { path: '/sign-up', component: SignUpPage, meta: { withoutLogin: true } },
       {
@@ -31,7 +31,8 @@ export function createAppRouter(history: RouterHistory): Router {
     if (to.meta.alsoWithLogin) return
     // The number stays the same when the user gets a new name.
     const ownShelf = `/shelf/${user.value.id}`
-    if (to.path !== ownShelf) return ownShelf
+    const isOther = to.params.id && Number(to.params.id) !== user.value.id
+    if (!isOther && to.path !== ownShelf) return ownShelf
   })
 
   // After a login or logout, and when the session ends while the app is open.

@@ -1,6 +1,7 @@
 // What the backend and the browser tell each other about the quotes and notes in a book.
-import type { FormErrors, User } from './accounts.ts'
+import type { FormErrors } from './accounts.ts'
 import { maxPages } from './books.ts'
+import type { Person } from './friends.ts'
 import { cleanLines, isVisible } from './text.ts'
 
 export type EntryKind = 'quote' | 'note'
@@ -13,11 +14,11 @@ export interface Entry {
   text: string
 }
 
-export type Writer = Pick<User, 'id' | 'username' | 'picture'>
-
 export interface Quote extends Entry {
   /** Null if the account is gone. */
-  writer: Writer | null
+  writer: Person | null
+  /** Everybody who likes it, from A to Z. */
+  likes: Person[]
 }
 
 export interface Entries {

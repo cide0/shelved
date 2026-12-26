@@ -3,7 +3,7 @@
 // opened and leafed through, and goes back to its spot.
 import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
-import type { Entry, EntryForm, EntryKind } from '../../../shared/entries.ts'
+import type { Entry, EntryForm, EntryKind, Quote } from '../../../shared/entries.ts'
 import { loadAtGoogle } from '../books.ts'
 import { isCalm, isPhone } from '../device.ts'
 import { useAnimations } from '../opening/animate.ts'
@@ -45,10 +45,11 @@ import ExcerptOverlay from './ExcerptOverlay.vue'
 import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
 import IconButton from './IconButton.vue'
+import LikesOverlay from './LikesOverlay.vue'
 import PreviewButton from './PreviewButton.vue'
 import WriteEntryOverlay from './WriteEntryOverlay.vue'
 
-const { item, screen, titleSize, highlighted, byKeyboard, brightness } = defineProps<{
+const { item, screen, titleSize, highlighted, byKeyboard, brightness, readOnly } = defineProps<{
   item: Standing
   /** Where the shelf is right now. The user may turn the phone while the book is open. */
   screen: OnScreen
@@ -60,6 +61,8 @@ const { item, screen, titleSize, highlighted, byKeyboard, brightness } = defineP
   byKeyboard: boolean
   /** How bright the book is on the shelf otherwise, where 1 is normal. */
   brightness: number
+  /** The book of a friend: the user can only read it and like its quotes. */
+  readOnly: boolean
 }>()
 const emit = defineEmits<{
   /** It is back at its spot. */
@@ -77,7 +80,7 @@ const scale = computed(() => layout.value.height / item.book.height)
 const thickness = computed(() => item.width * scale.value)
 
 // They are loaded while the book is on its way, which never waits for them.
-const { entries, failed, load, save, remove } = useEntries(item.book.id)
+const { entries, failed, load, save, remove, like } = useEntries(item.book.id)
 // So are the summary and the preview. Without an answer, the back just stays empty.
 const atGoogle = shallowRef<AtGoogle>()
 void loadAtGoogle(item.book.id, (found) => (atGoogle.value = found))
@@ -317,7 +320,7 @@ const touch = () => (usesKeyboard = false)
 
 function press(event: KeyboardEvent) {
   // What is typed in a window does not mean that the user finds the way with the keyboard.
-  if (editing.value || writing.value || deleting.value || reading.value) return
+  if (editing.value || writing.value || deleting.value || likers.value || reading.value) return
   usesKeyboard = true
   if (event.altKey || event.ctrlKey || event.metaKey) return
   if (event.key === 'Escape') {
@@ -404,6 +407,8 @@ const reading = ref(false)
 
 const writing = shallowRef<{ kind: EntryKind; entry?: Entry }>()
 const deleting = shallowRef<{ kind: EntryKind; entry: Entry }>()
+/** The quote whose likes are shown. */
+const likers = shallowRef<Quote>()
 
 function write(kind: EntryKind, entry?: Entry) {
   if (!busy) writing.value = { kind, entry }
@@ -415,7 +420,7 @@ function askToDelete(kind: EntryKind, entry: Entry) {
 
 /** The browser gives the focus back to the button that opened the window. */
 async function closeWindow() {
-  writing.value = deleting.value = undefined
+  writing.value = deleting.value = likers.value = undefined
   reading.value = false
   await nextTick()
   if (!usesKeyboard) dialog.value?.focus({ preventScroll: true })
@@ -487,7 +492,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
     @click.self="clickBeside"
     @dragstart.prevent
   >
-    <EntriesFiller v-if="entries" :entries="entries" :layout="layout" @filled="sections = $event" />
+    <EntriesFiller v-if="entries" :entries="entries" :layout="layout" :read-only="readOnly" @filled="sections = $event" />
     <div class="dark" :style="{ opacity: arrived }" @click="clickBeside" />
     <BookSpread
       v-if="isSpread"
@@ -498,6 +503,8 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
       @turn="turn"
       @write="write"
       @remove="askToDelete"
+      @like="like($event.id)"
+      @likers="likers = $event"
       @retry="retry"
     />
     <ClosedBook
@@ -529,7 +536,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
     </template>
     <div v-if="state === 'closed'" class="below" :class="{ flat: layout.low }">
       <div class="buttons">
-        <AppButton variant="raised" @click="editing = true">Edit</AppButton>
+        <AppButton v-if="!readOnly" variant="raised" @click="editing = true">Edit</AppButton>
         <PreviewButton v-if="atGoogle?.previewId" @click="reading = true" />
         <GoogleNote v-if="item.book.googleId">
           <GoogleLink :id="item.book.googleId" :title="item.book.title" />
@@ -556,6 +563,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
   />
   <WriteEntryOverlay v-if="writing" v-bind="writing" :save="saveWritten" @close="closeWindow" />
   <DeleteEntryOverlay v-if="deleting" :kind="deleting.kind" :remove="removeAsked" @close="closeWindow" />
+  <LikesOverlay v-if="likers" :likes="likers.likes" @close="closeWindow" />
 </template>
 
 <style scoped>
@@ -675,6 +683,10 @@ path {
   justify-content: center;
   padding: 0 12px;
   gap: 10px 16px;
+}
+
+.buttons:empty {
+  display: none;
 }
 
 .buttons > * {

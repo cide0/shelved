@@ -1,5 +1,6 @@
-import { and, eq, inArray, or } from 'drizzle-orm'
-import type { Asked, Person } from '../../shared/friends.ts'
+import { and, eq, exists, inArray, or, type SQL } from 'drizzle-orm'
+import type { PgColumn } from 'drizzle-orm/pg-core'
+import { byName, type Asked, type Person } from '../../shared/friends.ts'
 import { personFields } from './accounts.ts'
 import type { Database } from './database.ts'
 import { notify } from './notifications.ts'
@@ -49,8 +50,16 @@ export async function listFriends(db: Database, user: number): Promise<Person[]>
         and(eq(friendships.secondId, user), eq(users.id, friendships.firstId)),
       ),
     )
-  const { compare } = new Intl.Collator('en')
-  return list.sort((a, b) => compare(a.username, b.username))
+  return list.sort(byName)
+}
+
+/** Whether a user may see the shelf of this owner right now: it is their own or the one of a friend. */
+export function mayVisit(db: Database, user: number, owner: PgColumn): SQL | undefined {
+  const isFriend = or(
+    and(eq(friendships.firstId, user), eq(friendships.secondId, owner)),
+    and(eq(friendships.secondId, user), eq(friendships.firstId, owner)),
+  )
+  return or(eq(owner, user), exists(db.select({ id: friendships.firstId }).from(friendships).where(isFriend)))
 }
 
 /**

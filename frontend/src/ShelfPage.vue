@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 import { maxBooks, shelfFull, type Book } from '../../shared/books.ts'
-import { loadBooks } from './books.ts'
+import type { Person } from '../../shared/friends.ts'
+import { addedOnVisit, loadBooks } from './books.ts'
 import AddBookOverlay from './components/AddBookOverlay.vue'
 import IconButton from './components/IconButton.vue'
 import InputField from './components/InputField.vue'
@@ -9,11 +11,22 @@ import MenuBar from './components/MenuBar.vue'
 import OakShelf from './components/OakShelf.vue'
 import SearchIcon from './components/SearchIcon.vue'
 import ShelfBooks from './components/ShelfBooks.vue'
+import UserPicture from './components/UserPicture.vue'
 import ZoomArea from './components/ZoomArea.vue'
 import { isPhone } from './device.ts'
+import { visitShelf } from './friends.ts'
 import { matches, wordsOf } from './matching.ts'
 import { useSavingMoves } from './savingMoves.ts'
+import { user } from './session.ts'
 import { applyPoses, findPlaces, placesAfterEdit, placesWithout, type Poses } from './standing.ts'
+
+const { id } = defineProps<{
+  /** From the address: whose shelf it is. */
+  id?: string
+}>()
+// Not computed, as the page is made anew for each shelf, and stays the same while the user logs out.
+const isVisit = id !== undefined && Number(id) !== user.value?.id
+const router = useRouter()
 
 const area = useTemplateRef('area')
 const shelfBooks = useTemplateRef('shelfBooks')
@@ -21,7 +34,27 @@ const shelfBooks = useTemplateRef('shelfBooks')
 const books = shallowRef<Book[]>([])
 const loaded = ref(false)
 const failed = ref(false)
-void loadBooks(showBooks).then((errors) => (failed.value = Boolean(errors)))
+/** The friend whose shelf it is. */
+const owner = shallowRef<Person>()
+/** Says that there is no shelf here that the user may see. */
+const missing = ref<string>()
+/** The new book stays highlighted until the next one is added. */
+const added = shallowRef<Book>()
+
+async function load() {
+  const errors = isVisit
+    ? await visitShelf(id!, (shelf) => {
+        owner.value = shelf.owner
+        showBooks(shelf.books)
+      })
+    : await loadBooks((list) => {
+        showBooks(list)
+        added.value = addedOnVisit.value
+        addedOnVisit.value = undefined
+      })
+  missing.value = errors?.shelf
+  failed.value = Boolean(errors && !errors.shelf)
+}
 
 const { failed: savingFailed, save } = useSavingMoves()
 
@@ -35,8 +68,11 @@ function showBooks(list: Book[]) {
 function move(poses: Poses) {
   if (!poses.size) return
   books.value = applyPoses(books.value, poses)
-  void save(poses)
+  // The places of a friend's books are only shown. Their own browser saves them.
+  if (!isVisit) void save(poses)
 }
+
+void load()
 
 const search = ref('')
 /** The ids of the books that match, or nothing without a search. */
@@ -90,17 +126,19 @@ function showWhole() {
 }
 
 const adding = ref(false)
-/** The new book stays highlighted until the next one is added. */
-const added = shallowRef<Book>()
-
 function openAdding() {
   shelfBooks.value?.letGo()
-  if (books.value.length >= maxBooks) return setFull(true)
+  // On a visit, only the backend knows whether the own shelf is full.
+  if (!isVisit && books.value.length >= maxBooks) return setFull(true)
   adding.value = true
 }
 
 function showNew(book: Book) {
   adding.value = false
+  if (isVisit) {
+    addedOnVisit.value = book
+    return void router.push('/')
+  }
   added.value = book
   search.value = ''
   showBooks([...books.value, book])
@@ -144,9 +182,20 @@ function press(event: PointerEvent) {
         <p v-if="isFull" class="full" role="alert">{{ shelfFull }}</p>
       </div>
     </MenuBar>
-    <main>
+    <main v-if="missing" class="missing">
+      <h1>No shelf here</h1>
+      <p role="alert">{{ missing }}</p>
+      <RouterLink to="/">Go to your shelf</RouterLink>
+    </main>
+    <main v-else>
       <div class="row">
-        <div class="title">
+        <div v-if="isVisit" class="title friend">
+          <template v-if="owner">
+            <UserPicture class="picture" :user="owner" :size="36" />
+            <h1>{{ owner.username }}’s shelf</h1>
+          </template>
+        </div>
+        <div v-else class="title">
           <h1>Your shelf</h1>
           <p v-if="loaded" class="count">
             <span aria-hidden="true">{{ books.length }} / {{ maxBooks }}</span>
@@ -172,7 +221,7 @@ function press(event: PointerEvent) {
         </form>
       </div>
       <p v-if="failed" class="error" role="alert">
-        Your books can’t be loaded. Reload the page to try again.
+        {{ isVisit ? 'This shelf' : 'Your books' }} can’t be loaded. Reload the page to try again.
       </p>
       <p class="hidden" role="status">{{ added && `“${added.title}” is on your shelf now.` }}</p>
       <ZoomArea
@@ -187,6 +236,7 @@ function press(event: PointerEvent) {
           <ShelfBooks
             ref="shelfBooks"
             :books="books"
+            :read-only="isVisit"
             :added="added?.id"
             :found="found"
             :area="area"
@@ -270,6 +320,56 @@ h1 {
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.1;
+}
+
+/* Very long names take a second line instead of pushing the search away. */
+.friend {
+  min-width: 0;
+  min-height: 36px;
+  flex: 0 1 auto;
+}
+
+.friend + .search {
+  flex-shrink: 0;
+}
+
+.friend h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.missing {
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.missing p {
+  max-width: 420px;
+  margin: 12px 0 24px;
+  color: var(--color-text-muted);
+}
+
+/* Looks like the other buttons, but is a link. */
+.missing a {
+  padding: 13px 24px;
+  border-radius: 24px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 700;
+  line-height: 22px;
+  text-decoration: none;
+}
+
+.missing a:focus-visible {
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .missing a:hover {
+    background: color-mix(in srgb, var(--color-accent), var(--color-text) 20%);
+  }
 }
 
 .count {

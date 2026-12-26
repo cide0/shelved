@@ -125,7 +125,7 @@ function showRemoved(friend: Person) {
         {{ loading.done && friends.length === 0 ? 'No friends here yet. Send someone your code, or enter theirs.' : '' }}
       </p>
       <ul v-if="friends.length" ref="list" @click.capture="skipDoubleClick">
-        <FriendRow v-for="friend in friends" :key="friend.id" :friend="friend" @removed="showRemoved(friend)" />
+        <FriendRow v-for="friend in friends" :key="friend.id" :friend="friend" @visit="emit('close')" @removed="showRemoved(friend)" />
       </ul>
     </div>
   </AppOverlay>

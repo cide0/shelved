@@ -990,10 +990,10 @@ Four choices are still open and are made during this step:
 
 ### Step 17: Visiting friends’ shelves
 
-- [ ] Open a friend’s shelf with their picture and name, searching and opening books, but not moving them
-- [ ] Show the friend’s comments and quotes, but never their notes
-- [ ] Add likes for quotes, with the number and the names
-- [ ] Refuse the shelf to users who are not friends, in the backend too
+- [x] Open a friend’s shelf with their picture and name, searching and opening books, but not moving them
+- [x] Show the friend’s comments and quotes, but never their notes
+- [x] Add likes for quotes, with the number and the names
+- [x] Refuse the shelf to users who are not friends, in the backend too
 
 **Gets:** from Friends and visits, “Visiting a shelf”; from Opening a book, “Favorite quotes”, “Notes” and “In another user’s book”; from Design, the points about friends’ shelves; `design/screens/borrowing` for the shelf row
 

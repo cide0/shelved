@@ -2,6 +2,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FriendsOverlay from './FriendsOverlay.vue'
 import { addDialogs } from './testDialog.ts'
+import { createTestRouter } from './testRouter.ts'
 
 enableAutoUnmount(afterEach)
 
@@ -31,7 +32,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 async function open() {
-  const page = mount(FriendsOverlay, { attachTo: document.body })
+  const page = mount(FriendsOverlay, { attachTo: document.body, global: { plugins: [createTestRouter()] } })
   await flushPromises()
   const button = (label: string) =>
     page.findAll('button').find((button) => (button.attributes('aria-label') ?? button.text()) === label)!
@@ -149,6 +150,19 @@ describe('list of friends', () => {
     expect(errors()).toEqual(['Something went wrong. Try again in a moment.'])
     await click('Cancel')
     expect(names()).toEqual(['jonas', 'leni', 'mira'])
+  })
+
+  it('leads to their shelves and closes then, but not when a shelf opens in another tab', async () => {
+    const { page } = await open()
+    const link = page.findAll('li a')[1]!
+    expect(link.attributes('href')).toBe('/shelf/2')
+    expect(link.text()).toContain('leni')
+    // The browser of the tests can't open tabs.
+    link.element.addEventListener('click', (event) => event.preventDefault())
+    await link.trigger('click', { ctrlKey: true })
+    expect(page.emitted('close')).toBeUndefined()
+    await link.trigger('click')
+    expect(page.emitted('close')).toHaveLength(1)
   })
 
   it('says when it is empty, but not when it cannot be loaded', async () => {

@@ -15,8 +15,10 @@ import OpenBook from './OpenBook.vue'
 import ShelfBook from './ShelfBook.vue'
 import type ZoomArea from './ZoomArea.vue'
 
-const { books, area, found } = defineProps<{
+const { books, area, found, readOnly } = defineProps<{
   books: Book[]
+  /** The shelf of a friend: nothing can be moved or changed. */
+  readOnly: boolean
   /** The id of the book that was just added. */
   added?: number
   /** The ids of the books that a search has found, during a search. */
@@ -94,6 +96,7 @@ function itemAt({ clientX, clientY, pointerType }: PointerEvent) {
 
 /** The mouse carries a book at once. A finger has to hold it first, so that a swipe can start on a book. */
 function grab(start: PointerEvent, now: PointerEvent, isHeld: boolean) {
+  if (readOnly) return false
   const item = itemAt(start)
   if (!item || (!isHeld && start.pointerType !== 'mouse' && item.book.id !== picked.value)) return false
   pick(item)
@@ -177,7 +180,7 @@ const ways: Record<string, { right: number; down: number }> = {
 /** The arrow keys move a book past the next one, or to the next board. */
 function moveWithKey(event: KeyboardEvent, item: Standing) {
   const way = ways[event.key]
-  if (!way || held.value) return
+  if (!way || held.value || readOnly) return
   event.preventDefault()
   pick(item)
   const { pose } = item
@@ -277,6 +280,7 @@ defineExpose({ grab, tap, unlight, letGo, held })
       :highlighted="taken.highlighted"
       :by-keyboard="taken.byKeyboard"
       :brightness="brightnessOf(taken.id)"
+      :read-only="readOnly"
       @close="putBack(taken.id)"
       @edited="showEdited"
       @deleted="removeTaken(taken.id)"

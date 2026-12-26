@@ -1,12 +1,17 @@
 <script setup lang="ts">
 // A page with quotes or notes. EntriesFiller measures its parts, so all space between them has to be inside of them.
-import type { Entry, EntryKind } from '../../../shared/entries.ts'
+import type { Entry, EntryKind, Quote } from '../../../shared/entries.ts'
 import type { EntriesPage } from '../opening/pages.ts'
 import BookEntry from './BookEntry.vue'
 import PageButton from './PageButton.vue'
 
 defineProps<{ page: EntriesPage }>()
-const emit = defineEmits<{ write: [kind: EntryKind, entry?: Entry]; remove: [kind: EntryKind, entry: Entry] }>()
+const emit = defineEmits<{
+  write: [kind: EntryKind, entry?: Entry]
+  remove: [kind: EntryKind, entry: Entry]
+  like: [quote: Quote]
+  likers: [quote: Quote]
+}>()
 </script>
 
 <template>
@@ -27,12 +32,15 @@ const emit = defineEmits<{ write: [kind: EntryKind, entry?: Entry]; remove: [kin
       :kind="page.kind"
       :entry="entry"
       :size="size"
+      :read-only="page.readOnly"
       @edit="emit('write', page.kind, entry)"
       @remove="emit('remove', page.kind, entry)"
+      @like="emit('like', $event)"
+      @likers="emit('likers', $event)"
     />
     <div v-if="page.ends" class="end">
       <p v-if="page.starts && !page.entries.length" class="none">No {{ page.kind }}s yet.</p>
-      <PageButton @click="emit('write', page.kind)">
+      <PageButton v-if="!page.readOnly" @click="emit('write', page.kind)">
         <template #icon><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></template>
         Add a {{ page.kind }}
       </PageButton>
@@ -86,6 +94,10 @@ h2 {
 
 .end {
   padding-top: 10px;
+}
+
+.end:empty {
+  padding: 0;
 }
 
 .none {

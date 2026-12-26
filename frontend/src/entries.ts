@@ -10,3 +10,6 @@ export const saveEntry = (book: number, kind: EntryKind, id: number | undefined,
 
 export const deleteEntry = (book: number, kind: EntryKind, id: number) =>
   call(`/books/${book}/${kind}s/${id}`, { method: 'DELETE' })
+
+export const saveLike = (book: number, quote: number, isLiked: boolean) =>
+  call(`/books/${book}/quotes/${quote}/like`, { method: isLiked ? 'PUT' : 'DELETE' })

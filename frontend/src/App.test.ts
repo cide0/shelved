@@ -83,7 +83,7 @@ describe('pages', () => {
     expect(page.text()).toContain('At least 8 characters')
   })
 
-  it.each(['/shelf/7', '/', '/some/page', '/login', '/sign-up', '/shelf', '/shelf/8', '/shelf/x', '/shelf/7/'])(
+  it.each(['/shelf/7', '/', '/some/page', '/login', '/sign-up', '/shelf', '/shelf/7/', '/shelf/07'])(
     'with a login, %s leads to the own shelf',
     async (path) => {
       answers['/api/me'] = json(200, mira)
@@ -92,6 +92,42 @@ describe('pages', () => {
       expect(page.get('h1').text()).toBe('Your shelf')
     },
   )
+
+  const shelfOf = (id: number, username: string) =>
+    json(200, { owner: { id, username, picture: null }, books: [] })
+
+  it('shows the shelf of a friend, and loads the one of another friend anew', async () => {
+    answers['/api/me'] = json(200, mira)
+    answers['/api/shelves/8'] = shelfOf(8, 'Jonas')
+    let answerLate = (_answer: Response) => {}
+    answers['/api/shelves/9'] = () => new Promise((resolve) => (answerLate = resolve))
+    await open('/shelf/8')
+    expect(address()).toBe('/shelf/8')
+    expect(page.get('h1').text()).toBe('Jonas’s shelf')
+    await router.push('/shelf/9')
+    await flushPromises()
+    expect(page.text()).not.toContain('Jonas')
+    await router.push('/shelf/8')
+    await flushPromises()
+    answerLate(shelfOf(9, 'Leni')() as Response)
+    await flushPromises()
+    expect(page.get('h1').text()).toBe('Jonas’s shelf')
+    await page.get('header a').trigger('click')
+    await flushPromises()
+    expect(address()).toBe('/shelf/7')
+    expect(page.get('h1').text()).toBe('Your shelf')
+  })
+
+  it.each(['8', 'x'])('says that there is no shelf at /shelf/%s, and leads back', async (id) => {
+    answers['/api/me'] = json(200, mira)
+    answers[`/api/shelves/${id}`] = json(404, { errors: { shelf: 'This shelf isn’t here.' } })
+    await open(`/shelf/${id}`)
+    expect(errors()).toEqual(['This shelf isn’t here.'])
+    expect(page.find('[aria-label="Books"]').exists()).toBe(false)
+    await page.get('main a').trigger('click')
+    await flushPromises()
+    expect(address()).toBe('/shelf/7')
+  })
 
   it('leads back to the own shelf with a click on the logo', async () => {
     answers['/api/me'] = json(200, mira)

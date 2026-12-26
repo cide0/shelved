@@ -10,12 +10,16 @@ const { kind, entry } = defineProps<{
   entry: Entry
   /** Of the text, up to 1. */
   size: number
+  readOnly?: boolean
 }>()
-const emit = defineEmits<{ edit: []; remove: [] }>()
+const emit = defineEmits<{ edit: []; remove: []; like: [quote: Quote]; likers: [quote: Quote] }>()
 
-const writer = computed(() => (kind === 'quote' ? (entry as Quote).writer : null))
+const quote = computed(() => (kind === 'quote' ? (entry as Quote) : undefined))
+const writer = computed(() => quote.value?.writer)
 /** The owner of the book can delete the quotes of others, but not change them. */
 const isOwn = computed(() => kind === 'note' || writer.value?.id === user.value?.id)
+const likes = computed(() => quote.value?.likes.length ?? 0)
+const isLiked = computed(() => quote.value?.likes.some(({ id }) => id === user.value?.id))
 </script>
 
 <template>
@@ -24,12 +28,27 @@ const isOwn = computed(() => kind === 'note' || writer.value?.id === user.value?
     <div class="about">
       <UserPicture v-if="writer" class="picture" :user="writer" :size="26" />
       <span class="from"><template v-if="writer"><b>{{ writer.username }}</b> · page {{ entry.page }}</template><template v-else>Page {{ entry.page }}</template></span>
-      <button v-if="isOwn" type="button" :aria-label="`Edit this ${kind}`" @click="emit('edit')">
+      <button v-if="isOwn && !readOnly" type="button" :aria-label="`Edit this ${kind}`" @click="emit('edit')">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m4 20 1-4L16.500 4.500l3 3L8 19z" /></svg>
       </button>
-      <button type="button" :aria-label="`Delete this ${kind}`" @click="emit('remove')">
+      <button v-if="!readOnly" type="button" :aria-label="`Delete this ${kind}`" @click="emit('remove')">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" /></svg>
       </button>
+      <div v-if="quote" class="likes">
+        <!-- Nobody can like their own quotes, so there the heart only explains the number. -->
+        <component
+          :is="isOwn ? 'span' : 'button'"
+          class="heart"
+          v-bind="isOwn ? { role: 'img' } : { type: 'button', 'aria-pressed': isLiked }"
+          :aria-label="isOwn ? 'Likes on your quote' : 'Like this quote'"
+          @click="!isOwn && emit('like', quote)"
+        >
+          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
+            <path d="M12 20S4 15 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 15 12 20 12 20z" />
+          </svg>
+        </component>
+        <button type="button" class="number" :aria-label="`${likes} like${likes === 1 ? '' : 's'}, show who`" @click="emit('likers', quote)">{{ likes }}</button>
+      </div>
     </div>
   </div>
 </template>
@@ -74,7 +93,13 @@ b {
   font-weight: 600;
 }
 
-button {
+.likes {
+  display: flex;
+  flex: none;
+}
+
+button,
+.heart {
   display: grid;
   width: 36px;
   height: 44px;
@@ -84,8 +109,28 @@ button {
   border-radius: 8px;
   background: none;
   color: var(--color-ink-muted);
-  cursor: pointer;
   place-items: center;
+}
+
+button {
+  cursor: pointer;
+}
+
+.heart[aria-pressed='true'] {
+  color: var(--color-ink-accent);
+}
+
+.heart[aria-pressed='true'] path {
+  fill: currentColor;
+}
+
+.number {
+  width: auto;
+  min-width: 28px;
+  padding: 0 6px 0 2px;
+  color: var(--color-ink);
+  font-weight: 700;
+  place-items: center start;
 }
 
 /* The page cuts off everything outside of it. */
@@ -94,7 +139,7 @@ button:focus-visible {
 }
 
 @media (hover: hover) {
-  button:hover {
+  button:not([aria-pressed='true']):hover {
     color: var(--color-ink);
   }
 }

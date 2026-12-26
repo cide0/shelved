@@ -4,6 +4,7 @@ import { maxBooks, type Book, type BookDetails, type MovedBook, type OwnDetails 
 import { plainColors, type SpineColors } from './colors.ts'
 import type { FoundCover } from './covers.ts'
 import type { Database } from './database.ts'
+import { mayVisit } from './friends.ts'
 import { books, users } from './schema.ts'
 
 const { ownerId, addedAt, ...bookFields } = getTableColumns(books)
@@ -50,6 +51,10 @@ const isOwn = (owner: number, id: number) => and(eq(books.id, id), eq(ownerId, o
 
 export const findBook = async (db: Database, owner: number, id: number): Promise<Book | undefined> =>
   (await db.select(bookFields).from(books).where(isOwn(owner, id)))[0]
+
+/** Also finds the books of friends, which can only be read. */
+export const findReadable = async (db: Database, reader: number, id: number): Promise<Book | undefined> =>
+  (await db.select(bookFields).from(books).where(and(eq(books.id, id), mayVisit(db, reader, ownerId))))[0]
 
 /**
  * Expects details without problems. Without a `cover`, the book keeps its own one and its colors, null takes

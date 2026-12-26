@@ -1,6 +1,6 @@
 // What is in an open book. A spread is what is seen at once: two pages, or a single one on phones.
 // Spread 0 shows the first page. On computers, the inside of the cover is to its left.
-import type { Entry, EntryKind } from '../../../shared/entries.ts'
+import type { Entry, EntryKind, Quote } from '../../../shared/entries.ts'
 
 /** A page with quotes or notes. */
 export interface EntriesPage {
@@ -9,6 +9,8 @@ export interface EntriesPage {
   /** The first page of its section has the heading, the last one the button for adding. */
   starts: boolean
   ends: boolean
+  /** In the book of a friend, where the user can't write. */
+  readOnly?: boolean
 }
 
 export interface ShownEntry {
@@ -26,6 +28,10 @@ export interface PageEvents {
   /** Without an entry, it is a new one. */
   write: [kind: EntryKind, entry?: Entry]
   remove: [kind: EntryKind, entry: Entry]
+  /** Sets the user's like, or takes it back. */
+  like: [quote: Quote]
+  /** Shows who likes a quote. */
+  likers: [quote: Quote]
   /** Loads the quotes and notes again. */
   retry: []
 }

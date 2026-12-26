@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, and become friends with other users.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, become friends with other users, and visit their shelves.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -94,7 +94,7 @@ Notes: Your shelf holds up to 50 books. The search shows up to 20 books from Goo
 ### Your shelf
 
 - **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall.
-  - The logo at the top left always leads back to your shelf and shows all of it again. On phones, the small icon of the app takes its place.
+  - The logo at the top left always leads back to your own shelf and shows all of it again. On phones, the small icon of the app takes its place.
 - **Number of books:** Next to "Your shelf" you see how many books you have and how many fit on your shelf, for example "48 / 50".
 - **Search your shelf:** Type a title or an author into the search field above the shelf. The books that match are highlighted while you type, and all others get darker.
   - You can mix words from the title and the author, in any order, and parts of words are enough. Upper and lower case, accents and punctuation don't matter, and "Müller" is also found as "Muller" or "Mueller".
@@ -132,9 +132,22 @@ Notes: Your shelf holds up to 50 books. The search shows up to 20 books from Goo
   - After a click or tap, it stays open until you click beside it, click the button again or press the Esc key.
   - Its entries, such as "Settings" and "Friends", open on top of your shelf. The X, the Esc key or a click beside them closes them again.
   - A small yellow number at the button shows how many new notifications you have.
-- **Address:** Each shelf has its own address with a fixed number, for example `/shelf/7`.
+- **Address:** Each shelf has its own address with a fixed number, for example `/shelf/7`. It stays the same when you change your username. All other addresses, except a reset link, lead to your own shelf.
 
-Notes: You only see your own shelf so far, so every other address except a reset link leads there too. Each change on your shelf is saved right away. If that doesn't work, a message says so and the app tries again every few seconds, as long as the page is open. If you change your shelf in two windows at once, books can end up in the same place. The app then finds a new place for one of them the next time you open the page.
+Notes: Each change on your shelf is saved right away. If that doesn't work, a message says so and the app tries again every few seconds, as long as you stay on your shelf. If you change your shelf in two windows at once, books can end up in the same place. The app then finds a new place for one of them the next time you open the page.
+
+### Visiting a shelf
+
+You can visit the shelves of your friends. They look and work like your own shelf, but you can't change anything there.
+
+- **Open a friend's shelf:** Click a friend in "Friends". The logo or the back button of your browser leads back to your own shelf.
+  - Instead of "Your shelf", you see the profile picture and the name of your friend, for example "Anna's shelf".
+  - Each name is a normal link, so you can also open the shelf in a new tab.
+- **Look around:** Search, zoom, and the title and author of a book work as on your own shelf. The search only finds the books of your friend.
+- **Open a book:** You can take books off the shelf, turn them around, look inside and leaf through them. You see your friend's rating, comment and quotes, but never notes. How to like a quote is described under "Opening a book".
+- **Add a book:** The button with the plus still adds a book to your own shelf, and takes you there afterwards. If your shelf is full, you see that above "Add to shelf".
+
+Notes: You can't move, edit or delete books on a friend's shelf, or write in them. Your friends don't see that you visited them. If you open the address of a shelf that doesn't exist or doesn't belong to a friend, a short text says that there is no shelf for you, and a button leads back to yours. When a friendship ends, both of you can't open each other's shelves from that moment on.
 
 ### Opening a book
 
@@ -157,7 +170,9 @@ Notes: You only see your own shelf so far, so every other address except a reset
 - **Favorite quotes:** They follow the first page. **Add a quote** opens a small window for the text and the page number it comes from. This also works for books you don't own.
   - Each quote shows who added it and its page number. They are sorted by page number, and quotes from the same page are in the order you added them.
   - The pencil changes a quote, and the trash can deletes it after the app has asked you once more.
-- **My notes:** They follow the quotes and work the same way, with **Add a note**. Only you can see your notes.
+- **Like a quote:** Click the heart below a quote, on your own shelf or on the one of a friend. A second click takes your like back. The number next to the heart shows how many like it, and a click on it shows who.
+  - You see the likes on your own quotes, but can't like them yourself.
+- **My notes:** They follow the quotes and work the same way, with **Add a note**. Only you can see your notes, so the books of your friends don't have this part.
 - **New pages:** Each page holds as many quotes or notes as fit. If you add more, the book gets new pages by itself, and the notes move back.
   - After saving, the book turns to the page with the new or changed quote or note. After deleting, it stays where you are.
   - If you turn your phone or change the size of the window, the pages are filled again, and the quote or note you were reading stays open.
@@ -166,7 +181,7 @@ Notes: You only see your own shelf so far, so every other address except a reset
   - Computers show two pages side by side, phones one at a time. There, you can also swipe, and the page follows your finger. The arrow buttons are below the book, or next to it when you hold the phone sideways.
   - Turning back from the first page closes the cover.
 - **Put it back:** The X at the top right, a click next to the book or the Esc key brings the book back to exactly the same place on your shelf, also while it is still moving.
-- **Edit a book:** The button **Edit** below the closed book opens the same fields as for adding a book. "Save" changes the book and puts it back on the shelf.
+- **Edit a book:** On your own shelf, the button **Edit** below the closed book opens the same fields as for adding a book. "Save" changes the book and puts it back on the shelf.
   - If you enter another ISBN, the app looks for the cover again, and the color of the book changes with it. Otherwise both stay as they are.
   - With more pages, the book gets thicker. It stays at its place, and the books next to it slide aside. Books that lie on it move up.
 - **Delete a book:** "Delete book" is at the bottom of the same fields. The app asks you once more before the book is gone for good. What lay or leaned on it falls down.
@@ -186,20 +201,21 @@ Notes: A quote or a note has up to 500 characters and needs a page number from 1
   - If the other person has already sent you a request, you are friends at once.
   - If something is wrong with the code, a short red text below the field tells you.
 - **Answer a request:** It is in your notifications, with the buttons **Accept** and **Decline**. If you accept it, the other person gets a notification. If you decline it, nobody is told, and the other person can ask you again.
-- **List of friends:** "Friends" shows the profile picture and username of all your friends, sorted from A to Z.
-- **Remove a friend:** Click the small X next to the name. The app asks you once more. Your friend is not told, and you disappear from their list too.
+- **List of friends:** "Friends" shows the profile picture and username of all your friends, sorted from A to Z. A click on one of them opens their shelf.
+- **Remove a friend:** Click the small X next to the name. The app asks you once more. Your friend is not told, and you disappear from their list too. From then on, you can't open each other's shelves.
 - **Notifications:** You get one when somebody would like to be your friend and when somebody accepted your request. The newest ones are at the top.
   - The yellow number of new ones is at the profile button, next to "Notifications" in the menu and in the title of the list. While the app is open, it is updated every minute and when you come back to the page.
   - When you open the list, the number at the profile button disappears. In the list, new notifications have a yellow "New" label until you close it.
 
-Notes: You can't open the shelves of your friends yet. After 10 wrong friend codes, you have to wait for 15 minutes. Wrong codes count for 15 minutes, and a restart of the app clears them. The list keeps your latest 100 notifications, and requests you haven't answered always stay.
+Notes: You get no notification when somebody likes one of your quotes. After 10 wrong friend codes, you have to wait for 15 minutes. Wrong codes count for 15 minutes, and a restart of the app clears them. The list keeps your latest 100 notifications, and requests you haven't answered always stay.
 
 ### Data
 
 - **Accounts:** The database contains your username and your password. The password is saved as a hash, which nobody can turn back into the password. No email address is saved.
 - **Profile pictures:** Only the small square version is saved in the database, 256 pixels wide and high. The file you upload is not kept, and everything hidden in it, such as the place where a photo was taken, is removed. Your browser keeps pictures it has already loaded.
-- **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Only you can see your books. A book that you delete is removed from the database at once, and all of them are deleted together with your account.
-- **Quotes and notes:** The database contains their text and page number, the book they belong to and who wrote them. Your notes are only ever sent to you. Only you can see your quotes so far, as nobody else can open your books. When you delete a quote, a note or the whole book, they are removed from the database at once. All of them are also deleted together with your account.
+- **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Your friends can see your books with your rating, your comment, whether you own them and how many times you have read them. Nobody else can. A book that you delete is removed from the database at once, and all of them are deleted together with your account.
+- **Quotes and notes:** The database contains their text and page number, the book they belong to and who wrote them. Your notes are only ever sent to you. Everybody who can open a book sees its quotes with the username and profile picture of who wrote them, which is the owner of the book and their friends. When you delete a quote, a note or the whole book, they are removed from the database at once. All of them are also deleted together with your account.
+- **Likes:** The database contains who likes which quote. Everybody who can open the book sees the usernames and profile pictures of all who like a quote, also of people they are not friends with. A like that you take back is deleted at once, and all of them are deleted together with the quote or your account.
 - **Friends and notifications:** The database contains your friend code, who your friends are, the open friend requests and your notifications. Whoever enters your code sees your username, and your friends and everybody you sent a request to also see your profile picture. Your code is only shown to you. A declined request and a removed friend are deleted from the database at once, and all of it is deleted together with your account.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
 - **Summary and preview:** When you take a book off the shelf, the app sends its number at Google or its ISBN to Google Books, and also its title and the last name of its author if something is missing. Your username and your internet address are not sent along. The app remembers the answers for six hours, but only in its memory and not in the database.

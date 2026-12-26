@@ -1,8 +1,19 @@
 // What the backend and the browser tell each other about friends and notifications.
 import type { User } from './accounts.ts'
+import type { Book } from './books.ts'
 
 /** What users see of each other. */
 export type Person = Pick<User, 'id' | 'username' | 'picture'>
+
+const { compare } = new Intl.Collator('en')
+/** From A to Z. */
+export const byName = (a: Person, b: Person): number => compare(a.username, b.username)
+
+/** The shelf of a friend. */
+export interface VisitedShelf {
+  owner: Person
+  books: Book[]
+}
 
 export interface Friends {
   /** The user's own friend code, like "K7M4-2QXP". */

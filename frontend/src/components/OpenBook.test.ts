@@ -1,11 +1,13 @@
 // Opening a book from the shelf. Without animations, as if the user had asked for less motion.
-import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AtGoogle, Book, MovedBook } from '../../../shared/books.ts'
 import type { Entries, Quote } from '../../../shared/entries.ts'
+import type { Person } from '../../../shared/friends.ts'
 import ShelfPage from '../ShelfPage.vue'
 import { user } from '../session.ts'
 import { addDialogs } from './testDialog.ts'
+import { createTestRouter } from './testRouter.ts'
 
 enableAutoUnmount(afterEach)
 
@@ -30,7 +32,9 @@ const book = (id: number, more: Partial<Book> = {}): Book => ({
 })
 
 const mira = { id: 7, username: 'Mira', picture: null }
-const quote = (id: number, page: number, writer: Quote['writer'] = mira): Quote => ({ id, page, text: `Quote ${id}`, writer })
+const jonas = { id: 8, username: 'Jonas', picture: null }
+const quote = (id: number, page: number, writer: Quote['writer'] = mira, likes: Person[] = []): Quote =>
+  ({ id, page, text: `Quote ${id}`, writer, likes })
 
 let books: Book[]
 let entries: Entries | undefined
@@ -51,6 +55,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (path: string, { method = 'GET', body }: RequestInit) => {
     if (path === '/api/books/1/entries') return entries ? Response.json(entries) : new Response('', { status: 503 })
     if (path === '/api/books/1/google') return atGoogle ? Response.json(atGoogle) : new Response('', { status: 500 })
+    if (path === '/api/shelves/8') return Response.json({ owner: jonas, books })
     if (method === 'GET') return Response.json(books)
     const fields = body && JSON.parse(body as string)
     if (path === '/api/books/poses') return moved.push(fields), new Response(null, { status: 204 })
@@ -101,10 +106,10 @@ const field = async (name: string, value: string) => {
   await flushPromises()
 }
 
-/** Opens a shelf and takes the second book off it with the keyboard. */
-async function takeOut(more: Partial<Book> = {}) {
+/** Opens a shelf and takes the second book off it with the keyboard. Without the id of a friend, it is the own one. */
+async function takeOut(more: Partial<Book> = {}, id?: string) {
   books[1] = book(1, more)
-  const page = mount(ShelfPage, { attachTo: document.body, global: { stubs: { RouterLink: RouterLinkStub } } })
+  const page = mount(ShelfPage, { attachTo: document.body, props: { id }, global: { plugins: [createTestRouter()] } })
   await flushPromises()
   const onShelf = () => page.findAll<HTMLElement>('[aria-label="Books"] li')
   onShelf()[1]!.get('button').element.focus()
@@ -295,9 +300,9 @@ describe('quotes and notes', () => {
     document.querySelector<HTMLElement>(`.half [data-entry="${id}"] [aria-label="${label}"]`)
   const textarea = () => document.querySelector<HTMLTextAreaElement>('textarea')
 
-  async function openEntries(more?: Entries) {
+  async function openEntries(more?: Entries, id?: string) {
     if (more) entries = more
-    await takeOut()
+    await takeOut({}, id)
     await press('Enter')
     await press('ArrowRight')
   }
@@ -321,7 +326,6 @@ describe('quotes and notes', () => {
   })
 
   it('show who wrote a quote, and only the writer can change it', async () => {
-    const jonas = { id: 8, username: 'Jonas', picture: null }
     await openEntries({ quotes: [quote(1, 5), quote(2, 6, jonas), quote(3, 7, null)], notes: [{ id: 1, page: 9, text: 'Note' }] })
     expect(texts()).toEqual(['“Quote 1”', '“Quote 2”', '“Quote 3”', 'Note'])
     const about = [...document.querySelectorAll('.half .from')].map((from) => from.textContent)
@@ -424,6 +428,94 @@ describe('quotes and notes', () => {
     window.dispatchEvent(new Event('resize'))
     await flushPromises()
     expect(texts()).toEqual(['“Quote 5”'])
+  })
+})
+
+describe('likes', () => {
+  const leni = { id: 9, username: 'Leni', picture: null }
+  const inQuote = (id: number, selector: string) =>
+    document.querySelector<HTMLElement>(`.half [data-entry="quote-${id}"] ${selector}`)!
+  const number = (id: number) => inQuote(id, '.number').textContent
+  const isLiked = (id: number) => inQuote(id, '.heart').getAttribute('aria-pressed')
+
+  async function openQuotes(quotes: Quote[], id?: string) {
+    entries = { quotes, notes: [] }
+    await takeOut({}, id)
+    await press('Enter')
+    await press('ArrowRight')
+  }
+
+  it('are set and taken back, and the number says who they are from', async () => {
+    await openQuotes([quote(1, 1, jonas, [leni])], '8')
+    expect([number(1), isLiked(1)]).toEqual(['1', 'false'])
+    await click(inQuote(1, '.heart'))
+    expect([number(1), isLiked(1)]).toEqual(['2', 'true'])
+    await click(inQuote(1, '.number'))
+    const window = () => document.querySelectorAll('dialog')[1]
+    expect(window()!.querySelector('h2')!.textContent).toBe('Liked by')
+    expect([...window()!.querySelectorAll('li')].map((row) => row.lastElementChild!.textContent)).toEqual(['Leni', 'Mira'])
+    window()!.dispatchEvent(new Event('cancel', { cancelable: true }))
+    await flushPromises()
+    expect(window()).toBeUndefined()
+    await click(inQuote(1, '.heart'))
+    expect([number(1), isLiked(1)]).toEqual(['1', 'false'])
+    const path = '/api/books/1/quotes/1/like'
+    expect(sent).toEqual([['PUT', path, undefined], ['DELETE', path, undefined]])
+  })
+
+  it('go back when saving does not work', async () => {
+    await openQuotes([quote(1, 1, jonas)], '8')
+    answer = () => new Response('', { status: 503 })
+    await click(inQuote(1, '.heart'))
+    expect(sent).toHaveLength(1)
+    expect([number(1), isLiked(1)]).toEqual(['0', 'false'])
+  })
+
+  it('are saved one after the other, so that the last click counts', async () => {
+    await openQuotes([quote(1, 1, jonas)], '8')
+    const heart = () => inQuote(1, '.heart')
+    heart().click()
+    heart().click()
+    heart().click()
+    await flushPromises()
+    expect(isLiked(1)).toBe('true')
+    expect(sent.map(([method]) => method)).toEqual(['PUT'])
+  })
+
+  it('can be seen on own quotes, but not set there', async () => {
+    await openQuotes([quote(1, 1, mira, [leni]), quote(2, 2)])
+    expect(inQuote(1, '.heart').tagName).toBe('SPAN')
+    expect(number(1)).toBe('1')
+    await click(inQuote(1, '.heart'))
+    expect(sent).toEqual([])
+    await click(inQuote(2, '.number'))
+    expect(document.querySelectorAll('dialog')[1]!.querySelector('h2')!.textContent).toBe('No likes yet')
+  })
+})
+
+describe('the book of a friend', () => {
+  it('can only be read: without editing, notes and anything to write', async () => {
+    entries = { quotes: [quote(1, 1, jonas), quote(2, 2)], notes: [] }
+    atGoogle = { summary: null, summaryId: null, previewId: 'preview' }
+    await takeOut({ comment: 'Lovely.', rating: 4 }, '8')
+    expect(button('Edit')).toBeUndefined()
+    expect(document.querySelector('dialog [alt="Google Preview"]')).not.toBeNull()
+    await press('Enter')
+    expect(dialog()!.textContent).toContain('Lovely.')
+    await press('ArrowRight')
+    expect(document.querySelectorAll('.half .entry')).toHaveLength(2)
+    expect(dialog()!.textContent).not.toMatch(/My notes|Add a/)
+    expect(dialog()!.querySelector('[aria-label^="Edit"], [aria-label^="Delete"]')).toBeNull()
+    await press('Escape')
+    expect(dialog()).toBeNull()
+    expect(moved).toEqual([])
+  })
+
+  it('says when it has no quotes', async () => {
+    await takeOut({}, '8')
+    await press('Enter')
+    await press('ArrowRight')
+    expect(dialog()!.textContent).toContain('No quotes yet.')
   })
 })
 

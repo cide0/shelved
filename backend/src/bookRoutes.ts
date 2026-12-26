@@ -15,7 +15,7 @@ import {
 } from '../../shared/books.ts'
 import { shelf } from '../../shared/shelf.ts'
 import { cleanLines, isVisible } from '../../shared/text.ts'
-import { addBook, changeBook, deleteBook, findBook, listBooks, moveBooks } from './books.ts'
+import { addBook, changeBook, deleteBook, findBook, findReadable, listBooks, moveBooks } from './books.ts'
 import { findCover, findCovers } from './covers.ts'
 import type { Database } from './database.ts'
 import { findAtGoogle } from './editions.ts'
@@ -24,6 +24,8 @@ import { cleanText } from './library.ts'
 import { searchBooks } from './search.ts'
 
 export const notFound: { errors: FormErrors } = { errors: { form: 'This book is no longer on your shelf.' } }
+/** The same for books that don't exist and for those that the user may not see. */
+export const notThere: { errors: FormErrors } = { errors: { form: 'This book is no longer there.' } }
 
 /** A slow service does not keep the user waiting. The book then has no cover. */
 const findCoverInTime = (isbn: string | null, googleId: string | null) =>
@@ -116,9 +118,9 @@ export function bookRoutes(db: Database): Router {
   // The browser asks for it when a book is taken off the shelf. Without an answer from Google, all of it is null.
   router.get('/:id/google', async (request, response) => {
     const id = readId(request.params.id)
-    const book = id && (await findBook(db, response.locals.user!.id, id))
+    const book = id && (await findReadable(db, response.locals.user!.id, id))
     if (book) return void response.json(await findAtGoogle(book))
-    response.status(404).json(notFound)
+    response.status(404).json(notThere)
   })
 
   return router

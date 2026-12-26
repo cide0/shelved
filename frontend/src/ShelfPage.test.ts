@@ -1,7 +1,8 @@
-import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MovedBook } from '../../shared/books.ts'
 import { addDialogs } from './components/testDialog.ts'
+import { createTestRouter } from './components/testRouter.ts'
 import ShelfPage from './ShelfPage.vue'
 
 enableAutoUnmount(afterEach)
@@ -32,6 +33,8 @@ beforeEach(() => {
   isPhone = false
   vi.stubGlobal('fetch', async (path: string, options: RequestInit) => {
     if (path.endsWith('/entries')) return Response.json({ quotes: [], notes: [] })
+    if (path === '/api/shelves/8') return Response.json({ owner: { id: 8, username: 'Anna', picture: null }, books: stored })
+    if (path === '/api/books' && options?.method === 'POST') return Response.json({ ...stored[0], id: 99 }, { status: 201 })
     if (path !== '/api/books/poses') return Response.json(stored)
     saved.push(JSON.parse(options.body as string))
     return answer()
@@ -68,11 +71,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function open() {
-  const page = mount(ShelfPage, {
-    attachTo: document.body,
-    global: { stubs: { RouterLink: RouterLinkStub } },
-  })
+/** Without an id, it is the own shelf. */
+async function open(id?: string) {
+  const router = createTestRouter()
+  const page = mount(ShelfPage, { attachTo: document.body, props: { id }, global: { plugins: [router] } })
   await flushPromises()
   const items = () => page.findAll('[aria-label="Books"] li')
   const info = () => document.querySelector<HTMLElement>('.info')
@@ -508,5 +510,39 @@ describe('the number of books', () => {
     await vi.advanceTimersByTimeAsync(5000)
     vi.useRealTimers()
     expect(page.find('[role="alert"]').exists()).toBe(false)
+  })
+})
+
+describe('the shelf of a friend', () => {
+  const items = () => [...document.querySelectorAll('[aria-label="Books"] li')]
+  it('has their name, and shows books without a place without saving one', async () => {
+    const { page } = await open('8')
+    expect(page.get('h1').text()).toBe('Anna’s shelf')
+    expect(page.get('.friend .picture').text()).toBe('A')
+    expect(page.find('.count').exists()).toBe(false)
+    expect(items()).toHaveLength(18)
+    expect(saved).toEqual([])
+  })
+
+  it('can be searched, but not changed with the mouse, the fingers or the keyboard', async () => {
+    const { page, finger } = await open('8')
+    const places = () => items().map((item) => item.getAttribute('style'))
+    const before = places()
+    const book = [10 + 72 / 2, 100 + 310 / 2] as const
+    for (const pointerType of ['mouse', 'touch']) {
+      await finger('pointerdown', ...book, { pointerType })
+      await wait(400)
+      await finger('pointermove', 250, 340, { pointerType })
+      await finger('pointerup', 250, 340, { pointerType })
+    }
+    for (const key of ['ArrowRight', 'ArrowDown']) items()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key }))
+    await flushPromises()
+    expect(places()).toEqual(before)
+    expect(page.find('.handle').exists()).toBe(false)
+    expect(document.body.textContent).not.toContain('Lay down')
+    expect(saved).toEqual([])
+
+    await page.get('input').setValue('book 17')
+    expect(items().filter((item) => item.classList.contains('found'))).toHaveLength(1)
   })
 })

@@ -7,6 +7,7 @@ import { createCaptcha, type Captcha } from './captcha.ts'
 import { isUnreachable, withoutValues, type Database } from './database.ts'
 import { entryRoutes } from './entryRoutes.ts'
 import { friendRoutes, notificationRoutes } from './friendRoutes.ts'
+import { shelfRoutes } from './shelfRoutes.ts'
 
 interface Options {
   db: Database
@@ -36,6 +37,7 @@ export function createApp({
   app.use('/api', accountRoutes({ db, captcha, onRailway }))
   app.use('/api/books', bookRoutes(db))
   app.use('/api/books/:book', entryRoutes(db))
+  app.use('/api/shelves', shelfRoutes(db))
   app.use('/api/friends', friendRoutes(db))
   app.use('/api/notifications', notificationRoutes(db))
   app.use('/api/admin', adminRoutes(db))

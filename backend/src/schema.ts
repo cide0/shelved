@@ -110,6 +110,23 @@ export const quotes = pgTable(
   (table) => [index('quotes_book_id_index').on(table.bookId), index('quotes_writer_id_index').on(table.writerId)],
 )
 
+// Who likes which quote. Each user can like a quote only once.
+export const likes = pgTable(
+  'likes',
+  {
+    quoteId: integer('quote_id')
+      .notNull()
+      .references(() => quotes.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.quoteId, table.userId] }),
+    index('likes_user_id_index').on(table.userId),
+  ],
+)
+
 // The notes in the books. They have a table of their own, as only their writer may ever get them.
 export const notes = pgTable(
   'notes',

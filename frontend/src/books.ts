@@ -1,5 +1,9 @@
+import { shallowRef } from 'vue'
 import { json, call } from './session.ts'
 import type { AtGoogle, Book, BookForm, Cover, MovedBook, SearchResult } from '../../shared/books.ts'
+
+/** A book that was added while the user visited a friend. The own shelf shows it as new. */
+export const addedOnVisit = shallowRef<Book>()
 
 export const loadBooks = (use: (books: Book[]) => void) => call('/books', undefined, use)
 

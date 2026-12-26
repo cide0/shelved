@@ -10,7 +10,7 @@ const emit = defineEmits<{ retry: [] }>()
   <div>
     <h2>Favorite quotes</h2>
     <template v-if="failed">
-      <p role="alert">Your quotes and notes can’t be loaded right now.</p>
+      <p role="alert">This part of the book can’t be loaded right now.</p>
       <PageButton @click="emit('retry')">
         <template #icon><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2-4.900L19 9M19 4v5h-5" /></svg></template>
         Try again

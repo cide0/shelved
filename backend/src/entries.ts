@@ -1,16 +1,33 @@
-import { and, asc, eq, inArray, or } from 'drizzle-orm'
+import { and, asc, eq, inArray, or, type SQL } from 'drizzle-orm'
 import { maxEntries, type Entries, type Entry, type EntryKind } from '../../shared/entries.ts'
+import { byName, type Person } from '../../shared/friends.ts'
+import { personFields } from './accounts.ts'
 import type { Database } from './database.ts'
-import { books, notes, quotes, users } from './schema.ts'
+import { books, likes, notes, quotes, users } from './schema.ts'
 
 type Details = Omit<Entry, 'id'>
 
 /** Both tables have the same columns. Only what happens with a deleted account is different. */
 const tableOf = (kind: EntryKind) => (kind === 'quote' ? quotes : (notes as unknown as typeof quotes))
 
+/** Who likes these quotes, by the id of the quote. */
+async function findLikes(db: Database, which: SQL): Promise<Map<number, Person[]>> {
+  const found = await db
+    .select({ quote: likes.quoteId, person: personFields })
+    .from(likes)
+    .innerJoin(users, eq(users.id, likes.userId))
+    .innerJoin(quotes, eq(quotes.id, likes.quoteId))
+    .where(which)
+  const byQuote = Map.groupBy(found, ({ quote }) => quote)
+  return new Map([...byQuote].map(([quote, list]) => [quote, list.map(({ person }) => person).sort(byName)]))
+}
+
+export const likesOf = async (db: Database, quote: number): Promise<Person[]> =>
+  (await findLikes(db, eq(quotes.id, quote))).get(quote) ?? []
+
 /** Everything in a book that this reader may see: all quotes, but only their own notes. */
 export async function listEntries(db: Database, book: number, reader: number): Promise<Entries> {
-  const [foundQuotes, foundNotes] = await Promise.all([
+  const [foundQuotes, foundNotes, foundLikes] = await Promise.all([
     db
       .select({
         id: quotes.id,
@@ -28,8 +45,9 @@ export async function listEntries(db: Database, book: number, reader: number): P
       .from(notes)
       .where(and(eq(notes.bookId, book), eq(notes.writerId, reader)))
       .orderBy(asc(notes.page), asc(notes.id)),
+    findLikes(db, eq(quotes.bookId, book)),
   ])
-  return { quotes: foundQuotes, notes: foundNotes }
+  return { quotes: foundQuotes.map((quote) => ({ ...quote, likes: foundLikes.get(quote.id) ?? [] })), notes: foundNotes }
 }
 
 /** Returns nothing if the book has no room for more. */
@@ -89,4 +107,25 @@ export async function deleteEntry(
     .where(and(eq(table.id, id), eq(table.bookId, book), mayDelete))
     .returning({ id: table.id })
   return deleted.length > 0
+}
+
+/** Can be repeated. Nobody can like a quote of their own. */
+export const likeQuote = (db: Database, book: number, user: number, id: number): Promise<'liked' | 'own' | 'gone'> =>
+  db.transaction(async (tx) => {
+    // It can't be deleted in the meantime.
+    const [quote] = await tx
+      .select({ writer: quotes.writerId })
+      .from(quotes)
+      .where(and(eq(quotes.id, id), eq(quotes.bookId, book)))
+      .for('key share')
+    if (!quote) return 'gone'
+    if (quote.writer === user) return 'own'
+    await tx.insert(likes).values({ quoteId: id, userId: user }).onConflictDoNothing()
+    return 'liked'
+  })
+
+/** Takes a like back. It is fine if there is none. */
+export async function unlikeQuote(db: Database, book: number, user: number, id: number): Promise<void> {
+  const inBook = db.select({ id: quotes.id }).from(quotes).where(eq(quotes.bookId, book))
+  await db.delete(likes).where(and(eq(likes.quoteId, id), eq(likes.userId, user), inArray(likes.quoteId, inBook)))
 }

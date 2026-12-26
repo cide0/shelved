@@ -6,11 +6,16 @@ import type { Layout } from '../opening/layout.ts'
 import { fillPages, type EntriesPage, type Measured } from '../opening/pages.ts'
 import BookSection from './BookSection.vue'
 
-const { entries, layout } = defineProps<{ entries: Entries; layout: Layout }>()
+const { entries, layout, readOnly } = defineProps<{
+  entries: Entries
+  layout: Layout
+  /** For the book of a friend, which has no section for notes. */
+  readOnly: boolean
+}>()
 const emit = defineEmits<{ filled: [pages: EntriesPage[]] }>()
 
 const sections = useTemplateRef('sections')
-const kinds = ['quote', 'note'] as const
+const kinds = readOnly ? (['quote'] as const) : (['quote', 'note'] as const)
 
 const heightOf = (element: Element) => element.getBoundingClientRect().height
 
@@ -43,7 +48,7 @@ function fill() {
     const section = sections.value!.children[i]!.firstElementChild as HTMLElement
     return fillPages(kind, entries[`${kind}s`], measure(section), room)
   })
-  emit('filled', pages)
+  emit('filled', readOnly ? pages.map((page) => ({ ...page, readOnly })) : pages)
 }
 
 onMounted(() => {
@@ -59,7 +64,7 @@ watch(() => [entries, layout], fill, { flush: 'post' })
   <div ref="sections" class="filler" aria-hidden="true" inert>
     <div v-for="kind in kinds" :key="kind">
       <BookSection
-        :page="{ kind, entries: entries[`${kind}s`].map((entry) => ({ entry, size: 1 })), starts: true, ends: true }"
+        :page="{ kind, entries: entries[`${kind}s`].map((entry) => ({ entry, size: 1 })), starts: true, ends: true, readOnly }"
       />
     </div>
   </div>

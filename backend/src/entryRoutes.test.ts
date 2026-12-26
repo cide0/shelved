@@ -65,7 +65,7 @@ describe('quotes and notes', () => {
   it('are saved and come back by their page number, then in the order they were added', async () => {
     const quote = await send('POST', `${book}/quotes`, { page: ' 48 ', text: ' One\r\ntwo\u0000 ', writer: 'x', id: 1 })
     const writer = { id: mira.id, username: 'Mira', picture: null }
-    expect(quote).toEqual({ status: 201, body: { id: expect.any(Number), page: 48, text: 'One\ntwo', writer } })
+    expect(quote).toEqual({ status: 201, body: { id: expect.any(Number), page: 48, text: 'One\ntwo', writer, likes: [] } })
     const others = [await add('quote', 100, 'Late'), await add('quote', 9, 'Early'), await add('quote', 48, 'Same page')]
     const note = await add('note', 3, 'Mine')
     expect(note).toEqual({ id: expect.any(Number), page: 3, text: 'Mine' })
@@ -166,7 +166,7 @@ describe('what belongs to somebody else', () => {
     const [quote] = await db.insert(quotes).values(written).returning()
     const [note] = await db.insert(notes).values(written).returning()
     const writer = { id: jonas.id, username: 'Jonas', picture: null }
-    expect(await list()).toEqual({ quotes: [{ id: quote!.id, page: 1, text: 'By Jonas', writer }], notes: [] })
+    expect(await list()).toEqual({ quotes: [{ id: quote!.id, page: 1, text: 'By Jonas', writer, likes: [] }], notes: [] })
     const fields = { text: 'By Mira', page: '1' }
     expect((await send('PUT', `${book}/quotes/${quote!.id}`, fields)).status).toBe(404)
     expect((await send('PUT', `${book}/notes/${note!.id}`, fields)).status).toBe(404)
@@ -180,7 +180,7 @@ describe('what belongs to somebody else', () => {
     await db.insert(quotes).values(written)
     await db.insert(notes).values(written)
     await deleteUser(db, jonas.id)
-    expect((await list()).quotes).toEqual([{ id: expect.any(Number), page: 1, text: 'By Jonas', writer: null }])
+    expect((await list()).quotes).toEqual([{ id: expect.any(Number), page: 1, text: 'By Jonas', writer: null, likes: [] }])
     expect(await db.$count(notes, eq(notes.bookId, book))).toBe(0)
   })
 })
