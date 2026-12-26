@@ -199,6 +199,8 @@ button:focus-visible {
 p {
   margin: 8px 0 0;
   color: var(--color-text-muted);
+  /* Errors can contain a long username. */
+  overflow-wrap: anywhere;
 }
 
 .error {

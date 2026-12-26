@@ -52,6 +52,13 @@ describe('login limit', () => {
     expect(attempts(11)).toEqual([...Array(10).fill(0), 15])
   })
 
+  it('can take back an attempt that was not wrong, but not the others', () => {
+    attempts(9)
+    limit.attempt(home, 'mira')
+    limit.takeBack(home, 'mira')
+    expect(attempts(2)).toEqual([0, 15])
+  })
+
   it('counts each name and each connection for itself', () => {
     attempts(11)
     expect(limit.attempt(home, 'mirabel')).toBe(0)

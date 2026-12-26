@@ -12,6 +12,13 @@ export const userFields = {
   picture: users.pictureVersion,
 }
 
+/** What users see of each other. */
+export const personFields = {
+  id: users.id,
+  username: users.username,
+  picture: users.pictureVersion,
+}
+
 /** Every username from outside goes through this first. */
 export const cleanUsername = (value: unknown): string =>
   typeof value === 'string' ? value.replace(/\p{Cc}/gu, '').trim() : ''

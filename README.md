@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them and write your favorite quotes and notes into them.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, and become friends with other users.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -43,7 +43,7 @@ Notes: At most 5 accounts per hour can be created from the same internet connect
   - You can also change only the upper and lower case of your name.
 - **Password:** Enter your current password and a new one, and click "Change password". This logs you out everywhere else, only the browser you are using stays logged in.
   - Wrong passwords count for the same limit as at the login, so after 10 of them you have to wait for 15 minutes.
-- **Delete account:** The app asks you once more before it deletes your account with your picture, your shelf and everything you wrote in your books for good. After that, you are back on the login page. The admin account doesn't have this button.
+- **Delete account:** The app asks you once more before it deletes your account with your picture, your shelf, everything you wrote in your books and your friendships for good. After that, you are back on the login page. The admin account doesn't have this button.
 
 Notes: A picture can have up to 20 MB and 50 megapixels. Other formats, such as HEIC or GIF, don't work, but iPhones turn their photos into JPEG themselves. You can replace your picture, but not remove it.
 
@@ -56,7 +56,7 @@ Notes: A picture can have up to 20 MB and 50 megapixels. Other formats, such as 
 - **Reset link:** The round button with the key creates a link that lets this user set a new password. It appears below the username, and the button next to it copies it, so you can send it to the user.
   - A new link for the same user replaces the older one, which stops working at once.
   - The link starts with the address you have open at that moment. Create it on the live site if the user should open it there.
-- **Delete a user:** The red trash can asks you once more before it deletes the account with its picture and its shelf for good. The user is logged out everywhere.
+- **Delete a user:** The red trash can asks you once more before it deletes the account with its picture, its shelf and its friendships for good. The user is logged out everywhere.
 
 Notes: You see a link only until you close the overlay. After that, you can create a new one. The admin account itself has no trash can.
 
@@ -130,7 +130,8 @@ Notes: Your shelf holds up to 50 books. The search shows up to 20 books from Goo
   - When you change the size of the window or turn your phone, the same part of the shelf stays in the middle.
 - **Profile button:** The round button at the top right shows your profile picture, or the first letter of your username. Its menu opens when you move the mouse over it, click it or tap it on phones.
   - After a click or tap, it stays open until you click beside it, click the button again or press the Esc key.
-  - "Settings" opens on top of your shelf. The X, the Esc key or a click beside it closes it again.
+  - Its entries, such as "Settings" and "Friends", open on top of your shelf. The X, the Esc key or a click beside them closes them again.
+  - A small yellow number at the button shows how many new notifications you have.
 - **Address:** Each shelf has its own address with a fixed number, for example `/shelf/7`.
 
 Notes: You only see your own shelf so far, so every other address except a reset link leads there too. Each change on your shelf is saved right away. If that doesn't work, a message says so and the app tries again every few seconds, as long as the page is open. If you change your shelf in two windows at once, books can end up in the same place. The app then finds a new place for one of them the next time you open the page.
@@ -173,12 +174,33 @@ Notes: You only see your own shelf so far, so every other address except a reset
 
 Notes: A quote or a note has up to 500 characters and needs a page number from 1 to 9999. Each book holds up to 200 quotes and 200 of your notes. If they can't be loaded, the page after the first one says so, and **Try again** loads them again. If Google Books can't be reached or its daily limit is used up, the back stays empty and the button for the excerpt is missing. Both are there again when you open the book later. The sound can't be turned off in the app. If your device is set to show less motion, the book opens and closes without animations.
 
+### Friends and notifications
+
+"Friends" and "Notifications" are in the menu of the profile button at the top right.
+
+- **Your friend code:** Every user has a code like `K7M4-2QXP`, which you find in "Friends". Send it to somebody who should add you as a friend.
+  - The round button with the two squares copies it. If your browser doesn't allow that, the code is selected, so that you can copy it yourself.
+  - The round button with the two arrows gives you a new code. The old one stops working at once. Requests that were already sent and your friends stay.
+- **Add a friend:** Enter the code of the other person in "Friends" and click the round purple button. This sends a friend request, and you are friends as soon as it is accepted.
+  - Upper and lower case, spaces and the hyphen don't matter. The characters 0, O, 1, I and L are never in a code, as they look alike.
+  - If the other person has already sent you a request, you are friends at once.
+  - If something is wrong with the code, a short red text below the field tells you.
+- **Answer a request:** It is in your notifications, with the buttons **Accept** and **Decline**. If you accept it, the other person gets a notification. If you decline it, nobody is told, and the other person can ask you again.
+- **List of friends:** "Friends" shows the profile picture and username of all your friends, sorted from A to Z.
+- **Remove a friend:** Click the small X next to the name. The app asks you once more. Your friend is not told, and you disappear from their list too.
+- **Notifications:** You get one when somebody would like to be your friend and when somebody accepted your request. The newest ones are at the top.
+  - The yellow number of new ones is at the profile button, next to "Notifications" in the menu and in the title of the list. While the app is open, it is updated every minute and when you come back to the page.
+  - When you open the list, the number at the profile button disappears. In the list, new notifications have a yellow "New" label until you close it.
+
+Notes: You can't open the shelves of your friends yet. After 10 wrong friend codes, you have to wait for 15 minutes. Wrong codes count for 15 minutes, and a restart of the app clears them. The list keeps your latest 100 notifications, and requests you haven't answered always stay.
+
 ### Data
 
 - **Accounts:** The database contains your username and your password. The password is saved as a hash, which nobody can turn back into the password. No email address is saved.
 - **Profile pictures:** Only the small square version is saved in the database, 256 pixels wide and high. The file you upload is not kept, and everything hidden in it, such as the place where a photo was taken, is removed. Your browser keeps pictures it has already loaded.
 - **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Only you can see your books. A book that you delete is removed from the database at once, and all of them are deleted together with your account.
 - **Quotes and notes:** The database contains their text and page number, the book they belong to and who wrote them. Your notes are only ever sent to you. Only you can see your quotes so far, as nobody else can open your books. When you delete a quote, a note or the whole book, they are removed from the database at once. All of them are also deleted together with your account.
+- **Friends and notifications:** The database contains your friend code, who your friends are, the open friend requests and your notifications. Whoever enters your code sees your username, and your friends and everybody you sent a request to also see your profile picture. Your code is only shown to you. A declined request and a removed friend are deleted from the database at once, and all of it is deleted together with your account.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
 - **Summary and excerpt:** When you take a book off the shelf, the app sends its number at Google or its ISBN to Google Books, and also its title and the last name of its author if something is missing. Your username and your internet address are not sent along. The app remembers the answers for six hours, but only in its memory and not in the database.
   - Only when you click "Read excerpt", your browser connects to Google itself and loads Google's viewer. Google then sees your internet address and which book you look at, as with any website you visit. The viewer runs in a separate frame, where it can't reach your shelf or your login.
@@ -186,7 +208,7 @@ Notes: A quote or a note has up to 500 characters and needs a page number from 1
 - **Covers:** Your browser loads the pictures straight from Open Library and Google Books, so these services see your internet address then, as with any website you visit. Open Library passes this on to the Internet Archive (https://archive.org), where its covers are stored.
 - **Logins:** Your browser keeps a cookie that is only used for your login. The database knows how long it is valid.
 - **Reset links:** The database only holds a hash of each link, which nobody can turn back into the link, and how long it is valid. It is deleted when the link is used, replaced or too old.
-- **Internet addresses:** The address you sign up from is saved for about an hour, only for the limit of new accounts and without a link to your account. The limit for wrong passwords saves nothing in the database.
+- **Internet addresses:** The address you sign up from is saved for about an hour, only for the limit of new accounts and without a link to your account. The limits for wrong passwords and wrong friend codes save nothing in the database.
 - Locally, the database is kept in a Docker volume on your computer. It stays there when you stop the app, until you run `make db-reset`.
 
 Notes: When the app starts, it waits for the database first. Until then, the page says that shelved can't be reached, and opens by itself as soon as it can.

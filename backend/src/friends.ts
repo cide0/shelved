@@ -1,0 +1,118 @@
+import { and, eq, inArray, or } from 'drizzle-orm'
+import type { Asked, Person } from '../../shared/friends.ts'
+import { personFields } from './accounts.ts'
+import type { Database } from './database.ts'
+import { notify } from './notifications.ts'
+import { friendRequests, friendships, users } from './schema.ts'
+import { createFriendCode } from './tokens.ts'
+
+/** The code as others see it, like "K7M4-2QXP". */
+const showCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`
+
+/** What somebody typed in. Upper and lower case, spaces and hyphens don't matter. */
+export const cleanCode = (value: unknown): string =>
+  typeof value === 'string' ? value.replace(/[\s\p{Pd}]/gu, '').toUpperCase() : ''
+
+export async function findCode(db: Database, user: number): Promise<string> {
+  const [found] = await db.select({ code: users.friendCode }).from(users).where(eq(users.id, user))
+  return showCode(found!.code)
+}
+
+/** The old code stops working at once. Requests that were already sent stay. */
+export async function renewCode(db: Database, user: number): Promise<string> {
+  const friendCode = createFriendCode()
+  await db.update(users).set({ friendCode }).where(eq(users.id, user))
+  return showCode(friendCode)
+}
+
+/** Expects a code from cleanCode. */
+export async function findByCode(db: Database, code: string): Promise<Person | undefined> {
+  const [found] = await db.select(personFields).from(users).where(eq(users.friendCode, code))
+  return found
+}
+
+const isPair = (a: number, b: number) =>
+  and(eq(friendships.firstId, Math.min(a, b)), eq(friendships.secondId, Math.max(a, b)))
+
+const isRequest = (from: number, to: number) =>
+  and(eq(friendRequests.fromId, from), eq(friendRequests.toId, to))
+
+/** All friends of a user from A to Z. */
+export async function listFriends(db: Database, user: number): Promise<Person[]> {
+  const list = await db
+    .select(personFields)
+    .from(friendships)
+    .innerJoin(
+      users,
+      or(
+        and(eq(friendships.firstId, user), eq(users.id, friendships.secondId)),
+        and(eq(friendships.secondId, user), eq(users.id, friendships.firstId)),
+      ),
+    )
+  const { compare } = new Intl.Collator('en')
+  return list.sort((a, b) => compare(a.username, b.username))
+}
+
+/**
+ * Whatever happens between the same two users waits here for each other, so that for example two
+ * requests in both directions see each other. Returns false if one of the accounts is gone.
+ */
+async function lockPair(tx: Database, a: number, b: number): Promise<boolean> {
+  const locked = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(inArray(users.id, [a, b]))
+    .orderBy(users.id)
+    .for('no key update')
+  return locked.length === 2
+}
+
+/** Turns an open request into a friendship. Returns false if there is none. */
+async function befriend(tx: Database, from: number, to: number): Promise<boolean> {
+  // This also deletes its notification.
+  const deleted = await tx.delete(friendRequests).where(isRequest(from, to)).returning({ id: friendRequests.id })
+  if (deleted.length === 0) return false
+  await tx.insert(friendships).values({ firstId: Math.min(from, to), secondId: Math.max(from, to) })
+  await notify(tx, { userId: from, kind: 'friend_accepted', personId: to })
+  return true
+}
+
+/** Sends a friend request, or returns what is wrong as a text. */
+export async function askFriend(db: Database, user: number, other: Person): Promise<Asked | string> {
+  if (other.id === user) return 'This is your own code.'
+  const { username } = other
+  return db.transaction(async (tx) => {
+    if (!(await lockPair(tx, user, other.id))) return unknownCode
+    if ((await tx.$count(friendships, isPair(user, other.id))) > 0) {
+      return `You and ${username} are already friends.`
+    }
+    if (await befriend(tx, other.id, user)) return { username, areFriends: true }
+    const [request] = await tx
+      .insert(friendRequests)
+      .values({ fromId: user, toId: other.id })
+      .onConflictDoNothing()
+      .returning({ id: friendRequests.id })
+    if (!request) return `You have already asked ${username}.`
+    await notify(tx, { userId: other.id, kind: 'friend_request', personId: user, requestId: request.id })
+    return { username, areFriends: false }
+  })
+}
+
+export const unknownCode = 'Nobody has this friend code.'
+
+/** Returns whether both are friends now, also if they already were. */
+export const acceptRequest = (db: Database, user: number, from: number): Promise<boolean> =>
+  db.transaction(async (tx) => {
+    if (!(await lockPair(tx, user, from))) return false
+    return (await befriend(tx, from, user)) || (await tx.$count(friendships, isPair(user, from))) > 0
+  })
+
+/** Nobody is told about it, and the other one can ask again. */
+export async function declineRequest(db: Database, user: number, from: number): Promise<void> {
+  await db.delete(friendRequests).where(isRequest(from, user))
+}
+
+/** Nobody is told about this either. */
+export async function removeFriend(db: Database, user: number, friend: number): Promise<void> {
+  await db.delete(friendships).where(isPair(user, friend))
+}

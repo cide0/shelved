@@ -80,7 +80,10 @@ defineExpose({
             <path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" />
           </svg>
         </IconButton>
-        <h2 :id="titleId" ref="heading" tabindex="-1">{{ title }}</h2>
+        <div class="title">
+          <h2 :id="titleId" ref="heading" tabindex="-1">{{ title }}</h2>
+          <slot name="beside-title" />
+        </div>
         <IconButton label="Close" @click="emit('close')">
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
             <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" />
@@ -152,9 +155,16 @@ header {
   padding-left: 16px;
 }
 
-h2 {
+.title {
+  display: flex;
   min-width: 0;
   flex: 1;
+  align-items: center;
+  gap: 10px;
+}
+
+h2 {
+  min-width: 0;
   margin: 0;
   overflow-wrap: break-word;
   font-size: 1.5rem;

@@ -1,0 +1,55 @@
+import { onMounted, onUnmounted, ref } from 'vue'
+import type { AppNotification } from '../../shared/friends.ts'
+import { call, json } from './session.ts'
+
+type Count = { count: number }
+
+/** How many notifications the user has not seen yet. */
+export const newCount = ref(0)
+
+// An answer that was on its way while something else changed the number is out of date.
+let changes = 0
+let asking = false
+
+export async function refresh() {
+  if (asking || document.hidden) return
+  asking = true
+  const before = changes
+  await call<Count>('/notifications/count', undefined, ({ count }) => {
+    if (changes === before) newCount.value = count
+  })
+  asking = false
+}
+
+/** Keeps the number up to date: each minute while the page is visible, and when the user comes back to it. */
+export function useNewCount() {
+  let timer: ReturnType<typeof setInterval> | undefined
+  onMounted(() => {
+    void refresh()
+    timer = setInterval(refresh, 60_000)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+  })
+  onUnmounted(() => {
+    clearInterval(timer)
+    window.removeEventListener('focus', refresh)
+    document.removeEventListener('visibilitychange', refresh)
+    // Somebody else may log in next.
+    changes++
+    newCount.value = 0
+  })
+}
+
+/** Everything that is loaded counts as seen. What arrives later stays new. */
+export const loadNotifications = (use: (list: AppNotification[]) => void) =>
+  call<AppNotification[]>('/notifications', undefined, (list) => {
+    use(list)
+    const ids = list.filter(({ isNew }) => isNew).map(({ id }) => id)
+    if (ids.length) void markSeen(ids)
+  })
+
+const markSeen = (ids: number[]) =>
+  call<Count>('/notifications/seen', json('POST', { ids }), ({ count }) => {
+    changes++
+    newCount.value = count
+  })

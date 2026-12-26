@@ -35,5 +35,7 @@ export interface FormErrors {
   comment?: string
   text?: string
   page?: string
+  code?: string
+  request?: string
   form?: string
 }

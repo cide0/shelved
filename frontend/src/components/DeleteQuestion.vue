@@ -3,10 +3,12 @@
 import { onMounted, useId, useTemplateRef } from 'vue'
 import AppButton from './AppButton.vue'
 
-defineProps<{
+const { action = 'Delete' } = defineProps<{
   question: string
   /** What will be gone. */
-  text: string
+  text?: string
+  /** What the button says that does it. */
+  action?: string
   /** Blocks the buttons while the backend works. */
   deleting: boolean
 }>()
@@ -20,12 +22,12 @@ onMounted(() => cancel.value!.$el.focus())
 </script>
 
 <template>
-  <div class="question" role="group" :aria-labelledby="id" :aria-describedby="`${id}-text`">
+  <div class="question" role="group" :aria-labelledby="id" :aria-describedby="text && `${id}-text`">
     <div class="text">
       <strong :id="id">{{ question }}</strong>
-      <p :id="`${id}-text`">{{ text }}</p>
+      <p v-if="text" :id="`${id}-text`">{{ text }}</p>
     </div>
-    <AppButton variant="danger" :disabled="deleting" @click="emit('delete')">Delete</AppButton>
+    <AppButton variant="danger" :disabled="deleting" @click="emit('delete')">{{ action }}</AppButton>
     <AppButton ref="cancel" variant="outlined" :disabled="deleting" @click="emit('cancel')">
       Cancel
     </AppButton>

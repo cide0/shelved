@@ -133,7 +133,7 @@ const isInBay = (y: unknown): y is number =>
   shelf.bays.some(({ ceiling, board }) => isBetween(y, ceiling, board))
 
 // The largest number that an id can have in the database.
-const isId = (id: unknown): id is number => Number.isInteger(id) && isBetween(id, 1, 2 ** 31 - 1)
+export const isId = (id: unknown): id is number => Number.isInteger(id) && isBetween(id, 1, 2 ** 31 - 1)
 
 export const readId = (text: string): number | undefined => {
   const id = /^\d{1,10}$/.test(text) ? Number(text) : 0

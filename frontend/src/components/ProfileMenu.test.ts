@@ -9,6 +9,7 @@ enableAutoUnmount(afterEach)
 beforeEach(() => {
   vi.useFakeTimers()
   addDialogs()
+  vi.stubGlobal('fetch', async () => Response.json({ count: 0 }))
   user.value = { id: 7, username: 'mira', isAdmin: false, picture: null }
 })
 afterEach(() => {
@@ -16,7 +17,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const all = ['Settings', 'Log out']
+const all = ['Settings', 'Friends', 'Notifications', 'Log out']
 
 function show() {
   const menu = mount(ProfileMenu, { attachTo: document.body })
@@ -164,11 +165,11 @@ describe('profile menu', () => {
   })
 
   it('has the admin page only for the admin, right above "Log out"', async () => {
-    vi.stubGlobal('fetch', async () => Response.json([]))
+    vi.stubGlobal('fetch', async (path: string) => Response.json(path.includes('count') ? { count: 0 } : []))
     user.value!.isAdmin = true
     const { menu, button, entries, entry } = show()
     await button.trigger('click')
-    expect(entries()).toEqual(['Settings', 'Admin', 'Log out'])
+    expect(entries()).toEqual(['Settings', 'Friends', 'Notifications', 'Admin', 'Log out'])
     entry('Admin').element.focus()
     await entry('Admin').trigger('click')
     await flushPromises()
@@ -192,6 +193,8 @@ describe('profile menu', () => {
     const fetchMock = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', fetchMock)
     const { button, entry, entries } = show()
+    await flushPromises()
+    fetchMock.mockClear()
     await button.trigger('click')
     await entry('Log out').trigger('click')
     await flushPromises()
@@ -201,5 +204,87 @@ describe('profile menu', () => {
     )
     expect(user.value).toBeNull()
     expect(entries()).toEqual([])
+  })
+})
+
+describe('number of new notifications', () => {
+  let count: number
+  const fetchMock = vi.fn(async (path: string) => {
+    if (path === '/api/notifications/count') return Response.json({ count })
+    if (path === '/api/notifications/seen') return Response.json({ count: (count = 1) })
+    const person = { id: 3, username: 'anna', picture: null }
+    return Response.json([{ id: 5, kind: 'friend_request', person, isNew: true }])
+  })
+  const badges = (menu: ReturnType<typeof show>['menu']) => menu.findAll('.menu .badge').map((badge) => badge.text())
+  const calls = () => fetchMock.mock.calls.filter(([path]) => path === '/api/notifications/count').length
+
+  beforeEach(() => {
+    count = 3
+    fetchMock.mockClear()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  it('is on the button and in the menu, and nowhere without new ones', async () => {
+    const { menu, button } = show()
+    await flushPromises()
+    await button.trigger('click')
+    expect(badges(menu)).toEqual(['3', '3'])
+    expect(button.attributes('aria-label')).toBe('Your profile, 3 new notifications')
+    count = 0
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(badges(menu)).toEqual([])
+    expect(button.attributes('aria-label')).toBe('Your profile')
+  })
+
+  it('stays small', async () => {
+    count = 120
+    const { menu } = show()
+    await flushPromises()
+    expect(badges(menu)).toEqual(['99+'])
+  })
+
+  it('is loaded each minute while the page is visible, and ends with the menu', async () => {
+    const { menu } = show()
+    await flushPromises()
+    expect(calls()).toBe(1)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(calls()).toBe(2)
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    await vi.advanceTimersByTimeAsync(180_000)
+    expect(calls()).toBe(2)
+    hidden.mockRestore()
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(calls()).toBe(3)
+    menu.unmount()
+    await vi.advanceTimersByTimeAsync(180_000)
+    expect(calls()).toBe(3)
+  })
+
+  it('changes when the notifications are opened, and keeps what arrived since then', async () => {
+    const { menu, button, entry } = show()
+    await flushPromises()
+    await button.trigger('click')
+    await entry('Notifications 3').trigger('click')
+    await flushPromises()
+    expect(menu.get('dialog h2').text()).toBe('Notifications')
+    expect(menu.get('dialog .badge').text()).toBe('1')
+    expect(badges(menu)).toEqual(['1'])
+  })
+
+  it('ignores an answer that is older than the opened list', async () => {
+    const { menu, button, entry } = show()
+    await flushPromises()
+    let finish = (_response: Response) => {}
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => (finish = resolve)))
+    window.dispatchEvent(new Event('focus'))
+    await button.trigger('click')
+    await entry('Notifications 3').trigger('click')
+    await flushPromises()
+    finish(Response.json({ count: 3 }))
+    await flushPromises()
+    expect(badges(menu)).toEqual(['1'])
   })
 })

@@ -979,10 +979,10 @@ Four choices are still open and are made during this step:
 
 ### Step 16: Notifications and friends
 
-- [ ] Add the Notifications overlay with the yellow number and the “New” labels
-- [ ] Add friend codes: showing, copying and renewing the own code, and entering another one
-- [ ] Add accepting and declining friend requests in the notifications
-- [ ] Add the friends list with removing a friend
+- [x] Add the Notifications overlay with the yellow number and the “New” labels
+- [x] Add friend codes: showing, copying and renewing the own code, and entering another one
+- [x] Add accepting and declining friend requests in the notifications
+- [x] Add the friends list with removing a friend
 
 **Gets:** from Friends and visits, “Becoming friends”; from Design, the points about notifications and the Friends overlay; `design/screens/profile-menu`
 

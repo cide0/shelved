@@ -2,6 +2,7 @@
 // A user in the list of the admin, with a new reset link or the question before deleting.
 import { computed, nextTick, reactive, ref, useId, useTemplateRef } from 'vue'
 import type { ResetLink, User } from '../../../shared/accounts.ts'
+import { copyFrom } from '../copying.ts'
 import { useSending } from '../sending.ts'
 import { createResetLink, deleteUser } from '../session.ts'
 import DeleteQuestion from './DeleteQuestion.vue'
@@ -51,16 +52,7 @@ async function create() {
 }
 
 async function copy() {
-  try {
-    await navigator.clipboard.writeText(address.value!)
-    copied.value = 'yes'
-  } catch {
-    // Not allowed, or the app is not opened over https.
-    copied.value = 'refused'
-    const input = field.value!.$el.querySelector('input') as HTMLInputElement
-    input.focus()
-    input.select()
-  }
+  copied.value = await copyFrom(field.value!.$el.querySelector('input'))
 }
 
 const asking = ref(false)

@@ -7,7 +7,7 @@ const maxEntries = 100_000
 
 /**
  * Stops the guessing of passwords: after 10 wrong ones for the same name from the same internet
- * connection, both together are blocked for 15 minutes.
+ * connection, both together are blocked for 15 minutes. Wrong friend codes are counted the same way.
  *
  * Like the used captchas, this is only kept in memory and forgotten after a restart.
  */
@@ -40,6 +40,11 @@ export function createLoginLimit() {
       if (attempts.size === maxEntries) attempts.delete(attempts.keys().next().value!)
       attempts.set(key, [...times.filter((time) => time + period > now), now])
       return 0
+    },
+
+    /** For an attempt that was not wrong. All others before it still count. */
+    takeBack(network: string, name: string): void {
+      attempts.get(keyOf(network, name))?.pop()
     },
 
     /** Has to be called when the password was right. */

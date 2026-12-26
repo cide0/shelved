@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import { newCount, useNewCount } from '../notifications.ts'
 import { logOut, user } from '../session.ts'
 import AdminOverlay from './AdminOverlay.vue'
+import CountBadge from './CountBadge.vue'
+import FriendsOverlay from './FriendsOverlay.vue'
 import IconButton from './IconButton.vue'
+import NotificationsOverlay from './NotificationsOverlay.vue'
 import SettingsOverlay from './SettingsOverlay.vue'
 import UserPicture from './UserPicture.vue'
 
@@ -11,7 +15,13 @@ const menu = useTemplateRef('menu')
 const opened = ref<'hover' | 'click'>()
 
 // The entry of the menu that is open as an overlay.
-const overlay = ref<'settings' | 'admin'>()
+const overlay = ref<'settings' | 'friends' | 'notifications' | 'admin'>()
+
+useNewCount()
+const label = computed(() => {
+  if (newCount.value === 0) return 'Your profile'
+  return `Your profile, ${newCount.value} new notification${newCount.value === 1 ? '' : 's'}`
+})
 
 function close() {
   // The focus does not get lost together with the entries.
@@ -73,11 +83,12 @@ onUnmounted(() => {
     @focusout="$event.relatedTarget && isBeside($event.relatedTarget) && close()"
   >
     <IconButton
-      label="Your profile"
+      :label="label"
       :aria-expanded="Boolean(opened)"
       @click="opened = opened === 'click' ? undefined : 'click'"
     >
       <UserPicture v-if="user" :user="user" :size="48" />
+      <CountBadge v-if="newCount" class="corner" :count="newCount" />
     </IconButton>
     <div v-if="opened" class="dropdown">
       <ul @click="close">
@@ -90,6 +101,26 @@ onUnmounted(() => {
               />
             </svg>
             Settings
+          </button>
+        </li>
+        <li>
+          <button type="button" @click="openOverlay('friends')">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <circle cx="9" cy="7.8" r="3.6" />
+              <path d="M2.3 20a6.7 6 0 0 1 13.4 0M15.6 4.4a3.6 3.6 0 0 1 0 6.8M17.4 14.5a6.4 6.4 0 0 1 4.3 5.5" />
+            </svg>
+            Friends
+          </button>
+        </li>
+        <li>
+          <button type="button" @click="openOverlay('notifications')">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path
+                d="M3.5 17h17c-1.8-1.8-2.3-3.8-2.3-7.5a6.2 6.2 0 0 0-12.4 0C5.8 13.2 5.3 15.2 3.5 17ZM10 20.5q2 1.5 4 0"
+              />
+            </svg>
+            Notifications
+            <CountBadge v-if="newCount" :count="newCount" />
           </button>
         </li>
         <li v-if="user?.isAdmin">
@@ -113,12 +144,26 @@ onUnmounted(() => {
   </div>
   <!-- Outside of the menu, which would open again with the mouse over the overlay. -->
   <SettingsOverlay v-if="user && overlay === 'settings'" @close="overlay = undefined" />
+  <FriendsOverlay v-if="user && overlay === 'friends'" @close="overlay = undefined" />
+  <NotificationsOverlay v-if="user && overlay === 'notifications'" @close="overlay = undefined" />
   <AdminOverlay v-if="user && overlay === 'admin'" @close="overlay = undefined" />
 </template>
 
 <style scoped>
 .menu {
   position: relative;
+}
+
+/* At the top right of the button, with a thin dark line around it. */
+.corner {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  box-shadow: 0 0 0 2px var(--color-background);
+}
+
+li .badge {
+  margin-left: auto;
 }
 
 /* Starts right at the button, so that the mouse does not leave the menu on its way to the list. */

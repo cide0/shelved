@@ -2,16 +2,20 @@
 import { sql, type SQL } from 'drizzle-orm'
 import {
   boolean,
+  check,
   customType,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
+import type { NotificationKind } from '../../shared/friends.ts'
 import type { Pose } from '../../shared/shelf.ts'
+import { createFriendCode } from './tokens.ts'
 
 const bytes = customType<{ data: Uint8Array }>({ dataType: () => 'bytea' })
 
@@ -26,6 +30,8 @@ export const users = pgTable(
     picture: bytes('picture'),
     // Changes with each new picture. PostgreSQL takes care of it.
     pictureVersion: text('picture_version').generatedAlwaysAs((): SQL => sql`md5(${users.picture})`),
+    // 8 characters without the hyphen.
+    friendCode: text('friend_code').notNull().unique().$defaultFn(createFriendCode),
   },
   // Each username exists only once, whatever its upper and lower case.
   (table) => [uniqueIndex('users_username_unique').on(sql`lower(${table.username})`)],
@@ -119,6 +125,66 @@ export const notes = pgTable(
     text: text('text').notNull(),
   },
   (table) => [index('notes_book_id_index').on(table.bookId), index('notes_writer_id_index').on(table.writerId)],
+)
+
+// Two users who are friends. The one with the lower id is always the first, so each pair exists only once.
+export const friendships = pgTable(
+  'friendships',
+  {
+    firstId: integer('first_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    secondId: integer('second_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.firstId, table.secondId] }),
+    index('friendships_second_id_index').on(table.secondId),
+    check('friendships_in_order', sql`${table.firstId} < ${table.secondId}`),
+  ],
+)
+
+// The open friend requests. They are deleted when they are accepted or declined.
+export const friendRequests = pgTable(
+  'friend_requests',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    fromId: integer('from_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    toId: integer('to_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    uniqueIndex('friend_requests_unique').on(table.fromId, table.toId),
+    index('friend_requests_to_id_index').on(table.toId),
+  ],
+)
+
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    // Who gets it.
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<NotificationKind>().notNull(),
+    // Whom it is about. Can be empty, for kinds that are about nobody who still has an account.
+    personId: integer('person_id').references(() => users.id, { onDelete: 'cascade' }),
+    // Only while a friend request is open. The notification disappears together with it.
+    requestId: integer('request_id')
+      .unique()
+      .references(() => friendRequests.id, { onDelete: 'cascade' }),
+    seen: boolean('seen').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('notifications_user_id_index').on(table.userId),
+    index('notifications_person_id_index').on(table.personId),
+  ],
 )
 
 // The accounts created in the last hour, only for the limit per internet connection. It is not
