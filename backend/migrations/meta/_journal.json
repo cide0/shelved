@@ -85,6 +85,13 @@
       "when": 1798308924922,
       "tag": "0011_giving_back",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798312025529,
+      "tag": "0012_coins",
+      "breakpoints": true
     }
   ]
 }

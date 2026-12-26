@@ -1,7 +1,8 @@
 import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import type { Book } from '../../shared/books.ts'
 import type { Borrowing } from '../../shared/friends.ts'
-import { findReadable, findReturned, isBorrowed, isShelfFull, listBooks } from './books.ts'
+import { findReadable, findReturned, isBorrowed, isShelfFull, listBooks, lockUser } from './books.ts'
+import { earn, keepEarnings } from './coins.ts'
 import type { Database } from './database.ts'
 import { lockPair } from './friends.ts'
 import { notify } from './notifications.ts'
@@ -132,7 +133,7 @@ export const giveBack = (db: Database, user: number, id: number, borrower: numbe
 
 /**
  * The book is free at once. The borrower gets a copy of it in its place, with everything that is theirs, and decides
- * later if it stays there. What they have written also stays in the book itself.
+ * later if it stays there. What they have written also stays in the book itself. The owner is paid for lending it.
  */
 async function endLoan(tx: Database, user: number, id: number, borrower: number): Promise<void> {
   // Nobody can write in it or change it now. What just happened is copied too.
@@ -146,6 +147,8 @@ async function endLoan(tx: Database, user: number, id: number, borrower: number)
     .insert(books)
     .values({ ...details, ...own, ownerId: borrower, owned: false, returnedFrom: id })
     .returning({ id: books.id })
+  await earn(tx, book.ownerId, 'lent', book, borrower)
+  await keepEarnings(tx, borrower, book, { ...book, id: copy!.id })
   for (const table of [quotes, notes]) {
     await tx.execute(sql`
       insert into ${table} (book_id, writer_id, page, text)
@@ -161,12 +164,18 @@ const isReturned = (user: number, id: number) =>
   and(eq(books.id, id), eq(books.ownerId, user), isNotNull(books.returnedFrom))
 
 /** Keeps the copy of a book that was given back. Can be repeated. Returns nothing if it is no longer there. */
-export async function keepReturned(db: Database, user: number, id: number): Promise<Book | undefined> {
-  // It stays as "read, but not owned".
-  const timesRead = sql`greatest(${books.timesRead}, 1)`
-  await db.update(books).set({ returnedFrom: null, timesRead }).where(isReturned(user, id))
-  return (await listBooks(db, user, user)).find((book) => book.id === id)
-}
+export const keepReturned = (db: Database, user: number, id: number): Promise<Book | undefined> =>
+  db.transaction(async (tx) => {
+    await lockUser(tx, user)
+    const [copy] = await tx.select().from(books).where(isReturned(user, id)).for('update')
+    if (copy) {
+      // It stays as "read, but not owned".
+      const timesRead = Math.max(copy.timesRead, 1)
+      await tx.update(books).set({ returnedFrom: null, timesRead }).where(eq(books.id, id))
+      if (copy.timesRead === 0) await earn(tx, user, 'read', copy)
+    }
+    return (await listBooks(tx, user, user)).find((book) => book.id === id)
+  })
 
 /** It is fine if it is already gone. Returns false if the user has decided to keep it in the meantime. */
 export async function removeReturned(db: Database, user: number, id: number): Promise<boolean> {

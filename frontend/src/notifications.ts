@@ -1,6 +1,7 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import type { AppNotification, NotificationKind } from '../../shared/friends.ts'
 import { loanNews } from './borrowing.ts'
+import { loadCoins } from './coins.ts'
 import { call, json } from './session.ts'
 
 type Count = { count: number }
@@ -25,9 +26,11 @@ export async function refresh() {
   if (asking || document.hidden) return
   asking = true
   const before = changes
-  await call<Count>('/notifications/count', undefined, ({ count }) => {
+  const request = call<Count>('/notifications/count', undefined, ({ count }) => {
     if (changes === before) newCount.value = count
   })
+  // Somebody else may have given a book back, which pays the user.
+  await Promise.all([request, loadCoins()])
   asking = false
 }
 

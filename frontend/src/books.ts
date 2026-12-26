@@ -1,4 +1,5 @@
 import { shallowRef } from 'vue'
+import { earning } from './coins.ts'
 import { json, call } from './session.ts'
 import type { AtGoogle, Book, BookForm, Cover, MovedBook, Opinion, SearchResult } from '../../shared/books.ts'
 
@@ -31,17 +32,17 @@ export const loadAtGoogle = (id: number, use: (found: AtGoogle) => void) =>
   call(`/books/${id}/google`, { signal: patient() }, use)
 
 export const addBook = (form: BookForm, use: (book: Book) => void) =>
-  call('/books', { ...json('POST', form), signal: patient() }, use)
+  earning(call('/books', { ...json('POST', form), signal: patient() }, use))
 
 /** Saves all of them or none. It also arrives if the page is closed or reloaded right after a move. */
 export const saveMoves = (moved: MovedBook[]) => call('/books/poses', { ...json('PUT', moved), keepalive: true })
 
 export const editBook = (id: number, form: BookForm, use: (book: Book) => void) =>
-  call(`/books/${id}`, { ...json('PUT', form), signal: patient() }, use)
+  earning(call(`/books/${id}`, { ...json('PUT', form), signal: patient() }, use))
 
 /** All that can be changed about a borrowed book. */
 export const saveOpinion = (id: number, opinion: Opinion, use: (book: Book) => void) =>
-  call(`/books/${id}/opinion`, json('PUT', opinion), use)
+  earning(call(`/books/${id}/opinion`, json('PUT', opinion), use))
 
 export const deleteBook = (id: number) => call(`/books/${id}`, { method: 'DELETE' })
 

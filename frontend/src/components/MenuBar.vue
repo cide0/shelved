@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
+import CoinBalance from './CoinBalance.vue'
 import ProfileMenu from './ProfileMenu.vue'
 
 const emit = defineEmits<{
@@ -23,6 +24,7 @@ const emit = defineEmits<{
         <img src="/shelved-logo.svg" alt="shelved" width="137" height="30" draggable="false" />
       </picture>
     </RouterLink>
+    <CoinBalance />
     <slot />
     <ProfileMenu @wishlist="emit('wishlist')" />
   </header>
@@ -56,6 +58,12 @@ img {
 @media (max-width: 759px) {
   header {
     padding: 12px 16px;
+  }
+}
+
+@media (max-width: 359px) {
+  header {
+    gap: 8px;
   }
 }
 

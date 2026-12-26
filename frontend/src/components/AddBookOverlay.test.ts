@@ -107,7 +107,7 @@ function open(props = {}) {
       await page.get('form.book').trigger('submit')
       await flushPromises()
     },
-    sent: () => JSON.parse(fetchMock.mock.lastCall![1]!.body as string),
+    sent: () => JSON.parse(fetchMock.mock.calls.filter(([, options]) => options?.body).at(-1)![1]!.body as string),
   }
 }
 

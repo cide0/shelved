@@ -1,0 +1,151 @@
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Book, BookForm } from '../../shared/books.ts'
+import { addBook, deleteBook, editBook, saveMoves, saveOpinion } from './books.ts'
+import { giveBack, keepReturned, removeReturned } from './borrowing.ts'
+import { coins, loadCoins } from './coins.ts'
+import MenuBar from './components/MenuBar.vue'
+import { addDialogs } from './components/testDialog.ts'
+import { createTestRouter } from './components/testRouter.ts'
+import { saveEntry, saveLike } from './entries.ts'
+import { user } from './session.ts'
+import { addWish, shelveWish } from './wishes.ts'
+
+enableAutoUnmount(afterEach)
+
+const path = '/api/me/coins'
+let balance: number
+let isCalm: boolean
+const fetchMock = vi.fn(async (called: string) => Response.json(called === path ? { coins: balance } : { count: 0 }))
+const asked = () => fetchMock.mock.calls.filter(([called]) => called === path).length
+const hop = vi.fn()
+
+beforeEach(() => {
+  addDialogs()
+  balance = 1000
+  isCalm = false
+  fetchMock.mockReset()
+  hop.mockClear()
+  vi.stubGlobal('fetch', fetchMock)
+  vi.stubGlobal('matchMedia', () => ({ matches: isCalm }))
+  HTMLElement.prototype.animate = hop
+  user.value = { id: 7, username: 'mira', isAdmin: false, picture: null }
+})
+afterEach(() => {
+  user.value = null
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+const show = () => mount(MenuBar, { global: { plugins: [createTestRouter()] }, slots: { default: '<button>Add</button>' } })
+
+describe('the balance in the menu bar', () => {
+  it('is to the left of the buttons and no button itself', async () => {
+    balance = 1234567
+    const bar = show()
+    expect(bar.find('p').exists()).toBe(false)
+    await flushPromises()
+    expect(bar.get('p').text()).toBe('1,234,567 coins')
+    expect(bar.get('p').element.nextElementSibling!.textContent).toBe('Add')
+  })
+
+  it('hops when coins are earned, but not at first and not for less', async () => {
+    const bar = show()
+    await flushPromises()
+    expect(hop).not.toHaveBeenCalled()
+    balance = 1500
+    await loadCoins()
+    await flushPromises()
+    expect(bar.get('p').text()).toBe('1,500 coins')
+    expect(hop).toHaveBeenCalledTimes(1)
+    balance = 700
+    await loadCoins()
+    await flushPromises()
+    expect(hop).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not hop for users who want no movement', async () => {
+    isCalm = true
+    const bar = show()
+    await flushPromises()
+    balance = 1500
+    await loadCoins()
+    await flushPromises()
+    expect(bar.get('p').text()).toBe('1,500 coins')
+    expect(hop).not.toHaveBeenCalled()
+  })
+
+  it('also changes with the check for new notifications', async () => {
+    vi.useFakeTimers()
+    const bar = show()
+    await flushPromises()
+    balance = 1500
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(bar.get('p').text()).toBe('1,500 coins')
+  })
+})
+
+describe('asking for the balance', () => {
+  /** Lets the test answer each request itself. */
+  function answerLater() {
+    const answers: ((coins: number) => Promise<void>)[] = []
+    const later = () =>
+      new Promise<Response>((resolve) =>
+        answers.push(async (coins) => {
+          resolve(Response.json({ coins }))
+          await flushPromises()
+        }),
+      )
+    fetchMock.mockImplementationOnce(later).mockImplementationOnce(later)
+    return answers
+  }
+
+  it('waits for an older answer and then asks again, so that the last number is the newest', async () => {
+    const answers = answerLater()
+    void loadCoins()
+    void loadCoins()
+    void loadCoins()
+    expect(answers).toHaveLength(1)
+    await answers[0]!(1000)
+    expect(answers).toHaveLength(2)
+    await answers[1]!(1500)
+    expect(coins.value).toBe(1500)
+    expect(asked()).toBe(2)
+  })
+
+  it('never shows the balance of somebody who has logged out', async () => {
+    await loadCoins()
+    expect(coins.value).toBe(1000)
+    const answers = answerLater()
+    void loadCoins()
+    user.value = null
+    expect(coins.value).toBeUndefined()
+    user.value = { id: 8, username: 'jonas', isAdmin: false, picture: null }
+    await answers[0]!(1000)
+    expect(coins.value).toBeUndefined()
+  })
+})
+
+const use = () => {}
+const form = {} as BookForm
+const page = { text: '', page: '' }
+it.each<[name: string, isEarning: boolean, act: () => Promise<unknown>]>([
+  ['adding a book', true, () => addBook(form, use)],
+  ['changing a book', true, () => editBook(1, form, use)],
+  ['saying something about a borrowed book', true, () => saveOpinion(1, form, use)],
+  ['putting a wish on the shelf', true, () => shelveWish(1, use)],
+  ['adding a quote', true, () => saveEntry(1, 'quote', undefined, page, use)],
+  ['giving a book back', true, () => giveBack({ id: 1 } as Book, use)],
+  ['keeping a book', true, () => keepReturned(1, use)],
+  ['changing a quote', false, () => saveEntry(1, 'quote', 2, page, use)],
+  ['adding a note', false, () => saveEntry(1, 'note', undefined, page, use)],
+  ['adding a wish', false, () => addWish(form, use)],
+  ['moving books', false, () => saveMoves([])],
+  ['liking a quote', false, () => saveLike(1, 2, true)],
+  ['deleting a book', false, () => deleteBook(1)],
+  ['removing a book that was given back', false, () => removeReturned(1, use)],
+])('%s asks for the new balance: %s', async (_name, isEarning, act) => {
+  await act()
+  await flushPromises()
+  expect(asked()).toBe(isEarning ? 1 : 0)
+})

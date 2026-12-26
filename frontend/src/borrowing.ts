@@ -1,6 +1,7 @@
 import { ref, shallowRef } from 'vue'
 import { shelfFull, type Book, type Loan } from '../../shared/books.ts'
 import type { Borrowing } from '../../shared/friends.ts'
+import { earning } from './coins.ts'
 import { call, json, user } from './session.ts'
 
 /** What the user can borrow on the shelf of a friend, and has already asked for. */
@@ -40,12 +41,12 @@ export const answerBorrowRequest = (request: number, isLent: boolean) =>
 /** Hands over the book as it is from then on. That of the borrower has another id. */
 export const giveBack = ({ id, loan }: Book, use: (book: Book) => void) => {
   const borrower = loan?.kind === 'lent' ? loan.person?.id : user.value?.id
-  return call(`/borrowing/books/${id}/return`, json('POST', { borrower }), use)
+  return earning(call(`/borrowing/books/${id}/return`, json('POST', { borrower }), use))
 }
 
 /** Whether a book that was given back stays on the shelf of the borrower. */
 export const keepReturned = (id: number, use: (book: Book) => void) =>
-  call(`/borrowing/returned/${id}`, { method: 'PUT' }, use)
+  earning(call(`/borrowing/returned/${id}`, { method: 'PUT' }, use))
 export const removeReturned = (id: number, use: () => void) =>
   call(`/borrowing/returned/${id}`, { method: 'DELETE' }, use)
 

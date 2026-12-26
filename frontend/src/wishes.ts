@@ -1,6 +1,7 @@
 import type { Book, DetailsForm } from '../../shared/books.ts'
 import type { LinksForm, Wish } from '../../shared/wishes.ts'
 import { patient } from './books.ts'
+import { earning } from './coins.ts'
 import { call, json } from './session.ts'
 
 /** Without a friend, it is the user's own wishlist. If it is not for the user, the answer has a text for `shelf`. */
@@ -17,4 +18,4 @@ export const deleteWish = (id: number) => call(`/wishlist/${id}`, { method: 'DEL
 
 /** Puts the book on the user's own shelf. */
 export const shelveWish = (id: number, use: (book: Book) => void) =>
-  call(`/wishlist/${id}/shelf`, { method: 'POST' }, use)
+  earning(call(`/wishlist/${id}/shelf`, { method: 'POST' }, use))

@@ -3,6 +3,7 @@ import { maxEntries, type Entries, type Entry, type EntryKind } from '../../shar
 import { byName, type Person } from '../../shared/friends.ts'
 import { personFields } from './accounts.ts'
 import { mayWrite } from './books.ts'
+import { earnQuote } from './coins.ts'
 import type { Database } from './database.ts'
 import { books, likes, notes, quotes, users } from './schema.ts'
 
@@ -58,7 +59,7 @@ export async function listEntries(db: Database, book: number, reader: number): P
   }
 }
 
-/** Expects that the book is locked. Returns nothing if it has no room for more. */
+/** Expects that the writer and the book are locked. Returns nothing if it has no room for more. */
 export async function addEntry(
   tx: Database,
   kind: EntryKind,
@@ -74,6 +75,7 @@ export async function addEntry(
     .insert(table)
     .values({ ...details, bookId: book, writerId: writer })
     .returning({ id: table.id, page: table.page, text: table.text })
+  if (kind === 'quote') await earnQuote(tx, writer)
   return entry
 }
 

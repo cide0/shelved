@@ -109,3 +109,33 @@ it('asks nobody about the books that were there before books could be given back
   ])
   expect((await db.execute(sql`select * from loans`)).rows).toMatchObject([{ book_id: 1, borrower_id: 2, times_read: 3 }])
 }, 20_000)
+
+it('gives everybody 1,000 coins, and nothing more for what they did before there were any', async () => {
+  const all = sql`select * from books order by id`
+  let old: unknown[] = []
+  const db = await migrateFrom(12, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code) values ('mira', 'x', 'ABCDEFGH'), ('jonas', 'x', 'ABCDEFGJ')`)
+    await db.execute(sql`
+      insert into books (owner_id, title, author, isbn, spine_color, text_color, height, owned, times_read, rating, comment)
+      values (1, 'Momo', 'Michael Ende', '9783522202107', '#7A5BD0', '#FFFFFF', 140, true, 2, 5, ''),
+        (1, 'Emil', 'Erich Kästner', null, '#7A5BD0', '#FFFFFF', 140, true, 0, null, ''),
+        (1, 'Krabat', 'Otfried Preußler', null, '#7A5BD0', '#FFFFFF', 140, true, 0, null, '')`)
+    await db.execute(sql`
+      insert into loans (book_id, borrower_id, times_read, rating) values (1, 2, 0, null), (2, 2, 1, 4)`)
+    old = (await db.execute(all)).rows
+  })
+  expect((await db.execute(all)).rows).toEqual(old)
+  expect((await db.execute(sql`select username, coins from users order by id`)).rows).toEqual([
+    { username: 'mira', coins: 1000 },
+    { username: 'jonas', coins: 1000 },
+  ])
+  const { rows } = await db.execute<Record<string, unknown>>(sql`select * from earnings order by user_id, book_id, action`)
+  expect(rows.map(({ user_id, book_id, action }) => [user_id, book_id, action])).toEqual([
+    [1, 1, 'added'], [1, 1, 'rated'], [1, 1, 'read'],
+    [1, 2, 'added'],
+    [1, 3, 'added'],
+    [2, 2, 'rated'], [2, 2, 'read'],
+  ])
+  expect(rows[0]).toMatchObject({ title: 'Momo', author: 'Michael Ende', isbn: '9783522202107', friend_id: null })
+}, 20_000)

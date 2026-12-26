@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, borrow books from them, lend them yours and give them back, and see how they rated the same books.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, borrow books from them, lend them yours and give them back, see how they rated the same books, and earn coins.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -43,7 +43,7 @@ Notes: At most 5 accounts per hour can be created from the same internet connect
   - You can also change only the upper and lower case of your name.
 - **Password:** Enter your current password and a new one, and click "Change password". This logs you out everywhere else, only the browser you are using stays logged in.
   - Wrong passwords count for the same limit as at the login, so after 10 of them you have to wait for 15 minutes.
-- **Delete account:** The app asks you once more before it deletes your account with your picture, your shelf, your wishlist, everything you wrote in your books and your friendships for good. After that, you are back on the login page. This also works while books are lent, see "Borrowing books". The admin account doesn't have this button.
+- **Delete account:** The app asks you once more before it deletes your account with your picture, your shelf, your wishlist, everything you wrote in your books, your friendships and your coins for good. After that, you are back on the login page. This also works while books are lent, see "Borrowing books". The admin account doesn't have this button.
 
 Notes: A picture can have up to 20 MB and 50 megapixels. Other formats, such as HEIC or GIF, don't work, but iPhones turn their photos into JPEG themselves. You can replace your picture, but not remove it.
 
@@ -134,6 +134,7 @@ Notes: Your shelf holds up to 50 books, including those you have borrowed. The s
   - After a click or tap, it stays open until you click beside it, click the button again or press the Esc key.
   - Its entries, such as "Wishlist" and "Friends", open on top of your shelf. The X, the Esc key or a click beside them closes them again.
   - A small yellow number at the button shows how many new notifications you have.
+- **Coins:** Next to the button with the plus, you see how many coins you have. How you earn them is described under "Coins".
 - **Address:** Each shelf has its own address with a fixed number, for example `/shelf/7`. It stays the same when you change your username. All other addresses, except a reset link, lead to your own shelf.
 
 Notes: Each change on your shelf is saved right away. If that doesn't work, a message says so and the app tries again every few seconds, as long as you stay on your shelf. If you change your shelf in two windows at once, books can end up in the same place. The app then finds a new place for one of them the next time you open the page.
@@ -253,6 +254,29 @@ Notes: There is no message with a request and no date for giving a book back. An
 
 Notes: A quote or a note has up to 500 characters and needs a page number from 1 to 9999. Each book holds up to 200 quotes and 200 of your notes. If they can't be loaded, the page after the first one says so, and **Try again** loads them again. If Google Books can't be reached or its daily limit is used up, the back stays empty and the button for the preview is missing. Both are there again when you open the book later. The sound can't be turned off in the app. If your device is set to show less motion, the book opens and closes without animations.
 
+### Coins
+
+You earn coins for what you do with your books. Every new account starts with 1,000 coins.
+
+| What you do | Coins |
+| --- | --- |
+| Add a book to your shelf | 500 |
+| Read a book for the first time | 1,000 |
+| Rate a book | 300 |
+| Add a quote | 200 for each quote |
+| Lend a book, when it is given back | 500 |
+
+- **Your balance:** The coin at the top right, to the left of the button with the plus, shows how many coins you have, on every shelf you visit. When you earn some, the new number appears right away with a small hop. If a friend gives a book back, it appears within a minute or when you come back to the page.
+- **Add a book:** Every new book on your shelf counts, whether you own it or not, and also one that you move there from your wishlist. A book on your wishlist earns nothing yet.
+- **Read a book:** You get the coins when "Times read" goes from 0 to 1 or more with **Edit**. A book you had already read when you added it only earns the coins for adding, also if you read it again later.
+- **Rate a book:** Your first rating counts, also when you give it while you add the book. Another rating later earns nothing.
+- **Add quotes:** Every quote earns coins, without a limit. Notes, comments and likes don't.
+- **Lend a book:** You get the coins as soon as one of you marks the book as given back. Each of your books earns them once with each friend. If the book only comes back because the account of your friend was deleted, you get nothing.
+- **Borrowed books:** You earn coins for reading and rating them and for quotes in them, but not for getting them on your shelf. If you haven't filled in how many times you have read the book, **Keep it** also counts as reading it.
+- **Only once per book:** Each book earns the coins for adding, reading and rating it only once. The app remembers this, so you get nothing more if you delete a book and add it again, change its title or add another edition with the same title and author.
+
+Notes: So far, you can only collect coins and not spend them. You keep your coins when you delete a book or a quote or take a rating back. Books that were on your shelf before there were coins count as added, and what you had already read or rated counts too, so you earn nothing for that any more. Nobody else sees how many coins you have.
+
 ### Friends and notifications
 
 "Friends" and "Notifications" are in the menu of the profile button at the top right.
@@ -277,13 +301,14 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 
 - **Accounts:** The database contains your username and your password. The password is saved as a hash, which nobody can turn back into the password. No email address is saved.
 - **Profile pictures:** Only the small square version is saved in the database, 256 pixels wide and high. The file you upload is not kept, and everything hidden in it, such as the place where a photo was taken, is removed. Your browser keeps pictures it has already loaded.
-- **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Your friends can see your books with your rating, your comment, whether you own them and how many times you have read them. Your rating also counts in the average that your friends see in the same book, wherever they open it, and they see it there with your username and profile picture. Nobody else can see any of this or learns that you rated a book. A book that you delete is removed from the database at once, and all of them are deleted together with your account.
+- **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Your friends can see your books with your rating, your comment, whether you own them and how many times you have read them. Your rating also counts in the average that your friends see in the same book, wherever they open it, and they see it there with your username and profile picture. Nobody else can see any of this or learns that you rated a book. A book that you delete is removed from the database at once, except for what is described under "Coins" below, and all of them are deleted together with your account.
 - **Wishlist:** The database contains the details of the books on your wishlist, the address of the cover, the color the book will get on your shelf, and the links you have set yourself. Your friends see the title, author, number of pages, cover and links of each book. Nobody else can see your wishlist. A book that you remove is deleted from the database at once, and all of them are deleted together with your account.
   - The app sends nothing to Amazon or Thalia itself. Only when you click one of the links, your browser opens the shop, which then sees your internet address and which book you look for, as with any website you visit.
 - **Quotes and notes:** The database contains their text and page number, the book they belong to and who wrote them. Your notes are only ever sent to you. Everybody who can open a book sees its quotes with the username and profile picture of who wrote them. These are the owner of the book and their friends, and while it is lent also the borrower and their friends. When you give a borrowed book back, your quotes and notes stay saved in the book of the owner, where nobody sees your notes, and the copy on your shelf gets its own ones. When you delete a quote, a note or the whole book, they are removed from the database at once. Your account takes all your notes and the quotes in your own books with it. Your quotes in the books of others stay there without your name.
 - **Likes:** The database contains who likes which quote. Everybody who can open the book sees the usernames and profile pictures of all who like a quote, also of people they are not friends with. A like that you take back is deleted at once, and all of them are deleted together with the quote or your account.
 - **Friends and notifications:** The database contains your friend code, who your friends are, the open friend requests and your notifications. Whoever enters your code sees your username, and your friends and everybody you sent a request to also see your profile picture. Your code is only shown to you. A declined request and a removed friend are deleted from the database at once, and all of it is deleted together with your account.
 - **Borrowing:** The database contains the open requests for books, who has borrowed which book, and the borrower's own rating, comment, number of times read and place on the shelf for it. When a book is given back, this entry is deleted. The borrower then has a copy of the book with their own details, and until they have answered whether they keep it, the database knows which book it was. Only the owner of a book sees who has asked for it. Friends who visit one of the two shelves see that a book is lent or borrowed, but the app doesn't send them the name of the other person. The friends of the borrower see the book there with the details and rating of the borrower, not with those of the owner. A request that is taken back or answered is deleted at once. The notifications about it keep the title of the book, also when the book itself is deleted later. All of it is deleted together with your account. Only the notification that a book is back or gone for this reason stays with the other person, with the title and without your name.
+- **Coins:** The database contains how many coins you have. It also remembers the title, author and ISBN of each book that you have added, read, rated or lent, and to which friend you lent it, so that a book earns its coins only once. This stays when you delete the book. Nobody else can see any of it. What belongs to a friend is deleted together with their account, and all of it together with yours.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, also of books for the wishlist, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
 - **Summary and preview:** When you take a book off the shelf, the app sends its number at Google or its ISBN to Google Books, and also its title and the last name of its author if something is missing. Your username and your internet address are not sent along. The app remembers the answers for six hours, but only in its memory and not in the database.
   - Only when you click "Google Preview", your browser connects to Google itself and loads Google's viewer. Google then sees your internet address and which book you look at, as with any website you visit. The viewer runs in a separate frame, where it can't reach your shelf or your login.

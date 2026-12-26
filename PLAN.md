@@ -1054,9 +1054,9 @@ Four choices are still open and are made during this step:
 
 ### Step 23: Coins
 
-- [ ] Add the balance, with 1,000 coins for new users and for the accounts that already exist
-- [ ] Pay coins for every action in the table and remember what has already paid
-- [ ] Show the coin and the balance in the menu bar. The button opens the shop from step 25 on
+- [x] Add the balance, with 1,000 coins for new users and for the accounts that already exist
+- [x] Pay coins for every action in the table and remember what has already paid
+- [x] Show the coin and the balance in the menu bar. The button opens the shop from step 25 on
 
 **Gets:** Coins; from Design, the point about the balance; `coins.js` and the coin from `design/wheel-of-fortune`
 

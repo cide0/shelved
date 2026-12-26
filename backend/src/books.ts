@@ -11,6 +11,7 @@ import {
 } from '../../shared/books.ts'
 import type { Person } from '../../shared/friends.ts'
 import { personFields } from './accounts.ts'
+import { earn, earnOpinion, keepEarnings, remember } from './coins.ts'
 import { plainColors, type SpineColors } from './colors.ts'
 import type { FoundCover } from './covers.ts'
 import type { Database } from './database.ts'
@@ -72,9 +73,12 @@ export const lookOf = ({ googleId }: BookDetails, cover: FoundCover | null | und
   ...colorsOf(cover),
 })
 
-/** Two books that arrive at the same time are counted one after the other. */
+/**
+ * Two books that arrive at the same time are counted one after the other, and coins are only paid once. It always
+ * comes before the lock of a book, so that two requests never wait for each other.
+ */
 export const lockUser = (tx: Database, id: number) =>
-  tx.select({ id: users.id }).from(users).where(eq(users.id, id)).for('update')
+  tx.select({ id: users.id }).from(users).where(eq(users.id, id)).for('no key update')
 
 /** Expects details without problems. Returns nothing if the shelf is full. */
 export const addBook = (
@@ -92,7 +96,7 @@ export const addBook = (
 export const isShelfFull = async (db: Database, owner: number): Promise<boolean> =>
   (await db.$count(books, eq(ownerId, owner))) + (await db.$count(loans, eq(borrowerId, owner))) >= maxBooks
 
-/** Expects that the user is locked. Returns nothing if the shelf is full. */
+/** Expects that the user is locked, and pays them. Returns nothing if the shelf is full. */
 export async function insertBook(
   tx: Database,
   owner: number,
@@ -104,6 +108,10 @@ export async function insertBook(
     // The height is in the pixels of the shelf, where a compartment is 172 high.
     .values({ ...book, ownerId: owner, height: randomInt(110, 153) })
     .returning(bookFields)
+  await earn(tx, owner, 'added', added!)
+  // Whoever has already read it earns nothing for that, also not later.
+  if (added!.timesRead > 0) await remember(tx, owner, 'read', added!)
+  if (added!.rating !== null) await earn(tx, owner, 'rated', added!)
   return added
 }
 
@@ -137,6 +145,7 @@ export const whileWriting = <Result>(
   action: (tx: Database) => Promise<Result>,
 ): Promise<Result | undefined> =>
   db.transaction(async (tx) => {
+    await lockUser(tx, user)
     // This also counts two that arrive at the same time one after the other.
     await tx.select({ id: books.id }).from(books).where(eq(books.id, id)).for('update')
     if (await mayWrite(tx, user, id)) return action(tx)
@@ -164,7 +173,7 @@ export async function findReadable(db: Database, reader: number, id: number): Pr
 /** Locks a book of this user, so that nobody can lend it in the meantime, and finds out who has it. */
 async function lockBook(tx: Database, owner: number, id: number) {
   const [book] = await tx
-    .select({ pages: books.pages })
+    .select(bookFields)
     .from(books)
     .where(and(isOwn(owner, id), isDecided))
     .for('update')
@@ -175,7 +184,7 @@ async function lockBook(tx: Database, owner: number, id: number) {
     .from(loans)
     .innerJoin(users, eq(users.id, borrowerId))
     .where(eq(bookId, id))
-  return { ...book, borrower }
+  return { book, borrower }
 }
 
 /** Something that can't be done, as this user has the book. */
@@ -197,15 +206,19 @@ export async function changeBook(
 ): Promise<Book | LentTo | undefined> {
   const newLook = cover !== undefined && lookOf(details, cover)
   return db.transaction(async (tx) => {
-    const old = await lockBook(tx, owner, id)
-    if (!old) return
-    const { borrower } = old
+    await lockUser(tx, owner)
+    const found = await lockBook(tx, owner, id)
+    if (!found) return
+    const { book: old, borrower } = found
     if (borrower && !details.owned) return { lentTo: borrower }
     const [book] = await tx
       .update(books)
       .set({ ...details, ...newLook })
       .where(isOwn(owner, id))
       .returning(bookFields)
+    const isRenamed = book!.title !== old.title || book!.author !== old.author || book!.isbn !== old.isbn
+    if (isRenamed) await keepEarnings(tx, owner, old, book!)
+    await earnOpinion(tx, owner, old, book!)
     if (!details.owned) await tx.delete(borrowRequests).where(eq(borrowRequests.bookId, id))
     if (!borrower) return book
     // It may be thicker now, so the browser of the borrower finds a new place for it.
@@ -215,22 +228,29 @@ export async function changeBook(
 }
 
 /** Expects an opinion without problems. Returns nothing if the user has not borrowed this book. */
-export async function changeOpinion(
+export const changeOpinion = (
   db: Database,
   borrower: number,
   id: number,
   opinion: Opinion,
-): Promise<Book | undefined> {
-  await db.update(loans).set(opinion).where(isBorrowed(borrower, id))
-  return (await listBorrowed(db, borrower, borrower, id))[0]
-}
+): Promise<Book | undefined> =>
+  db.transaction(async (tx) => {
+    // From here on, the book can't be given back.
+    await lockUser(tx, borrower)
+    const [old] = await tx.select(loanFields).from(loans).where(isBorrowed(borrower, id))
+    if (!old) return
+    await tx.update(loans).set(opinion).where(isBorrowed(borrower, id))
+    const [book] = await listBorrowed(tx, borrower, borrower, id)
+    await earnOpinion(tx, borrower, old, book!)
+    return book
+  })
 
 /** This is refused while the book is lent. Returns false if the user has no such book. */
 export const deleteBook = (db: Database, owner: number, id: number): Promise<boolean | LentTo> =>
   db.transaction(async (tx) => {
-    const book = await lockBook(tx, owner, id)
-    if (!book) return false
-    if (book.borrower) return { lentTo: book.borrower }
+    const found = await lockBook(tx, owner, id)
+    if (!found) return false
+    if (found.borrower) return { lentTo: found.borrower }
     await tx.delete(books).where(isOwn(owner, id))
     return true
   })

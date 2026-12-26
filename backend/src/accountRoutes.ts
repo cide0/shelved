@@ -22,6 +22,7 @@ import {
   usernameProblem,
 } from './accounts.ts'
 import type { Captcha } from './captcha.ts'
+import { countCoins } from './coins.ts'
 import type { Database } from './database.ts'
 import { deleteUser } from './deleteUser.ts'
 import { createLoginLimit } from './loginLimit.ts'
@@ -198,6 +199,10 @@ export function accountRoutes({ db, captcha, onRailway }: Options): Router {
 
   router.get('/me', (_request, response) => {
     response.json(response.locals.user)
+  })
+
+  router.get('/me/coins', async (_request, response) => {
+    response.json({ coins: await countCoins(db, response.locals.user!.id) })
   })
 
   router.put('/me/username', async (request, response) => {

@@ -32,6 +32,8 @@ export const users = pgTable(
     pictureVersion: text('picture_version').generatedAlwaysAs((): SQL => sql`md5(${users.picture})`),
     // 8 characters without the hyphen.
     friendCode: text('friend_code').notNull().unique().$defaultFn(createFriendCode),
+    // Only coins.ts changes it.
+    coins: integer('coins').notNull().default(1000),
   },
   // Each username exists only once, whatever its upper and lower case.
   (table) => [uniqueIndex('users_username_unique').on(sql`lower(${table.username})`)],
@@ -241,6 +243,27 @@ export const loans = pgTable(
     comment: text('comment').notNull().default(''),
   },
   (table) => [index('loans_borrower_id_index').on(table.borrowerId)],
+)
+
+// What has already earned coins, as each book earns them only once for each of these. It stays when the book is
+// deleted, so it knows itself what the book was. Quotes are not here, as every one of them earns coins.
+export const earnings = pgTable(
+  'earnings',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    action: text('action').$type<'added' | 'read' | 'rated' | 'lent'>().notNull(),
+    // Not a reference, as the book may be gone.
+    bookId: integer('book_id').notNull(),
+    title: text('title').notNull(),
+    author: text('author').notNull(),
+    isbn: text('isbn'),
+    // Only for a lent book: who had it, as it earns coins once with each friend.
+    friendId: integer('friend_id').references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (table) => [index('earnings_user_id_index').on(table.userId), index('earnings_friend_id_index').on(table.friendId)],
 )
 
 export const notifications = pgTable(
