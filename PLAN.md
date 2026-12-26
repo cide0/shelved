@@ -254,7 +254,7 @@ The [clickable preview](design/arranging-preview/index.html) for arranging books
 - If Google Books has a summary of the book, it is on the back of the book, like on a printed one. The Google logo and a link to the book at Google Books are next to it.
 - A summary that is too long for the back gets smaller letters first. If it still does not fit, it ends with “…”, and the link next to it leads to the book at Google Books.
 - Without a summary, the back stays empty and has only the color of the book.
-- Books with a preview at Google Books have a “Read excerpt” button below the closed book, next to the request button on a friend’s shelf. It opens Google’s viewer with the preview pages inside the app. Books without a preview do not have the button.
+- Books with a preview at Google Books have Google’s own “Google Preview” button below the closed book, next to the request button on a friend’s shelf. It opens Google’s viewer with the preview pages inside the app. Books without a preview do not have the button.
 - The user’s own edition always comes first. If it has no summary or no preview at Google Books, the missing part comes from another edition with the same title and author. The link next to the summary leads to the edition it comes from.
 
 **Building the animation**
@@ -489,7 +489,7 @@ This is how the app gets the data, the cover and the spine color of a book.
 4. **Get the spine color.** When a book is added, the backend loads the cover once into memory, shrinks it and picks out its main colors with [node-vibrant](https://www.npmjs.com/package/node-vibrant). The strongest color becomes the spine color. If the cover has only white, gray or black, the most common of these is used. The image is then discarded.
 5. **Keep the title readable.** The backend picks white or dark text for the spine, whichever stands out more. The spine color and text color are stored with the book, so the shelf loads without reading any cover again.
 6. **Find the summary and the excerpt.** When a user takes a book off the shelf, the backend looks up its ISBN at Google Books, even if the other details came from the German National Library. The `description` field holds the summary, and `viewability` and `embeddable` tell whether there is a preview that the app may show. If one of them is missing, the backend looks for another edition with exactly the same title and author. The summary is not saved in the database, because [Google’s terms](https://developers.google.com/terms) forbid permanent copies. It contains simple HTML such as bold text and line breaks, so the backend removes everything else before it is shown.
-7. **Show the excerpt.** The [Google Books viewer](https://developers.google.com/books/docs/viewer/developers_guide) is loaded only after a click on “Read excerpt”, so nothing is loaded from Google’s viewer before that.
+7. **Show the excerpt.** The [Google Books viewer](https://developers.google.com/books/docs/viewer/developers_guide) is loaded only after a click on “Google Preview”, so nothing is loaded from Google’s viewer before that.
 
 Google Books has two conditions: a free key from a Google account, stored in Railway and in the local settings file, and [the Google logo and a link](https://developers.google.com/books/branding) next to everything that comes from it.
 
@@ -968,7 +968,7 @@ Four choices are still open and are made during this step:
 ### Step 15: Summary and excerpt
 
 - [x] Show the summary from Google Books on the back of the book, with logo and link
-- [x] Add the “Read excerpt” button with Google’s viewer
+- [x] Add the “Google Preview” button with Google’s viewer
 - [x] Check how many of 30 German books have a summary or a preview
 
 **Gets:** from Opening a book, “Summary and reading excerpt”; points 6 and 7 and the Google conditions from Book data and covers
@@ -1153,7 +1153,7 @@ Four choices are still open and are made during this step:
 - [ ] Look through the finished app on the laptop
 - [ ] Push `main`. Railway then deploys all features at once
 - [ ] Open the live site, log in as admin, and create a normal account
-- [ ] On the phone, try the barcode scanner, “Read excerpt”, arranging books and all sounds
+- [ ] On the phone, try the barcode scanner, “Google Preview”, arranging books and all sounds
 - [ ] Make the repository public and add the first version tag, for example `v1.0.0`, so the badge in the README works
 
 **Ask Elias:** this step is done by hand. The main session gives the instructions and fixes what does not work, and Elias pushes again.

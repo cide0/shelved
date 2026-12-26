@@ -166,6 +166,7 @@ describe('a book that is taken off the shelf', () => {
 describe('the summary and the excerpt', () => {
   const summary = [{ text: 'Time', bold: true }, { text: ' <i>flies</i>.' }]
   const back = () => document.querySelector<HTMLElement>('dialog .back')!
+  const previewButton = () => document.querySelector<HTMLElement>('dialog button:has([alt="Google Preview"])')
 
   it('has the summary on the back, with the link to its own edition', async () => {
     atGoogle = { summary, summaryId: 'other', previewId: null }
@@ -174,7 +175,7 @@ describe('the summary and the excerpt', () => {
     expect(back().querySelector('.bold')!.textContent).toBe('Time')
     expect(back().querySelector('a')!.getAttribute('href')).toContain('other')
     expect(back().querySelector('img')!.alt).toBe('Powered by Google')
-    expect(button('Read excerpt')).toBeUndefined()
+    expect(previewButton()).toBeNull()
   })
 
   it('is reached with the keyboard, which turns the book to its back', async () => {
@@ -202,7 +203,7 @@ describe('the summary and the excerpt', () => {
     atGoogle = found
     await takeOut()
     expect(back().textContent).toBe('')
-    expect(button('Read excerpt')).toBeUndefined()
+    expect(previewButton()).toBeNull()
     expect(document.querySelector('[role="alert"]')).toBeNull()
   })
 
@@ -211,7 +212,7 @@ describe('the summary and the excerpt', () => {
     await takeOut()
     const frame = () => document.querySelector('iframe')!
     expect(frame()).toBeNull()
-    await click(button('Read excerpt'))
+    await click(previewButton()!)
     expect(frame().srcdoc).toContain("'preview_-123'")
     expect(frame().getAttribute('sandbox')).not.toContain('allow-same-origin')
 
@@ -231,7 +232,7 @@ describe('the summary and the excerpt', () => {
     expect(frame()).toBeNull()
     expect(named('Open Book 1')).not.toBeNull()
 
-    await click(button('Read excerpt'))
+    await click(previewButton()!)
     await tell('failed')
     expect(document.querySelector('.viewer [role="alert"]')!.textContent).toContain('can’t be loaded right now')
     expect(document.querySelector('.viewer a')!.getAttribute('href')).toContain('preview_-123')

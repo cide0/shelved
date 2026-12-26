@@ -36,7 +36,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <AppOverlay title="Excerpt" @close="emit('close')">
+  <AppOverlay title="Google Preview" @close="emit('close')">
     <div class="viewer">
       <!-- Without "allow-same-origin", Google's program can neither read the page nor use the login. -->
       <iframe
@@ -45,12 +45,12 @@ onBeforeUnmount(() => {
         :class="{ ready: state === 'ready' }"
         :srcdoc="page"
         sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
-        :title="`Excerpt from ${title}`"
+        :title="`Google Preview of ${title}`"
       />
       <p v-if="state === 'loading'" role="status">Loading…</p>
       <!-- The viewer has a logo and a link of its own. -->
       <div v-if="state === 'failed'">
-        <p role="alert">The excerpt can’t be loaded right now. Try again later, or read it at Google Books.</p>
+        <p role="alert">The preview can’t be loaded right now. Try again later, or read it at Google Books.</p>
         <GoogleNote class="note"><GoogleLink :id="googleId" :title="title" /></GoogleNote>
       </div>
     </div>

@@ -45,6 +45,7 @@ import ExcerptOverlay from './ExcerptOverlay.vue'
 import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
 import IconButton from './IconButton.vue'
+import PreviewButton from './PreviewButton.vue'
 import WriteEntryOverlay from './WriteEntryOverlay.vue'
 
 const { item, screen, titleSize, highlighted, byKeyboard, brightness } = defineProps<{
@@ -529,7 +530,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
     <div v-if="state === 'closed'" class="below" :class="{ flat: layout.low }">
       <div class="buttons">
         <AppButton variant="raised" @click="editing = true">Edit</AppButton>
-        <AppButton v-if="atGoogle?.previewId" variant="raised" @click="reading = true">Read excerpt</AppButton>
+        <PreviewButton v-if="atGoogle?.previewId" @click="reading = true" />
         <GoogleNote v-if="item.book.googleId">
           <GoogleLink :id="item.book.googleId" :title="item.book.title" />
         </GoogleNote>
