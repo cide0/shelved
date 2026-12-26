@@ -930,8 +930,8 @@ Four choices are still open and are made during this step:
 
 ### Step 12: Barcode scanner
 
-- [ ] Add the scan button on phones and the scanner in the overlay
-- [ ] Look up the scanned ISBN and show the book
+- [x] Add the scan button on phones and the scanner in the overlay
+- [x] Look up the scanned ISBN and show the book
 
 **Gets:** from Books, “Adding a book”; point 1 from Book data and covers; from Design, the point about the “Add a book” overlay; `design/screens/add-a-book/phone-scan-the-barcode.webp`
 

@@ -2,16 +2,19 @@
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { readIsbn, type FoundBook } from '../../../shared/books.ts'
 import { loadCovers, searchBooks } from '../books.ts'
+import { canScan } from '../device.ts'
 import BookCover from './BookCover.vue'
 import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
+import IconButton from './IconButton.vue'
 import InputField from './InputField.vue'
 import SearchIcon from './SearchIcon.vue'
 import SearchingIcon from './SearchingIcon.vue'
 
-const emit = defineEmits<{ choose: [book: FoundBook] }>()
+const emit = defineEmits<{ choose: [book: FoundBook]; scan: [] }>()
 const text = defineModel<string>({ required: true })
 
+const hasScanner = canScan()
 const books = ref<FoundBook[]>([])
 const searching = ref(false)
 const status = ref('')
@@ -72,9 +75,18 @@ watch(text, () => {
   timer = setTimeout(search, 500)
 })
 
+defineExpose({
+  /** Searches for the text of a scanned barcode, also when it is the same one again. */
+  searchScanned: () => {
+    searched = ''
+    void search(true)
+  },
+})
+
 const withoutHyphens = (text: string) => text.replace(/[\s-]/g, '')
 
-async function search() {
+/** With `openSingle`, a book that is the only result is chosen at once. */
+async function search(openSingle = false) {
   const wanted = text.value.trim()
   if (!wanted || wanted === searched) return
   reset()
@@ -100,6 +112,7 @@ async function search() {
     searched = ''
     return
   }
+  if (openSingle && books.value.length === 1) emit('choose', books.value[0]!)
   // The results do not wait for their covers.
   const isbns = books.value.flatMap(({ isbn, coverUrl }) => (isbn && !coverUrl ? [isbn] : []))
   if (isbns.length === 0) return
@@ -122,7 +135,7 @@ const facts = ({ year, pages }: FoundBook) =>
 
 <template>
   <div>
-    <form class="search" role="search" @submit.prevent="search">
+    <form class="search" role="search" @submit.prevent="search()">
       <InputField
         v-model="text"
         label="Title, author or ISBN"
@@ -140,6 +153,15 @@ const facts = ({ year, pages }: FoundBook) =>
           <SearchIcon v-else />
         </template>
       </InputField>
+      <IconButton v-if="hasScanner" label="Scan the barcode" @click="emit('scan')">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.9">
+            <path d="M8.2 4.6H6A1.4 1.4 0 0 0 4.6 6v2.2M15.8 4.6H18A1.4 1.4 0 0 1 19.4 6v2.2" />
+            <path d="M8.2 19.4H6A1.4 1.4 0 0 1 4.6 18v-2.2M15.8 19.4H18a1.4 1.4 0 0 0 1.4-1.4v-2.2" />
+            <path d="M8.2 9v5.8M12 9v5.8M15.8 9v5.8" />
+          </g>
+        </svg>
+      </IconButton>
     </form>
     <GoogleNote class="google"><h3 v-if="fromGoogle.length > 0">{{ parts[0]!.name }}</h3></GoogleNote>
     <!-- Books that can be seen need no text about them. -->
@@ -181,9 +203,16 @@ const facts = ({ year, pages }: FoundBook) =>
   position: sticky;
   z-index: 1;
   top: -4px;
+  display: flex;
   margin: -4px -8px 0;
   padding: 4px 8px 8px;
   background: var(--color-surface);
+  gap: 8px;
+}
+
+.search > :first-child {
+  min-width: 0;
+  flex: 1;
 }
 
 p {
@@ -224,7 +253,8 @@ li {
   position: relative;
 }
 
-button {
+li > button,
+.more {
   padding: 8px;
   border: 0;
   border-radius: 8px;
@@ -252,17 +282,20 @@ li > button {
   font-weight: 600;
 }
 
-button:active {
+li > button:active,
+.more:active {
   background: var(--color-surface-hover);
 }
 
 @media (hover: hover) {
-  button:hover {
+  li > button:hover,
+  .more:hover {
     background: var(--color-surface-raised);
   }
 }
 
-button:focus-visible {
+li > button:focus-visible,
+.more:focus-visible {
   outline-offset: -2px;
 }
 

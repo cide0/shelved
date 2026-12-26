@@ -2,9 +2,12 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FoundBook } from '../../../shared/books.ts'
 import AddBookOverlay from './AddBookOverlay.vue'
+import BarcodeScanner from './BarcodeScanner.vue'
 import { addDialogs } from './testDialog.ts'
 
 enableAutoUnmount(afterEach)
+
+vi.mock('../barcodes.ts', () => ({ loadReader: () => new Promise(() => {}) }))
 
 const momo: FoundBook = {
   title: 'Momo',
@@ -37,8 +40,12 @@ const fetchMock = vi.fn<typeof fetch>(async (path, options) => {
 const calls = (path: string) =>
   fetchMock.mock.calls.map(([called]) => String(called)).filter((called) => called.startsWith(`/api/books${path}`))
 
+let isPhone: boolean
+
 beforeEach(() => {
   addDialogs()
+  isPhone = false
+  vi.stubGlobal('matchMedia', () => ({ matches: isPhone }))
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   vi.stubGlobal('fetch', fetchMock)
   fetchMock.mockClear()
@@ -735,6 +742,85 @@ describe('the ISBN from the search', () => {
     await overlay.click('Back')
     await overlay.click('Type it in')
     expect(overlay.input('ISBN').element.value).toBe('')
+  })
+})
+
+describe('the scanner', () => {
+  // The scanner itself has its own tests. Here, there is no camera.
+  const scan = async (overlay: ReturnType<typeof open>, isbn = '9783522202107') => {
+    await overlay.click('Scan the barcode')
+    overlay.page.getComponent(BarcodeScanner).vm.$emit('found', isbn)
+    await flushPromises()
+  }
+  beforeEach(() => {
+    isPhone = true
+  })
+
+  it('is only there on phones', () => {
+    expect(open().button('Scan the barcode')).toBeDefined()
+    isPhone = false
+    expect(open().button('Scan the barcode')).toBeUndefined()
+  })
+
+  it('opens and leads back to the button', async () => {
+    const overlay = open()
+    await overlay.click('Scan the barcode')
+    expect(overlay.title()).toBe('Scan the barcode')
+    expect(overlay.button('Add to shelf')).toBeUndefined()
+    expect(overlay.button('Type it in')).toBeUndefined()
+    await overlay.click('Back')
+    expect(overlay.title()).toBe('Add a book')
+    expect(overlay.page.findComponent(BarcodeScanner).exists()).toBe(false)
+    expect(document.activeElement).toBe(overlay.button('Scan the barcode').element)
+  })
+
+  it('opens the book when there is only one, and keeps it in the results', async () => {
+    const overlay = open()
+    await scan(overlay)
+    expect(calls('/search')).toEqual(['/api/books/search?q=9783522202107'])
+    expect(overlay.title()).toBe('Add this book')
+    await overlay.click('Back')
+    expect(overlay.search.element.value).toBe('9783522202107')
+    expect(overlay.list()).toHaveLength(1)
+    // The same book once more.
+    await scan(overlay)
+    expect(overlay.title()).toBe('Add this book')
+  })
+
+  it('shows the list when there are several', async () => {
+    answers.search = results([momo, hailMary])
+    const overlay = open()
+    await scan(overlay)
+    expect(overlay.title()).toBe('Add a book')
+    expect(overlay.list()).toHaveLength(2)
+  })
+
+  it('leads to the fields with the ISBN when nothing is found', async () => {
+    answers.search = results([])
+    const overlay = open()
+    await scan(overlay)
+    expect(overlay.status()).toBe('No matching books.')
+    await overlay.click('Type it in')
+    expect(overlay.input('ISBN').element.value).toBe('9783522202107')
+  })
+
+  it('does not open the book when the user has already gone on', async () => {
+    let answer = (_: Response) => {}
+    answers.search = () => new Promise((resolve) => (answer = resolve))
+    const overlay = open()
+    await scan(overlay)
+    await overlay.click('Type it in')
+    answer(results([momo])())
+    await flushPromises()
+    expect(overlay.title()).toBe('Type in a book')
+  })
+
+  it('without a camera leads to the search field', async () => {
+    const overlay = open()
+    await overlay.click('Scan the barcode')
+    overlay.page.getComponent(BarcodeScanner).vm.$emit('type')
+    await flushPromises()
+    expect(document.activeElement).toBe(overlay.search.element)
   })
 })
 

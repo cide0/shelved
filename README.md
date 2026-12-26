@@ -72,6 +72,12 @@ The round button with the plus at the top right adds a book to your shelf.
   - If both have the same edition, you see it once. Only if Google Books doesn't know the number of pages, but the library does, it is in both parts.
   - A part in which nothing fits is left out. If one of the two is slow or can't be reached, you only see the books of the other one. Press Enter to ask both again.
   - An ISBN works with 10 or 13 digits, with or without hyphens. If a digit is wrong, a short red text tells you so.
+- **Scan the barcode:** On phones, the round button next to the search field opens your camera. Hold the barcode on the back of the book inside the purple frame. As soon as the app has read the ISBN, the camera stops and the search starts.
+  - If there is exactly one result, you see its details right away, and the arrow at the top left leads to the search. Otherwise you see the list. If nothing is found, "Type it in" opens the fields with the ISBN already filled in.
+  - Only the barcode with the ISBN counts, which starts with 978 or 979. If the camera only sees others for a while, such as the one with the price, a short text tells you so.
+  - Your browser asks you first if shelved may use the camera. It only runs while the scanner is open and the page is visible.
+  - The picture never leaves your phone.
+  - If the camera can't be used, a short text says why and what you can do. **Type in the ISBN** leads back to the search field.
 - **Add this book:** Click a result to see its details, and "Add to shelf" to add it. With "Edit" you can change the title, the author, the ISBN and the number of pages first.
   - If you enter the ISBN of another book, the cover changes with it, and the link to the old book at Google Books disappears.
   - The arrow at the top left leads back to your results.
@@ -83,7 +89,7 @@ The round button with the plus at the top right adds a book to your shelf.
 - **Color:** The book on your shelf gets the strongest color of its cover, and a large area counts more than a small one. If the cover is almost only white, gray and black, it gets the most common of these. Books without a cover get one of six colors by chance.
 - **Full shelf:** If your shelf is full, the button opens nothing and "Your shelf is full." appears in red below it for a few seconds. If it only became full while you were adding a book, for example in another window, this text appears above "Add to shelf".
 
-Notes: Your shelf holds up to 50 books. The search shows up to 20 books from Google Books and 30 from the library. Not every book has a cover, a year or a number of pages there. You can't change or delete a book on your shelf yet.
+Notes: Your shelf holds up to 50 books. The search shows up to 20 books from Google Books and 30 from the library. Not every book has a cover, a year or a number of pages there. You can't change or delete a book on your shelf yet. The scanner needs a secure address that starts with `https://`, only `localhost` works without it. Computers don't have the button for it.
 
 ### Your shelf
 
@@ -135,6 +141,7 @@ Notes: You only see your own shelf so far, so every other address except a reset
 - **Profile pictures:** Only the small square version is saved in the database, 256 pixels wide and high. The file you upload is not kept, and everything hidden in it, such as the place where a photo was taken, is removed. Your browser keeps pictures it has already loaded.
 - **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Only you can see your books, and they are deleted together with your account.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
+- **Camera:** Your browser reads the barcode itself, with a program (https://www.npmjs.com/package/barcode-detector) that is part of the app and not an outside service. The picture is never sent or saved, only the ISBN is searched for as if you had typed it in.
 - **Covers:** Your browser loads the pictures straight from Open Library and Google Books, so these services see your internet address then, as with any website you visit. Open Library passes this on to the Internet Archive (https://archive.org), where its covers are stored.
 - **Logins:** Your browser keeps a cookie that is only used for your login. The database knows how long it is valid.
 - **Reset links:** The database only holds a hash of each link, which nobody can turn back into the link, and how long it is valid. It is deleted when the link is used, replaced or too old.

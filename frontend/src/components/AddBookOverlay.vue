@@ -5,6 +5,7 @@ import { addBook, loadCover } from '../books.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
+import BarcodeScanner from './BarcodeScanner.vue'
 import BookCover from './BookCover.vue'
 import BookFields from './BookFields.vue'
 import BookSearch from './BookSearch.vue'
@@ -15,11 +16,13 @@ import OwnFields from './OwnFields.vue'
 const emit = defineEmits<{ close: []; added: [book: Book] }>()
 
 // "edit" are the fields with the details of a found book, "type" the same fields for a book of one's own.
-const step = ref<'search' | 'details' | 'edit' | 'type'>('search')
+const step = ref<'search' | 'scan' | 'details' | 'edit' | 'type'>('search')
 const title = computed(() => {
   if (step.value === 'search') return 'Add a book'
+  if (step.value === 'scan') return 'Scan the barcode'
   return step.value === 'type' ? 'Type in a book' : 'Add this book'
 })
+const isForm = computed(() => step.value !== 'search' && step.value !== 'scan')
 
 const searchText = ref('')
 const noDetails = { title: '', author: '', isbn: '', pages: '' }
@@ -64,6 +67,7 @@ const coverId = computed(() => googleId.value ?? cover.value?.googleId)
 
 const formId = useId()
 const overlay = useTemplateRef('overlay')
+const search = useTemplateRef('search')
 const form = useTemplateRef('form')
 /** The button that led to the next step. It gets the focus again on the way back. */
 let opener: HTMLElement | null
@@ -80,6 +84,8 @@ async function show(next: typeof step.value) {
 }
 
 function choose(book: FoundBook) {
+  // The user has gone on before a scanned book was found.
+  if (step.value !== 'search') return
   const { title, author, isbn, pages } = book
   chosen.value = book
   found.value = { title, author, isbn: isbn ?? '', pages: pages ? String(pages) : '' }
@@ -92,6 +98,21 @@ async function goBack() {
   step.value = 'search'
   await nextTick()
   opener?.focus()
+}
+
+async function searchScanned(isbn: string) {
+  searchText.value = isbn
+  step.value = 'search'
+  await nextTick()
+  // Not the search field, as it would open the keyboard.
+  overlay.value!.startAgain()
+  search.value!.searchScanned()
+}
+
+async function typeIsbn() {
+  step.value = 'search'
+  await nextTick()
+  search.value!.$el.querySelector('input').focus()
 }
 
 const adding = reactive(
@@ -121,9 +142,10 @@ const pagesText = computed(() => {
     @back="goBack"
   >
     <!-- Stays in the page, so that the results are still there on the way back. -->
-    <BookSearch v-show="step === 'search'" v-model="searchText" @choose="choose" />
+    <BookSearch v-show="step === 'search'" ref="search" v-model="searchText" @choose="choose" @scan="show('scan')" />
+    <BarcodeScanner v-if="step === 'scan'" @found="searchScanned" @type="typeIsbn" />
 
-    <form v-if="step !== 'search'" :id="formId" ref="form" class="book" novalidate @submit.prevent="adding.send">
+    <form v-if="isForm" :id="formId" ref="form" class="book" novalidate @submit.prevent="adding.send">
       <!-- Stays in the page while the details are edited, so that the cover is not loaded again. -->
       <div v-if="step !== 'type'" v-show="step === 'details'" class="details">
         <div class="picture">
@@ -151,7 +173,7 @@ const pagesText = computed(() => {
           <AppButton variant="outlined" @click="show('type')">Type it in</AppButton>
         </div>
       </div>
-      <div v-if="step !== 'search'" class="footer add">
+      <div v-if="isForm" class="footer add">
         <p v-if="adding.errors.form" class="error" role="alert">{{ adding.errors.form }}</p>
         <AppButton type="submit" :form="formId" :disabled="adding.sending">Add to shelf</AppButton>
       </div>
