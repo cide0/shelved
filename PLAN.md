@@ -1064,9 +1064,9 @@ Four choices are still open and are made during this step:
 
 ### Step 24: Wheel of Fortune
 
-- [ ] Add the wheel button and the overlay with the wheel
-- [ ] Draw the prize in the backend and save it at once
-- [ ] Add the daily free spin, the countdown and the respins
+- [x] Add the wheel button and the overlay with the wheel
+- [x] Draw the prize in the backend and save it at once
+- [x] Add the daily free spin, the countdown and the respins
 
 **Gets:** Wheel of Fortune; from Design, the point about the wheel button; `design/wheel-of-fortune`, `design/screens/wheel-of-fortune/`
 

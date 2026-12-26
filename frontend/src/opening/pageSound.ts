@@ -1,16 +1,14 @@
 // The sound of a turning page. It is made of filtered noise, so there is no audio file.
+import { startAudio } from '../audio.ts'
 
 /** What it is at some seconds after the start. In between, it changes evenly. */
 type Steps = [seconds: number, value: number][]
 
 const seconds = 0.7
-let audio: AudioContext | undefined
 
 export function playPageSound(): void {
-  // Some browsers have no sound at all.
-  if (!window.AudioContext) return
-  audio ??= new AudioContext()
-  if (audio.state === 'suspended') void audio.resume()
+  const audio = startAudio()
+  if (!audio) return
   const context = audio
   const start = context.currentTime + 0.01
 

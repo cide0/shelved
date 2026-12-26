@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, shallowRef, useId, useTemplateRef } from 'vue'
+import { useDialog } from '../dialog.ts'
 import IconButton from './IconButton.vue'
 
 defineProps<{
@@ -18,17 +19,7 @@ const heading = useTemplateRef('heading')
 const content = useTemplateRef('content')
 const titleId = useId()
 
-// The browser keeps the focus out of the page behind a modal dialog, sends Esc only to the topmost
-// one, and gives the focus back to the button that opened it as soon as close() is called.
-onMounted(() => {
-  // style.css uses the width of the scroll bar, which the first open overlay hides.
-  const page = document.documentElement
-  if (!document.querySelector('dialog[open]')) {
-    page.style.setProperty('--scrollbar-width', `${window.innerWidth - page.clientWidth}px`)
-  }
-  dialog.value!.showModal()
-})
-onBeforeUnmount(() => dialog.value!.close())
+const events = useDialog(dialog, () => emit('close'))
 
 /** The part of the screen that the keyboard of a phone leaves free, if it covers the page. */
 const free = shallowRef<{ top: string; bottom: string; height: string }>()
@@ -40,18 +31,6 @@ function makeRoom() {
 const changes = ['resize', 'scroll'] as const
 onMounted(() => changes.forEach((change) => window.visualViewport?.addEventListener(change, makeRoom)))
 onBeforeUnmount(() => changes.forEach((change) => window.visualViewport?.removeEventListener(change, makeRoom)))
-
-// Its events are used with .self, as a cancelled file selection inside sends a "cancel" event too.
-
-// The dialog itself fills the screen, so it is only hit beside the panel. A click counts when it
-// starts and ends there, and not when text was selected with the mouse and let go outside.
-let pressedBeside = false
-const isBeside = (event: MouseEvent) => event.target === dialog.value
-
-function click() {
-  if (pressedBeside) emit('close')
-  pressedBeside = false
-}
 
 defineExpose({
   /** After the overlay has changed to something else: shows its beginning, and lets it be read out. */
@@ -67,11 +46,7 @@ defineExpose({
     ref="dialog"
     :style="free"
     :aria-labelledby="titleId"
-    @cancel.self.prevent="emit('close')"
-    @close.self="emit('close')"
-    @mousedown="pressedBeside = isBeside($event)"
-    @mouseup="pressedBeside &&= isBeside($event)"
-    @click.self="click"
+    v-on="events"
   >
     <div class="panel" :class="{ steady, small }">
       <header :class="{ back: canGoBack }">

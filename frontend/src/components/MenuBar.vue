@@ -2,6 +2,7 @@
 import { RouterLink } from 'vue-router'
 import CoinBalance from './CoinBalance.vue'
 import ProfileMenu from './ProfileMenu.vue'
+import WheelButton from './WheelButton.vue'
 
 const emit = defineEmits<{
   /** A click on the logo, also when the own shelf is already open. */
@@ -25,6 +26,7 @@ const emit = defineEmits<{
       </picture>
     </RouterLink>
     <CoinBalance />
+    <WheelButton />
     <slot />
     <ProfileMenu @wishlist="emit('wishlist')" />
   </header>
@@ -61,9 +63,37 @@ img {
   }
 }
 
-@media (max-width: 359px) {
+@media (max-width: 479px) {
   header {
     gap: 8px;
+  }
+}
+
+/* The logo and all buttons get smaller together, but not those in the overlays that belong to them. CoinBalance.vue does the same. */
+@media (max-width: 379px) {
+  header {
+    --button: 44px;
+
+    gap: 6px;
+  }
+
+  img,
+  header > :deep(button),
+  header :deep(.menu > button) {
+    width: var(--button);
+    height: var(--button);
+  }
+
+  header :deep(.menu > button > :first-child) {
+    --size: var(--button) !important;
+  }
+}
+
+@media (max-width: 349px) {
+  header {
+    --button: 40px;
+
+    padding-inline: 12px;
   }
 }
 

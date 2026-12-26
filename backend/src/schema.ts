@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   customType,
+  date,
   index,
   integer,
   jsonb,
@@ -34,6 +35,9 @@ export const users = pgTable(
     friendCode: text('friend_code').notNull().unique().$defaultFn(createFriendCode),
     // Only coins.ts changes it.
     coins: integer('coins').notNull().default(1000),
+    // The wheel of fortune: the day of the last free spin in the user's own time zone, and the won spins that are left.
+    lastSpin: date('last_spin'),
+    respins: integer('respins').notNull().default(0),
   },
   // Each username exists only once, whatever its upper and lower case.
   (table) => [uniqueIndex('users_username_unique').on(sql`lower(${table.username})`)],

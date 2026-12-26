@@ -16,7 +16,7 @@ type Named = Pick<Book, 'id' | 'title' | 'author' | 'isbn'>
 export const countCoins = async (db: Database, user: number): Promise<number> =>
   (await db.select({ coins: users.coins }).from(users).where(eq(users.id, user)))[0]?.coins ?? 0
 
-const pay = (tx: Database, user: number, amount: number) =>
+export const pay = (tx: Database, user: number, amount: number) =>
   tx.update(users).set({ coins: sql`${users.coins} + ${amount}` }).where(eq(users.id, user))
 
 /** Every quote earns coins. */

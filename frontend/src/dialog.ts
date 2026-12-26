@@ -1,0 +1,42 @@
+import { onBeforeUnmount, onMounted, type ShallowRef } from 'vue'
+
+/**
+ * Opens the dialog of an overlay together with its component, and calls `close` when the user wants to close it. The
+ * dialog fills the screen and needs the events that this returns.
+ *
+ * The browser keeps the focus out of the page behind a modal dialog, sends Esc only to the topmost one, and gives the
+ * focus back to the button that opened it as soon as close() is called.
+ */
+export function useDialog(dialog: Readonly<ShallowRef<HTMLDialogElement | null>>, close: () => void) {
+  onMounted(() => {
+    // style.css uses the width of the scroll bar, which the first open overlay hides.
+    const page = document.documentElement
+    if (!document.querySelector('dialog[open]')) {
+      page.style.setProperty('--scrollbar-width', `${window.innerWidth - page.clientWidth}px`)
+    }
+    dialog.value!.showModal()
+  })
+  onBeforeUnmount(() => dialog.value!.close())
+
+  // The dialog itself is only hit beside the panel. A click counts when it starts and ends there, and not when text
+  // was selected with the mouse and let go outside.
+  let pressedBeside = false
+  // A cancelled file selection inside sends a "cancel" event too.
+  const isOwn = (event: Event) => event.target === dialog.value
+
+  return {
+    cancel(event: Event) {
+      if (!isOwn(event)) return
+      event.preventDefault()
+      close()
+    },
+    close: (event: Event) => isOwn(event) && close(),
+    mousedown: (event: Event) => void (pressedBeside = isOwn(event)),
+    mouseup: (event: Event) => void (pressedBeside &&= isOwn(event)),
+    click(event: Event) {
+      if (!isOwn(event)) return
+      if (pressedBeside) close()
+      pressedBeside = false
+    },
+  }
+}

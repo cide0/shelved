@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, borrow books from them, lend them yours and give them back, see how they rated the same books, and earn coins.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, borrow books from them, lend them yours and give them back, see how they rated the same books, earn coins, and win more on a daily wheel of fortune.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -134,7 +134,8 @@ Notes: Your shelf holds up to 50 books, including those you have borrowed. The s
   - After a click or tap, it stays open until you click beside it, click the button again or press the Esc key.
   - Its entries, such as "Wishlist" and "Friends", open on top of your shelf. The X, the Esc key or a click beside them closes them again.
   - A small yellow number at the button shows how many new notifications you have.
-- **Coins:** Next to the button with the plus, you see how many coins you have. How you earn them is described under "Coins".
+- **Coins:** To the left of the round buttons, you see how many coins you have. How you earn them is described under "Coins".
+- **Wheel button:** The round button with the wheel, to the left of the plus, opens the wheel of fortune. It glows purple while a spin is waiting. See "Wheel of Fortune".
 - **Address:** Each shelf has its own address with a fixed number, for example `/shelf/7`. It stays the same when you change your username. All other addresses, except a reset link, lead to your own shelf.
 
 Notes: Each change on your shelf is saved right away. If that doesn't work, a message says so and the app tries again every few seconds, as long as you stay on your shelf. If you change your shelf in two windows at once, books can end up in the same place. The app then finds a new place for one of them the next time you open the page.
@@ -265,8 +266,9 @@ You earn coins for what you do with your books. Every new account starts with 1,
 | Rate a book | 300 |
 | Add a quote | 200 for each quote |
 | Lend a book, when it is given back | 500 |
+| Spin the wheel of fortune | up to 7,500 |
 
-- **Your balance:** The coin at the top right, to the left of the button with the plus, shows how many coins you have, on every shelf you visit. When you earn some, the new number appears right away with a small hop. If a friend gives a book back, it appears within a minute or when you come back to the page.
+- **Your balance:** The coin at the top right, to the left of the button with the wheel, shows how many coins you have, on every shelf you visit. When you earn some, the new number appears right away with a small hop. If a friend gives a book back, it appears within a minute or when you come back to the page.
 - **Add a book:** Every new book on your shelf counts, whether you own it or not, and also one that you move there from your wishlist. A book on your wishlist earns nothing yet.
 - **Read a book:** You get the coins when "Times read" goes from 0 to 1 or more with **Edit**. A book you had already read when you added it only earns the coins for adding, also if you read it again later.
 - **Rate a book:** Your first rating counts, also when you give it while you add the book. Another rating later earns nothing.
@@ -276,6 +278,33 @@ You earn coins for what you do with your books. Every new account starts with 1,
 - **Only once per book:** Each book earns the coins for adding, reading and rating it only once. The app remembers this, so you get nothing more if you delete a book and add it again, change its title or add another edition with the same title and author.
 
 Notes: So far, you can only collect coins and not spend them. You keep your coins when you delete a book or a quote or take a rating back. Books that were on your shelf before there were coins count as added, and what you had already read or rated counts too, so you earn nothing for that any more. Nobody else sees how many coins you have.
+
+### Wheel of Fortune
+
+The round button with the wheel at the top right opens the wheel of fortune. It is there on every shelf you visit, on computers and phones.
+
+- **Spin:** Click the wheel to spin it, or press Enter or the space bar. The number in its middle shows how many spins you have left. Without one, the wheel is gray.
+- **Free spin:** You have one free spin a day. It comes back at midnight in the time zone of your device, and until then a countdown at the top shows how long that takes.
+  - It is always used before the spins you have won.
+  - A free spin that you don't use is not added to the one of the next day.
+- **Prizes:** Each field is as wide as its chance.
+
+| Prize | Chance |
+| --- | --- |
+| 500 coins | 41.0 % |
+| Nothing | 27.6 % |
+| 2,500 coins | 11.9 % |
+| 5,000 coins | 7.5 % |
+| 7,500 coins | 6.0 % |
+| 3 respins | 6.0 % |
+
+- **Coins:** Won coins fly from the wheel up to your balance, which counts them as they land.
+- **Respins:** They are more spins on the same wheel. You keep them until you use them.
+- **The button:** It glows purple and its wheel turns a little now and then while a free spin or a respin is waiting.
+- **Close the wheel:** The X, the Esc key or a click beside it closes it, but not while it is turning. While coins are still flying, you can close it already.
+- **Sideways:** If you hold your phone sideways, the wheel is next to the text instead of above it.
+
+Notes: The prize is saved as soon as you spin. If you leave the page while the wheel is turning, you still get it. If you travel to another time zone, there is still only one free spin for each day of the calendar, so the countdown can be longer than a day. The wheel has sounds. If your device is set to reduce motion, you see the result at once.
 
 ### Friends and notifications
 
@@ -309,6 +338,7 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 - **Friends and notifications:** The database contains your friend code, who your friends are, the open friend requests and your notifications. Whoever enters your code sees your username, and your friends and everybody you sent a request to also see your profile picture. Your code is only shown to you. A declined request and a removed friend are deleted from the database at once, and all of it is deleted together with your account.
 - **Borrowing:** The database contains the open requests for books, who has borrowed which book, and the borrower's own rating, comment, number of times read and place on the shelf for it. When a book is given back, this entry is deleted. The borrower then has a copy of the book with their own details, and until they have answered whether they keep it, the database knows which book it was. Only the owner of a book sees who has asked for it. Friends who visit one of the two shelves see that a book is lent or borrowed, but the app doesn't send them the name of the other person. The friends of the borrower see the book there with the details and rating of the borrower, not with those of the owner. A request that is taken back or answered is deleted at once. The notifications about it keep the title of the book, also when the book itself is deleted later. All of it is deleted together with your account. Only the notification that a book is back or gone for this reason stays with the other person, with the title and without your name.
 - **Coins:** The database contains how many coins you have. It also remembers the title, author and ISBN of each book that you have added, read, rated or lent, and to which friend you lent it, so that a book earns its coins only once. This stays when you delete the book. Nobody else can see any of it. What belongs to a friend is deleted together with their account, and all of it together with yours.
+- **Wheel of fortune:** The database contains the day of your last free spin and how many respins you have left. Your prizes are only saved as coins and respins, not one by one. Your browser sends the name of its time zone, such as "Europe/Berlin", so that the app knows when it is midnight for you. The time zone itself is not saved. Nobody else can see any of this, and it is deleted together with your account.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, also of books for the wishlist, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
 - **Summary and preview:** When you take a book off the shelf, the app sends its number at Google or its ISBN to Google Books, and also its title and the last name of its author if something is missing. Your username and your internet address are not sent along. The app remembers the answers for six hours, but only in its memory and not in the database.
   - Only when you click "Google Preview", your browser connects to Google itself and loads Google's viewer. Google then sees your internet address and which book you look at, as with any website you visit. The viewer runs in a separate frame, where it can't reach your shelf or your login.

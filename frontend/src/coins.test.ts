@@ -46,7 +46,10 @@ describe('the balance in the menu bar', () => {
     expect(bar.find('p').exists()).toBe(false)
     await flushPromises()
     expect(bar.get('p').text()).toBe('1,234,567 coins')
-    expect(bar.get('p').element.nextElementSibling!.textContent).toBe('Add')
+    const [wheel, add] = bar.findAll('button')
+    expect(bar.get('p').element.nextElementSibling).toBe(wheel!.element)
+    expect(wheel!.element.nextElementSibling).toBe(add!.element)
+    expect(add!.text()).toBe('Add')
   })
 
   it('hops when coins are earned, but not at first and not for less', async () => {

@@ -1,22 +1,26 @@
 <script setup lang="ts">
 import { useTemplateRef, watch } from 'vue'
-import { coins } from '../coins.ts'
+import { balance, formatCoins } from '../coins.ts'
 import { isCalm } from '../device.ts'
 import CoinIcon from './CoinIcon.vue'
 
-const balance = useTemplateRef('balance')
+const shown = useTemplateRef('shown')
+let hop: Animation | undefined
 
-// It hops when coins are earned, but not when it is shown for the first time.
-watch(coins, (now, before) => {
+// It hops when coins are earned, but not when it is shown for the first time. Many coins from the wheel land during
+// one hop.
+watch(balance, (now, before) => {
   if (now === undefined || before === undefined || now <= before || isCalm()) return
-  balance.value?.animate([{ scale: 1 }, { scale: 1.22 }, { scale: 1 }], { duration: 220, easing: 'ease-out' })
+  if (hop?.playState === 'running') return
+  hop = shown.value?.animate([{ scale: 1 }, { scale: 1.22 }, { scale: 1 }], { duration: 220, easing: 'ease-out' })
 })
 </script>
 
 <template>
-  <p v-if="coins !== undefined" ref="balance">
+  <!-- The coins from the wheel fly to it. -->
+  <p v-if="balance !== undefined" ref="shown" data-balance>
     <CoinIcon />
-    <span>{{ coins.toLocaleString('en-US') }}<span class="hidden"> coins</span></span>
+    <span>{{ formatCoins(balance) }}<span class="hidden"> coins</span></span>
   </p>
 </template>
 
@@ -37,11 +41,27 @@ p {
 }
 
 /* A balance with seven digits also fits next to the buttons. */
-@media (max-width: 359px) {
+@media (max-width: 479px) {
   p {
-    padding: 0 10px 0 8px;
+    padding: 0 12px 0 8px;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 379px) {
+  p {
+    height: 44px;
+    padding: 0 10px 0 7px;
     font-size: 0.875rem;
     gap: 5px;
+  }
+}
+
+@media (max-width: 349px) {
+  p {
+    height: 40px;
+    padding: 0 8px 0 5px;
+    gap: 4px;
   }
 }
 </style>

@@ -1,0 +1,60 @@
+import { isCalm } from '../device.ts'
+import './layer.css'
+
+/** Everything that flies over the page and the open overlay. */
+let layer: HTMLElement | undefined
+const running = new Set<Promise<unknown>>()
+
+/** Brings the layer to the front, also over an overlay that was opened later. */
+export function raiseLayer(): HTMLElement {
+  if (!layer) {
+    layer = document.createElement('div')
+    layer.className = 'wheel-effects'
+    layer.popover = 'manual'
+    layer.ariaHidden = 'true'
+  }
+  // A popover closes when it moves, and opens again as the newest one.
+  document.body.append(layer)
+  layer.showPopover?.()
+  return layer
+}
+
+export function track<Result>(effect: Promise<Result>): Promise<Result> {
+  running.add(effect)
+  void effect.finally(() => running.delete(effect))
+  return effect
+}
+
+/** Shows an element in the layer until its animation is over. */
+export function showFor(element: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions) {
+  layer!.append(element)
+  void track(element.animate(frames, options).finished.then(() => element.remove()))
+}
+
+/** Waits until nothing is flying any more, and takes the layer away. */
+export async function layerEmpty() {
+  while (running.size) await Promise.all(running)
+  layer?.remove()
+}
+
+/** Makes the canvas as large as the screen, also after a phone was turned, and empties it. */
+export function clearCanvas(context: CanvasRenderingContext2D): number {
+  const { canvas } = context
+  const ratio = Math.min(window.devicePixelRatio, 2)
+  const width = Math.round(window.innerWidth * ratio)
+  const height = Math.round(window.innerHeight * ratio)
+  if (canvas.width !== width) canvas.width = width
+  if (canvas.height !== height) canvas.height = height
+  context.setTransform(1, 0, 0, 1, 0, 0)
+  context.globalAlpha = 1
+  context.clearRect(0, 0, width, height)
+  return ratio
+}
+
+/** The whole screen lights up for a moment. */
+export function flash(strength: number) {
+  if (isCalm()) return
+  const light = document.createElement('div')
+  light.className = 'flash'
+  showFor(light, [{ opacity: strength }, { opacity: 0 }], { duration: 700, easing: 'ease-out' })
+}

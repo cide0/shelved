@@ -24,6 +24,19 @@
   --color-ink: #2A2530;
   --color-ink-muted: #665E6B;
   --color-ink-accent: #5F3FBA;
+  /* The wheel of fortune */
+  --color-purple-100: #E5BAFC;
+  --color-purple-200: #D58EFA;
+  --color-purple-300: #C462F8;
+  --color-purple-400: #B336F7;
+  --color-purple-500: #A30AF5;
+  --color-purple-700: #7407B0;
+  --color-purple-800: #4B0571;
+  --color-purple-900: #2E0345;
+  --color-purple-950: #100118;
+  --color-blue: #4B69FF;
+  --color-violet: #A63DFF;
+  --color-pink: #D32CE6;
   /* The background without any light, for shadows. */
   --color-shadow: hsl(from var(--color-background) h s 0%);
 }

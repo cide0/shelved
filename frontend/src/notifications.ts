@@ -3,6 +3,7 @@ import type { AppNotification, NotificationKind } from '../../shared/friends.ts'
 import { loanNews } from './borrowing.ts'
 import { loadCoins } from './coins.ts'
 import { call, json } from './session.ts'
+import { loadSpins } from './spins.ts'
 
 type Count = { count: number }
 
@@ -29,8 +30,8 @@ export async function refresh() {
   const request = call<Count>('/notifications/count', undefined, ({ count }) => {
     if (changes === before) newCount.value = count
   })
-  // Somebody else may have given a book back, which pays the user.
-  await Promise.all([request, loadCoins()])
+  // Somebody else may have given a book back, which pays the user. A spin may be used up on another device.
+  await Promise.all([request, loadCoins(), loadSpins()])
   asking = false
 }
 

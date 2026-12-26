@@ -139,3 +139,16 @@ it('gives everybody 1,000 coins, and nothing more for what they did before there
   ])
   expect(rows[0]).toMatchObject({ title: 'Momo', author: 'Michael Ende', isbn: '9783522202107', friend_id: null })
 }, 20_000)
+
+it('gives everybody a free spin and keeps their coins when the wheel is added', async () => {
+  const all = sql`select * from users order by id`
+  let old: unknown[] = []
+  const db = await migrateFrom(13, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code, coins)
+      values ('mira', 'x', 'ABCDEFGH', 4200), ('jonas', 'x', 'ABCDEFGJ', 0)`)
+    old = (await db.execute(all)).rows
+  })
+  expect(old).toHaveLength(2)
+  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), last_spin: null, respins: 0 })))
+}, 20_000)

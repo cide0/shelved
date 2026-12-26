@@ -1,14 +1,30 @@
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { call, user } from './session.ts'
 
 /** How many coins the user has, as soon as the backend has said it. */
 export const coins = ref<number>()
+/** Won coins that are saved already, but still on their way to the balance. */
+const flying = ref(0)
+/** What the menu bar shows. */
+export const balance = computed(() => (coins.value === undefined ? undefined : coins.value - flying.value))
+
+export const formatCoins = (amount: number) => amount.toLocaleString('en-US')
 
 // Somebody else may log in next.
-watch(() => user.value?.id, () => (coins.value = undefined), { flush: 'sync' })
+watch(
+  () => user.value?.id,
+  () => {
+    coins.value = undefined
+    flying.value = 0
+  },
+  { flush: 'sync' },
+)
 
 let asking = false
 let again = false
+/** An answer that was on its way while a spin changed the balance is out of date. */
+let changes = 0
+let held = false
 
 /** One request follows the other, so that an older number never replaces a newer one. */
 export async function loadCoins() {
@@ -18,8 +34,9 @@ export async function loadCoins() {
   do {
     again = false
     const asker = user.value?.id
+    const before = changes
     await call<{ coins: number }>('/me/coins', undefined, (answer) => {
-      if (user.value?.id === asker) coins.value = answer.coins
+      if (user.value?.id === asker && !held && before === changes) coins.value = answer.coins
     })
   } while (again)
   asking = false
@@ -27,3 +44,20 @@ export async function loadCoins() {
 
 /** For every request that can earn coins. It also looks after a failed one, as only its answer may be lost. */
 export const earning = <Answer>(request: Promise<Answer>): Promise<Answer> => request.finally(() => void loadCoins())
+
+/** While the wheel is asked for a prize, the balance stays as it is. A new one could already contain the win. */
+export const holdBalance = () => void (held = true)
+
+/** Takes over the balance after a spin. The win is part of it, but only shows with landCoins. */
+export function releaseBalance(after?: { coins: number; win: number }) {
+  held = false
+  changes++
+  if (after) {
+    coins.value = after.coins
+    flying.value += after.win
+  }
+  // Something else may have been earned in the meantime.
+  void loadCoins()
+}
+
+export const landCoins = (amount: number) => void (flying.value = Math.max(0, flying.value - amount))
