@@ -1,6 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FriendsOverlay from './FriendsOverlay.vue'
+import { letTimePass } from './testClock.ts'
 import { addDialogs } from './testDialog.ts'
 import { createTestRouter } from './testRouter.ts'
 
@@ -17,6 +18,7 @@ const writeText = vi.fn<(text: string) => Promise<void>>()
 
 beforeEach(() => {
   addDialogs()
+  letTimePass()
   answers = {
     'GET /api/friends': json(200, { code: 'K7M4-2QXP', friends: [person(1, 'jonas'), person(2, 'leni'), person(3, 'mira')] }),
     'GET /api/notifications/count': json(200, { count: 0 }),

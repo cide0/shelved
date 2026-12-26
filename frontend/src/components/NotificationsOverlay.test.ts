@@ -1,6 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import NotificationsOverlay from './NotificationsOverlay.vue'
+import { letTimePass } from './testClock.ts'
 import { addDialogs } from './testDialog.ts'
 
 enableAutoUnmount(afterEach)
@@ -20,6 +21,7 @@ const fetchMock = vi.fn<typeof fetch>(async (path, options) => answers[`${option
 
 beforeEach(() => {
   addDialogs()
+  letTimePass()
   answers = {
     'GET /api/notifications': json(200, [
       note(4, 'friend_request', 'anna', true),

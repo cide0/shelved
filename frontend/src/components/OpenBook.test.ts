@@ -6,6 +6,7 @@ import type { Entries, Quote } from '../../../shared/entries.ts'
 import type { Person, Rating } from '../../../shared/friends.ts'
 import ShelfPage from '../ShelfPage.vue'
 import { user } from '../session.ts'
+import { letTimePass } from './testClock.ts'
 import { addDialogs } from './testDialog.ts'
 import { createTestRouter } from './testRouter.ts'
 
@@ -46,6 +47,7 @@ let answer: () => Response
 
 beforeEach(() => {
   addDialogs()
+  letTimePass()
   books = [book(0), book(1), book(2)]
   entries = { quotes: [], notes: [] }
   ratings = []
