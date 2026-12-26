@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { variant = 'accent' } = defineProps<{ variant?: 'accent' | 'outlined' | 'danger' }>()
+const { variant = 'accent' } = defineProps<{ variant?: 'accent' | 'raised' | 'outlined' | 'danger' }>()
 </script>
 
 <template>
@@ -29,6 +29,10 @@ button {
   color: var(--color-on-accent);
 }
 
+.raised {
+  background: var(--color-surface-raised);
+}
+
 .outlined {
   border-color: var(--color-border);
 }
@@ -46,6 +50,10 @@ button {
   .accent:enabled:hover {
     border-color: color-mix(in srgb, var(--color-accent), var(--color-text) 20%);
     background: color-mix(in srgb, var(--color-accent), var(--color-text) 20%);
+  }
+
+  .raised:enabled:hover {
+    background: var(--color-surface-hover);
   }
 
   .outlined:enabled:hover {
@@ -66,6 +74,7 @@ button:active {
   background: color-mix(in srgb, var(--color-accent), var(--color-background) 15%);
 }
 
+.raised:enabled:active,
 .outlined:enabled:active {
   background: var(--color-surface-hover);
 }

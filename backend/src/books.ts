@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
-import { asc, eq, getTableColumns } from 'drizzle-orm'
-import type { Book, BookDetails, OwnDetails } from '../../shared/books.ts'
+import { and, asc, eq, getTableColumns, TransactionRollbackError } from 'drizzle-orm'
+import type { Book, BookDetails, MovedBook, OwnDetails } from '../../shared/books.ts'
 import { plainColors } from './colors.ts'
 import type { FoundCover } from './covers.ts'
 import type { Database } from './database.ts'
@@ -34,4 +34,26 @@ export async function addBook(
     })
     .returning(bookFields)
   return book!
+}
+
+/** Saves the new places of a user's books. If one of the books is not theirs, it saves none and returns false. */
+export async function moveBooks(db: Database, owner: number, moved: MovedBook[]): Promise<boolean> {
+  // Always in the same order, so that two requests never wait for each other.
+  const inOrder = moved.toSorted((a, b) => a.id - b.id)
+  try {
+    await db.transaction(async (tx) => {
+      for (const { id, ...pose } of inOrder) {
+        const found = await tx
+          .update(books)
+          .set({ pose })
+          .where(and(eq(books.id, id), eq(ownerId, owner)))
+          .returning({ id: books.id })
+        if (!found.length) tx.rollback()
+      }
+    })
+    return true
+  } catch (error) {
+    if (error instanceof TransactionRollbackError) return false
+    throw error
+  }
 }

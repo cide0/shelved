@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeView, resizeView, wholeView, type Point, type Sizes, type View } from './zoom.ts'
+import { changeView, resizeView, viewBetween, wholeView, type Point, type Sizes, type View } from './zoom.ts'
 
 const content = { width: 1100, height: 664 }
 const desktop: Sizes = { room: { width: 1424, height: 732 }, content }
@@ -73,6 +73,15 @@ describe('zooming', () => {
     const whole = wholeView(wide)
     expect(zoom(whole, wide, { x: 100, y: 100 }, 50).scale).toBe(whole.scale * 1.5)
   })
+})
+
+it('keeps the point under the finger in place all the way to a closer view', () => {
+  const at = { x: 100, y: 300 }
+  const start = wholeView(phone)
+  const near = zoom(start, phone, at, 0.8 / start.scale)
+  for (const part of [0, 0.3, 0.7, 1]) {
+    expectSamePlace(placeAt(viewBetween(start, near, part), at), placeAt(start, at))
+  }
 })
 
 describe('moving', () => {

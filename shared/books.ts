@@ -1,4 +1,5 @@
 // What the backend and the browser tell each other about books.
+import type { Pose } from './shelf.ts'
 
 /** What a book is, no matter who has it. */
 export interface BookDetails {
@@ -57,6 +58,13 @@ export interface Book extends BookDetails, OwnDetails {
   textColor: string
   /** On the shelf, in its pixels. */
   height: number
+  /** Null until the browser has found a place for it. */
+  pose: Pose | null
+}
+
+/** The new place of a book. */
+export interface MovedBook extends Pose {
+  id: number
 }
 
 /** For the title and for the author. */

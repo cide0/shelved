@@ -908,11 +908,11 @@ Four choices are still open and are made during this step:
 
 ### Step 10: Arranging books
 
-- [ ] Add dragging books, tilting them and laying them down, with the rules from `arrange.js`
-- [ ] Make falling, leaning and sliding aside work, so no book floats or overlaps
-- [ ] Add holding a book on phones, with the shelf zooming in and moving along
-- [ ] Save the place and angle of every book
-- [ ] Put new books in a free spot, making room if needed, and highlight them
+- [x] Add dragging books, tilting them and laying them down, with the rules from `arrange.js`
+- [x] Make falling, leaning and sliding aside work, so no book floats or overlaps
+- [x] Add holding a book on phones, with the shelf zooming in and moving along
+- [x] Save the place and angle of every book
+- [x] Put new books in a free spot, making room if needed, and highlight them
 
 **Gets:** from Books, “On the shelf”, “On phones” and “Arranging books”; from Design, the point about where a new book lands; `design/arranging-preview`
 

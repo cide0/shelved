@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture and put your books on your own shelf.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf and arrange them there.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -88,31 +88,44 @@ Notes: The search shows up to 20 books from Google Books and 30 from the library
 
 - **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall.
   - The logo at the top left always leads back to your shelf and shows all of it again. On phones, the small icon of the app takes its place.
-- **Your books:** They stand in a row from left to right and from top to bottom, in the order you added them. You see their rounded spines, with the title from bottom to top. The new one has a purple frame until you add the next one or reload the page.
+- **Your books:** You see their rounded spines, with the title from bottom to top.
+  - A new book stands in a free spot near the top left. It has a purple frame until you add the next one or reload the page. If no spot is wide enough, the other books slide together. If that is not enough either, the app stands up tilted and then lying books on one board, in the same order.
+  - Books you added before you could arrange them stand in a row, in the order you added them.
   - Books with more pages are thicker. Everything below about 60 pages has the same smallest size, and everything above about 570 pages the same largest one. Books without a number of pages are drawn as if they had 200.
   - Each book gets a random height when you add it and keeps it.
   - Long titles are a little smaller. If a title still doesn't fit, it ends with three dots.
+- **Move a book:** Drag it with the mouse to any place on the shelf. A dashed outline shows where it will land. On phones, hold a book for a moment to pick it up. A normal swipe moves the view, also when it starts on a book.
+  - Books never overlap. If you drop a book into a row, the others slide aside and keep their order.
+  - No book floats: it falls down onto the board or the books below it. If more than half of a standing book would hang over the edge of those books, it lands next to them.
+  - If you pull a book out of a pile, the books above it fall down.
+  - The Esc key puts a book back while you are still dragging it.
+  - On phones, the shelf gets bigger while you hold a book. Tap an empty spot to see all of it again. At the edge of the screen, the view moves along.
+- **Tilt a book:** After you moved or held a book, it has a round handle. Drag the handle to turn the book. When you let go, the book leans against the next book or the side of the shelf. If there is nothing to lean on, it falls flat, also later when you move the book it leans on.
+- **Lay a book down:** The button "Lay down" below a book you moved or held lays it on its back, so that you can read the title from left to right. "Stand up" stands it up again.
+  - You can stack lying books. If more than half of a lying book hangs over the one below it, it tips down, unless it lies on two books.
+  - If there is no room, a short message tells you so.
+- **With the keyboard:** Press Tab until a book has a frame. The left and right arrow keys move it along the board, up and down to another board. On the round handle, left and right tilt the book.
 - **Title and author:** Move the mouse over a book to highlight it and to see its title and author. They appear just below the board, at the same height for all books on it, and have the same size at every zoom.
-  - If there is no room below the board, they appear just above its books. If you have zoomed in so far that there is no room there either, they are at the bottom of the screen and cover a part of the books.
+  - If there is no room below the board, they appear just above the highest book on it. If you have zoomed in so far that there is no room there either, they are at the bottom of the screen and cover a part of the books.
   - Where there is little room, long titles get wider instead of higher. If a title or an author still doesn't fit, it ends with three dots.
   - On phones, tap a book. It stays highlighted until you tap somewhere else or move the view. If you just miss a thin book, the closest one counts.
 - **Zoom:** Turn the mouse wheel or use two fingers on a trackpad. On phones, you pinch with two fingers. The place under the mouse or between your fingers stays where it is.
   - Only the shelf gets bigger, not the menu bar or the text.
   - The page starts with the whole shelf in the middle, and you can't zoom out any further than that.
-- **Move the view:** When you are zoomed in, hold the mouse button and drag, or swipe with one finger. You can't move further than to the edges of the shelf. In a low window, though, you may only see the inside of an empty compartment and no wood.
+- **Move the view:** When you are zoomed in, hold the mouse button beside the books and drag, or swipe with one finger. You can't move further than to the edges of the shelf. In a low window, though, you may only see the inside of an empty compartment and no wood.
   - When you change the size of the window or turn your phone, the same part of the shelf stays in the middle.
 - **Profile button:** The round button at the top right shows your profile picture, or the first letter of your username. Its menu opens when you move the mouse over it, click it or tap it on phones.
   - After a click or tap, it stays open until you click beside it, click the button again or press the Esc key.
   - "Settings" opens on top of your shelf. The X, the Esc key or a click beside it closes it again.
 - **Address:** Each shelf has its own address with a fixed number, for example `/shelf/7`.
 
-Notes: You only see your own shelf so far, so every other address except a reset link leads there too. When all three compartments are full, further books are saved but not shown yet.
+Notes: You only see your own shelf so far, so every other address except a reset link leads there too. When all three compartments are full, further books are saved but not shown yet. Each change on your shelf is saved right away. If that doesn't work, a message says so and the app tries again every few seconds, as long as the page is open. If you change your shelf in two windows at once, books can end up in the same place. The app then finds a new place for one of them the next time you open the page.
 
 ### Data
 
 - **Accounts:** The database contains your username and your password. The password is saved as a hash, which nobody can turn back into the password. No email address is saved.
 - **Profile pictures:** Only the small square version is saved in the database, 256 pixels wide and high. The file you upload is not kept, and everything hidden in it, such as the place where a photo was taken, is removed. Your browser keeps pictures it has already loaded.
-- **Books:** The database contains the details of your books, your own details about them, the color and height on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Only you can see your books, and they are deleted together with your account.
+- **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Only you can see your books, and they are deleted together with your account.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
 - **Covers:** Your browser loads the pictures straight from Open Library and Google Books, so these services see your internet address then, as with any website you visit. Open Library passes this on to the Internet Archive (https://archive.org), where its covers are stored.
 - **Logins:** Your browser keeps a cookie that is only used for your login. The database knows how long it is valid.

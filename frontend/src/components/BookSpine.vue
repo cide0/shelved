@@ -23,7 +23,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div
+  <span
     class="spine"
     :style="{
       '--width': `${width}px`,
@@ -32,8 +32,8 @@ onMounted(() => {
       color: book.textColor,
     }"
   >
-    <span ref="title" :style="{ fontSize: `${size}px` }">{{ book.title }}</span>
-  </div>
+    <span ref="title" class="title" :style="{ fontSize: `${size}px` }">{{ book.title }}</span>
+  </span>
 </template>
 
 <style scoped>
@@ -61,7 +61,9 @@ onMounted(() => {
     color-mix(in srgb, var(--dark) 30%, transparent) 88%,
     color-mix(in srgb, var(--dark) 58%, transparent)
   );
-  box-shadow: 0 3px 4px color-mix(in srgb, var(--color-shadow) 55%, transparent);
+  /* The shadow always falls down, however the book is turned. A lifted book sets its own depth and blur. */
+  box-shadow: calc(var(--down-x, 0) * var(--depth, 3px)) calc(var(--down-y, 1) * var(--depth, 3px))
+    var(--blur, 4px) color-mix(in srgb, var(--color-shadow) 55%, transparent);
   font-weight: 700;
   line-height: 1.25;
   text-orientation: sideways;
@@ -70,7 +72,7 @@ onMounted(() => {
 }
 
 /* From bottom to top. */
-span {
+.title {
   overflow: hidden;
   max-height: 100%;
   rotate: 180deg;

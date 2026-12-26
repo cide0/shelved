@@ -1,21 +1,40 @@
 import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { MovedBook } from '../../shared/books.ts'
 import { addDialogs } from './components/testDialog.ts'
 import ShelfPage from './ShelfPage.vue'
 
 enableAutoUnmount(afterEach)
 
 const book = { author: 'Michael Ende', pages: 9999, spineColor: '#7A5BD0', textColor: '#FFFFFF' }
-// 17 of them fit on a board, so the last one is on the second board.
-const books = Array.from({ length: 18 }, (_, id) => ({ ...book, id, title: `Book ${id}`, height: 110 + 2 * id }))
+// 17 of them fit on a board, so the last one is on the second board. None has a place yet.
+const books = Array.from({ length: 18 }, (_, id) => ({
+  ...book,
+  id,
+  title: `Book ${id}`,
+  height: 110 + 2 * id,
+  pose: null,
+}))
 
-// jsdom has no layout. The shelf is drawn at half its size, 10 to the right and 100 down.
-const shelf = { left: 10, top: 100, width: 550 }
 let resize: () => void
+/** The places that were sent to the backend, and what it answers. */
+let saved: MovedBook[][]
+let answer: () => Promise<Response>
+let isPhone: boolean
 
 beforeEach(() => {
   addDialogs()
-  vi.stubGlobal('fetch', async () => Response.json(books))
+  saved = []
+  answer = async () => new Response(null, { status: 204 })
+  isPhone = false
+  vi.stubGlobal('fetch', async (path: string, options: RequestInit) => {
+    if (path !== '/api/books/poses') return Response.json(books)
+    saved.push(JSON.parse(options.body as string))
+    return answer()
+  })
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('reduced-motion') || (query.includes('coarse') && isPhone),
+  }))
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -28,9 +47,17 @@ beforeEach(() => {
       disconnect() {}
     },
   )
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1100)
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(664)
-  vi.spyOn(HTMLUListElement.prototype, 'getBoundingClientRect').mockReturnValue(shelf as DOMRect)
+  // jsdom has no layout. With these sizes, the shelf is drawn at half its size, 10 to the right and 100 down.
+  const sizeOf = (element: HTMLElement) => (element.classList.contains('area') ? [582, 348] : [1100, 664])
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return sizeOf(this)[0]!
+  })
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return sizeOf(this)[1]!
+  })
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    { left: -6, top: 92, width: 582, height: 348 } as DOMRect,
+  )
 })
 afterEach(() => {
   vi.restoreAllMocks()
@@ -103,13 +130,13 @@ describe('the mouse over a book', () => {
   it('never misses between two books that stand side by side', async () => {
     const { page } = await open()
     const [one, two] = page.findAll<HTMLElement>('[aria-label="Books"] li').map(({ element }) => {
-      const { left, paddingLeft, paddingRight } = getComputedStyle(element)
-      return { left: parseFloat(left), width: parseFloat(paddingLeft) + 56 + parseFloat(paddingRight) }
+      const width = parseFloat(element.style.width)
+      return { left: parseFloat(element.style.translate) - width / 2, width }
     })
     expect(one!.left + one!.width).toBe(two!.left)
   })
 
-  it('does nothing while it moves the shelf', async () => {
+  it('does nothing while its button is pressed', async () => {
     const { mouse, lit } = await open()
     await mouse(1, 'pointermove', { buttons: 1 })
     expect(lit()).toEqual([])
@@ -118,9 +145,11 @@ describe('the mouse over a book', () => {
   it('does nothing new with a click', async () => {
     const { mouse, lit } = await open()
     await mouse(1, 'pointermove')
-    await mouse(1, 'pointerdown', { buttons: 1 })
-    await mouse(1, 'pointerup')
+    const at = { clientX: second[0], clientY: second[1] }
+    await mouse(1, 'pointerdown', { buttons: 1, ...at })
+    await mouse(1, 'pointerup', at)
     expect(lit()).toEqual([1])
+    expect(document.querySelector('.handle')).toBeNull()
   })
 
   it.each([
@@ -210,5 +239,148 @@ describe('a tap', () => {
     await finger('pointerdown', ...first)
     await finger('pointercancel', ...first)
     expect(lit()).toEqual([])
+  })
+})
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+describe('the places of the books', () => {
+  it('are found and saved if they have none yet', async () => {
+    await open()
+    expect(saved).toHaveLength(1)
+    expect(saved[0]).toHaveLength(18)
+    expect(saved[0]![17]).toMatchObject({ id: 17, x: 72, angle: 0 })
+  })
+
+  it('are saved one after the other, with the newest last', async () => {
+    let finish = () => {}
+    answer = () => new Promise((resolve) => (finish = () => resolve(new Response(null, { status: 204 }))))
+    const { page } = await open()
+    const book = page.findAll('[aria-label="Books"] button')[17]!
+    await book.trigger('keydown', { key: 'ArrowRight' })
+    await book.trigger('keydown', { key: 'ArrowRight' })
+    expect(saved).toHaveLength(1)
+    finish()
+    await flushPromises()
+    expect(saved).toHaveLength(2)
+    expect(saved[1]).toEqual([expect.objectContaining({ id: 17, x: 96 })])
+  })
+
+  it('are saved again if it did not work, and a message says so until then', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    answer = async () => new Response('{}', { status: 503 })
+    const { page } = await open()
+    expect(page.get('.note').text()).toContain('aren’t saved yet')
+    answer = async () => new Response(null, { status: 204 })
+    await vi.advanceTimersByTimeAsync(5000)
+    vi.useRealTimers()
+    await flushPromises()
+    expect(saved).toHaveLength(2)
+    expect(saved[1]).toEqual(saved[0])
+    expect(page.get('.note').text()).toBe('')
+  })
+})
+
+describe('moving a book', () => {
+  const button = (name: string) =>
+    [...document.querySelectorAll('button')].find((button) => button.textContent!.trim() === name)
+  const handle = () => document.querySelector('.handle')
+  // In the middle of the last book, and in the air above an empty place on the third board.
+  const last = [10 + 72 / 2, 100 + 310 / 2] as const
+  const target = [250, 100 + 480 / 2] as const
+
+  async function openForMouse() {
+    const { page, finger, ...rest } = await open()
+    const mouse = (type: string, [x, y]: readonly [number, number]) => finger(type, x, y, { pointerType: 'mouse' })
+    return { page, finger, ...rest, mouse, transform: () => page.get<HTMLElement>('.content').element.style.transform }
+  }
+
+  it('works with the mouse, and shows where it will land', async () => {
+    const { page, mouse } = await openForMouse()
+    await mouse('pointerdown', last)
+    await mouse('pointermove', target)
+    expect(page.find('.landing').exists()).toBe(true)
+    expect(saved).toHaveLength(1)
+    await mouse('pointerup', target)
+    expect(page.find('.landing').exists()).toBe(false)
+    expect(saved[1]).toEqual([{ id: 17, x: 480, y: 579 - 144 / 2, angle: 0 }])
+    expect(handle()).not.toBeNull()
+  })
+
+  it('is taken back with Esc, and a click beside the books puts the handle away', async () => {
+    const { page, mouse } = await openForMouse()
+    await mouse('pointerdown', last)
+    await mouse('pointermove', target)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await mouse('pointerup', target)
+    expect(page.find('.landing').exists()).toBe(false)
+    expect(saved).toHaveLength(1)
+    expect(handle()).not.toBeNull()
+    await mouse('pointerdown', target)
+    await mouse('pointerup', target)
+    expect(handle()).toBeNull()
+  })
+
+  it('moves the view instead when the mouse is pressed beside the books', async () => {
+    const { page, mouse, transform } = await openForMouse()
+    page.get('.view').element.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, clientX: 250, clientY: 340 }))
+    await flushPromises()
+    const before = transform()
+    await mouse('pointerdown', target)
+    await mouse('pointermove', [target[0] - 30, target[1]])
+    await mouse('pointerup', [target[0] - 30, target[1]])
+    expect(transform()).not.toBe(before)
+    expect(saved).toHaveLength(1)
+  })
+
+  it('needs a finger to hold the book, which brings the shelf closer until a tap beside it', async () => {
+    isPhone = true
+    const { page, finger, transform, tap } = await openForMouse()
+    const before = transform()
+    await finger('pointerdown', ...last)
+    await wait(400)
+    await flushPromises()
+    expect(transform()).toContain('scale(0.8)')
+    await finger('pointerup', ...last)
+    expect(page.findAll('.picked')).toHaveLength(1)
+    await tap(400, 330)
+    await wait(50)
+    expect(page.findAll('.picked')).toHaveLength(0)
+    expect(transform()).toBe(before)
+    expect(saved).toHaveLength(1)
+  })
+
+  it('lays a book down and stands it up with the button', async () => {
+    const { mouse } = await openForMouse()
+    await mouse('pointerdown', last)
+    await mouse('pointermove', target)
+    await mouse('pointerup', target)
+    button('Lay down')!.click()
+    await flushPromises()
+    expect(saved[2]).toEqual([{ id: 17, x: 480, y: 579 - 28, angle: 90 }])
+    button('Stand up')!.click()
+    await flushPromises()
+    expect(saved[3]).toEqual([{ id: 17, x: 480, y: 579 - 72, angle: 0 }])
+  })
+
+  it('tilts a book with the handle, and it falls after it is let go', async () => {
+    const { mouse, page } = await openForMouse()
+    await mouse('pointerdown', last)
+    await mouse('pointermove', target)
+    await mouse('pointerup', target)
+    const { left, top } = (handle() as HTMLElement).style
+    const [x, y] = [parseFloat(left), parseFloat(top)]
+    const send = (type: string, dx: number) =>
+      handle()!.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX: x + dx, clientY: y }))
+    send('pointerdown', 0)
+    send('pointermove', 50)
+    await flushPromises()
+    const angle = parseFloat(page.get<HTMLElement>('.picked').element.style.rotate)
+    expect(angle).toBeGreaterThan(20)
+    expect(angle).toBeLessThan(60)
+    expect(saved).toHaveLength(2)
+    send('pointerup', 50)
+    await flushPromises()
+    expect(saved[2]).toEqual([expect.objectContaining({ id: 17, angle: 90 })])
   })
 })

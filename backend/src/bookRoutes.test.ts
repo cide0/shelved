@@ -95,6 +95,7 @@ describe('adding a book', () => {
       spineColor: '#A31C0E',
       textColor: '#FFFFFF',
       height: expect.any(Number),
+      pose: null,
       owned: true,
       timesRead: 2,
       rating: 5,
@@ -215,6 +216,62 @@ describe('the books of a user', () => {
     }
     expect((await add({}, '')).status).toBe(401)
     expect(searchBooks).not.toHaveBeenCalled()
+  })
+})
+
+describe('moving books', () => {
+  const pose = { x: 100.25, y: 136.5, angle: -12.123456789 }
+
+  async function move(moved: unknown, cookie = mira.cookie) {
+    const response = await fetch(`${url}/poses`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', origin: new URL(url).origin, cookie },
+      body: JSON.stringify(moved),
+    })
+    return response.status
+  }
+  const poses = async (cookie?: string) => (await get('', cookie)).body.map(({ pose }: Book) => pose)
+
+  it('saves the places of several books at once, and leaves the others alone', async () => {
+    const [one, two] = [(await add()).body.id, (await add()).body.id, (await add()).body.id]
+    expect(await move([{ id: two, ...pose, x: 200 }, { id: one, ...pose, title: 'Emma' }])).toBe(204)
+    expect(await poses()).toEqual([pose, { ...pose, x: 200 }, null])
+    expect((await get('')).body[0].title).toBe('Momo')
+  })
+
+  it('saves nothing if one of the books belongs to somebody else or does not exist', async () => {
+    const jonas = await createUser('Jonas')
+    const own = (await add()).body.id
+    const other = (await add({}, jonas.cookie)).body.id
+    expect(await move([{ id: own, ...pose }, { id: other, ...pose }])).toBe(404)
+    expect(await move([{ id: own, ...pose }, { id: 2 ** 31 - 1, ...pose }])).toBe(404)
+    expect(await poses()).toEqual([null])
+    expect(await poses(jonas.cookie)).toEqual([null])
+  })
+
+  it.each([
+    { x: 43 },
+    { x: 1057 },
+    { y: 27 },
+    { y: 200 },
+    { y: 580 },
+    { angle: 181 },
+    { angle: null },
+    { x: '100' },
+    { x: NaN },
+    { id: 1.5 },
+    { id: 2 ** 31 },
+    { id: 'x' },
+  ])('refuses %o, and all other places with it', async (wrong) => {
+    const id = (await add()).body.id
+    expect(await move([{ id, ...pose }, { id, ...pose, ...wrong }])).toBe(400)
+    expect(await poses()).toEqual([null])
+  })
+
+  it('needs a list and a login', async () => {
+    expect(await move({ id: 1, ...pose })).toBe(400)
+    expect(await move([null])).toBe(400)
+    expect(await move([], '')).toBe(401)
   })
 })
 

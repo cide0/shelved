@@ -9,9 +9,11 @@ import {
   readIsbn,
   type BookDetails,
   type BookForm,
+  type MovedBook,
   type OwnDetails,
 } from '../../shared/books.ts'
-import { addBook, listBooks } from './books.ts'
+import { shelf } from '../../shared/shelf.ts'
+import { addBook, listBooks, moveBooks } from './books.ts'
 import { findCover, findCovers } from './covers.ts'
 import type { Database } from './database.ts'
 import { isGoogleId } from './google.ts'
@@ -34,6 +36,14 @@ export function bookRoutes(db: Database): Router {
     // A slow service does not keep the user waiting. The book then has no cover.
     const cover = await Promise.race([findCover(book.isbn, book.googleId), sleep(12_000, undefined)])
     response.status(201).json(await addBook(db, response.locals.user!.id, book, cover))
+  })
+
+  // One moved book can move many others, so their places arrive together.
+  router.put('/poses', async (request, response) => {
+    const moved = readMovedBooks(request.body)
+    if (!moved) return void response.status(400).json({ errors: { form: 'This request is not valid.' } })
+    if (await moveBooks(db, response.locals.user!.id, moved)) return void response.sendStatus(204)
+    response.status(404).json({ errors: { form: 'One of these books is not on your shelf.' } })
   })
 
   router.get('/search', async (request, response) => {
@@ -74,7 +84,27 @@ export function bookRoutes(db: Database): Router {
   return router
 }
 
-type Unknown<Form> = { [Field in keyof Form]?: unknown }
+type Unknown<Fields> = { [Field in keyof Fields]?: unknown }
+
+const isBetween = (value: unknown, min: number, max: number): value is number =>
+  Number.isFinite(value) && (value as number) >= min && (value as number) <= max
+
+const isInBay = (y: unknown): y is number =>
+  shelf.bays.some(({ ceiling, board }) => isBetween(y, ceiling, board))
+
+/** Returns nothing if anything is wrong with one of them. */
+function readMovedBooks(list: unknown): MovedBook[] | undefined {
+  if (!Array.isArray(list)) return
+  const moved: MovedBook[] = []
+  for (const entry of list) {
+    const { id, x, y, angle }: Unknown<MovedBook> = entry ?? {}
+    // The largest number that an id can have in the database.
+    if (!Number.isInteger(id) || !isBetween(id, 1, 2 ** 31 - 1)) return
+    if (!isBetween(x, shelf.left, shelf.right) || !isInBay(y) || !isBetween(angle, -180, 180)) return
+    moved.push({ id, x, y, angle })
+  }
+  return moved
+}
 
 /** Only takes over the fields of the form, whatever else a browser sends. */
 function readForm(form: Unknown<BookForm>): { errors: FormErrors; book?: BookDetails & OwnDetails } {

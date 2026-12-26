@@ -1,5 +1,5 @@
 import { json, call } from './session.ts'
-import type { Book, BookForm, Cover, SearchResult } from '../../shared/books.ts'
+import type { Book, BookForm, Cover, MovedBook, SearchResult } from '../../shared/books.ts'
 
 export const loadBooks = (use: (books: Book[]) => void) => call('/books', undefined, use)
 
@@ -24,3 +24,6 @@ export const loadCover = (isbn: string | null, googleId: string | null, use: (co
 
 export const addBook = (form: BookForm, use: (book: Book) => void) =>
   call('/books', { ...json('POST', form), signal: patient() }, use)
+
+/** Saves all of them or none. It also arrives if the page is closed or reloaded right after a move. */
+export const saveMoves = (moved: MovedBook[]) => call('/books/poses', { ...json('PUT', moved), keepalive: true })

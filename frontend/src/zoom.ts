@@ -55,6 +55,12 @@ export function changeView(view: View, sizes: Sizes, from: Point, to: Point, fac
   }
 }
 
+/** A view on the way from one to another. The point around which it zooms stays in place. */
+export function viewBetween(from: View, to: View, part: number): View {
+  const between = (key: keyof View) => from[key] + (to[key] - from[key]) * part
+  return { scale: between('scale'), x: between('x'), y: between('y') }
+}
+
 /** After a change of the window size: the same place stays in the middle, or everything visible. */
 export function resizeView(view: View, before: Sizes, after: Sizes): View {
   if (view.scale === wholeView(before).scale) return wholeView(after)

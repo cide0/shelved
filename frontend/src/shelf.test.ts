@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookNear, bookWidth, infoPlace, placeBooks, titleSize } from './shelf.ts'
+import { bookNear, bookWidth, infoPlace, titleSize } from './shelf.ts'
 
 it.each([
   [80, 22],
@@ -10,28 +10,6 @@ it.each([
   [9999, 56],
 ])('a book with %s pages is %s pixels wide', (pages, width) => {
   expect(bookWidth(pages)).toBe(width)
-})
-
-const row = (count: number, pages = 9999) =>
-  Array.from({ length: count }, (_, id) => ({ id, pages, height: 110 + (id % 40) }))
-
-it('puts the books on the boards from left to right and top to bottom', () => {
-  const places = placeBooks(row(40))
-  expect(places).toHaveLength(40)
-  expect(places[0]).toEqual({ book: row(1)[0], left: 44, top: 81, width: 56, board: 191 })
-  expect(places[1]!.left).toBe(102)
-  // 17 of the widest books fit on a board.
-  expect(places.map(({ book, top }) => top + book.height)).toEqual([
-    ...Array(17).fill(191),
-    ...Array(17).fill(385),
-    ...Array(6).fill(579),
-  ])
-  expect(places[17]!.left).toBe(44)
-  expect(Math.max(...places.map(({ left, width }) => left + width))).toBeLessThanOrEqual(1056)
-})
-
-it('leaves out what does not fit any longer', () => {
-  expect(placeBooks(row(60))).toHaveLength(51)
 })
 
 it.each([
@@ -45,8 +23,13 @@ it.each([
 
 describe('the book at a point', () => {
   // From 44 to 100 and from 102 to 158, 110 and 111 high on the board at 191.
-  const places = placeBooks(row(2))
-  const at = (x: number, y: number) => bookNear(places, { x, y }, 12)?.book.id
+  const items = [110, 111].map((height, id) => ({
+    id,
+    width: 56,
+    height,
+    pose: { x: 72 + 58 * id, y: 191 - height / 2, angle: 0 },
+  }))
+  const at = (x: number, y: number) => bookNear(items, { x, y }, 12)?.id
 
   it('is the one that is hit', () => {
     expect(at(45, 190)).toBe(0)
@@ -68,16 +51,29 @@ describe('the book at a point', () => {
   })
 })
 
+it('finds a tilted book where it is seen, and not in the corners around it', () => {
+  const tilted = { width: 20, height: 140, pose: { x: 300, y: 120, angle: 45 } }
+  expect(bookNear([tilted], { x: 340, y: 80 }, 0)).toBe(tilted)
+  expect(bookNear([tilted], { x: 260, y: 80 }, 12)).toBeUndefined()
+})
+
 describe('the title and author of a book', () => {
-  const at = (board: number, scale: number, top = 100) => infoPlace(board, { top, scale }, 800)
+  // The highest book on its board has a height of 152.
+  const at = (board: number, scale: number, top = 100, height = 152) => {
+    const item = (height: number) => ({ width: 30, height, pose: { x: 300, y: board - height / 2, angle: 0 } })
+    const small = item(110)
+    return infoPlace(small, [small, item(height)], { left: 0, top, scale }, 800)
+  }
 
   it('are below the board if a short one fits there', () => {
     expect(at(191, 0.5)).toEqual({ y: 207, above: false, room: 585 })
     expect(at(579, 1, 132)).toEqual({ y: 726, above: false, room: 66 })
   })
 
-  it('are above the tallest possible book otherwise', () => {
+  it('are above the highest book of the board otherwise', () => {
     expect(at(579, 1, 133)).toEqual({ y: 552, above: true, room: 544 })
+    // For example a pile.
+    expect(at(579, 1, 133, 163)).toMatchObject({ y: 541, above: true })
     expect(at(191, 5, -113)).toEqual({ y: 74, above: true, room: 66 })
   })
 

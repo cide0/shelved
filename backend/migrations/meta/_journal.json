@@ -29,6 +29,13 @@
       "when": 1798232081884,
       "tag": "0003_books",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798289597265,
+      "tag": "0004_poses",
+      "breakpoints": true
     }
   ]
 }

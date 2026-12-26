@@ -5,11 +5,13 @@ import {
   customType,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
+import type { Pose } from '../../shared/shelf.ts'
 
 const bytes = customType<{ data: Uint8Array }>({ dataType: () => 'bytea' })
 
@@ -74,6 +76,8 @@ export const books = pgTable(
     textColor: text('text_color').notNull(),
     // Random, and chosen only once.
     height: integer('height').notNull(),
+    // The place on the shelf. The browser works it out, so it is empty until then.
+    pose: jsonb('pose').$type<Pose>(),
     owned: boolean('owned').notNull(),
     timesRead: integer('times_read').notNull(),
     // 1 to 5 stars.

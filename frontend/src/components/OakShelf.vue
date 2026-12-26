@@ -1,6 +1,8 @@
 <script setup lang="ts">
-// The shelf, 1100 px wide. The compartments between the boards are open at the back. What stands on it
+// The shelf. The compartments between the boards are open at the back. What stands on it
 // comes from outside.
+import { shelf } from '../../../shared/shelf.ts'
+
 // Each board and post shows another part of its picture, so that no two look the same.
 const lid = '-130px -330px'
 const rightPost = '-260px -420px'
@@ -12,7 +14,7 @@ const compartments = [
 </script>
 
 <template>
-  <div class="shelf">
+  <div class="shelf" :style="{ width: `${shelf.width}px` }">
     <div class="board lid" :style="{ backgroundPosition: lid }" />
     <div class="frame">
       <div class="post" />
@@ -40,7 +42,6 @@ const compartments = [
   --deep-shade: hsl(from var(--color-oak-dark) h 85% 6%);
 
   position: relative;
-  width: 1100px;
   padding: 0 8px 28px;
 }
 
