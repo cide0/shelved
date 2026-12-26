@@ -9,7 +9,7 @@ import { settle } from '../arrange/settle.ts'
 import { bayAt, gap, type Moves } from '../arrange/space.ts'
 import type { BorrowingHere } from '../borrowing.ts'
 import { onScreen, useMoving } from '../moving.ts'
-import { bookNear, headsFor, infoPlace, requestHeight } from '../shelf.ts'
+import { bookNear, headsFor, infoPlace, loanHeight, requestHeight } from '../shelf.ts'
 import { posesOf, standingBooks, type Poses, type Standing } from '../standing.ts'
 import BookControls from './BookControls.vue'
 import BookInfo from './BookInfo.vue'
@@ -76,7 +76,7 @@ const info = computed(() => {
   const { book, pose } = item
   const x = left + pose.x * scale
   const hasButton = borrowing.isAvailable(book.id)
-  const more = hasButton ? requestHeight : 0
+  const more = hasButton ? requestHeight : book.loan ? loanHeight : 0
   const { covers, ...spot } = infoPlace(item, items.value, screen.value, window.innerHeight, more)
   const box = { book, borrowing: hasButton ? borrowing : undefined, ...spot }
   if (!hasButton || !covers) return { ...box, x }
@@ -162,6 +162,9 @@ function takeOut({ book: { id } }: Standing, byKeyboard = false) {
 
 /** How bright a book is during a search, see ShelfBook. */
 const brightnessOf = (id: number) => (!found ? 1 : found.has(id) ? 1.16 : 0.3)
+
+/** How much of a lent book can be seen, see ShelfBook too. */
+const opacityOf = ({ id, loan }: Book) => (loan?.kind !== 'lent' ? 1 : found?.has(id) ? 0.6 : 0.34)
 
 /**
  * On a keyboard, the focus goes back to the book, or to the one that is now in its place in the list. After
@@ -351,6 +354,7 @@ defineExpose({ grab, tap, unlight, letGo, held })
       :highlighted="taken.highlighted"
       :by-keyboard="taken.byKeyboard"
       :brightness="brightnessOf(taken.id)"
+      :opacity="opacityOf(takenItem.book)"
       :read-only="readOnly"
       :borrowing="borrowing"
       @close="putBack(taken.id)"

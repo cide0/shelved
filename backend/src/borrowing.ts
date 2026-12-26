@@ -44,9 +44,11 @@ export const requestBook = (
     if (!(await lockPair(tx, user, found.owner))) return 'gone'
     // The book can't be changed or deleted either.
     await tx.select({ id: books.id }).from(books).where(eq(books.id, id)).for('share')
+    // First, as only friends of the borrower may find the book below while it is lent.
+    const isLent = (await tx.$count(loans, eq(loans.bookId, id))) > 0
     const book = await findReadable(tx, user, id)
     if (!book) return 'gone'
-    if (!book.owned || (await tx.$count(loans, eq(loans.bookId, id))) > 0) return 'unavailable'
+    if (!book.owned || isLent) return 'unavailable'
     if ((await tx.$count(borrowRequests, isRequest(id, user))) > 0) return 'requested'
     if (await isShelfFull(tx, user)) return 'full'
     const [request] = await tx.insert(borrowRequests).values({ bookId: id, userId: user }).returning()

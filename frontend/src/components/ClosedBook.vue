@@ -21,8 +21,9 @@ const { width, scale, out } = defineProps<{
   placing: Placing
   /** How far it is pulled out of the shelf, from 0 to 1. Until then, only its spine is there. */
   out: number
-  /** Of the spine on the shelf, where 1 is normal. */
+  /** Both are those of the spine on the shelf, where 1 is normal. A lent book is faded there. */
   brightness: number
+  opacity: number
 }>()
 const emit = defineEmits<{
   open: []
@@ -49,6 +50,7 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
       '--lap': `${1.5 / placing.size}px`,
       '--curve': 1 - out,
       '--brightness': 1 + (brightness - 1) * (1 - out),
+      '--opacity': 1 + (opacity - 1) * (1 - out),
       transform: placingToCss(placing),
     }"
     @click="emit('open')"
@@ -123,6 +125,7 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
 
 .spine :deep(.whole) {
   filter: brightness(var(--brightness));
+  opacity: var(--opacity);
 }
 
 .front {

@@ -2,15 +2,16 @@
 // A quote or a note on a page.
 import { computed } from 'vue'
 import type { Entry, EntryKind, Quote } from '../../../shared/entries.ts'
+import type { Rights } from '../opening/pages.ts'
 import { user } from '../session.ts'
 import UserPicture from './UserPicture.vue'
 
-const { kind, entry } = defineProps<{
+const { kind, entry, rights = 'all' } = defineProps<{
   kind: EntryKind
   entry: Entry
   /** Of the text, up to 1. */
   size: number
-  readOnly?: boolean
+  rights?: Rights
 }>()
 const emit = defineEmits<{ edit: []; remove: []; like: [quote: Quote]; likers: [quote: Quote] }>()
 
@@ -18,6 +19,7 @@ const quote = computed(() => (kind === 'quote' ? (entry as Quote) : undefined))
 const writer = computed(() => quote.value?.writer)
 /** The owner of the book can delete the quotes of others, but not change them. */
 const isOwn = computed(() => kind === 'note' || writer.value?.id === user.value?.id)
+const mayDelete = computed(() => rights === 'all' || (rights === 'own' && isOwn.value))
 const likes = computed(() => quote.value?.likes.length ?? 0)
 const isLiked = computed(() => quote.value?.likes.some(({ id }) => id === user.value?.id))
 </script>
@@ -28,10 +30,10 @@ const isLiked = computed(() => quote.value?.likes.some(({ id }) => id === user.v
     <div class="about">
       <UserPicture v-if="writer" class="picture" :user="writer" :size="26" />
       <span class="from"><template v-if="writer"><b>{{ writer.username }}</b> · page {{ entry.page }}</template><template v-else>Page {{ entry.page }}</template></span>
-      <button v-if="isOwn && !readOnly" type="button" :aria-label="`Edit this ${kind}`" @click="emit('edit')">
+      <button v-if="isOwn && rights !== 'none'" type="button" :aria-label="`Edit this ${kind}`" @click="emit('edit')">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m4 20 1-4L16.500 4.500l3 3L8 19z" /></svg>
       </button>
-      <button v-if="!readOnly" type="button" :aria-label="`Delete this ${kind}`" @click="emit('remove')">
+      <button v-if="mayDelete" type="button" :aria-label="`Delete this ${kind}`" @click="emit('remove')">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" /></svg>
       </button>
       <div v-if="quote" class="likes">

@@ -2,6 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { Router } from 'express'
 import type { FormErrors } from '../../shared/accounts.ts'
 import {
+  lentText,
   maxComment,
   maxPages,
   maxText,
@@ -12,11 +13,21 @@ import {
   type BookForm,
   type DetailsForm,
   type MovedBook,
+  type Opinion,
   type OwnDetails,
 } from '../../shared/books.ts'
 import { shelf } from '../../shared/shelf.ts'
 import { cleanLines, isVisible } from '../../shared/text.ts'
-import { addBook, changeBook, deleteBook, findBook, findReadable, listBooks, moveBooks } from './books.ts'
+import {
+  addBook,
+  changeBook,
+  changeOpinion,
+  deleteBook,
+  findBook,
+  findReadable,
+  listBooks,
+  moveBooks,
+} from './books.ts'
 import { findCover, findCovers } from './covers.ts'
 import type { Database } from './database.ts'
 import { findAtGoogle } from './editions.ts'
@@ -39,7 +50,8 @@ export function bookRoutes(db: Database): Router {
   const router = Router()
 
   router.get('/', async (_request, response) => {
-    response.json(await listBooks(db, response.locals.user!.id))
+    const { id } = response.locals.user!
+    response.json(await listBooks(db, id, id))
   })
 
   router.post('/', async (request, response) => {
@@ -59,6 +71,7 @@ export function bookRoutes(db: Database): Router {
     response.sendStatus(204)
   })
 
+  // Only for the owner. To everybody else, also to the borrower, it is as if there was no such book.
   router.put('/:id', async (request, response) => {
     const owner = response.locals.user!.id
     const id = readId(request.params.id)
@@ -71,14 +84,29 @@ export function bookRoutes(db: Database): Router {
     const googleId = isSame || !book.isbn || !old.isbn ? old.googleId : null
     const cover = isSame ? undefined : ((await findCoverInTime(book.isbn, googleId)) ?? null)
     const changed = await changeBook(db, owner, old.id, { ...book, googleId }, cover)
+    if (!changed) return void response.status(404).json(notFound)
+    if (!('lentTo' in changed)) return void response.json(changed)
+    const owned = lentText(changed.lentTo.username, 'change this')
+    response.status(409).json({ errors: { owned } satisfies FormErrors })
+  })
+
+  // All that a borrower can change about a book.
+  router.put('/:id/opinion', async (request, response) => {
+    const { errors, opinion } = readOpinion(request.body ?? {})
+    if (!opinion) return void response.status(400).json({ errors })
+    const id = readId(request.params.id)
+    const changed = id && (await changeOpinion(db, response.locals.user!.id, id, opinion))
     if (changed) return void response.json(changed)
     response.status(404).json(notFound)
   })
 
   router.delete('/:id', async (request, response) => {
     const id = readId(request.params.id)
-    if (id && (await deleteBook(db, response.locals.user!.id, id))) return void response.sendStatus(204)
-    response.status(404).json(notFound)
+    const result = id && (await deleteBook(db, response.locals.user!.id, id))
+    if (!result) return void response.status(404).json(notFound)
+    if (result === true) return void response.sendStatus(204)
+    const form = lentText(result.lentTo.username, 'delete it')
+    response.status(409).json({ errors: { form } satisfies FormErrors })
   })
 
   router.get('/search', async (request, response) => {
@@ -187,14 +215,22 @@ export function readDetails(form: Unknown<DetailsForm>): { errors: FormErrors; d
 
 /** The same for a book on the shelf, with what the user says about it. */
 function readForm(form: Unknown<BookForm>): { errors: FormErrors; book?: BookDetails & OwnDetails } {
-  const { errors, details } = readDetails(form)
+  const { errors: wrongDetails, details } = readDetails(form)
+  const { errors: wrongOpinion, opinion } = readOpinion(form)
+  const errors = { ...wrongDetails, ...wrongOpinion }
+  const { owned } = form
+  if (typeof owned !== 'boolean') return { errors: { ...errors, form: notValid } }
+  if (!details || !opinion) return { errors }
+  return { errors, book: { ...details, owned, ...opinion } }
+}
+
+/** Only what a user can say about every book on their shelf. */
+function readOpinion(form: Unknown<Opinion>): { errors: FormErrors; opinion?: Opinion } {
   const comment = cleanLines(textOf(form.comment))
-  errors.comment = tooLong(comment, maxComment)
-  const { owned, timesRead, rating = null } = form
+  const wrongComment = tooLong(comment, maxComment)
+  const errors: FormErrors = wrongComment ? { comment: wrongComment } : {}
+  const { timesRead, rating = null } = form
   const isRating = rating === null || isNumber(rating, 1, 5)
-  if (!isRating || typeof owned !== 'boolean' || !isNumber(timesRead, 0, maxTimesRead)) {
-    return { errors: { ...errors, form: notValid } }
-  }
-  if (!details || hasErrors(errors)) return { errors }
-  return { errors, book: { ...details, owned, timesRead, rating, comment } }
+  if (!isRating || !isNumber(timesRead, 0, maxTimesRead)) return { errors: { ...errors, form: notValid } }
+  return wrongComment ? { errors } : { errors, opinion: { timesRead, rating, comment } }
 }

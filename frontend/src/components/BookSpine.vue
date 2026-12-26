@@ -39,7 +39,9 @@ watch(() => book.title, fitTitle, { flush: 'post' })
 <template>
   <span
     class="spine"
+    :class="{ borrowed: book.loan?.kind === 'borrowed', thin: width < 32 }"
     :style="{
+      '--enlarged': scale,
       '--width': `${width * scale}px`,
       height: `${book.height * scale}px`,
       padding: `${8 * scale}px 0`,
@@ -77,13 +79,30 @@ watch(() => book.title, fitTitle, { flush: 'post' })
     color-mix(in srgb, var(--dark) 58%, transparent)
   );
   /* The shadow always falls down, however the book is turned. A lifted book sets its own depth and blur. */
-  box-shadow: calc(var(--down-x, 0) * var(--depth, 3px)) calc(var(--down-y, 1) * var(--depth, 3px))
-    var(--blur, 4px) color-mix(in srgb, var(--color-shadow) 55%, transparent);
+  box-shadow:
+    var(--frame, 0 0 transparent),
+    calc(var(--down-x, 0) * var(--depth, 3px)) calc(var(--down-y, 1) * var(--depth, 3px)) var(--blur, 4px)
+      color-mix(in srgb, var(--color-shadow) 55%, transparent);
   font-weight: 700;
   line-height: 1.25;
   text-orientation: sideways;
   white-space: nowrap;
   writing-mode: vertical-rl;
+}
+
+/* Not owned: a purple border between two dark lines, so that it also stands out on purple books. */
+.borrowed {
+  --line: calc(1px * var(--enlarged));
+  --frame:
+    inset 0 0 0 var(--line) var(--color-surface), inset 0 0 0 calc(4 * var(--line)) var(--color-accent),
+    inset 0 0 0 calc(6 * var(--line)) var(--color-surface);
+}
+
+/* Leaves room for the title. */
+.borrowed.thin {
+  --frame:
+    inset 0 0 0 var(--line) var(--color-surface), inset 0 0 0 calc(3 * var(--line)) var(--color-accent),
+    inset 0 0 0 calc(4 * var(--line)) var(--color-surface);
 }
 
 /* From bottom to top. */

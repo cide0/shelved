@@ -32,7 +32,7 @@ const emit = defineEmits<{
       :kind="page.kind"
       :entry="entry"
       :size="size"
-      :read-only="page.readOnly"
+      :rights="page.rights"
       @edit="emit('write', page.kind, entry)"
       @remove="emit('remove', page.kind, entry)"
       @like="emit('like', $event)"
@@ -40,7 +40,7 @@ const emit = defineEmits<{
     />
     <div v-if="page.ends" class="end">
       <p v-if="page.starts && !page.entries.length" class="none">No {{ page.kind }}s yet.</p>
-      <PageButton v-if="!page.readOnly" @click="emit('write', page.kind)">
+      <PageButton v-if="page.rights !== 'none'" @click="emit('write', page.kind)">
         <template #icon><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></template>
         Add a {{ page.kind }}
       </PageButton>

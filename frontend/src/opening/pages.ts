@@ -9,9 +9,14 @@ export interface EntriesPage {
   /** The first page of its section has the heading, the last one the button for adding. */
   starts: boolean
   ends: boolean
-  /** In the book of a friend, where the user can't write. */
-  readOnly?: boolean
+  rights?: Rights
 }
+
+/**
+ * What the user can do with the quotes in a book: nothing in the one of a friend, everything in their own one, and
+ * in a borrowed one they can write, but not delete the quotes of others.
+ */
+export type Rights = 'none' | 'own' | 'all'
 
 export interface ShownEntry {
   entry: Entry

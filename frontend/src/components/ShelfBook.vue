@@ -4,6 +4,7 @@ import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { Pose } from '../../../shared/shelf.ts'
 import { isSamePose } from '../arrange/geometry.ts'
 import { gap } from '../arrange/space.ts'
+import { loanText } from '../borrowing.ts'
 import { isCalm } from '../device.ts'
 import type { Standing } from '../standing.ts'
 import { tipping, tippingTime } from '../tipping.ts'
@@ -63,10 +64,10 @@ const style = computed(() => {
 </script>
 
 <template>
-  <li :class="{ held, tipping: isTipping }" :style="style">
+  <li :class="{ held, tipping: isTipping, lent: item.book.loan?.kind === 'lent' }" :style="style">
     <button type="button">
       <BookSpine :book="item.book" :width="item.width" />
-      <span class="hidden">{{ ` by ${item.book.author}` }}</span>
+      <span class="hidden">{{ ` by ${item.book.author}${item.book.loan ? `. ${loanText(item.book.loan)}` : ''}` }}</span>
     </button>
   </li>
 </template>
@@ -107,6 +108,19 @@ button {
 
 .missed:not(.held) .spine::after {
   opacity: 0.7;
+}
+
+/* It keeps its place while somebody else has it. */
+.lent .spine {
+  opacity: 0.34;
+}
+
+.lent:is(.lit, .found, .picked) .spine {
+  opacity: 0.6;
+}
+
+.lent.held .spine {
+  opacity: 1;
 }
 
 /* The frame of a new book is thicker than the one of a picked book, which also has a handle. */
@@ -176,6 +190,7 @@ button:focus-visible .spine {
     transition: filter 0.16s;
   }
 
+  .spine,
   .spine::after {
     transition: opacity 0.16s;
   }

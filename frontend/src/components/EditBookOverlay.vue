@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// The form for a book on the shelf: the same fields as for adding one, and a button that deletes it.
+// The form for a book on the shelf: the same fields as for adding one, and a button that deletes it. For a
+// borrowed book, it only has what the borrower says about it.
 import { computed, nextTick, reactive, ref, useId, useTemplateRef } from 'vue'
-import { readIsbn, type Book, type OwnDetails } from '../../../shared/books.ts'
-import { deleteBook, editBook } from '../books.ts'
+import { lentText, readIsbn, type Book, type OwnDetails } from '../../../shared/books.ts'
+import { deleteBook, editBook, saveOpinion } from '../books.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
@@ -14,6 +15,10 @@ import OwnFields from './OwnFields.vue'
 
 const { book } = defineProps<{ book: Book }>()
 const emit = defineEmits<{ close: []; saved: [book: Book]; deleted: [] }>()
+
+const isBorrowed = book.loan?.kind === 'borrowed'
+/** Who has the book, so that it can't be deleted. */
+const borrower = isBorrowed ? undefined : book.loan?.person?.username
 
 const { title, author, isbn, pages, owned, timesRead, rating, comment } = book
 const details = ref({ title, author, isbn: isbn ?? '', pages: pages ? String(pages) : '' })
@@ -27,9 +32,12 @@ const googleId = computed(() => {
 
 const formId = useId()
 const saving = reactive(
-  useSending(() =>
-    editBook(book.id, { ...details.value, ...own.value, googleId: googleId.value }, (saved) => emit('saved', saved)),
-  ),
+  useSending(() => {
+    const show = (saved: Book) => emit('saved', saved)
+    const { timesRead, rating, comment } = own.value
+    if (isBorrowed) return saveOpinion(book.id, { timesRead, rating, comment }, show)
+    return editBook(book.id, { ...details.value, ...own.value, googleId: googleId.value }, show)
+  }),
 )
 
 const asking = ref(false)
@@ -53,18 +61,21 @@ async function cancel() {
 <template>
   <AppOverlay title="Edit book" @close="emit('close')">
     <form :id="formId" class="edit" novalidate @submit.prevent="saving.send">
-      <BookFields v-model="details" :errors="saving.errors" />
-      <GoogleNote v-if="googleId"><GoogleLink :id="googleId" :title="details.title" /></GoogleNote>
-      <OwnFields v-model="own" :errors="saving.errors" />
+      <template v-if="!isBorrowed">
+        <BookFields v-model="details" :errors="saving.errors" />
+        <GoogleNote v-if="googleId"><GoogleLink :id="googleId" :title="details.title" /></GoogleNote>
+      </template>
+      <OwnFields v-model="own" :errors="saving.errors" :is-borrowed="isBorrowed" />
+      <p v-if="borrower" class="lent">{{ lentText(borrower, 'delete it') }}</p>
       <DeleteQuestion
-        v-if="asking"
+        v-else-if="asking"
         question="Delete this book?"
         text="It will be gone from your shelf for good."
         :deleting="deleting.sending"
         @delete="deleting.send()"
         @cancel="cancel"
       />
-      <AppButton v-else ref="deleteButton" class="delete" variant="danger" @click="asking = true">
+      <AppButton v-else-if="!isBorrowed" ref="deleteButton" class="delete" variant="danger" @click="asking = true">
         Delete book
       </AppButton>
       <p v-if="deleting.errors.form" class="error" role="alert">{{ deleting.errors.form }}</p>
@@ -88,6 +99,13 @@ form {
 /* Not wider than its text. */
 .delete {
   justify-self: start;
+}
+
+.lent {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .footer {

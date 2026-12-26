@@ -30,7 +30,7 @@ export function shelfRoutes(db: Database): Router {
     const owner = await findOwner(request.params.id, response)
     if (!owner) return
     const [books, borrowing] = await Promise.all([
-      listBooks(db, owner.id),
+      listBooks(db, owner.id, response.locals.user!.id),
       listBorrowing(db, owner.id, response.locals.user!.id),
     ])
     response.json({ owner, books, borrowing } satisfies VisitedShelf)

@@ -33,6 +33,7 @@ export interface FormErrors {
   isbn?: string
   pages?: string
   comment?: string
+  owned?: string
   text?: string
   page?: string
   code?: string

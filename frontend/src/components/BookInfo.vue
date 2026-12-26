@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// Title and author of the highlighted book, and on the shelf of a friend the button to borrow it. It is not
-// a part of the shelf, so it has the same size at every zoom. x is its middle on the screen, or the edge next
+// Title and author of the highlighted book, who has it if it is lent, and on the shelf of a friend the button to
+// borrow it. It is not a part of the shelf, so it has the same size at every zoom. x is its middle on the screen, or the edge next
 // to the book if it is `beside` it. The rest comes from infoPlace.
 import { onMounted, useTemplateRef } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import type { BorrowingHere } from '../borrowing.ts'
+import LoanNote from './LoanNote.vue'
 import RequestButton from './RequestButton.vue'
 
 const { room } = defineProps<{
@@ -71,9 +72,10 @@ defineExpose({
       @keydown.tab="emit('tab', $event)"
       @focusout="emit('blur')"
     >
-      <!-- Screen readers find both in the list of the books. -->
+      <!-- Screen readers find all of it in the list of the books. -->
       <p class="title" aria-hidden="true">{{ book.title }}</p>
       <p class="author" aria-hidden="true">{{ book.author }}</p>
+      <LoanNote v-if="book.loan" class="loan" aria-hidden="true" :loan="book.loan" />
       <RequestButton v-if="borrowing" class="request" :book="book.id" :borrowing="borrowing" />
     </div>
   </Teleport>
@@ -116,6 +118,7 @@ defineExpose({
   touch-action: none;
 }
 
+.loan,
 .request {
   margin-top: 8px;
 }

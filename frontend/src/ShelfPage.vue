@@ -5,7 +5,7 @@ import { maxBooks, type Book } from '../../shared/books.ts'
 import type { Person } from '../../shared/friends.ts'
 import type { Wish } from '../../shared/wishes.ts'
 import { addedOnVisit, loadBooks } from './books.ts'
-import { useBorrowing } from './borrowing.ts'
+import { loanNews, useBorrowing } from './borrowing.ts'
 import AddBookOverlay from './components/AddBookOverlay.vue'
 import GiftIcon from './components/GiftIcon.vue'
 import IconButton from './components/IconButton.vue'
@@ -46,21 +46,51 @@ const missing = ref<string>()
 /** The new book stays highlighted until the next one is added. */
 const added = shallowRef<Book>()
 
+/** Changes with every book that is added, edited or deleted here. */
+let changes = 0
+let loads = 0
+
 async function load() {
+  const before = changes
+  const own = ++loads
+  const isOld = () => own !== loads || before !== changes
   const errors = isVisit
     ? await visitShelf(id!, (shelf) => {
+        if (isOld()) return
         owner.value = shelf.owner
         borrowing.set(shelf.borrowing)
         showBooks(shelf.books)
       })
     : await loadBooks((list) => {
-        showBooks(list)
-        added.value = addedOnVisit.value
+        if (isOld()) return
+        showBooks(keepPlaces(list))
+        added.value = addedOnVisit.value ?? added.value
         addedOnVisit.value = undefined
       })
+  // A newer answer is on its way, or needed as something else has changed the shelf since then.
+  if (own !== loads) return
+  if (isOld()) return load()
   missing.value = errors?.shelf
-  failed.value = Boolean(errors && !errors.shelf)
+  failed.value = Boolean(errors && !errors.shelf && !loaded.value)
 }
+
+/**
+ * Takes over everything but the places, as the last moves may not be saved yet. Only a book with another number
+ * of pages gets the place that belongs to it.
+ */
+function keepPlaces(list: Book[]): Book[] {
+  const known = new Map(books.value.map((book) => [book.id, book]))
+  return list.map((book) => {
+    const old = known.get(book.id)
+    return old?.pages === book.pages ? { ...book, pose: old.pose } : book
+  })
+}
+
+watch(loanNews, () => {
+  // Whatever is in the user's hand belongs to the books as they were.
+  if (shelfBooks.value?.held) shelfBooks.value.letGo()
+  void load()
+})
 
 const { failed: savingFailed, save } = useSavingMoves()
 
@@ -148,6 +178,7 @@ function showNew(book: Book) {
   }
   added.value = book
   search.value = ''
+  changes++
   showBooks([...books.value, book])
   // It may be somewhere else than where the user has zoomed in.
   area.value?.showWhole()
@@ -160,6 +191,7 @@ function addLate(book: Book) {
   // The own shelf loads its books when it is opened.
   if (isVisit || isGone) return
   added.value = book
+  changes++
   showBooks([...books.value, book])
 }
 
@@ -169,11 +201,13 @@ function showEdited(edited: Book) {
   if (!old) return
   const book = { ...edited, pose: old.pose }
   const poses = placesAfterEdit(books.value, book)
+  changes++
   books.value = books.value.map((other) => (other === old ? book : other))
   move(poses)
 }
 
 function remove(id: number) {
+  changes++
   books.value = books.value.filter((book) => book.id !== id)
   if (added.value?.id === id) added.value = undefined
   move(placesWithout(books.value))

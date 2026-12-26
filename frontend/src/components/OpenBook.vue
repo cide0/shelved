@@ -49,12 +49,13 @@ import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
 import IconButton from './IconButton.vue'
 import LikesOverlay from './LikesOverlay.vue'
+import LoanNote from './LoanNote.vue'
 import PreviewButton from './PreviewButton.vue'
 import RatingsOverlay from './RatingsOverlay.vue'
 import RequestButton from './RequestButton.vue'
 import WriteEntryOverlay from './WriteEntryOverlay.vue'
 
-const { item, screen, titleSize, highlighted, byKeyboard, brightness, readOnly } = defineProps<{
+const { item, screen, titleSize, highlighted, byKeyboard, brightness, opacity, readOnly } = defineProps<{
   item: Standing
   /** Where the shelf is right now. The user may turn the phone while the book is open. */
   screen: OnScreen
@@ -66,6 +67,8 @@ const { item, screen, titleSize, highlighted, byKeyboard, brightness, readOnly }
   byKeyboard: boolean
   /** How bright the book is on the shelf otherwise, where 1 is normal. */
   brightness: number
+  /** The same for how much of it can be seen. */
+  opacity: number
   /** The book of a friend: the user can only read it and like its quotes. */
   readOnly: boolean
   /** What can be borrowed on this shelf. */
@@ -91,6 +94,7 @@ const { entries, failed, load, save, remove, like } = useEntries(item.book.id)
 // So are the summary and the preview. Without an answer, the back just stays empty.
 const atGoogle = shallowRef<AtGoogle>()
 void loadAtGoogle(item.book.id, (found) => (atGoogle.value = found))
+const rights = readOnly ? 'none' : item.book.loan?.kind === 'borrowed' ? 'own' : 'all'
 /** The pages with quotes and notes, as soon as it is known what fits on them. */
 const sections = shallowRef<EntriesPage[]>()
 const pages = computed(() => pagesOf(sections.value ?? (failed.value ? 'failed' : 'loading')))
@@ -107,6 +111,7 @@ const placing = shallowRef<Placing>(closedPlacing(layout.value, thickness.value)
 const out = ref(0)
 const arrived = ref(0)
 const shelfBrightness = ref(highlighted ? 1.16 : brightness)
+const shelfOpacity = ref(highlighted ? Math.max(0.6, opacity) : opacity)
 
 // The open book.
 const isSpread = ref(false)
@@ -167,6 +172,7 @@ async function takeOut() {
 
 async function putBack(from = 1) {
   shelfBrightness.value = brightness
+  shelfOpacity.value = opacity
   await animate(900 * from, (part) => fly(from * (1 - part)))
   emit('close')
 }
@@ -513,7 +519,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
     @click.self="clickBeside"
     @dragstart.prevent
   >
-    <EntriesFiller v-if="entries" :entries="entries" :layout="layout" :read-only="readOnly" @filled="sections = $event" />
+    <EntriesFiller v-if="entries" :entries="entries" :layout="layout" :rights="rights" @filled="sections = $event" />
     <div class="dark" :style="{ opacity: arrived }" @click="clickBeside" />
     <BookSpread
       v-if="isSpread"
@@ -536,6 +542,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
       v-bind="{ picture, atGoogle, layout, titleSize, scale, placing, out }"
       :width="item.width"
       :brightness="shelfBrightness"
+      :opacity="shelfOpacity"
       @open="open"
       @show-back="showBack"
     />
@@ -556,7 +563,8 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
       </IconButton>
     </template>
-    <div v-if="state === 'closed'" class="below" :class="{ flat: layout.low }">
+    <div v-if="state === 'closed'" class="below" :class="{ flat: layout.low, noted: item.book.loan }">
+      <LoanNote v-if="item.book.loan" class="loan" :loan="item.book.loan" />
       <div class="buttons">
         <AppButton v-if="!readOnly" variant="raised" @click="editing = true">Edit</AppButton>
         <RequestButton v-if="borrowing.isAvailable(item.book.id)" :book="item.book.id" :borrowing="borrowing" />
@@ -732,6 +740,23 @@ path {
   padding-right: 12px;
 }
 
+.loan {
+  margin-bottom: 4px;
+  padding: 0 16px;
+  color: var(--color-text);
+}
+
+.flat .loan {
+  max-width: 40%;
+  margin: 0;
+  padding: 0 0 0 12px;
+}
+
+/* Who has the book is more important than this text, if there is little room. */
+.flat.noted > p {
+  display: none;
+}
+
 /* There is no second row for the text below the button. */
 .flat :deep(.request [role='alert']) {
   position: absolute;
@@ -762,8 +787,19 @@ path {
     gap: 4px;
   }
 
+  /* One line, as there is no room for more. The first page has the whole name. */
+  .loan {
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .loan :deep(:last-child) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   /* Then the buttons need the space. */
-  .below:has([role='alert']) > p {
+  .below:is(.noted, :has([role='alert'])) > p {
     display: none;
   }
 }

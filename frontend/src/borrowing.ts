@@ -1,5 +1,5 @@
-import { shallowRef } from 'vue'
-import { shelfFull } from '../../shared/books.ts'
+import { ref, shallowRef } from 'vue'
+import { shelfFull, type Loan } from '../../shared/books.ts'
 import type { Borrowing } from '../../shared/friends.ts'
 import { call } from './session.ts'
 
@@ -29,7 +29,15 @@ export function useBorrowing() {
 
 export type BorrowingHere = ReturnType<typeof useBorrowing>
 
+/** Counts up when a book was lent, or when a borrowed one may have arrived. The open shelf then loads its books again. */
+export const loanNews = ref(0)
+
 export const answerBorrowRequest = (request: number, isLent: boolean) =>
   isLent
-    ? call(`/borrowing/requests/${request}/accept`, { method: 'POST' })
+    ? call(`/borrowing/requests/${request}/accept`, { method: 'POST' }, () => loanNews.value++)
     : call(`/borrowing/requests/${request}`, { method: 'DELETE' })
+
+export const loanText = ({ kind, person }: Loan): string =>
+  kind === 'lent'
+    ? person ? `Lent to ${person.username}` : 'Lent out'
+    : person ? `Borrowed from ${person.username}` : 'Borrowed'

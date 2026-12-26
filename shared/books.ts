@@ -1,4 +1,5 @@
 // What the backend and the browser tell each other about books.
+import type { Person } from './friends.ts'
 import type { Pose } from './shelf.ts'
 
 /** What a book is, no matter who has it. */
@@ -47,13 +48,17 @@ export interface AtGoogle {
   previewId: string | null
 }
 
-/** What a user can say about a book of their own. */
-export interface OwnDetails {
-  owned: boolean
+/** What a user can say about every book on their shelf, also about a borrowed one. */
+export interface Opinion {
   timesRead: number
   /** 1 to 5 stars. */
   rating: number | null
   comment: string
+}
+
+/** What a user can say about a book of their own. */
+export interface OwnDetails extends Opinion {
+  owned: boolean
 }
 
 /** What a book has when the user says nothing else about it. */
@@ -71,7 +76,14 @@ export interface DetailsForm {
 /** The same for a book on the shelf. */
 export interface BookForm extends DetailsForm, OwnDetails {}
 
-/** A book on a shelf. */
+/** Where a lent book is. It is on two shelves then: lent on the one of its owner, borrowed on the one of the borrower. */
+export interface Loan {
+  kind: 'lent' | 'borrowed'
+  /** Who has it, or whose book it is. Only these two get to know it, and nobody else who sees the book. */
+  person?: Person
+}
+
+/** A book on a shelf. On the shelf of a borrower, the opinion and the place are theirs. */
 export interface Book extends BookDetails, OwnDetails {
   id: number
   coverUrl: string | null
@@ -82,6 +94,8 @@ export interface Book extends BookDetails, OwnDetails {
   height: number
   /** Null until the browser has found a place for it. */
   pose: Pose | null
+  /** Only while the book is lent. */
+  loan?: Loan
 }
 
 /** The new place of a book. */
@@ -98,6 +112,10 @@ export const maxComment = 500
 /** How many books fit on a shelf. */
 export const maxBooks = 50
 export const shelfFull = 'Your shelf is full.'
+
+/** Why the owner of a book can't do this right now, for example "delete it". */
+export const lentText = (borrower: string, action: string): string =>
+  `This book is lent to ${borrower}. You can ${action} after it has been given back.`
 
 /** Returns the 13 digits of an ISBN, however it is written, or nothing when it is none. */
 export function readIsbn(text: string): string | undefined {

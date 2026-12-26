@@ -71,6 +71,13 @@
       "when": 1798304449110,
       "tag": "0009_borrowing",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798306325540,
+      "tag": "0010_borrowed_books",
+      "breakpoints": true
     }
   ]
 }

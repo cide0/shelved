@@ -1031,11 +1031,11 @@ Four choices are still open and are made during this step:
 
 ### Step 21: Lent and borrowed books
 
-- [ ] Show a lent book faded on the owner’s shelf, with the name of the borrower
-- [ ] Put the book on the borrower’s shelf with the purple border, also above the limit if it was requested earlier
-- [ ] Give the borrower an own rating, comment and read mark, and let them add quotes and notes
-- [ ] Block deleting a book while it is lent
-- [ ] Keep a book lent when the two users stop being friends
+- [x] Show a lent book faded on the owner’s shelf, with the name of the borrower
+- [x] Put the book on the borrower’s shelf with the purple border, also above the limit if it was requested earlier
+- [x] Give the borrower an own rating, comment and read mark, and let them add quotes and notes
+- [x] Block deleting a book while it is lent
+- [x] Keep a book lent when the two users stop being friends
 
 **Gets:** from Lending and borrowing, “Answering a request” and “While a book is lent”; from Opening a book, “Favorite quotes” and “Notes”; from Design, the points about borrowing and the indicator; `design/screens/borrowing`
 

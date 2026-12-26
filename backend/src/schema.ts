@@ -220,7 +220,8 @@ export const borrowRequests = pgTable(
   ],
 )
 
-// The books that are lent right now, each to one user.
+// The books that are lent right now, each to one user. The borrower has the same book on their shelf, with a place
+// and details of their own.
 export const loans = pgTable(
   'loans',
   {
@@ -230,6 +231,11 @@ export const loans = pgTable(
     borrowerId: integer('borrower_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    // The same as in the table of the books, but on the shelf of the borrower.
+    pose: jsonb('pose').$type<Pose>(),
+    timesRead: integer('times_read').notNull().default(0),
+    rating: integer('rating'),
+    comment: text('comment').notNull().default(''),
   },
   (table) => [index('loans_borrower_id_index').on(table.borrowerId)],
 )

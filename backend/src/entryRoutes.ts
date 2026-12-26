@@ -1,30 +1,28 @@
 import { Router, type Request, type Response } from 'express'
 import type { FormErrors } from '../../shared/accounts.ts'
-import type { Book } from '../../shared/books.ts'
 import { maxEntries, readEntry, type Entry, type EntryKind, type Quote } from '../../shared/entries.ts'
 import { notFound, notThere, readId } from './bookRoutes.ts'
-import { findBook, findReadable } from './books.ts'
+import { findReadable, isOnShelf, type ReadableBook } from './books.ts'
 import type { Database } from './database.ts'
 import { addEntry, changeEntry, deleteEntry, likeQuote, likesOf, listEntries, unlikeQuote } from './entries.ts'
 import { listRatings } from './ratings.ts'
 
 /**
- * Everything below /api/books/:book. Friends of the owner can read the quotes, like them and see ratings.
- * Everything else is only there for books on the user's own shelf.
+ * Everything below /api/books/:book. Friends of the owner and of the borrower can read the quotes, like them
+ * and see ratings. Everything else is only there for books on the user's own shelf, also for borrowed ones.
  */
 export function entryRoutes(db: Database): Router {
   const router = Router({ mergeParams: true })
 
   /** Finds the book of a request, or answers that there is none. */
-  async function findOwn(request: Request, response: Response): Promise<number | undefined> {
+  async function findOnShelf(request: Request, response: Response): Promise<number | undefined> {
     const id = readId(String(request.params.book))
-    const book = id && (await findBook(db, response.locals.user!.id, id))
-    if (book) return book.id
+    if (id && (await isOnShelf(db, response.locals.user!.id, id))) return id
     response.status(404).json(notFound)
   }
 
   /** The same for a book that may also be on the shelf of a friend. */
-  async function findToRead(request: Request, response: Response): Promise<Book | undefined> {
+  async function findToRead(request: Request, response: Response): Promise<ReadableBook | undefined> {
     const id = readId(String(request.params.book))
     const book = id && (await findReadable(db, response.locals.user!.id, id))
     if (book) return book
@@ -62,7 +60,7 @@ export function entryRoutes(db: Database): Router {
 
   for (const kind of ['quote', 'note'] as const) {
     router.post(`/${kind}s`, async (request, response) => {
-      const book = await findOwn(request, response)
+      const book = await findOnShelf(request, response)
       if (!book) return
       const { errors, entry } = readEntry(kind, request.body ?? {})
       if (!entry) return void response.status(400).json({ errors })
@@ -76,7 +74,7 @@ export function entryRoutes(db: Database): Router {
     const gone: { errors: FormErrors } = { errors: { form: `This ${kind} is no longer in the book.` } }
 
     router.put(`/${kind}s/:id`, async (request, response) => {
-      const book = await findOwn(request, response)
+      const book = await findOnShelf(request, response)
       if (!book) return
       const { errors, entry } = readEntry(kind, request.body ?? {})
       if (!entry) return void response.status(400).json({ errors })
@@ -87,7 +85,7 @@ export function entryRoutes(db: Database): Router {
     })
 
     router.delete(`/${kind}s/:id`, async (request, response) => {
-      const book = await findOwn(request, response)
+      const book = await findOnShelf(request, response)
       if (!book) return
       const id = readId(request.params.id)
       const isDeleted = id && (await deleteEntry(db, kind, book, response.locals.user!.id, id))

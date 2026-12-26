@@ -1,5 +1,6 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import type { AppNotification } from '../../shared/friends.ts'
+import { loanNews } from './borrowing.ts'
 import { call, json } from './session.ts'
 
 type Count = { count: number }
@@ -44,6 +45,8 @@ export function useNewCount() {
 export const loadNotifications = (use: (list: AppNotification[]) => void) =>
   call<AppNotification[]>('/notifications', undefined, (list) => {
     use(list)
+    // Also if it is not new, as the user may have seen it on another device.
+    if (list.some(({ kind }) => kind === 'borrow_accepted')) loanNews.value++
     const ids = list.filter(({ isNew }) => isNew).map(({ id }) => id)
     if (ids.length) void markSeen(ids)
   })

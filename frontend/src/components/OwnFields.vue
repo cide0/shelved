@@ -1,19 +1,34 @@
 <script setup lang="ts">
+import { useId } from 'vue'
 import type { FormErrors } from '../../../shared/accounts.ts'
 import { maxComment, maxTimesRead, type OwnDetails } from '../../../shared/books.ts'
 import CountField from './CountField.vue'
 import LongTextField from './LongTextField.vue'
 import StarRating from './StarRating.vue'
 
-defineProps<{ errors: FormErrors }>()
+defineProps<{
+  errors: FormErrors
+  /** The user can't say that they own a borrowed book. */
+  isBorrowed?: boolean
+}>()
+const id = useId()
 const book = defineModel<OwnDetails>({ required: true })
 </script>
 
 <template>
-  <label class="owned">
-    <input v-model="book.owned" type="checkbox" name="owned" />
-    I own this book
-  </label>
+  <div v-if="!isBorrowed">
+    <label class="owned">
+      <input
+        v-model="book.owned"
+        type="checkbox"
+        name="owned"
+        :aria-invalid="errors.owned ? true : undefined"
+        :aria-describedby="errors.owned && id"
+      />
+      I own this book
+    </label>
+    <p v-if="errors.owned" :id="id" class="error" role="alert">{{ errors.owned }}</p>
+  </div>
   <CountField v-model="book.timesRead" label="Times read" :max="maxTimesRead" />
   <StarRating v-model="book.rating" />
   <LongTextField v-model="book.comment" label="Your comment" name="comment" :max="maxComment" :error="errors.comment" />
@@ -43,6 +58,16 @@ const book = defineModel<OwnDetails>({ required: true })
   border-color: var(--color-accent);
   outline: 2px solid var(--color-accent);
   outline-offset: -1px;
+}
+
+.owned:has([aria-invalid]) {
+  border-color: var(--color-danger);
+}
+
+.error {
+  margin: 8px 0 0;
+  color: var(--color-danger);
+  overflow-wrap: anywhere;
 }
 
 input {

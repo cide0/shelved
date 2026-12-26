@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue'
 import { json, call } from './session.ts'
-import type { AtGoogle, Book, BookForm, Cover, MovedBook, SearchResult } from '../../shared/books.ts'
+import type { AtGoogle, Book, BookForm, Cover, MovedBook, Opinion, SearchResult } from '../../shared/books.ts'
 
 /** A book that was added while the user visited a friend. The own shelf shows it as new. */
 export const addedOnVisit = shallowRef<Book>()
@@ -38,6 +38,10 @@ export const saveMoves = (moved: MovedBook[]) => call('/books/poses', { ...json(
 
 export const editBook = (id: number, form: BookForm, use: (book: Book) => void) =>
   call(`/books/${id}`, { ...json('PUT', form), signal: patient() }, use)
+
+/** All that can be changed about a borrowed book. */
+export const saveOpinion = (id: number, opinion: Opinion, use: (book: Book) => void) =>
+  call(`/books/${id}/opinion`, json('PUT', opinion), use)
 
 export const deleteBook = (id: number) => call(`/books/${id}`, { method: 'DELETE' })
 

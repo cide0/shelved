@@ -7,6 +7,7 @@ import type { Rating } from '../../../shared/friends.ts'
 import { isbnText } from '../books.ts'
 import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
+import LoanNote from './LoanNote.vue'
 import ShownStars from './ShownStars.vue'
 
 const { ratings } = defineProps<{
@@ -50,12 +51,13 @@ watch(size, fit, { flush: 'post' })
       <b>{{ average }}</b> from {{ ratings.length }} {{ ratings.length === 1 ? 'rating' : 'ratings' }}
     </button>
     <p v-if="book.comment" class="comment">{{ book.comment }}</p>
-    <div v-if="book.timesRead || !book.owned" class="marks">
+    <div v-if="book.timesRead || !book.owned || book.loan" class="marks">
       <span v-if="book.timesRead" class="mark">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500" /></svg>
         Read{{ book.timesRead > 1 ? ` ${book.timesRead} times` : '' }}
       </span>
-      <span v-if="!book.owned" class="mark not">Not owned</span>
+      <LoanNote v-if="book.loan" class="mark not loan" :class="{ named: book.loan.person }" :loan="book.loan" :size="24" />
+      <span v-else-if="!book.owned" class="mark not">Not owned</span>
     </div>
     <div class="end">
       <span v-if="book.isbn">{{ isbnText(book.isbn) }}</span>
@@ -193,6 +195,23 @@ path {
   background: none;
   box-shadow: inset 0 0 0 1.5px var(--color-ink-muted);
   color: var(--color-ink);
+}
+
+/* A long name takes a second line. */
+.loan {
+  height: auto;
+  min-height: calc(34px * var(--text));
+  padding-block: 4px;
+  line-height: 1.15;
+}
+
+.named {
+  padding-left: 5px;
+}
+
+.loan :deep([aria-hidden]) {
+  background: var(--color-ink);
+  color: var(--color-paper);
 }
 
 /* At the bottom of the page. */

@@ -76,3 +76,20 @@ it('keeps all notifications and open friend requests when borrowing is added', a
   expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...row, borrow_request_id: null, book_title: null })))
   expect((await db.execute(sql`select * from friend_requests`)).rows).toHaveLength(1)
 }, 20_000)
+
+it('gives books that are already lent an empty opinion of the borrower and no place', async () => {
+  const db = await migrateFrom(10, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code) values ('mira', 'x', 'ABCDEFGH'), ('jonas', 'x', 'ABCDEFGJ')`)
+    await db.execute(sql`
+      insert into books (owner_id, title, author, spine_color, text_color, height, owned, times_read, rating, comment)
+      values (1, 'Momo', 'Michael Ende', '#7A5BD0', '#FFFFFF', 140, true, 2, 5, 'Good.')`)
+    await db.execute(sql`insert into loans (book_id, borrower_id) values (1, 2)`)
+  })
+  expect((await db.execute(sql`select * from loans`)).rows).toEqual([
+    { book_id: 1, borrower_id: 2, pose: null, times_read: 0, rating: null, comment: '' },
+  ])
+  expect((await db.execute(sql`select times_read, rating, comment from books`)).rows).toEqual([
+    { times_read: 2, rating: 5, comment: 'Good.' },
+  ])
+}, 20_000)

@@ -73,11 +73,13 @@ const infoMargin = 8
 const infoHeight = 66
 /** What the button for a request adds to it, with a text below. */
 export const requestHeight = 81
+/** The same for the line that says who has the book. */
+export const loanHeight = 36
 
 /**
  * Where the title and author of a book go on a screen of this height. It is the same for all books on
  * a board. `y` is the lower edge of the box if it is `above` the books, otherwise the upper one, and
- * `room` is how high it can get. It needs `more` room than for two short lines if there is a button in it.
+ * `room` is how high it can get. It needs `more` room than for two short lines if there is something else in it.
  * Only if there is no other way, it `covers` a part of the books on the board.
  */
 export function infoPlace({ pose }: Item, items: readonly Item[], onScreen: OnScreen, screen: number, more = 0) {

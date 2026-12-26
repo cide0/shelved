@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, ask them for books you would like to borrow, and see how they rated the same books.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, borrow books from them and lend them yours, and see how they rated the same books.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -90,13 +90,13 @@ The round button with the plus at the top right adds a book to your shelf or to 
 - **Color:** The book on your shelf gets the strongest color of its cover, and a large area counts more than a small one. If the cover is almost only white, gray and black, it gets the most common of these. Books without a cover get one of six colors by chance.
 - **Full shelf:** If your shelf is full, "Add to shelf" is gray and "Your shelf is full." appears in red below it. You can still add books to your wishlist. If the shelf only became full while you were adding a book, for example in another window, the text appears after you click the button.
 
-Notes: Your shelf holds up to 50 books. The search shows up to 20 books from Google Books and 30 from the library. Not every book has a cover, a year or a number of pages there. How you change or delete a book is described under "Opening a book". The scanner needs a secure address that starts with `https://`, only `localhost` works without it. Computers don't have the button for it.
+Notes: Your shelf holds up to 50 books, including those you have borrowed. The search shows up to 20 books from Google Books and 30 from the library. Not every book has a cover, a year or a number of pages there. How you change or delete a book is described under "Opening a book". The scanner needs a secure address that starts with `https://`, only `localhost` works without it. Computers don't have the button for it.
 
 ### Your shelf
 
 - **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall.
   - The logo at the top left always leads back to your own shelf and shows all of it again. On phones, the small icon of the app takes its place.
-- **Number of books:** Next to "Your shelf" you see how many books you have and how many fit on your shelf, for example "48 / 50".
+- **Number of books:** Next to "Your shelf" you see how many books you have and how many fit on your shelf, for example "48 / 50". Books you have borrowed count too, and so do your own ones that are lent. The number can go above the limit, for example "51 / 50", as described under "Borrowing books".
 - **Search your shelf:** Type a title or an author into the search field above the shelf. The books that match are highlighted while you type, and all others get darker.
   - You can mix words from the title and the author, in any order, and parts of words are enough. Upper and lower case, accents and punctuation don't matter, and "Müller" is also found as "Muller" or "Mueller".
   - If you have zoomed in and none of the matching books is visible, the view moves to one of them.
@@ -109,6 +109,7 @@ Notes: Your shelf holds up to 50 books. The search shows up to 20 books from Goo
   - Books with more pages are thicker. Everything below about 60 pages has the same smallest size, and everything above about 570 pages the same largest one. Books without a number of pages are drawn as if they had 200.
   - Each book gets a random height when you add it and keeps it.
   - Long titles are a little smaller. If a title still doesn't fit, it ends with three dots.
+- **Lent and borrowed books:** A book you have lent stays in its place, but looks faded. A book you have borrowed has a purple border. They are described under "Borrowing books".
 - **Move a book:** Drag it with the mouse to any place on the shelf. A dashed outline shows where it will land. On phones, hold a book for a moment to pick it up. A normal swipe moves the view, also when it starts on a book.
   - Books never overlap. If you drop a book into a row, the others slide aside and keep their order.
   - No book floats: it falls down onto the board or the books below it. If more than half of a standing book would hang over the edge of those books, it lands next to them.
@@ -145,7 +146,7 @@ You can visit the shelves of your friends. They look and work like your own shel
   - Instead of "Your shelf", you see the profile picture and the name of your friend, for example "Anna's shelf".
   - Each name is a normal link, so you can also open the shelf in a new tab.
 - **Look around:** Search, zoom, and the title and author of a book work as on your own shelf. The search only finds the books of your friend.
-- **Open a book:** You can take books off the shelf, turn them around, look inside and leaf through them. You see your friend's rating, comment and quotes, but never notes. How to like a quote and what the average rating means is described under "Opening a book".
+- **Open a book:** You can take books off the shelf, turn them around, look inside and leaf through them. You see your friend's rating, comment and quotes, but never notes. This also works for books your friend has borrowed, even if you don't know their owner. How to like a quote and what the average rating means is described under "Opening a book".
 - **Borrow a book:** Next to the title and author of a book, and below the closed book, there is the button **Request to borrow**. It is described under "Borrowing books".
 - **See their wishlist:** The round button with the gift next to the name opens the wishlist of your friend. It is described under "Wishlist".
 - **Add a book:** The button with the plus still adds a book to your own shelf, and takes you there afterwards. If your shelf is full, you see that below "Add to shelf" after you click it. A book for your own wishlist can be added here too.
@@ -172,7 +173,7 @@ Notes: A wishlist holds up to 200 books. An own link has up to 2000 characters. 
 
 ### Borrowing books
 
-You can ask your friends for the books on their shelves. So far, the app takes care of the request and the answer. What a lent book looks like on both shelves and how it is given back will follow.
+You can ask your friends for the books on their shelves and lend them your own ones. A lent book is on both shelves at the same time. Marking it as given back will follow.
 
 - **Ask for a book:** Click **Request to borrow** on the shelf of a friend. One click is enough, and your friend gets a notification.
   - The button is in two places: next to the title and author when you move the mouse over a book, and below the closed book after you have taken it off the shelf.
@@ -180,13 +181,22 @@ You can ask your friends for the books on their shelves. So far, the app takes c
   - On a keyboard, press Tab once more when a book has a frame to get to its button.
 - **Take a request back:** The same button then says **Take back request**. This works until your friend has answered, and the notification disappears from their list.
 - **Books without the button:** You can't ask for books that your friend doesn't own or has already lent.
-- **Full shelf:** While your own shelf is full, the button is gray and "Your shelf is full." appears in red below it. Requests you sent before stay valid, and you can still take them back.
+- **Full shelf:** While your own shelf is full, the button is gray and "Your shelf is full." appears in red below it. Requests you sent before stay valid, and you can still take them back. If one of them is accepted, the book still comes to your shelf, which then holds more books than its limit.
 - **Answer a request:** If a friend would like to borrow one of your books, you find the request in your notifications.
   - **Lend it** lends the book to this friend right away. If others have asked for the same book, their requests end, and they get a notification that it was lent to someone else, but not to whom.
   - **Decline** tells your friend that you declined. They can ask you again.
   - If the request is gone in the meantime, for example because your friend took it back, a short red text tells you so.
+- **A book you have lent:** It stays in its place on your shelf, but looks faded until it is given back. Next to its title, below the closed book and on its first page, you see who has it, for example "Lent to theo".
+  - Your rating, your comment and your quotes stay as they are. You can still move the book and change it with **Edit**.
+  - You can't delete it or mark it as not owned. "Edit" tells you who has the book instead of showing the button for deleting.
+- **A book you have borrowed:** It appears on your shelf by itself, with a purple border. In the same places, you see whose book it is, for example "Borrowed from jonas". If your shelf is already open, the book arrives when you open your notifications.
+  - You can move, tilt and lay it down like your own books, and the search finds it too.
+  - **Edit** only has your own details: how many times you have read it, your rating and your comment. They start empty, and those of the owner stay on their shelf.
+  - You can write quotes and notes in it. The quotes are in the same book, so the owner sees them too, and you see theirs. You can only change and delete your own ones, but the owner can delete all of them. Your notes are only for you.
+  - If the owner changes the title, the cover or anything else about the book, you see that too. With another number of pages, the book gets a new place on your shelf.
+- **What others see:** Your friends see that a book is "Lent out" or "Borrowed", but not to whom or from whom. Only the two of you see each other's names, also when you visit each other's shelves. Nobody can ask for a book while it is lent.
 
-Notes: There is no message with a request and no date for giving a book back. An open request ends without a notification when you are no longer friends, when the book is deleted or no longer marked as owned, or when one of the two accounts is deleted. A book that is already lent stays lent when a friendship ends.
+Notes: There is no message with a request and no date for giving a book back. An open request ends without a notification when you are no longer friends, when the book is deleted or no longer marked as owned, or when one of the two accounts is deleted. A book that is already lent stays lent when a friendship ends, and both of you keep it on your shelves with the name of the other one. If the account of the borrower is deleted, the book is no longer lent. If the account of the owner is deleted, the book disappears from the shelf of the borrower.
 
 ### Opening a book
 
@@ -204,16 +214,16 @@ Notes: There is no message with a request and no date for giving a book back. An
   - If your edition has no preview, the one of another edition with the same title and author opens. Its pages can look different from your book.
   - Without the button, Google Books has no preview that the app may show.
 - **Open it:** Click or tap the closed book, or press Enter. If you have turned it, it first turns back to its cover.
-- **First page:** It shows the title, the author, your rating and your comment, or those of your friend in one of their books. Below them, you see if you have read the book and how many times, and "Not owned" if it isn't yours. The ISBN is at the bottom. What you haven't filled in is left out.
+- **First page:** It shows the title, the author, your rating and your comment, or those of your friend in one of their books. Below them, you see if you have read the book and how many times, "Not owned" if it isn't yours, and whether it is lent or borrowed. The ISBN is at the bottom. What you haven't filled in is left out.
   - Long texts get a little smaller so that everything fits. If that is not enough, for example on a phone held sideways, you can scroll the page.
 - **Ratings of your friends:** Below the stars on the first page, you see the average and the number of ratings, for example "4.2 from 6 ratings". Click it to see who gave how many stars.
   - Only your own rating and those of your friends count, also in the books of a friend. So two people can see different numbers for the same book.
   - All editions with the same title and author count as the same book, whatever their ISBN is and also without one. Upper and lower case, accents and an ending such as ": A Novel" don't matter.
-  - Everybody counts once. If somebody has rated several editions, the one you have opened counts if it is theirs, and otherwise the one they added last.
+  - Everybody counts once. If somebody has rated several editions, the one you have opened counts if it is on their shelf, and otherwise the one they added last. Their own books come before those they have borrowed.
   - The line is missing if neither you nor a friend has rated the book.
-- **Favorite quotes:** They follow the first page. **Add a quote** opens a small window for the text and the page number it comes from. This also works for books you don't own.
-  - Each quote shows who added it and its page number. They are sorted by page number, and quotes from the same page are in the order you added them.
-  - The pencil changes a quote, and the trash can deletes it after the app has asked you once more.
+- **Favorite quotes:** They follow the first page. **Add a quote** opens a small window for the text and the page number it comes from. This also works for books you don't own or have borrowed.
+  - Each quote shows who added it and its page number. They are sorted by page number, and quotes from the same page are in the order they were added.
+  - The pencil changes a quote, and the trash can deletes it after the app has asked you once more. In your own books, you can also delete the quotes of somebody who has borrowed them.
 - **Like a quote:** Click the heart below a quote, on your own shelf or on the one of a friend. A second click takes your like back. The number next to the heart shows how many like it, and a click on it shows who.
   - You see the likes on your own quotes, but can't like them yourself.
 - **My notes:** They follow the quotes and work the same way, with **Add a note**. Only you can see your notes, so the books of your friends don't have this part.
@@ -225,10 +235,10 @@ Notes: There is no message with a request and no date for giving a book back. An
   - Computers show two pages side by side, phones one at a time. There, you can also swipe, and the page follows your finger. The arrow buttons are below the book, or next to it when you hold the phone sideways.
   - Turning back from the first page closes the cover.
 - **Put it back:** The X at the top right, a click next to the book or the Esc key brings the book back to exactly the same place on your shelf, also while it is still moving.
-- **Edit a book:** On your own shelf, the button **Edit** below the closed book opens the same fields as for adding a book. "Save" changes the book and puts it back on the shelf.
+- **Edit a book:** On your own shelf, the button **Edit** below the closed book opens the same fields as for adding a book. "Save" changes the book and puts it back on the shelf. For a borrowed book, there are only your own details.
   - If you enter another ISBN, the app looks for the cover again, and the color of the book changes with it. Otherwise both stay as they are.
   - With more pages, the book gets thicker. It stays at its place, and the books next to it slide aside. Books that lie on it move up.
-- **Delete a book:** "Delete book" is at the bottom of the same fields. The app asks you once more before the book is gone for good. What lay or leaned on it falls down.
+- **Delete a book:** "Delete book" is at the bottom of the same fields. The app asks you once more before the book is gone for good. What lay or leaned on it falls down. While a book is lent, you can't delete it.
 - **Google Books:** If something about the book comes from Google Books, the link to it is below the closed book and on the first page.
 
 Notes: A quote or a note has up to 500 characters and needs a page number from 1 to 9999. Each book holds up to 200 quotes and 200 of your notes. If they can't be loaded, the page after the first one says so, and **Try again** loads them again. If Google Books can't be reached or its daily limit is used up, the back stays empty and the button for the preview is missing. Both are there again when you open the book later. The sound can't be turned off in the app. If your device is set to show less motion, the book opens and closes without animations.
@@ -260,10 +270,10 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 - **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Your friends can see your books with your rating, your comment, whether you own them and how many times you have read them. Your rating also counts in the average that your friends see in the same book, wherever they open it, and they see it there with your username and profile picture. Nobody else can see any of this or learns that you rated a book. A book that you delete is removed from the database at once, and all of them are deleted together with your account.
 - **Wishlist:** The database contains the details of the books on your wishlist, the address of the cover, the color the book will get on your shelf, and the links you have set yourself. Your friends see the title, author, number of pages, cover and links of each book. Nobody else can see your wishlist. A book that you remove is deleted from the database at once, and all of them are deleted together with your account.
   - The app sends nothing to Amazon or Thalia itself. Only when you click one of the links, your browser opens the shop, which then sees your internet address and which book you look for, as with any website you visit.
-- **Quotes and notes:** The database contains their text and page number, the book they belong to and who wrote them. Your notes are only ever sent to you. Everybody who can open a book sees its quotes with the username and profile picture of who wrote them, which is the owner of the book and their friends. When you delete a quote, a note or the whole book, they are removed from the database at once. All of them are also deleted together with your account.
+- **Quotes and notes:** The database contains their text and page number, the book they belong to and who wrote them. Your notes are only ever sent to you. Everybody who can open a book sees its quotes with the username and profile picture of who wrote them. These are the owner of the book and their friends, and while it is lent also the borrower and their friends. When you delete a quote, a note or the whole book, they are removed from the database at once. All of them are also deleted together with your account.
 - **Likes:** The database contains who likes which quote. Everybody who can open the book sees the usernames and profile pictures of all who like a quote, also of people they are not friends with. A like that you take back is deleted at once, and all of them are deleted together with the quote or your account.
 - **Friends and notifications:** The database contains your friend code, who your friends are, the open friend requests and your notifications. Whoever enters your code sees your username, and your friends and everybody you sent a request to also see your profile picture. Your code is only shown to you. A declined request and a removed friend are deleted from the database at once, and all of it is deleted together with your account.
-- **Borrowing:** The database contains the open requests for books and who has borrowed which book. Only the owner of a book sees who has asked for it. Friends who visit the shelf can only tell that a book can't be requested, not who has it. A request that is taken back or answered is deleted at once. The notifications about it keep the title of the book, also when the book itself is deleted later. All of it is deleted together with your account.
+- **Borrowing:** The database contains the open requests for books, who has borrowed which book, and the borrower's own rating, comment, number of times read and place on the shelf for it. Only the owner of a book sees who has asked for it. Friends who visit one of the two shelves see that a book is lent or borrowed, but the app doesn't send them the name of the other person. The friends of the borrower see the book there with the details and rating of the borrower, not with those of the owner. A request that is taken back or answered is deleted at once. The notifications about it keep the title of the book, also when the book itself is deleted later. All of it is deleted together with your account.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, also of books for the wishlist, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
 - **Summary and preview:** When you take a book off the shelf, the app sends its number at Google or its ISBN to Google Books, and also its title and the last name of its author if something is missing. Your username and your internet address are not sent along. The app remembers the answers for six hours, but only in its memory and not in the database.
   - Only when you click "Google Preview", your browser connects to Google itself and loads Google's viewer. Google then sees your internet address and which book you look at, as with any website you visit. The viewer runs in a separate frame, where it can't reach your shelf or your login.
