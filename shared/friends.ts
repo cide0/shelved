@@ -55,12 +55,19 @@ export type NotificationKind =
   | 'borrow_declined'
   /** Somebody else got the book. */
   | 'borrow_missed'
+  /** The borrower gave the book back. */
+  | 'book_returned'
+  /** The owner marked it as given back. */
+  | 'book_marked_returned'
+  /** These two are about nobody, as the account of the other one is gone. */
+  | 'borrower_deleted'
+  | 'owner_deleted'
 
 export interface AppNotification {
   id: number
   kind: NotificationKind
-  /** The one who asked or answered. */
-  person: Person
+  /** The one who asked, answered or gave a book back. Null if their account is gone. */
+  person: Person | null
   /** Only when it is about a book. */
   bookTitle: string | null
   /** The id of a request to borrow a book, as long as it is open. */

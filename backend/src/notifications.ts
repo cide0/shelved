@@ -32,7 +32,8 @@ export async function listNotifications(db: Database, user: number): Promise<App
       seen: notifications.seen,
     })
     .from(notifications)
-    .innerJoin(users, eq(users.id, notifications.personId))
+    // Null for those about nobody who still has an account.
+    .leftJoin(users, eq(users.id, notifications.personId))
     .where(eq(notifications.userId, user))
     .orderBy(desc(notifications.id))
   return list.map(({ seen, ...notification }) => ({ ...notification, isNew: !seen }))

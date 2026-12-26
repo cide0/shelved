@@ -5,13 +5,21 @@ import { byName } from '../../../shared/friends.ts'
 import { deleteEntry, loadEntries, saveEntry, saveLike } from '../entries.ts'
 import { user } from '../session.ts'
 
-export function useEntries(book: number) {
+/** The book can get another id when it is given back. Then they have to be loaded again. */
+export function useEntries(book: () => number) {
   const entries = shallowRef<Entries>()
   const failed = ref(false)
 
+  let loads = 0
   async function load() {
+    const own = ++loads
     failed.value = false
-    failed.value = Boolean(await loadEntries(book, (loaded) => (entries.value = loaded)))
+    entries.value = undefined
+    let loaded: Entries | undefined
+    await loadEntries(book(), (found) => (loaded = found))
+    if (own !== loads) return
+    entries.value = loaded
+    failed.value = !loaded
   }
   void load()
 
@@ -46,7 +54,7 @@ export function useEntries(book: number) {
     saving.add(id)
     while (isLiked(id) !== saved) {
       const wanted = !saved
-      if (await saveLike(book, id, wanted)) {
+      if (await saveLike(book(), id, wanted)) {
         // Not after a logout, which also refuses it.
         if (user.value) showLike(id, saved)
         break
@@ -64,12 +72,12 @@ export function useEntries(book: number) {
     load,
     /** Without an `id`, it is a new one. Hands over what was saved. */
     save: (kind: EntryKind, id: number | undefined, form: EntryForm, use: (saved: Entry) => void) =>
-      saveEntry(book, kind, id, form, (saved) => {
+      saveEntry(book(), kind, id, form, (saved) => {
         replace(kind, id, saved)
         use(saved)
       }),
     async remove(kind: EntryKind, id: number) {
-      const errors = await deleteEntry(book, kind, id)
+      const errors = await deleteEntry(book(), kind, id)
       if (!errors) replace(kind, id)
       return errors
     },

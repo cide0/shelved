@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from 'express'
-import { deleteUser, listUsers } from './accounts.ts'
+import { listUsers } from './accounts.ts'
 import type { Database } from './database.ts'
+import { deleteUser } from './deleteUser.ts'
 import { createResetLink } from './resetLinks.ts'
 
 const requireAdmin: RequestHandler = (_request, response, next) => {

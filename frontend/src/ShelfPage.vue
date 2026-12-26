@@ -74,16 +74,27 @@ async function load() {
   failed.value = Boolean(errors && !errors.shelf && !loaded.value)
 }
 
+/** The book as it was here until now. A borrowed one has another id after it was given back. */
+const oldOf = ({ id, returnedFrom }: Book) =>
+  books.value.find((old) => old.id === id) ?? books.value.find((old) => old.id === returnedFrom)
+
 /**
  * Takes over everything but the places, as the last moves may not be saved yet. Only a book with another number
  * of pages gets the place that belongs to it.
  */
 function keepPlaces(list: Book[]): Book[] {
-  const known = new Map(books.value.map((book) => [book.id, book]))
-  return list.map((book) => {
-    const old = known.get(book.id)
-    return old?.pages === book.pages ? { ...book, pose: old.pose } : book
+  const renamed: Poses = new Map()
+  const kept = list.map((book) => {
+    const old = oldOf(book)
+    // The same book may have been borrowed again, and is there twice then.
+    const isOther = old?.id !== book.id && list.some(({ id }) => id === old?.id)
+    if (!old || isOther || old.pages !== book.pages) return book
+    if (old.id !== book.id && old.pose) renamed.set(book.id, old.pose)
+    return { ...book, pose: old.pose }
   })
+  // The last move may still be on its way with the old id.
+  if (renamed.size) void save(renamed)
+  return kept
 }
 
 watch(loanNews, () => {
@@ -197,8 +208,12 @@ function addLate(book: Book) {
 
 /** Its place is only known here for sure, as the last move may not be saved yet. */
 function showEdited(edited: Book) {
-  const old = books.value.find(({ id }) => id === edited.id)
+  const old = oldOf(edited)
   if (!old) return
+  if (old.id !== edited.id) {
+    changes++
+    return showBooks(keepPlaces(books.value.map((other) => (other === old ? edited : other))))
+  }
   const book = { ...edited, pose: old.pose }
   const poses = placesAfterEdit(books.value, book)
   changes++

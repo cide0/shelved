@@ -6,7 +6,7 @@ import type { AtGoogle, Book } from '../../../shared/books.ts'
 import type { Entry, EntryForm, EntryKind, Quote } from '../../../shared/entries.ts'
 import type { Rating } from '../../../shared/friends.ts'
 import { loadAtGoogle } from '../books.ts'
-import type { BorrowingHere } from '../borrowing.ts'
+import { loanNews, type BorrowingHere } from '../borrowing.ts'
 import { isCalm, isPhone } from '../device.ts'
 import { loadRatings } from '../entries.ts'
 import { useAnimations } from '../opening/animate.ts'
@@ -36,6 +36,7 @@ import {
 import { playPageSound } from '../opening/pageSound.ts'
 import { useLoadedPicture } from '../opening/picture.ts'
 import { between, combine, degreesBetween, turnAround } from '../opening/rotation.ts'
+import { useDoubleClicks } from '../removing.ts'
 import type { OnScreen } from '../shelf.ts'
 import type { Standing } from '../standing.ts'
 import AppButton from './AppButton.vue'
@@ -45,6 +46,7 @@ import DeleteEntryOverlay from './DeleteEntryOverlay.vue'
 import EditBookOverlay from './EditBookOverlay.vue'
 import EntriesFiller from './EntriesFiller.vue'
 import ExcerptOverlay from './ExcerptOverlay.vue'
+import GivingBack from './GivingBack.vue'
 import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
 import IconButton from './IconButton.vue'
@@ -90,14 +92,26 @@ const scale = computed(() => layout.value.height / item.book.height)
 const thickness = computed(() => item.width * scale.value)
 
 // They are loaded while the book is on its way, which never waits for them.
-const { entries, failed, load, save, remove, like } = useEntries(item.book.id)
+const { entries, failed, load, save, remove, like } = useEntries(() => item.book.id)
 // So are the summary and the preview. Without an answer, the back just stays empty.
 const atGoogle = shallowRef<AtGoogle>()
 void loadAtGoogle(item.book.id, (found) => (atGoogle.value = found))
-const rights = readOnly ? 'none' : item.book.loan?.kind === 'borrowed' ? 'own' : 'all'
+const rights = computed(() => {
+  const { loan, returnedFrom } = item.book
+  // After giving a book back, the user first says whether it stays on their shelf.
+  return readOnly || returnedFrom ? 'none' : loan?.kind === 'borrowed' ? 'own' : 'all'
+})
 /** The pages with quotes and notes, as soon as it is known what fits on them. */
 const sections = shallowRef<EntriesPage[]>()
 const pages = computed(() => pagesOf(sections.value ?? (failed.value ? 'failed' : 'loading')))
+
+// There is something else in a book after it was given back, and again if it stays on the shelf.
+watch([() => item.book.id, rights], () => {
+  sections.value = undefined
+  // The page with the notes may be gone.
+  if (!busy) position.value = Math.min(position.value, lastSpread(pages.value, layout.value.single))
+  void load()
+})
 
 /** "moving" is everything between the shelf, the closed book in the middle and the open one. */
 const state = ref<'moving' | 'closed' | 'open'>('moving')
@@ -424,6 +438,26 @@ async function vanish() {
   emit('deleted')
 }
 
+// Giving back.
+
+const isGivingBack = computed(() => !readOnly && Boolean(item.book.loan || item.book.returnedFrom))
+const { justChanged, skipDoubleClick } = useDoubleClicks()
+
+/** The book stays where it is, only what is below it changes. */
+async function showReturned(book: Book) {
+  justChanged()
+  emit('edited', book)
+  await nextTick()
+  const answer = usesKeyboard && dialog.value?.querySelector<HTMLElement>('.question button')
+  if (answer) answer.focus()
+  else await focusOn(() => closedBook.value?.front ?? null)
+}
+
+function click(event: MouseEvent) {
+  filterClick(event)
+  skipDoubleClick(event)
+}
+
 /** Whether the window with the preview is open. */
 const reading = ref(false)
 
@@ -461,11 +495,17 @@ async function retry() {
   if (!dialog.value?.contains(document.activeElement)) await focusOn(() => nextButton.value)
 }
 
+/** The owner may have marked the book as given back in the meantime. The shelf then loads its books again. */
+function checkLoan() {
+  if (item.book.loan) loanNews.value++
+}
+
 async function saveWritten(form: EntryForm) {
   const written = writing.value!
   const { kind, entry } = written
   let id = 0
   const errors = await save(kind, entry?.id, form, (saved) => (id = saved.id))
+  if (errors) checkLoan()
   // The user may have closed the window in the meantime.
   if (errors || writing.value !== written) return errors
   await closeWindow()
@@ -477,7 +517,10 @@ async function saveWritten(form: EntryForm) {
 async function removeAsked() {
   const asked = deleting.value!
   const errors = await remove(asked.kind, asked.entry.id)
-  if (errors) return errors
+  if (errors) {
+    checkLoan()
+    return errors
+  }
   bookmark = undefined
   if (deleting.value === asked) {
     await closeWindow()
@@ -515,7 +558,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
     @cancel.self.prevent="leave"
     @close.self="emit('close')"
     v-on="listeners"
-    @click.capture="filterClick"
+    @click.capture="click"
     @click.self="clickBeside"
     @dragstart.prevent
   >
@@ -563,10 +606,11 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
       </IconButton>
     </template>
-    <div v-if="state === 'closed'" class="below" :class="{ flat: layout.low, noted: item.book.loan }">
+    <div v-if="state === 'closed'" class="below" :class="{ flat: layout.low, noted: item.book.loan, asking: item.book.returnedFrom }">
       <LoanNote v-if="item.book.loan" class="loan" :loan="item.book.loan" />
       <div class="buttons">
-        <AppButton v-if="!readOnly" variant="raised" @click="editing = true">Edit</AppButton>
+        <AppButton v-if="!readOnly && !item.book.returnedFrom" variant="raised" @click="editing = true">Edit</AppButton>
+        <GivingBack v-if="isGivingBack" :book="item.book" @changed="showReturned" @removed="vanish" />
         <RequestButton v-if="borrowing.isAvailable(item.book.id)" :book="item.book.id" :borrowing="borrowing" />
         <PreviewButton v-if="atGoogle?.previewId" @click="reading = true" />
         <GoogleNote v-if="item.book.googleId">
@@ -727,7 +771,15 @@ path {
   --button-place: center;
 
   min-height: 48px;
+}
+
+.below .buttons > *,
+.buttons :deep(.giving button) {
   pointer-events: auto;
+}
+
+.buttons :deep(.giving p) {
+  pointer-events: none;
 }
 
 .flat .buttons {
@@ -752,18 +804,53 @@ path {
   padding: 0 0 0 12px;
 }
 
-/* Who has the book is more important than this text, if there is little room. */
-.flat.noted > p {
+/* Who has the book is more important than this text, if there is little room. So are a question and what went wrong. */
+.flat:is(.noted, .asking) > p,
+.below:has(.giving [role='alert']) > p {
   display: none;
 }
 
+.flat:is(.noted, .asking) .buttons {
+  padding-right: 12px;
+}
+
+.flat.asking .buttons {
+  flex: 0 1 auto;
+  align-items: center;
+}
+
+.flat :deep(.question p) {
+  min-width: 0;
+  flex: 0 1 190px;
+}
+
 /* There is no second row for the text below the button. */
-.flat :deep(.request [role='alert']) {
+.flat .buttons {
+  position: relative;
+}
+
+.flat :deep(:is(.request, .giving) > [role='alert']) {
   position: absolute;
   top: calc(100% + 3px);
   left: 50%;
   translate: -50%;
   white-space: nowrap;
+}
+
+@media (max-width: 759px) {
+  .flat:is(.noted, .asking) .buttons {
+    gap: 8px;
+  }
+
+  /* Not the picture of Google. */
+  .flat .buttons :deep(button:not(:has(img))) {
+    flex: none;
+    padding-inline: 14px;
+  }
+
+  .flat :deep(.question p) {
+    font-size: 0.875rem;
+  }
 }
 
 /* The buttons are more important than the text next to them. */
@@ -773,8 +860,20 @@ path {
   }
 }
 
-/* On small phones, there can be a second row of buttons. */
-@media (max-width: 759px) and (min-height: 500px) and (max-height: 699px) {
+/* One line, as there is no room for more on phones. The first page has the whole name. */
+@media (max-width: 759px) and (min-height: 500px) {
+  .loan {
+    white-space: nowrap;
+  }
+
+  .loan :deep(:last-child) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* On phones, there can be a second row of buttons, and only the longest ones have enough room for it. */
+@media (max-width: 759px) and (min-height: 500px) and (max-height: 839px) {
   .below {
     gap: 4px;
   }
@@ -787,19 +886,26 @@ path {
     gap: 4px;
   }
 
-  /* One line, as there is no room for more. The first page has the whole name. */
   .loan {
     margin: 0;
-    white-space: nowrap;
-  }
-
-  .loan :deep(:last-child) {
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   /* Then the buttons need the space. */
-  .below:is(.noted, :has([role='alert'])) > p {
+  .below:is(.noted, .asking, :has([role='alert'])) > p {
+    display: none;
+  }
+
+  .asking {
+    margin-top: -12px;
+  }
+
+  .buttons :deep(.question p) {
+    font-size: 0.875rem;
+    line-height: 1.2;
+  }
+
+  /* So does the text about what went wrong. */
+  .below:has(.giving [role='alert']) :is(.loan, :deep(.question p)) {
     display: none;
   }
 }

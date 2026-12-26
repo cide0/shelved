@@ -56,7 +56,7 @@ it('keeps all books when the wishlists are added', async () => {
     old = (await db.execute(all)).rows
   })
   expect(old).toHaveLength(3)
-  expect((await db.execute(all)).rows).toEqual(old)
+  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), returned_from: null })))
   expect((await db.execute(sql`select * from wishes`)).rows).toEqual([])
 }, 20_000)
 
@@ -92,4 +92,20 @@ it('gives books that are already lent an empty opinion of the borrower and no pl
   expect((await db.execute(sql`select times_read, rating, comment from books`)).rows).toEqual([
     { times_read: 2, rating: 5, comment: 'Good.' },
   ])
+}, 20_000)
+
+it('asks nobody about the books that were there before books could be given back', async () => {
+  const db = await migrateFrom(11, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code) values ('mira', 'x', 'ABCDEFGH'), ('jonas', 'x', 'ABCDEFGJ')`)
+    await db.execute(sql`
+      insert into books (owner_id, title, author, spine_color, text_color, height, owned, times_read, comment)
+      select 1, 'Momo', 'Michael Ende', '#7A5BD0', '#FFFFFF', 140, n = 1, 0, '' from generate_series(1, 2) n`)
+    await db.execute(sql`insert into loans (book_id, borrower_id, times_read, comment) values (1, 2, 3, 'Good.')`)
+  })
+  expect((await db.execute(sql`select owned, returned_from from books order by id`)).rows).toEqual([
+    { owned: true, returned_from: null },
+    { owned: false, returned_from: null },
+  ])
+  expect((await db.execute(sql`select * from loans`)).rows).toMatchObject([{ book_id: 1, borrower_id: 2, times_read: 3 }])
 }, 20_000)

@@ -13,7 +13,6 @@ import {
   checkLogin,
   cleanUsername,
   createAccount,
-  deleteUser,
   findPicture,
   isTaken,
   passwordProblem,
@@ -24,6 +23,7 @@ import {
 } from './accounts.ts'
 import type { Captcha } from './captcha.ts'
 import type { Database } from './database.ts'
+import { deleteUser } from './deleteUser.ts'
 import { createLoginLimit } from './loginLimit.ts'
 import { shrinkPicture } from './pictures.ts'
 import { findResetLink, useResetLink } from './resetLinks.ts'

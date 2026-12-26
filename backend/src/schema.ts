@@ -95,6 +95,9 @@ export const books = pgTable(
     rating: integer('rating'),
     comment: text('comment').notNull(),
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+    // The id of the book of somebody else that this user has given back. It is only here until they have said whether
+    // this copy of it stays on their shelf. Not a reference, as the other book may be deleted in the meantime.
+    returnedFrom: integer('returned_from'),
   },
   (table) => [index('books_owner_id_index').on(table.ownerId)],
 )

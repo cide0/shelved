@@ -1,10 +1,11 @@
-import { and, eq, inArray, isNull, or } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import type { Book } from '../../shared/books.ts'
 import type { Borrowing } from '../../shared/friends.ts'
-import { findReadable, isShelfFull } from './books.ts'
+import { findReadable, findReturned, isBorrowed, isShelfFull, listBooks } from './books.ts'
 import type { Database } from './database.ts'
 import { lockPair } from './friends.ts'
 import { notify } from './notifications.ts'
-import { books, borrowRequests, loans, users } from './schema.ts'
+import { books, borrowRequests, loans, notes, quotes, users } from './schema.ts'
 
 const isRequest = (book: number, user: number) =>
   and(eq(borrowRequests.bookId, book), eq(borrowRequests.userId, user))
@@ -114,3 +115,61 @@ export const answerRequest = (db: Database, owner: number, id: number, isLent: b
     for (const { userId } of others) await notify(tx, { ...about, userId, kind: 'borrow_missed' })
     return true
   })
+
+/**
+ * Marks a book as given back, for its owner or for its borrower. It is fine if the other one was faster. Returns the
+ * book as it is on the shelf of the user from then on, or nothing if it is no longer there.
+ */
+export const giveBack = (db: Database, user: number, id: number, borrower: number): Promise<Book | undefined> =>
+  db.transaction(async (tx) => {
+    const [found] = await tx.select({ owner: books.ownerId }).from(books).where(eq(books.id, id))
+    if (!found || (user !== found.owner && user !== borrower)) return
+    // From here on, neither of them can delete their account.
+    if (await lockPair(tx, found.owner, borrower)) await endLoan(tx, user, id, borrower)
+    const shown = user === found.owner ? id : await findReturned(tx, user, id)
+    return (await listBooks(tx, user, user)).find((book) => book.id === shown)
+  })
+
+/**
+ * The book is free at once. The borrower gets a copy of it in its place, with everything that is theirs, and decides
+ * later if it stays there. What they have written also stays in the book itself.
+ */
+async function endLoan(tx: Database, user: number, id: number, borrower: number): Promise<void> {
+  // Nobody can write in it or change it now. What just happened is copied too.
+  const [book] = await tx.select().from(books).where(eq(books.id, id)).for('update')
+  // Only if it is still this borrower. The owner may have lent it to the next one in another window.
+  const [loan] = await tx.delete(loans).where(isBorrowed(borrower, id)).returning()
+  if (!book || !loan) return
+  const { id: _id, addedAt, ...details } = book
+  const { bookId, borrowerId, ...own } = loan
+  const [copy] = await tx
+    .insert(books)
+    .values({ ...details, ...own, ownerId: borrower, owned: false, returnedFrom: id })
+    .returning({ id: books.id })
+  for (const table of [quotes, notes]) {
+    await tx.execute(sql`
+      insert into ${table} (book_id, writer_id, page, text)
+      select ${copy!.id}::integer, writer_id, page, text from ${table}
+      where book_id = ${id} and writer_id = ${borrower} order by id`)
+  }
+  const kind = user === borrower ? 'book_returned' : 'book_marked_returned'
+  const userId = user === borrower ? book.ownerId : borrower
+  await notify(tx, { userId, kind, personId: user, bookTitle: book.title })
+}
+
+const isReturned = (user: number, id: number) =>
+  and(eq(books.id, id), eq(books.ownerId, user), isNotNull(books.returnedFrom))
+
+/** Keeps the copy of a book that was given back. Can be repeated. Returns nothing if it is no longer there. */
+export async function keepReturned(db: Database, user: number, id: number): Promise<Book | undefined> {
+  // It stays as "read, but not owned".
+  const timesRead = sql`greatest(${books.timesRead}, 1)`
+  await db.update(books).set({ returnedFrom: null, timesRead }).where(isReturned(user, id))
+  return (await listBooks(db, user, user)).find((book) => book.id === id)
+}
+
+/** It is fine if it is already gone. Returns false if the user has decided to keep it in the meantime. */
+export async function removeReturned(db: Database, user: number, id: number): Promise<boolean> {
+  await db.delete(books).where(isReturned(user, id))
+  return (await db.$count(books, and(eq(books.id, id), eq(books.ownerId, user)))) === 0
+}

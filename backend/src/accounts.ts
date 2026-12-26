@@ -138,15 +138,6 @@ export async function findPicture(db: Database, id: number) {
   return found
 }
 
-/** Deletes a user with everything that belongs to them. The admin stays, and the answer is false then. */
-export async function deleteUser(db: Database, id: number): Promise<boolean> {
-  const deleted = await db
-    .delete(users)
-    .where(and(eq(users.id, id), eq(users.isAdmin, false)))
-    .returning({ id: users.id })
-  return deleted.length > 0
-}
-
 const isAdmin = eq(users.isAdmin, true)
 
 /** Creates the admin when there is none yet. Otherwise the settings change nothing. */

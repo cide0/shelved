@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto'
-import { and, asc, eq, exists, getTableColumns, or } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, getTableColumns, isNotNull, isNull, or } from 'drizzle-orm'
 import {
   maxBooks,
   type Book,
@@ -17,14 +17,14 @@ import type { Database } from './database.ts'
 import { mayVisit } from './friends.ts'
 import { books, borrowRequests, loans, users } from './schema.ts'
 
-const { ownerId, addedAt, ...bookFields } = getTableColumns(books)
+const { ownerId, addedAt, returnedFrom, ...bookFields } = getTableColumns(books)
 const { bookId, borrowerId, ...loanFields } = getTableColumns(loans)
 
 /** The books on the shelf of a user, as this viewer may see them: first their own ones, then the borrowed ones. */
 export async function listBooks(db: Database, owner: number, viewer: number): Promise<Book[]> {
   const [own, borrowed] = await Promise.all([
     db
-      .select({ book: bookFields, borrower: personFields })
+      .select({ book: bookFields, returnedFrom, borrower: personFields })
       .from(books)
       .leftJoin(loans, eq(bookId, books.id))
       .leftJoin(users, eq(users.id, borrowerId))
@@ -32,10 +32,12 @@ export async function listBooks(db: Database, owner: number, viewer: number): Pr
       .orderBy(asc(books.id)),
     listBorrowed(db, owner, viewer),
   ])
-  const lent = own.map(({ book, borrower }) =>
-    borrower ? { ...book, loan: showLoan('lent', borrower, owner, viewer) } : book,
-  )
-  return [...lent, ...borrowed]
+  const shown = own.map(({ book, returnedFrom, borrower }) => ({
+    ...book,
+    ...(borrower && { loan: showLoan('lent', borrower, owner, viewer) }),
+    ...(returnedFrom && viewer === owner && { returnedFrom }),
+  }))
+  return [...shown, ...borrowed]
 }
 
 /** The same book as on the shelf of its owner, but nothing that the owner says about it. */
@@ -111,13 +113,36 @@ const isOwn = (owner: number, id: number) => and(eq(books.id, id), eq(ownerId, o
 export const findBook = async (db: Database, owner: number, id: number): Promise<Book | undefined> =>
   (await db.select(bookFields).from(books).where(isOwn(owner, id)))[0]
 
-/** Whether a book is on the shelf of this user, no matter if it is theirs or borrowed. */
-export async function isOnShelf(db: Database, user: number, id: number): Promise<boolean> {
-  if ((await db.$count(books, isOwn(user, id))) > 0) return true
+/** The user still has to say whether they keep a book they gave back. Until then, it stays as it is. */
+const isDecided = isNull(returnedFrom)
+
+/** Whether this user can write in a book, which is one of their own or a borrowed one. */
+export async function mayWrite(db: Database, user: number, id: number): Promise<boolean> {
+  if ((await db.$count(books, and(isOwn(user, id), isDecided))) > 0) return true
   return (await db.$count(loans, isBorrowed(user, id))) > 0
 }
 
-const isBorrowed = (borrower: number, id: number) => and(eq(bookId, id), eq(borrowerId, borrower))
+/** Whether this user has given a book back and still has to say whether they keep it. Also knows it by its old id. */
+export const isWaiting = async (db: Database, user: number, id: number): Promise<boolean> =>
+  (await db.$count(
+    books,
+    and(eq(ownerId, user), or(eq(returnedFrom, id), and(eq(books.id, id), isNotNull(returnedFrom)))),
+  )) > 0
+
+/** Runs while the book can neither be given back nor deleted, or returns nothing if the user can't write in it. */
+export const whileWriting = <Result>(
+  db: Database,
+  user: number,
+  id: number,
+  action: (tx: Database) => Promise<Result>,
+): Promise<Result | undefined> =>
+  db.transaction(async (tx) => {
+    // This also counts two that arrive at the same time one after the other.
+    await tx.select({ id: books.id }).from(books).where(eq(books.id, id)).for('update')
+    if (await mayWrite(tx, user, id)) return action(tx)
+  })
+
+export const isBorrowed = (borrower: number, id: number) => and(eq(bookId, id), eq(borrowerId, borrower))
 
 /** What a book is, wherever it is. */
 export type ReadableBook = BookDetails & Pick<Book, 'id' | 'owned'>
@@ -138,7 +163,11 @@ export async function findReadable(db: Database, reader: number, id: number): Pr
 
 /** Locks a book of this user, so that nobody can lend it in the meantime, and finds out who has it. */
 async function lockBook(tx: Database, owner: number, id: number) {
-  const [book] = await tx.select({ pages: books.pages }).from(books).where(isOwn(owner, id)).for('update')
+  const [book] = await tx
+    .select({ pages: books.pages })
+    .from(books)
+    .where(and(isOwn(owner, id), isDecided))
+    .for('update')
   if (!book) return
   // Not together with the lock, as that could still miss somebody who got the book while this was waiting.
   const [borrower] = await tx
@@ -206,6 +235,17 @@ export const deleteBook = (db: Database, owner: number, id: number): Promise<boo
     return true
   })
 
+/** Finds the copy of a book that this user has given back, as long as they have not said whether they keep it. */
+export async function findReturned(db: Database, user: number, id: number): Promise<number | undefined> {
+  const [copy] = await db
+    .select({ id: books.id })
+    .from(books)
+    .where(and(eq(ownerId, user), eq(returnedFrom, id)))
+    .orderBy(desc(books.id))
+    .limit(1)
+  return copy?.id
+}
+
 /**
  * Saves the new places of the books on a user's shelf. It leaves out what is not there, as a book may have been
  * deleted in another window in the meantime. The places of all others still count then.
@@ -215,8 +255,12 @@ export async function moveBooks(db: Database, user: number, moved: MovedBook[]):
   const inOrder = moved.toSorted((a, b) => a.id - b.id)
   await db.transaction(async (tx) => {
     for (const { id, ...pose } of inOrder) {
-      await tx.update(books).set({ pose }).where(isOwn(user, id))
-      await tx.update(loans).set({ pose }).where(isBorrowed(user, id))
+      const own = await tx.update(books).set({ pose }).where(isOwn(user, id)).returning({ id: books.id })
+      if (own.length) continue
+      const borrowed = await tx.update(loans).set({ pose }).where(isBorrowed(user, id)).returning({ id: bookId })
+      // It may just have been given back, while this browser still knows it by its old id.
+      const copy = borrowed.length ? undefined : await findReturned(tx, user, id)
+      if (copy) await tx.update(books).set({ pose }).where(eq(books.id, copy))
     }
   })
 }

@@ -159,6 +159,23 @@ describe('about books', () => {
     ])
   })
 
+  it('say who gave a book back, and name nobody whose account is gone', async () => {
+    answers['GET /api/notifications'] = json(200, [
+      about(4, 'book_returned', 'theo'),
+      about(3, 'book_marked_returned', 'jonas'),
+      about(2, 'borrower_deleted', '', { person: null }),
+      about(1, 'owner_deleted', '', { person: null }),
+    ])
+    const { rows, texts } = await open()
+    expect(texts().map((text) => text.replace(/\s+/g, ' '))).toEqual([
+      'theo gave back Momo. It is on your shelf again.',
+      'jonas marked Momo as given back. Open it on your shelf to keep or remove it.',
+      'Momo is on your shelf again, as the account of its borrower was deleted.',
+      'Momo is gone from your shelf, as the account of its owner was deleted.',
+    ])
+    expect(rows().map((row) => row.find('.book').exists())).toEqual([false, false, true, true])
+  })
+
   it('are answered by the number of the request, and say when it is gone', async () => {
     answers['GET /api/notifications'] = json(200, [7, 8, 9].map((borrowRequest) =>
       about(borrowRequest, 'borrow_request', 'theo', { borrowRequest })))

@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from 'express'
 import type { FormErrors } from '../../shared/accounts.ts'
 import { maxEntries, readEntry, type Entry, type EntryKind, type Quote } from '../../shared/entries.ts'
 import { notFound, notThere, readId } from './bookRoutes.ts'
-import { findReadable, isOnShelf, type ReadableBook } from './books.ts'
+import { findReadable, isWaiting, whileWriting, type ReadableBook } from './books.ts'
 import type { Database } from './database.ts'
 import { addEntry, changeEntry, deleteEntry, likeQuote, likesOf, listEntries, unlikeQuote } from './entries.ts'
 import { listRatings } from './ratings.ts'
@@ -14,14 +14,24 @@ import { listRatings } from './ratings.ts'
 export function entryRoutes(db: Database): Router {
   const router = Router({ mergeParams: true })
 
-  /** Finds the book of a request, or answers that there is none. */
-  async function findOnShelf(request: Request, response: Response): Promise<number | undefined> {
+  /** Changes something in a book in which the user can write, or answers that there is none. */
+  async function write<Result>(
+    request: Request,
+    response: Response,
+    change: (tx: Database, book: number, writer: number) => Promise<Result>,
+  ): Promise<{ result: Result } | undefined> {
     const id = readId(String(request.params.book))
-    if (id && (await isOnShelf(db, response.locals.user!.id, id))) return id
+    const writer = response.locals.user!.id
+    const done = id && (await whileWriting(db, writer, id, async (tx) => ({ result: await change(tx, id, writer) })))
+    if (done) return done
+    if (id && (await isWaiting(db, writer, id))) {
+      const form = 'This book was given back. Decide first if it stays on your shelf.'
+      return void response.status(409).json({ errors: { form } satisfies FormErrors })
+    }
     response.status(404).json(notFound)
   }
 
-  /** The same for a book that may also be on the shelf of a friend. */
+  /** Finds a book on the user's own shelf or on the one of a friend, or answers that there is none. */
   async function findToRead(request: Request, response: Response): Promise<ReadableBook | undefined> {
     const id = readId(String(request.params.book))
     const book = id && (await findReadable(db, response.locals.user!.id, id))
@@ -60,12 +70,11 @@ export function entryRoutes(db: Database): Router {
 
   for (const kind of ['quote', 'note'] as const) {
     router.post(`/${kind}s`, async (request, response) => {
-      const book = await findOnShelf(request, response)
-      if (!book) return
       const { errors, entry } = readEntry(kind, request.body ?? {})
       if (!entry) return void response.status(400).json({ errors })
-      const added = await addEntry(db, kind, book, response.locals.user!.id, entry)
-      if (added) return void response.status(201).json(await withDetails(kind, added, response))
+      const added = await write(request, response, (tx, book, writer) => addEntry(tx, kind, book, writer, entry))
+      if (!added) return
+      if (added.result) return void response.status(201).json(await withDetails(kind, added.result, response))
       const form = `This book already has ${maxEntries} ${kind}s, which is the most it can hold.`
       response.status(409).json({ errors: { form } satisfies FormErrors })
     })
@@ -74,22 +83,24 @@ export function entryRoutes(db: Database): Router {
     const gone: { errors: FormErrors } = { errors: { form: `This ${kind} is no longer in the book.` } }
 
     router.put(`/${kind}s/:id`, async (request, response) => {
-      const book = await findOnShelf(request, response)
-      if (!book) return
       const { errors, entry } = readEntry(kind, request.body ?? {})
       if (!entry) return void response.status(400).json({ errors })
       const id = readId(request.params.id)
-      const changed = id && (await changeEntry(db, kind, book, response.locals.user!.id, id, entry))
-      if (changed) return void response.json(await withDetails(kind, changed, response))
+      const changed = await write(request, response, async (tx, book, writer) =>
+        id ? changeEntry(tx, kind, book, writer, id, entry) : undefined,
+      )
+      if (!changed) return
+      if (changed.result) return void response.json(await withDetails(kind, changed.result, response))
       response.status(404).json(gone)
     })
 
     router.delete(`/${kind}s/:id`, async (request, response) => {
-      const book = await findOnShelf(request, response)
-      if (!book) return
       const id = readId(request.params.id)
-      const isDeleted = id && (await deleteEntry(db, kind, book, response.locals.user!.id, id))
-      if (isDeleted) return void response.sendStatus(204)
+      const deleted = await write(request, response, async (tx, book, user) =>
+        id ? deleteEntry(tx, kind, book, user, id) : false,
+      )
+      if (!deleted) return
+      if (deleted.result) return void response.sendStatus(204)
       response.status(404).json(gone)
     })
   }

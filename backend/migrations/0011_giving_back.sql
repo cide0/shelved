@@ -1,0 +1,1 @@
+ALTER TABLE "books" ADD COLUMN "returned_from" integer;

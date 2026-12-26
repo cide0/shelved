@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, or, type SQL } from 'drizzle-orm'
 import { maxEntries, type Entries, type Entry, type EntryKind } from '../../shared/entries.ts'
 import { byName, type Person } from '../../shared/friends.ts'
 import { personFields } from './accounts.ts'
+import { mayWrite } from './books.ts'
 import type { Database } from './database.ts'
 import { books, likes, notes, quotes, users } from './schema.ts'
 
@@ -25,9 +26,12 @@ async function findLikes(db: Database, which: SQL): Promise<Map<number, Person[]
 export const likesOf = async (db: Database, quote: number): Promise<Person[]> =>
   (await findLikes(db, eq(quotes.id, quote))).get(quote) ?? []
 
-/** Everything in a book that this reader may see: all quotes, but only their own notes. */
+/**
+ * Everything in a book that this reader may see: all quotes, but only their own notes. Those in a book they have
+ * given back wait there until they borrow it again.
+ */
 export async function listEntries(db: Database, book: number, reader: number): Promise<Entries> {
-  const [foundQuotes, foundNotes, foundLikes] = await Promise.all([
+  const [foundQuotes, foundNotes, foundLikes, hasNotes] = await Promise.all([
     db
       .select({
         id: quotes.id,
@@ -46,13 +50,17 @@ export async function listEntries(db: Database, book: number, reader: number): P
       .where(and(eq(notes.bookId, book), eq(notes.writerId, reader)))
       .orderBy(asc(notes.page), asc(notes.id)),
     findLikes(db, eq(quotes.bookId, book)),
+    mayWrite(db, reader, book),
   ])
-  return { quotes: foundQuotes.map((quote) => ({ ...quote, likes: foundLikes.get(quote.id) ?? [] })), notes: foundNotes }
+  return {
+    quotes: foundQuotes.map((quote) => ({ ...quote, likes: foundLikes.get(quote.id) ?? [] })),
+    notes: hasNotes ? foundNotes : [],
+  }
 }
 
-/** Returns nothing if the book has no room for more. */
+/** Expects that the book is locked. Returns nothing if it has no room for more. */
 export async function addEntry(
-  db: Database,
+  tx: Database,
   kind: EntryKind,
   book: number,
   writer: number,
@@ -61,16 +69,12 @@ export async function addEntry(
   const table = tableOf(kind)
   // The notes of others don't count, as nobody should learn that there are any.
   const others = kind === 'note' ? eq(table.writerId, writer) : undefined
-  return db.transaction(async (tx) => {
-    // Two that arrive at the same time are counted one after the other.
-    await tx.select({ id: books.id }).from(books).where(eq(books.id, book)).for('update')
-    if ((await tx.$count(table, and(eq(table.bookId, book), others))) >= maxEntries) return
-    const [entry] = await tx
-      .insert(table)
-      .values({ ...details, bookId: book, writerId: writer })
-      .returning({ id: table.id, page: table.page, text: table.text })
-    return entry
-  })
+  if ((await tx.$count(table, and(eq(table.bookId, book), others))) >= maxEntries) return
+  const [entry] = await tx
+    .insert(table)
+    .values({ ...details, bookId: book, writerId: writer })
+    .returning({ id: table.id, page: table.page, text: table.text })
+  return entry
 }
 
 /** Returns nothing if the user has not written this in the book. */

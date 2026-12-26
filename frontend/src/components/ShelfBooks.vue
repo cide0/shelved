@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The books of a shelf, and everything the user does with them there. This goes into OakShelf.
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import { shelf } from '../../../shared/shelf.ts'
 import { bounds, corners } from '../arrange/geometry.ts'
@@ -147,8 +147,18 @@ function tap(event: PointerEvent) {
 }
 
 // The book that is taken off the shelf. It is invisible here until it is back.
-const taken = shallowRef<{ id: number; titleSize: number; highlighted: boolean; byKeyboard: boolean }>()
+const taken = shallowRef<{ id: number; key: number; titleSize: number; highlighted: boolean; byKeyboard: boolean }>()
 const takenItem = computed(() => itemWith(taken.value?.id))
+
+// When a borrowed book is given back, it gets another id, but stays open as it is.
+watch(
+  () => books,
+  () => {
+    if (!taken.value || takenItem.value) return
+    const copy = books.filter(({ returnedFrom }) => returnedFrom === taken.value!.id).at(-1)
+    if (copy) taken.value = { ...taken.value, id: copy.id }
+  },
+)
 
 const elementOf = (id: number) => list.value!.children[items.value.findIndex(({ book }) => book.id === id)]!
 const titleSizeOf = (id: number) => parseFloat(getComputedStyle(elementOf(id).querySelector('.title')!).fontSize)
@@ -157,7 +167,7 @@ function takeOut({ book: { id } }: Standing, byKeyboard = false) {
   if (!screen.value) return
   const highlighted = lit.value === id
   letGo()
-  taken.value = { id, titleSize: titleSizeOf(id), highlighted, byKeyboard }
+  taken.value = { id, key: id, titleSize: titleSizeOf(id), highlighted, byKeyboard }
 }
 
 /** How bright a book is during a search, see ShelfBook. */
@@ -347,7 +357,7 @@ defineExpose({ grab, tap, unlight, letGo, held })
   <Teleport to="body">
     <OpenBook
       v-if="taken && takenItem && screen"
-      :key="taken.id"
+      :key="taken.key"
       :item="takenItem"
       :screen="screen"
       :title-size="taken.titleSize"

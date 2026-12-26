@@ -1,8 +1,8 @@
 import { Router, type Response } from 'express'
 import type { FormErrors } from '../../shared/accounts.ts'
 import { shelfFull } from '../../shared/books.ts'
-import { notThere, readId } from './bookRoutes.ts'
-import { answerRequest, requestBook, takeBackRequest } from './borrowing.ts'
+import { isId, notFound, notThere, readId } from './bookRoutes.ts'
+import { answerRequest, giveBack, keepReturned, removeReturned, requestBook, takeBackRequest } from './borrowing.ts'
 import type { Database } from './database.ts'
 
 /** Everything below /api/borrowing. */
@@ -28,6 +28,29 @@ export function borrowRoutes(db: Database): Router {
       return void response.sendStatus(204)
     }
     response.status(409).json({ errors: { form: 'You have already received this book.' } satisfies FormErrors })
+  })
+
+  // Says who has the book, as a window that was open for long may not know that it was lent to the next one since.
+  router.post('/books/:id/return', async (request, response) => {
+    const borrower: unknown = request.body?.borrower
+    const id = Number(request.params.id)
+    const book = isId(borrower) && (await giveBack(db, response.locals.user!.id, id, borrower))
+    if (book) return void response.json(book)
+    response.status(404).json(notFound)
+  })
+
+  // What the borrower says afterwards about the copy on their shelf.
+  router.put('/returned/:id', async (request, response) => {
+    const book = await keepReturned(db, response.locals.user!.id, Number(request.params.id))
+    if (book) return void response.json(book)
+    response.status(404).json(notFound)
+  })
+
+  router.delete('/returned/:id', async (request, response) => {
+    if (await removeReturned(db, response.locals.user!.id, Number(request.params.id))) {
+      return void response.sendStatus(204)
+    }
+    response.status(409).json({ errors: { form: 'You have already kept this book.' } satisfies FormErrors })
   })
 
   /** Only the owner of the book can answer. For everybody else, there is no such request. */

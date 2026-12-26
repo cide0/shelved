@@ -1,9 +1,18 @@
 import { onMounted, onUnmounted, ref } from 'vue'
-import type { AppNotification } from '../../shared/friends.ts'
+import type { AppNotification, NotificationKind } from '../../shared/friends.ts'
 import { loanNews } from './borrowing.ts'
 import { call, json } from './session.ts'
 
 type Count = { count: number }
+
+/** After these, other books are on the user's shelf, or they look different. */
+const loanKinds: NotificationKind[] = [
+  'borrow_accepted',
+  'book_returned',
+  'book_marked_returned',
+  'borrower_deleted',
+  'owner_deleted',
+]
 
 /** How many notifications the user has not seen yet. */
 export const newCount = ref(0)
@@ -46,7 +55,7 @@ export const loadNotifications = (use: (list: AppNotification[]) => void) =>
   call<AppNotification[]>('/notifications', undefined, (list) => {
     use(list)
     // Also if it is not new, as the user may have seen it on another device.
-    if (list.some(({ kind }) => kind === 'borrow_accepted')) loanNews.value++
+    if (list.some(({ kind }) => loanKinds.includes(kind))) loanNews.value++
     const ids = list.filter(({ isNew }) => isNew).map(({ id }) => id)
     if (ids.length) void markSeen(ids)
   })

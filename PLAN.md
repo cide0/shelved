@@ -1043,10 +1043,10 @@ Four choices are still open and are made during this step:
 
 ### Step 22: Giving books back
 
-- [ ] Add marking a book as given back, for the owner and the borrower
-- [ ] Ask the borrower whether to keep it as “read, but not owned”
-- [ ] Keep the borrower’s quotes in the owner’s book and their notes for later
-- [ ] Handle lent books, quotes and likes when an account is deleted
+- [x] Add marking a book as given back, for the owner and the borrower
+- [x] Ask the borrower whether to keep it as “read, but not owned”
+- [x] Keep the borrower’s quotes in the owner’s book and their notes for later
+- [x] Handle lent books, quotes and likes when an account is deleted
 
 **Gets:** from Lending and borrowing, “Giving a book back” and “Deleted accounts”; from Design, the points about giving back
 

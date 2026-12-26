@@ -1,7 +1,7 @@
 import { ref, shallowRef } from 'vue'
-import { shelfFull, type Loan } from '../../shared/books.ts'
+import { shelfFull, type Book, type Loan } from '../../shared/books.ts'
 import type { Borrowing } from '../../shared/friends.ts'
-import { call } from './session.ts'
+import { call, json, user } from './session.ts'
 
 /** What the user can borrow on the shelf of a friend, and has already asked for. */
 export function useBorrowing() {
@@ -29,13 +29,25 @@ export function useBorrowing() {
 
 export type BorrowingHere = ReturnType<typeof useBorrowing>
 
-/** Counts up when a book was lent, or when a borrowed one may have arrived. The open shelf then loads its books again. */
+/** Counts up when a book was lent or given back, or may have been by somebody else. The open shelf then loads its books again. */
 export const loanNews = ref(0)
 
 export const answerBorrowRequest = (request: number, isLent: boolean) =>
   isLent
     ? call(`/borrowing/requests/${request}/accept`, { method: 'POST' }, () => loanNews.value++)
     : call(`/borrowing/requests/${request}`, { method: 'DELETE' })
+
+/** Hands over the book as it is from then on. That of the borrower has another id. */
+export const giveBack = ({ id, loan }: Book, use: (book: Book) => void) => {
+  const borrower = loan?.kind === 'lent' ? loan.person?.id : user.value?.id
+  return call(`/borrowing/books/${id}/return`, json('POST', { borrower }), use)
+}
+
+/** Whether a book that was given back stays on the shelf of the borrower. */
+export const keepReturned = (id: number, use: (book: Book) => void) =>
+  call(`/borrowing/returned/${id}`, { method: 'PUT' }, use)
+export const removeReturned = (id: number, use: () => void) =>
+  call(`/borrowing/returned/${id}`, { method: 'DELETE' }, use)
 
 export const loanText = ({ kind, person }: Loan): string =>
   kind === 'lent'

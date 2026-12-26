@@ -96,6 +96,11 @@ export interface Book extends BookDetails, OwnDetails {
   pose: Pose | null
   /** Only while the book is lent. */
   loan?: Loan
+  /**
+   * Only after the user has given a borrowed book back, until they have said whether it stays on their shelf: the id
+   * it had until then. Nothing in it can be changed so far, and nobody else gets to know this.
+   */
+  returnedFrom?: number
 }
 
 /** The new place of a book. */
