@@ -1,5 +1,5 @@
 import { json, call } from './session.ts'
-import type { Book, BookForm, Cover, MovedBook, SearchResult } from '../../shared/books.ts'
+import type { AtGoogle, Book, BookForm, Cover, MovedBook, SearchResult } from '../../shared/books.ts'
 
 export const loadBooks = (use: (books: Book[]) => void) => call('/books', undefined, use)
 
@@ -21,6 +21,10 @@ export const loadCover = (isbn: string | null, googleId: string | null, use: (co
   const search = new URLSearchParams({ ...(isbn && { isbn }), ...(googleId && { googleId }) })
   return call(`/books/cover?${search}`, { signal: patient() }, use)
 }
+
+/** Hands over the summary of a book and whether it has a preview, as far as Google Books answers. */
+export const loadAtGoogle = (id: number, use: (found: AtGoogle) => void) =>
+  call(`/books/${id}/google`, { signal: patient() }, use)
 
 export const addBook = (form: BookForm, use: (book: Book) => void) =>
   call('/books', { ...json('POST', form), signal: patient() }, use)

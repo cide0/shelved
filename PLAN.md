@@ -255,6 +255,7 @@ The [clickable preview](design/arranging-preview/index.html) for arranging books
 - A summary that is too long for the back gets smaller letters first. If it still does not fit, it ends with “…”, and the link next to it leads to the book at Google Books.
 - Without a summary, the back stays empty and has only the color of the book.
 - Books with a preview at Google Books have a “Read excerpt” button below the closed book, next to the request button on a friend’s shelf. It opens Google’s viewer with the preview pages inside the app. Books without a preview do not have the button.
+- The user’s own edition always comes first. If it has no summary or no preview at Google Books, the missing part comes from another edition with the same title and author. The link next to the summary leads to the edition it comes from.
 
 **Building the animation**
 
@@ -487,12 +488,14 @@ This is how the app gets the data, the cover and the spine color of a book.
 3. **Find the cover.** The backend looks up the ISBN at [Open Library](https://openlibrary.org/dev/docs/api/covers) first, then at Google Books. The app stores the address of the cover image, not the image itself, because [Google’s terms](https://developers.google.com/terms) forbid permanent copies.
 4. **Get the spine color.** When a book is added, the backend loads the cover once into memory, shrinks it and picks out its main colors with [node-vibrant](https://www.npmjs.com/package/node-vibrant). The strongest color becomes the spine color. If the cover has only white, gray or black, the most common of these is used. The image is then discarded.
 5. **Keep the title readable.** The backend picks white or dark text for the spine, whichever stands out more. The spine color and text color are stored with the book, so the shelf loads without reading any cover again.
-6. **Find the summary and the excerpt.** When a user takes a book off the shelf, the backend looks up its ISBN at Google Books, even if the other details came from the German National Library. The `description` field holds the summary, and `viewability` and `embeddable` tell whether there is a preview that the app may show. The summary is not saved in the database, because [Google’s terms](https://developers.google.com/terms) forbid permanent copies. It contains simple HTML such as bold text and line breaks, so the backend removes everything else before it is shown.
+6. **Find the summary and the excerpt.** When a user takes a book off the shelf, the backend looks up its ISBN at Google Books, even if the other details came from the German National Library. The `description` field holds the summary, and `viewability` and `embeddable` tell whether there is a preview that the app may show. If one of them is missing, the backend looks for another edition with exactly the same title and author. The summary is not saved in the database, because [Google’s terms](https://developers.google.com/terms) forbid permanent copies. It contains simple HTML such as bold text and line breaks, so the backend removes everything else before it is shown.
 7. **Show the excerpt.** The [Google Books viewer](https://developers.google.com/books/docs/viewer/developers_guide) is loaded only after a click on “Read excerpt”, so nothing is loaded from Google’s viewer before that.
 
 Google Books has two conditions: a free key from a Google account, stored in Railway and in the local settings file, and [the Google logo and a link](https://developers.google.com/books/branding) next to everything that comes from it.
 
 In a test on December 24, 2026 with 75 German editions from 2003 to 2022, the German National Library had the page count for 69, and Open Library had a cover for 35. Google Books could not be tested without a key.
+
+In a test on December 26, 2026 with 59 editions of 30 German books, Google Books had a summary for 26 of the exact editions, but a preview for only 1. With other editions of the same title and author, 28 of 29 books had a summary and 22 a preview, so Elias decided to use those too.
 
 Books without a page count are drawn as if they had 200 pages.
 
@@ -964,9 +967,9 @@ Four choices are still open and are made during this step:
 
 ### Step 15: Summary and excerpt
 
-- [ ] Show the summary from Google Books on the back of the book, with logo and link
-- [ ] Add the “Read excerpt” button with Google’s viewer
-- [ ] Check how many of 30 German books have a summary or a preview
+- [x] Show the summary from Google Books on the back of the book, with logo and link
+- [x] Add the “Read excerpt” button with Google’s viewer
+- [x] Check how many of 30 German books have a summary or a preview
 
 **Gets:** from Opening a book, “Summary and reading excerpt”; points 6 and 7 and the Google conditions from Book data and covers
 

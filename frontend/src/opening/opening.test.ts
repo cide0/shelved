@@ -14,6 +14,7 @@ import {
 } from './pages.ts'
 import { between, combine, degreesBetween, toCss, turnAround, turnSideways, type Rotation } from './rotation.ts'
 import { coverStrip, pageStrips, shadows } from './sheet.ts'
+import { cutText, lengthOf } from './summary.ts'
 import { bulgeOf, pagesOutline, spineArc, spineStrips } from './spineArc.ts'
 
 const expectClose = (a: Rotation, b: Rotation) => expect(degreesBetween(a, b)).toBeLessThan(0.001)
@@ -236,5 +237,23 @@ describe('the way to the middle', () => {
   it('is slow at both ends', () => {
     expect([ease(0), ease(0.5), ease(1)]).toEqual([0, 0.5, 1])
     expect(ease(0.1)).toBeLessThan(0.01)
+  })
+})
+
+describe('a summary that is too long', () => {
+  const pieces = [{ text: 'A classic.', bold: true }, { text: ' Read it now,' }, { text: ' or later', italic: true }]
+  const cut = (length: number) => cutText(pieces, length).map(({ text }) => text).join('')
+
+  it('stays as it is if there is enough space', () => {
+    expect(lengthOf(pieces)).toBe(32)
+    expect(cutText(pieces, 32)).toBe(pieces)
+  })
+
+  it('ends after a whole word, without a comma or a dot before the "…"', () => {
+    expect(cut(31)).toBe('A classic. Read it now, or …')
+    expect(cut(24)).toBe('A classic. Read it now …')
+    expect(cut(12)).toBe('A classic …')
+    expect(cutText(pieces, 17)).toEqual([pieces[0], { text: ' Read …' }])
+    expect(cut(0)).toBe('…')
   })
 })

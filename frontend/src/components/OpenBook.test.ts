@@ -1,7 +1,7 @@
 // Opening a book from the shelf. Without animations, as if the user had asked for less motion.
 import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Book, MovedBook } from '../../../shared/books.ts'
+import type { AtGoogle, Book, MovedBook } from '../../../shared/books.ts'
 import type { Entries, Quote } from '../../../shared/entries.ts'
 import ShelfPage from '../ShelfPage.vue'
 import { user } from '../session.ts'
@@ -34,6 +34,7 @@ const quote = (id: number, page: number, writer: Quote['writer'] = mira): Quote 
 
 let books: Book[]
 let entries: Entries | undefined
+let atGoogle: AtGoogle | undefined
 let moved: MovedBook[][]
 let sent: [method: string, path: string, body: any][]
 let answer: () => Response
@@ -42,12 +43,14 @@ beforeEach(() => {
   addDialogs()
   books = [book(0), book(1), book(2)]
   entries = { quotes: [], notes: [] }
+  atGoogle = undefined
   user.value = { ...mira, isAdmin: false }
   moved = []
   sent = []
   answer = () => new Response(null, { status: 204 })
   vi.stubGlobal('fetch', async (path: string, { method = 'GET', body }: RequestInit) => {
     if (path === '/api/books/1/entries') return entries ? Response.json(entries) : new Response('', { status: 503 })
+    if (path === '/api/books/1/google') return atGoogle ? Response.json(atGoogle) : new Response('', { status: 500 })
     if (method === 'GET') return Response.json(books)
     const fields = body && JSON.parse(body as string)
     if (path === '/api/books/poses') return moved.push(fields), new Response(null, { status: 204 })
@@ -80,6 +83,7 @@ afterEach(() => {
 
 const dialog = () => document.querySelector('dialog')
 const named = (label: string) => document.querySelector<HTMLElement>(`dialog [aria-label="${label}"]`)
+const transform = () => document.querySelector<HTMLElement>('dialog .book')!.style.transform
 const button = (text: string) =>
   [...document.querySelectorAll('button')].find((button) => button.textContent!.trim() === text)!
 const press = async (key: string) => {
@@ -137,9 +141,9 @@ describe('a book that is taken off the shelf', () => {
 
   it('is turned with the arrow keys', async () => {
     await takeOut()
-    const before = named('Open Book 1')!.style.transform
+    const before = transform()
     await press('ArrowUp')
-    expect(named('Open Book 1')!.style.transform).not.toBe(before)
+    expect(transform()).not.toBe(before)
   })
 
   it('has its title in the same size as on the shelf, enlarged as much as the book', async () => {
@@ -156,6 +160,81 @@ describe('a book that is taken off the shelf', () => {
     document.body.innerHTML = ''
     await takeOut()
     expect(document.querySelector('dialog a')).toBeNull()
+  })
+})
+
+describe('the summary and the excerpt', () => {
+  const summary = [{ text: 'Time', bold: true }, { text: ' <i>flies</i>.' }]
+  const back = () => document.querySelector<HTMLElement>('dialog .back')!
+
+  it('has the summary on the back, with the link to its own edition', async () => {
+    atGoogle = { summary, summaryId: 'other', previewId: null }
+    await takeOut({ googleId: 'abc' })
+    expect(back().querySelector('p')!.textContent).toBe('Time <i>flies</i>.')
+    expect(back().querySelector('.bold')!.textContent).toBe('Time')
+    expect(back().querySelector('a')!.getAttribute('href')).toContain('other')
+    expect(back().querySelector('img')!.alt).toBe('Powered by Google')
+    expect(button('Read excerpt')).toBeUndefined()
+  })
+
+  it('is reached with the keyboard, which turns the book to its back', async () => {
+    atGoogle = { summary, summaryId: 'other', previewId: null }
+    await takeOut()
+    // Nothing inside a button can be reached.
+    expect(back().closest('[role="button"], [aria-hidden]')).toBeNull()
+    const link = back().querySelector('a')!
+    const before = transform()
+    const isVisible = vi.spyOn(link, 'matches').mockReturnValue(false)
+    link.dispatchEvent(new FocusEvent('focus'))
+    await flushPromises()
+    expect(transform()).toBe(before)
+    isVisible.mockReturnValue(true)
+    link.dispatchEvent(new FocusEvent('focus'))
+    await flushPromises()
+    expect(transform()).not.toBe(before)
+    // The link does not open the book.
+    link.addEventListener('click', (event) => event.preventDefault())
+    await click(link)
+    expect(named('Open Book 1')).not.toBeNull()
+  })
+
+  it.each([undefined, { summary: null, summaryId: null, previewId: null }])('leaves the back empty with %s', async (found) => {
+    atGoogle = found
+    await takeOut()
+    expect(back().textContent).toBe('')
+    expect(button('Read excerpt')).toBeUndefined()
+    expect(document.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('opens the viewer only after a click, in a frame that cannot reach the app', async () => {
+    atGoogle = { summary: null, summaryId: null, previewId: 'preview_-123' }
+    await takeOut()
+    const frame = () => document.querySelector('iframe')!
+    expect(frame()).toBeNull()
+    await click(button('Read excerpt'))
+    expect(frame().srcdoc).toContain("'preview_-123'")
+    expect(frame().getAttribute('sandbox')).not.toContain('allow-same-origin')
+
+    const tell = async (data: string, source: Window | null = frame().contentWindow) => {
+      window.dispatchEvent(new MessageEvent('message', { data, source }))
+      await flushPromises()
+    }
+    await tell('failed', window)
+    expect(document.querySelector('.viewer')!.textContent).toBe('Loading…')
+    await tell('ready')
+    expect(document.querySelector('.viewer')!.textContent).toBe('')
+    // The arrow keys belong to the viewer now.
+    const before = transform()
+    await press('ArrowUp')
+    expect(transform()).toBe(before)
+    await tell('close')
+    expect(frame()).toBeNull()
+    expect(named('Open Book 1')).not.toBeNull()
+
+    await click(button('Read excerpt'))
+    await tell('failed')
+    expect(document.querySelector('.viewer [role="alert"]')!.textContent).toContain('can’t be loaded right now')
+    expect(document.querySelector('.viewer a')!.getAttribute('href')).toContain('preview_-123')
   })
 })
 
@@ -375,9 +454,9 @@ describe('editing a book', () => {
     expect(document.querySelectorAll('dialog')).toHaveLength(2)
     expect(document.body.textContent).toContain('Enter a title.')
     // Esc and the arrow keys belong to the form now.
-    const before = named('Open Book 1')!.style.transform
+    const before = transform()
     await press('ArrowUp')
-    expect(named('Open Book 1')!.style.transform).toBe(before)
+    expect(transform()).toBe(before)
   })
 
   it('has no link to the old book at Google with another ISBN', async () => {

@@ -49,7 +49,8 @@ export function layoutFor(screenWidth: number, screenHeight: number): Layout {
   }
   width = Math.round(width)
   height = Math.round(height)
-  const closedSize = low ? 0.74 : 0.86
+  // Small phones need the space for up to three rows below it.
+  const closedSize = low ? 0.74 : single && screenHeight < 700 ? 0.8 : 0.86
   const lift = low ? -36 : -28
   return {
     single,
@@ -71,6 +72,8 @@ export function layoutFor(screenWidth: number, screenHeight: number): Layout {
 /** A closed book is turned by this many degrees, so that a part of its spine stays visible. */
 const restAngle = 28
 export const restRotation = turnSideways(restAngle)
+/** The same from behind, for the back. */
+export const backRotation = turnSideways(180 - restAngle)
 
 /** Where the 3D book is: its middle from the middle of the layout, and its one size for width and height. */
 export interface Placing {

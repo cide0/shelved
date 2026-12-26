@@ -1,0 +1,39 @@
+<!-- Google's viewer: https://developers.google.com/books/docs/viewer/developers_guide
+     ExcerptOverlay.vue shows this page in a frame of its own, where Google's program can't reach the app. -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Google Books</title>
+    <style>
+      html,
+      body,
+      #viewer {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+      }
+    </style>
+    <script>
+      const tell = (message) => parent.postMessage(message, '*')
+      addEventListener('keydown', (event) => event.key === 'Escape' && tell('close'))
+    </script>
+    <script src="https://www.google.com/books/jsapi.js" onerror="tell('failed')"></script>
+  </head>
+  <body>
+    <div id="viewer"></div>
+    <script>
+      google.books.load()
+      google.books.setOnLoadCallback(() => {
+        const viewer = new google.books.DefaultViewer(document.getElementById('viewer'))
+        viewer.load(
+          'GOOGLE_ID',
+          () => tell('failed'),
+          () => tell('ready'),
+        )
+        addEventListener('resize', () => viewer.resize())
+      })
+    </script>
+  </body>
+</html>

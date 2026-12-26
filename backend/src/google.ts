@@ -65,7 +65,8 @@ export async function findGoogleCover(isbn: string | null, id: string | null): P
 // Google allows only a certain number of requests per day. After a refusal, it is left alone for a while.
 let refusedUntil = 0
 
-async function ask(path: string, search: Record<string, string>, signal?: AbortSignal): Promise<unknown> {
+/** Asks for `/{id}`, or searches when there is no path. Returns nothing without a key. */
+export async function ask(path: string, search: Record<string, string>, signal?: AbortSignal): Promise<unknown> {
   const key = process.env.GOOGLE_BOOKS_API_KEY
   if (!key || key === 'your-google-books-api-key') return
   if (Date.now() < refusedUntil) throw new Error('Google Books has refused to answer a short time ago')

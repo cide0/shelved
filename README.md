@@ -143,6 +143,13 @@ Notes: You only see your own shelf so far, so every other address except a reset
   - You always see the whole cover. If its picture has another shape than the book, the rest has the color of the book.
   - Without a picture of the cover, or until it is loaded, you see a plain cover in the color of the book with its title and author.
 - **Turn it around:** Drag the closed book with the mouse or a finger to turn it in every direction and see its spine, its back and its pages. When you let go, it keeps spinning for a moment. On a keyboard, the arrow keys turn it.
+- **Summary:** If Google Books has a summary of the book, it is on the back of the book, with the Google logo and a link to the book at Google Books. Without a summary, the back only has the color of the book.
+  - If the summary is too long, its letters get smaller first. If it still doesn't fit, it ends with "…", and you can read the rest behind the link.
+  - If your edition has no summary, the one of another edition with the same title and author is shown. The link then leads to that edition.
+  - On a keyboard, press Tab to reach the link. The book turns to its back by itself.
+- **Read an excerpt:** Some books have the button **Read excerpt** below the closed book. It opens the preview pages of Google Books in a window inside the app. The X, the Esc key or a click beside the window closes it.
+  - If your edition has no preview, the one of another edition with the same title and author opens. Its pages can look different from your book.
+  - Without the button, Google Books has no preview that the app may show.
 - **Open it:** Click or tap the closed book, or press Enter. If you have turned it, it first turns back to its cover.
 - **First page:** It shows the title, the author, your rating and your comment. Below them, you see if you have read the book and how many times, and "Not owned" if it isn't yours. The ISBN is at the bottom. What you haven't filled in is left out.
   - Long texts get a little smaller so that everything fits. If that is not enough, for example on a phone held sideways, you can scroll the page.
@@ -164,7 +171,7 @@ Notes: You only see your own shelf so far, so every other address except a reset
 - **Delete a book:** "Delete book" is at the bottom of the same fields. The app asks you once more before the book is gone for good. What lay or leaned on it falls down.
 - **Google Books:** If something about the book comes from Google Books, the link to it is below the closed book and on the first page.
 
-Notes: A quote or a note has up to 500 characters and needs a page number from 1 to 9999. Each book holds up to 200 quotes and 200 of your notes. If they can't be loaded, the page after the first one says so, and **Try again** loads them again. The sound can't be turned off in the app. If your device is set to show less motion, the book opens and closes without animations.
+Notes: A quote or a note has up to 500 characters and needs a page number from 1 to 9999. Each book holds up to 200 quotes and 200 of your notes. If they can't be loaded, the page after the first one says so, and **Try again** loads them again. If Google Books can't be reached or its daily limit is used up, the back stays empty and the button for the excerpt is missing. Both are there again when you open the book later. The sound can't be turned off in the app. If your device is set to show less motion, the book opens and closes without animations.
 
 ### Data
 
@@ -173,6 +180,8 @@ Notes: A quote or a note has up to 500 characters and needs a page number from 1
 - **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Only you can see your books. A book that you delete is removed from the database at once, and all of them are deleted together with your account.
 - **Quotes and notes:** The database contains their text and page number, the book they belong to and who wrote them. Your notes are only ever sent to you. Only you can see your quotes so far, as nobody else can open your books. When you delete a quote, a note or the whole book, they are removed from the database at once. All of them are also deleted together with your account.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
+- **Summary and excerpt:** When you take a book off the shelf, the app sends its number at Google or its ISBN to Google Books, and also its title and the last name of its author if something is missing. Your username and your internet address are not sent along. The app remembers the answers for six hours, but only in its memory and not in the database.
+  - Only when you click "Read excerpt", your browser connects to Google itself and loads Google's viewer. Google then sees your internet address and which book you look at, as with any website you visit. The viewer runs in a separate frame, where it can't reach your shelf or your login.
 - **Camera:** Your browser reads the barcode itself, with a program (https://www.npmjs.com/package/barcode-detector) that is part of the app and not an outside service. The picture is never sent or saved, only the ISBN is searched for as if you had typed it in.
 - **Covers:** Your browser loads the pictures straight from Open Library and Google Books, so these services see your internet address then, as with any website you visit. Open Library passes this on to the Internet Archive (https://archive.org), where its covers are stored.
 - **Logins:** Your browser keeps a cookie that is only used for your login. The database knows how long it is valid.
@@ -190,7 +199,7 @@ Notes: When the app starts, it waits for the database first. Until then, the pag
    - A Google Books API key: create a project at https://console.cloud.google.com/projectcreate, enable the Books API at https://console.cloud.google.com/apis/library/books.googleapis.com and create an API key at https://console.cloud.google.com/apis/credentials. Under "API restrictions", allow only the Books API.
 
 2. Copy `.env.example` to `.env` and fill in your values, without spaces, quotation marks or the `$` sign (`make setup` creates the file for you if it doesn't exist yet):
-   - `GOOGLE_BOOKS_API_KEY` - Your Google Books API key. Without it, or when its daily limit is reached, the search only shows books from the German National Library, and covers only come from Open Library. Google shows your limit in the Google Cloud console under "Quotas" of the Books API
+   - `GOOGLE_BOOKS_API_KEY` - Your Google Books API key. Without it, or when its daily limit is reached, the search only shows books from the German National Library, covers only come from Open Library, and books have no summary and no excerpt. Google shows your limit in the Google Cloud console under "Quotas" of the Books API
    - `ADMIN_USERNAME` - The name of the admin account, with up to 30 characters
    - `ADMIN_PASSWORD` - The first password of the admin account, with at least 8 characters. If it still has the value from `.env.example`, no admin is created and `make logs` tells you so
    - `POSTGRES_USER` - The user of the local database, works as it is

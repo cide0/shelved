@@ -18,6 +18,7 @@ import { cleanLines, isVisible } from '../../shared/text.ts'
 import { addBook, changeBook, deleteBook, findBook, listBooks, moveBooks } from './books.ts'
 import { findCover, findCovers } from './covers.ts'
 import type { Database } from './database.ts'
+import { findAtGoogle } from './editions.ts'
 import { isGoogleId } from './google.ts'
 import { cleanText } from './library.ts'
 import { searchBooks } from './search.ts'
@@ -110,6 +111,14 @@ export function bookRoutes(db: Database): Router {
     const { isbn, googleId } = request.query
     const cover = await findCover(readIsbn(textOf(isbn)) ?? null, isGoogleId(googleId) ? googleId : null)
     response.json(cover ? { url: cover.url, googleId: cover.googleId } : null)
+  })
+
+  // The browser asks for it when a book is taken off the shelf. Without an answer from Google, all of it is null.
+  router.get('/:id/google', async (request, response) => {
+    const id = readId(request.params.id)
+    const book = id && (await findBook(db, response.locals.user!.id, id))
+    if (book) return void response.json(await findAtGoogle(book))
+    response.status(404).json(notFound)
   })
 
   return router

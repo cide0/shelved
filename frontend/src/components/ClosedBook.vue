@@ -1,16 +1,20 @@
 <script setup lang="ts">
 // The closed book as a 3D box, with its cover, rounded spine, back and the edges of its pages. OpenBook
 // says where it is. Its depth is the width of the spine, enlarged as much as its height.
-import { computed } from 'vue'
-import type { Book } from '../../../shared/books.ts'
-import { placingToCss, type Placing } from '../opening/layout.ts'
+import { computed, useTemplateRef } from 'vue'
+import type { AtGoogle, Book } from '../../../shared/books.ts'
+import { placingToCss, type Layout, type Placing } from '../opening/layout.ts'
 import { bulgeOf, pagesOutline } from '../opening/spineArc.ts'
+import BookBack from './BookBack.vue'
 import BookFront from './BookFront.vue'
 import RoundSpine from './RoundSpine.vue'
 
 const { width, scale, out } = defineProps<{
   book: Book
   picture?: string
+  /** As soon as it is known. */
+  atGoogle?: AtGoogle
+  layout: Layout
   width: number
   titleSize: number
   scale: number
@@ -20,7 +24,15 @@ const { width, scale, out } = defineProps<{
   /** Of the spine on the shelf, where 1 is normal. */
   brightness: number
 }>()
-const emit = defineEmits<{ open: [] }>()
+const emit = defineEmits<{
+  open: []
+  /** The link on the back was reached with the keyboard. */
+  showBack: []
+}>()
+
+// The whole book reacts to clicks, but only the front is a button, as the back has a link of its own.
+const front = useTemplateRef('front')
+defineExpose({ front })
 
 const thickness = computed(() => width * scale)
 const outline = computed(() => ({ clipPath: pagesOutline(thickness.value) }))
@@ -31,9 +43,6 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
   <div
     class="book"
     :class="{ pulling: out < 1 }"
-    role="button"
-    tabindex="0"
-    :aria-label="`Open ${book.title}`"
     :style="{
       '--thickness': `${thickness}px`,
       '--bulge': `${bulgeOf(thickness)}px`,
@@ -43,12 +52,29 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
       transform: placingToCss(placing),
     }"
     @click="emit('open')"
-    @keydown.enter.prevent="!$event.repeat && emit('open')"
-    @keydown.space.prevent="!$event.repeat && emit('open')"
   >
-    <BookFront class="side front" :book="book" :picture="picture" />
+    <BookFront
+      ref="front"
+      class="side front"
+      :book="book"
+      :picture="picture"
+      role="button"
+      tabindex="0"
+      :aria-label="`Open ${book.title}`"
+      @keydown.enter.prevent="!$event.repeat && emit('open')"
+      @keydown.space.prevent="!$event.repeat && emit('open')"
+    />
     <RoundSpine class="spine" v-bind="{ book, width, scale, titleSize }" :flat="out < 1" />
-    <div class="side back" />
+    <div class="side back">
+      <BookBack
+        v-if="atGoogle?.summary && atGoogle.summaryId"
+        :title="book.title"
+        :summary="atGoogle.summary"
+        :google-id="atGoogle.summaryId"
+        :layout="layout"
+        @reached="emit('showBack')"
+      />
+    </div>
     <div class="side inside-front" />
     <div class="side inside-back" />
     <div class="side edge right"><i /></div>
@@ -74,7 +100,6 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
   width: var(--width);
   height: var(--height);
   cursor: grab;
-  outline: none;
   transform-style: preserve-3d;
 }
 
@@ -120,8 +145,12 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
   transform: rotateY(180deg) translateZ(var(--half));
 }
 
-.book:focus-visible .front,
-.book:focus-visible .back {
+.front {
+  outline: none;
+}
+
+.front:focus-visible,
+.front:focus-visible ~ .back {
   outline: 3px solid var(--color-accent);
   outline-offset: 2px;
 }

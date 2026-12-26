@@ -7,6 +7,7 @@ import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
 import { findCover, findCovers } from './covers.ts'
 import type { Database } from './database.ts'
+import { findAtGoogle } from './editions.ts'
 import { books, users } from './schema.ts'
 import { searchBooks } from './search.ts'
 import { createSession } from './sessions.ts'
@@ -14,6 +15,7 @@ import { createTestDatabase } from './testDatabase.ts'
 
 // The outside services have tests of their own.
 vi.mock('./covers.ts')
+vi.mock('./editions.ts')
 vi.mock('./search.ts')
 
 let db: Database
@@ -366,6 +368,25 @@ describe.each(['PUT', 'DELETE'])('%s', (method) => {
     }
     expect((await get('', jonas.cookie)).body).toEqual([other])
     expect((await send(method, other.id, {}, '')).status).toBe(401)
+  })
+})
+
+describe('the summary and the preview', () => {
+  const found = { summary: [{ text: 'Time' }], summaryId: 'XvApAQAAMAAJ', previewId: null }
+
+  it('come for a book on the own shelf', async () => {
+    vi.mocked(findAtGoogle).mockResolvedValueOnce(found)
+    const { id } = (await add()).body
+    expect(await get(`/${id}/google`)).toEqual({ status: 200, body: found })
+    expect(vi.mocked(findAtGoogle).mock.lastCall![0]).toMatchObject({ title: 'Momo', isbn: '9783522202107' })
+  })
+
+  it('do not come for books of others and unknown ones', async () => {
+    const jonas = await createUser('Jonas')
+    const { id } = (await add({}, jonas.cookie)).body
+    for (const other of [id, 2 ** 31, 0, 'x']) expect((await get(`/${other}/google`)).status).toBe(404)
+    expect((await get(`/${id}/google`, '')).status).toBe(401)
+    expect(findAtGoogle).not.toHaveBeenCalled()
   })
 })
 

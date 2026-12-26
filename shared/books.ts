@@ -31,6 +31,22 @@ export interface Cover {
   googleId: string | null
 }
 
+/** A part of a text in which everything looks the same. A line break is "\n". */
+export interface TextPiece {
+  text: string
+  bold?: boolean
+  italic?: boolean
+}
+
+/** What Google Books has about a book. The summary and the preview can come from different editions of it. */
+export interface AtGoogle {
+  summary: TextPiece[] | null
+  /** The edition at Google Books that the summary comes from. */
+  summaryId: string | null
+  /** The edition with preview pages that the app may show. */
+  previewId: string | null
+}
+
 /** What a user can say about a book of their own. */
 export interface OwnDetails {
   owned: boolean

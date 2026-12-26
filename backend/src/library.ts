@@ -190,7 +190,7 @@ function withoutDuplicates(books: LibraryBook[]): LibraryBook[] {
 }
 
 /** The words in a form in which "Müller", "Mueller" and "Muller" are the same, as in the library. */
-const wordsOf = (text: string): string[] =>
+export const wordsOf = (text: string): string[] =>
   text
     .toLowerCase()
     .normalize('NFD')

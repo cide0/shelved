@@ -2,13 +2,15 @@
 // A book that is taken off the shelf. It flies to the middle of the screen, can be turned in every direction,
 // opened and leafed through, and goes back to its spot.
 import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue'
-import type { Book } from '../../../shared/books.ts'
+import type { AtGoogle, Book } from '../../../shared/books.ts'
 import type { Entry, EntryForm, EntryKind } from '../../../shared/entries.ts'
+import { loadAtGoogle } from '../books.ts'
 import { isCalm, isPhone } from '../device.ts'
 import { useAnimations } from '../opening/animate.ts'
 import { useEntries } from '../opening/entries.ts'
 import { useGestures } from '../opening/gestures.ts'
 import {
+  backRotation,
   closedPlacing,
   ease,
   flightAt,
@@ -39,6 +41,7 @@ import ClosedBook from './ClosedBook.vue'
 import DeleteEntryOverlay from './DeleteEntryOverlay.vue'
 import EditBookOverlay from './EditBookOverlay.vue'
 import EntriesFiller from './EntriesFiller.vue'
+import ExcerptOverlay from './ExcerptOverlay.vue'
 import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
 import IconButton from './IconButton.vue'
@@ -74,6 +77,9 @@ const thickness = computed(() => item.width * scale.value)
 
 // They are loaded while the book is on its way, which never waits for them.
 const { entries, failed, load, save, remove } = useEntries(item.book.id)
+// So are the summary and the preview. Without an answer, the back just stays empty.
+const atGoogle = shallowRef<AtGoogle>()
+void loadAtGoogle(item.book.id, (found) => (atGoogle.value = found))
 /** The pages with quotes and notes, as soon as it is known what fits on them. */
 const sections = shallowRef<EntriesPage[]>()
 const pages = computed(() => pagesOf(sections.value ?? (failed.value ? 'failed' : 'loading')))
@@ -134,7 +140,7 @@ async function takeOut() {
   busy = false
   measure()
   state.value = 'closed'
-  await focusOn(() => closedBook.value)
+  await focusOn(() => closedBook.value?.front ?? null)
 }
 
 async function putBack(from = 1) {
@@ -156,6 +162,12 @@ async function straighten(to: Placing, isOver?: () => boolean) {
     isOver,
   )
 }
+
+const showBack = () =>
+  act(() => {
+    spinning = undefined
+    return straighten(closedPlacing(layout.value, thickness.value, backRotation), () => wantsToLeave)
+  })
 
 const open = () =>
   state.value === 'closed' &&
@@ -247,7 +259,7 @@ function turn(direction: 1 | -1) {
     void act(async () => {
       await shut()
       state.value = 'closed'
-      await focusOn(() => closedBook.value)
+      await focusOn(() => closedBook.value?.front ?? null)
     })
   }
 }
@@ -304,7 +316,7 @@ const touch = () => (usesKeyboard = false)
 
 function press(event: KeyboardEvent) {
   // What is typed in a window does not mean that the user finds the way with the keyboard.
-  if (editing.value || writing.value || deleting.value) return
+  if (editing.value || writing.value || deleting.value || reading.value) return
   usesKeyboard = true
   if (event.altKey || event.ctrlKey || event.metaKey) return
   if (event.key === 'Escape') {
@@ -384,6 +396,9 @@ async function vanish() {
   emit('deleted')
 }
 
+/** Whether the window with the preview is open. */
+const reading = ref(false)
+
 // Writing and deleting quotes and notes.
 
 const writing = shallowRef<{ kind: EntryKind; entry?: Entry }>()
@@ -400,6 +415,7 @@ function askToDelete(kind: EntryKind, entry: Entry) {
 /** The browser gives the focus back to the button that opened the window. */
 async function closeWindow() {
   writing.value = deleting.value = undefined
+  reading.value = false
   await nextTick()
   if (!usesKeyboard) dialog.value?.focus({ preventScroll: true })
   // The keyboard of a phone needs a moment to disappear.
@@ -487,10 +503,11 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
       v-else
       ref="closedBook"
       :book="item.book"
-      v-bind="{ picture, titleSize, scale, placing, out }"
+      v-bind="{ picture, atGoogle, layout, titleSize, scale, placing, out }"
       :width="item.width"
       :brightness="shelfBrightness"
       @open="open"
+      @show-back="showBack"
     />
 
     <template v-if="state === 'open'">
@@ -512,6 +529,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
     <div v-if="state === 'closed'" class="below" :class="{ flat: layout.low }">
       <div class="buttons">
         <AppButton variant="raised" @click="editing = true">Edit</AppButton>
+        <AppButton v-if="atGoogle?.previewId" variant="raised" @click="reading = true">Read excerpt</AppButton>
         <GoogleNote v-if="item.book.googleId">
           <GoogleLink :id="item.book.googleId" :title="item.book.title" />
         </GoogleNote>
@@ -528,6 +546,12 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
     @close="editing = false"
     @saved="showEdited"
     @deleted="vanish"
+  />
+  <ExcerptOverlay
+    v-if="reading && atGoogle?.previewId"
+    :google-id="atGoogle.previewId"
+    :title="item.book.title"
+    @close="closeWindow"
   />
   <WriteEntryOverlay v-if="writing" v-bind="writing" :save="saveWritten" @close="closeWindow" />
   <DeleteEntryOverlay v-if="deleting" :kind="deleting.kind" :remove="removeAsked" @close="closeWindow" />
@@ -654,6 +678,34 @@ path {
 
 .buttons > * {
   pointer-events: auto;
+}
+
+.flat .buttons {
+  flex: none;
+  flex-wrap: nowrap;
+  padding: 0 0 0 12px;
+}
+
+.flat p {
+  padding-right: 12px;
+}
+
+/* The buttons are more important than the text next to them. */
+@media (max-width: 640px) {
+  .flat p {
+    display: none;
+  }
+}
+
+/* On small phones, there can be a second row of buttons. */
+@media (max-width: 759px) and (min-height: 500px) and (max-height: 699px) {
+  .below {
+    gap: 4px;
+  }
+
+  .buttons {
+    row-gap: 4px;
+  }
 }
 
 p {
