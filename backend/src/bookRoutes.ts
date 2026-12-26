@@ -14,12 +14,18 @@ import {
   type OwnDetails,
 } from '../../shared/books.ts'
 import { shelf } from '../../shared/shelf.ts'
-import { addBook, listBooks, moveBooks } from './books.ts'
+import { addBook, changeBook, deleteBook, findBook, listBooks, moveBooks } from './books.ts'
 import { findCover, findCovers } from './covers.ts'
 import type { Database } from './database.ts'
 import { isGoogleId } from './google.ts'
 import { cleanText } from './library.ts'
 import { searchBooks } from './search.ts'
+
+const notFound: { errors: FormErrors } = { errors: { form: 'This book is no longer on your shelf.' } }
+
+/** A slow service does not keep the user waiting. The book then has no cover. */
+const findCoverInTime = (isbn: string | null, googleId: string | null) =>
+  Promise.race([findCover(isbn, googleId), sleep(12_000, undefined)])
 
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 
@@ -34,8 +40,7 @@ export function bookRoutes(db: Database): Router {
   router.post('/', async (request, response) => {
     const { errors, book } = readForm(request.body ?? {})
     if (!book) return void response.status(400).json({ errors })
-    // A slow service does not keep the user waiting. The book then has no cover.
-    const cover = await Promise.race([findCover(book.isbn, book.googleId), sleep(12_000, undefined)])
+    const cover = await findCoverInTime(book.isbn, book.googleId)
     const added = await addBook(db, response.locals.user!.id, book, cover)
     if (added) return void response.status(201).json(added)
     response.status(409).json({ errors: { form: shelfFull } satisfies FormErrors })
@@ -45,8 +50,30 @@ export function bookRoutes(db: Database): Router {
   router.put('/poses', async (request, response) => {
     const moved = readMovedBooks(request.body)
     if (!moved) return void response.status(400).json({ errors: { form: 'This request is not valid.' } })
-    if (await moveBooks(db, response.locals.user!.id, moved)) return void response.sendStatus(204)
-    response.status(404).json({ errors: { form: 'One of these books is not on your shelf.' } })
+    await moveBooks(db, response.locals.user!.id, moved)
+    response.sendStatus(204)
+  })
+
+  router.put('/:id', async (request, response) => {
+    const owner = response.locals.user!.id
+    const id = readId(request.params.id)
+    const old = id && (await findBook(db, owner, id))
+    if (!old) return void response.status(404).json(notFound)
+    const { errors, book } = readForm(request.body ?? {})
+    if (!book) return void response.status(400).json({ errors })
+    const isSame = book.isbn === old.isbn
+    // With the ISBN of another book, it is no longer the book at Google.
+    const googleId = isSame || !book.isbn || !old.isbn ? old.googleId : null
+    const cover = isSame ? undefined : ((await findCoverInTime(book.isbn, googleId)) ?? null)
+    const changed = await changeBook(db, owner, old.id, { ...book, googleId }, cover)
+    if (changed) return void response.json(changed)
+    response.status(404).json(notFound)
+  })
+
+  router.delete('/:id', async (request, response) => {
+    const id = readId(request.params.id)
+    if (id && (await deleteBook(db, response.locals.user!.id, id))) return void response.sendStatus(204)
+    response.status(404).json(notFound)
   })
 
   router.get('/search', async (request, response) => {
@@ -95,14 +122,21 @@ const isBetween = (value: unknown, min: number, max: number): value is number =>
 const isInBay = (y: unknown): y is number =>
   shelf.bays.some(({ ceiling, board }) => isBetween(y, ceiling, board))
 
+// The largest number that an id can have in the database.
+const isId = (id: unknown): id is number => Number.isInteger(id) && isBetween(id, 1, 2 ** 31 - 1)
+
+const readId = (text: string): number | undefined => {
+  const id = /^\d{1,10}$/.test(text) ? Number(text) : 0
+  return isId(id) ? id : undefined
+}
+
 /** Returns nothing if anything is wrong with one of them. */
 function readMovedBooks(list: unknown): MovedBook[] | undefined {
   if (!Array.isArray(list)) return
   const moved: MovedBook[] = []
   for (const entry of list) {
     const { id, x, y, angle }: Unknown<MovedBook> = entry ?? {}
-    // The largest number that an id can have in the database.
-    if (!Number.isInteger(id) || !isBetween(id, 1, 2 ** 31 - 1)) return
+    if (!isId(id)) return
     if (!isBetween(x, shelf.left, shelf.right) || !isInBay(y) || !isBetween(angle, -180, 180)) return
     moved.push({ id, x, y, angle })
   }

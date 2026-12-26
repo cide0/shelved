@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, useId, useTemplateRef, watch } from 'vue'
 import { readIsbn, type Book, type Cover, type FoundBook, type OwnDetails } from '../../../shared/books.ts'
-import { addBook, loadCover } from '../books.ts'
+import { addBook, isbnText, loadCover } from '../books.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
@@ -125,7 +125,6 @@ const adding = reactive(
   }),
 )
 
-const isbnText = computed(() => isbn.value && `ISBN ${isbn.value.slice(0, 3)}-${isbn.value.slice(3)}`)
 const pagesText = computed(() => {
   const { pages } = found.value
   return pages && (pages === '1' ? '1 page' : `${pages} pages`)
@@ -154,7 +153,7 @@ const pagesText = computed(() => {
         <div class="text">
           <strong>{{ found.title }}</strong>
           <span class="author">{{ found.author }}</span>
-          <small v-if="isbnText">{{ isbnText }}</small>
+          <small v-if="isbn">{{ isbnText(isbn) }}</small>
           <small v-if="pagesText">{{ pagesText }}</small>
           <AppButton variant="outlined" @click="show('edit')">Edit</AppButton>
         </div>

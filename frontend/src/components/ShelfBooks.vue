@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The books of a shelf, and everything the user does with them there. This goes into OakShelf.
-import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import { shelf } from '../../../shared/shelf.ts'
 import { closest, place, turn } from '../arrange/place.ts'
@@ -11,10 +11,11 @@ import { bookNear, infoPlace } from '../shelf.ts'
 import { posesOf, standingBooks, type Poses, type Standing } from '../standing.ts'
 import BookControls from './BookControls.vue'
 import BookInfo from './BookInfo.vue'
+import OpenBook from './OpenBook.vue'
 import ShelfBook from './ShelfBook.vue'
 import type ZoomArea from './ZoomArea.vue'
 
-const { books, area } = defineProps<{
+const { books, area, found } = defineProps<{
   books: Book[]
   /** The id of the book that was just added. */
   added?: number
@@ -29,6 +30,8 @@ const emit = defineEmits<{
   move: [Poses]
   /** There is no room to turn a book. */
   full: []
+  edited: [book: Book]
+  deleted: [id: number]
 }>()
 
 const list = useTemplateRef('list')
@@ -99,11 +102,57 @@ function grab(start: PointerEvent, now: PointerEvent, isHeld: boolean) {
   return true
 }
 
+/** A finger first highlights a book, and only the second tap opens it. */
 function tap(event: PointerEvent) {
   const item = itemAt(event)
   const before = picked.value
-  if (!item || before) letGo()
-  if (item && item.book.id !== before && event.pointerType !== 'mouse') light(item)
+  const highlighted = lit.value
+  if (!item || before !== undefined) letGo()
+  if (!item) return
+  if (event.pointerType === 'mouse' || item.book.id === highlighted) takeOut(item)
+  else if (item.book.id !== before) light(item)
+}
+
+// The book that is taken off the shelf. It is invisible here until it is back.
+const taken = shallowRef<{ id: number; titleSize: number; highlighted: boolean; byKeyboard: boolean }>()
+const takenItem = computed(() => itemWith(taken.value?.id))
+
+const elementOf = (id: number) => list.value!.children[items.value.findIndex(({ book }) => book.id === id)]!
+const titleSizeOf = (id: number) => parseFloat(getComputedStyle(elementOf(id).querySelector('.title')!).fontSize)
+
+function takeOut({ book: { id } }: Standing, byKeyboard = false) {
+  if (!screen.value) return
+  const highlighted = lit.value === id
+  letGo()
+  taken.value = { id, titleSize: titleSizeOf(id), highlighted, byKeyboard }
+}
+
+/** How bright a book is during a search, see ShelfBook. */
+const brightnessOf = (id: number) => (!found ? 1 : found.has(id) ? 1.16 : 0.3)
+
+/**
+ * On a keyboard, the focus goes back to the book, or to the one that is now in its place in the list. After
+ * a click with the mouse, the frame of the focus would only be in the way.
+ */
+async function putBack(id: number) {
+  const byKeyboard = taken.value?.byKeyboard
+  const index = items.value.findIndex(({ book }) => book.id === id)
+  taken.value = undefined
+  if (!byKeyboard) return
+  await nextTick()
+  const element = list.value?.children[Math.min(index, items.value.length - 1)]
+  element?.querySelector('button')!.focus({ preventScroll: true })
+}
+
+async function showEdited(book: Book) {
+  emit('edited', book)
+  await nextTick()
+  if (taken.value) taken.value = { ...taken.value, titleSize: titleSizeOf(book.id) }
+}
+
+function removeTaken(id: number) {
+  void putBack(id)
+  emit('deleted', id)
 }
 
 // Only for the mouse. While its button is pressed, it moves something.
@@ -174,7 +223,8 @@ defineExpose({ grab, tap, unlight, letGo, held })
 
 <template>
   <ul ref="list" aria-label="Books">
-    <!-- A click with the mouse does not focus a book, as the frame for the keyboard would then appear later. -->
+    <!-- Only a click with the keyboard has no detail. The mouse and the fingers arrive as taps.
+         A click with the mouse does not focus a book, as the frame for the keyboard would then appear later. -->
     <ShelfBook
       v-for="item in items"
       :key="item.book.id"
@@ -188,6 +238,7 @@ defineExpose({ grab, tap, unlight, letGo, held })
         lit: item.book.id === lit,
         picked: item.book.id === picked,
         carried: item === held?.item && !held.turning,
+        taken: item.book.id === taken?.id,
       }"
       @pointerdown="$event.pointerType === 'mouse' && $event.preventDefault()"
       @pointermove="hover($event, item)"
@@ -195,6 +246,7 @@ defineExpose({ grab, tap, unlight, letGo, held })
       @focusin="focus($event, item)"
       @focusout="item.book.id === lit && unlight()"
       @keydown="moveWithKey($event, item)"
+      @click="!$event.detail && takeOut(item, true)"
     />
   </ul>
   <div
@@ -215,6 +267,21 @@ defineExpose({ grab, tap, unlight, letGo, held })
     @turn-to="turnTo(itemWith(picked)!, $event)"
   />
   <BookInfo v-if="info" :key="`${info.book.id} ${info.room}`" v-bind="info" />
+  <Teleport to="body">
+    <OpenBook
+      v-if="taken && takenItem && screen"
+      :key="taken.id"
+      :item="takenItem"
+      :screen="screen"
+      :title-size="taken.titleSize"
+      :highlighted="taken.highlighted"
+      :by-keyboard="taken.byKeyboard"
+      :brightness="brightnessOf(taken.id)"
+      @close="putBack(taken.id)"
+      @edited="showEdited"
+      @deleted="removeTaken(taken.id)"
+    />
+  </Teleport>
 </template>
 
 <style scoped>

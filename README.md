@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them and search for them there.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there and open them.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -89,7 +89,7 @@ The round button with the plus at the top right adds a book to your shelf.
 - **Color:** The book on your shelf gets the strongest color of its cover, and a large area counts more than a small one. If the cover is almost only white, gray and black, it gets the most common of these. Books without a cover get one of six colors by chance.
 - **Full shelf:** If your shelf is full, the button opens nothing and "Your shelf is full." appears in red below it for a few seconds. If it only became full while you were adding a book, for example in another window, this text appears above "Add to shelf".
 
-Notes: Your shelf holds up to 50 books. The search shows up to 20 books from Google Books and 30 from the library. Not every book has a cover, a year or a number of pages there. You can't change or delete a book on your shelf yet. The scanner needs a secure address that starts with `https://`, only `localhost` works without it. Computers don't have the button for it.
+Notes: Your shelf holds up to 50 books. The search shows up to 20 books from Google Books and 30 from the library. Not every book has a cover, a year or a number of pages there. How you change or delete a book is described under "Opening a book". The scanner needs a secure address that starts with `https://`, only `localhost` works without it. Computers don't have the button for it.
 
 ### Your shelf
 
@@ -118,11 +118,11 @@ Notes: Your shelf holds up to 50 books. The search shows up to 20 books from Goo
 - **Lay a book down:** The button "Lay down" below a book you moved or held lays it on its back, so that you can read the title from left to right. "Stand up" stands it up again.
   - You can stack lying books. If more than half of a lying book hangs over the one below it, it tips down, unless it lies on two books.
   - If there is no room, a short message tells you so.
-- **With the keyboard:** Press Tab until a book has a frame. The left and right arrow keys move it along the board, up and down to another board. On the round handle, left and right tilt the book.
+- **With the keyboard:** Press Tab until a book has a frame. Enter or the space bar opens it. The left and right arrow keys move it along the board, up and down to another board. On the round handle, left and right tilt the book.
 - **Title and author:** Move the mouse over a book to highlight it and to see its title and author. They appear just below the board, at the same height for all books on it, and have the same size at every zoom.
   - If there is no room below the board, they appear just above the highest book on it. If you have zoomed in so far that there is no room there either, they are at the bottom of the screen and cover a part of the books.
   - Where there is little room, long titles get wider instead of higher. If a title or an author still doesn't fit, it ends with three dots.
-  - On phones, tap a book. It stays highlighted until you tap somewhere else or move the view. If you just miss a thin book, the closest one counts.
+  - On phones, tap a book. It stays highlighted until you tap somewhere else or move the view. A second tap opens it. If you just miss a thin book, the closest one counts.
 - **Zoom:** Turn the mouse wheel or use two fingers on a trackpad. On phones, you pinch with two fingers. The place under the mouse or between your fingers stays where it is.
   - Only the shelf gets bigger, not the menu bar or the text.
   - The page starts with the whole shelf in the middle, and you can't zoom out any further than that.
@@ -135,11 +135,34 @@ Notes: Your shelf holds up to 50 books. The search shows up to 20 books from Goo
 
 Notes: You only see your own shelf so far, so every other address except a reset link leads there too. Each change on your shelf is saved right away. If that doesn't work, a message says so and the app tries again every few seconds, as long as the page is open. If you change your shelf in two windows at once, books can end up in the same place. The app then finds a new place for one of them the next time you open the page.
 
+### Opening a book
+
+- **Take a book off the shelf:** Click a book. It slides out of the shelf in the angle it has there, moves to the middle of the screen and shows its cover. All other books stay where they are.
+  - On phones, the first tap highlights a book and the second one opens it.
+  - If a book has the round handle for tilting, a click puts the handle away and opens the book. On phones, the first tap only puts the handle away.
+  - You always see the whole cover. If its picture has another shape than the book, the rest has the color of the book.
+  - Without a picture of the cover, or until it is loaded, you see a plain cover in the color of the book with its title and author.
+- **Turn it around:** Drag the closed book with the mouse or a finger to turn it in every direction and see its spine, its back and its pages. When you let go, it keeps spinning for a moment. On a keyboard, the arrow keys turn it.
+- **Open it:** Click or tap the closed book, or press Enter. If you have turned it, it first turns back to its cover.
+- **First page:** It shows the title, the author, your rating and your comment. Below them, you see if you have read the book and how many times, and "Not owned" if it isn't yours. The ISBN is at the bottom. What you haven't filled in is left out.
+  - Long texts get a little smaller so that everything fits. If that is not enough, for example on a phone held sideways, you can scroll the page.
+- **Turn the pages:** Click the edge of a page or the round arrow buttons, or use the left and right arrow keys. You hear the sound of paper.
+  - Computers show two pages side by side, phones one at a time. There, you can also swipe, and the page follows your finger. The arrow buttons are below the book, or next to it when you hold the phone sideways.
+  - Turning back from the first page closes the cover.
+- **Put it back:** The X at the top right, a click next to the book or the Esc key brings the book back to exactly the same place on your shelf, also while it is still moving.
+- **Edit a book:** The button **Edit** below the closed book opens the same fields as for adding a book. "Save" changes the book and puts it back on the shelf.
+  - If you enter another ISBN, the app looks for the cover again, and the color of the book changes with it. Otherwise both stay as they are.
+  - With more pages, the book gets thicker. It stays at its place, and the books next to it slide aside. Books that lie on it move up.
+- **Delete a book:** "Delete book" is at the bottom of the same fields. The app asks you once more before the book is gone for good. What lay or leaned on it falls down.
+- **Google Books:** If something about the book comes from Google Books, the link to it is below the closed book and on the first page.
+
+Notes: There is only empty paper after the first page so far. The sound can't be turned off in the app. If your device is set to show less motion, the book opens and closes without animations.
+
 ### Data
 
 - **Accounts:** The database contains your username and your password. The password is saved as a hash, which nobody can turn back into the password. No email address is saved.
 - **Profile pictures:** Only the small square version is saved in the database, 256 pixels wide and high. The file you upload is not kept, and everything hidden in it, such as the place where a photo was taken, is removed. Your browser keeps pictures it has already loaded.
-- **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Only you can see your books, and they are deleted together with your account.
+- **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Only you can see your books. A book that you delete is removed from the database at once, and all of them are deleted together with your account.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
 - **Camera:** Your browser reads the barcode itself, with a program (https://www.npmjs.com/package/barcode-detector) that is part of the app and not an outside service. The picture is never sent or saved, only the ISBN is searched for as if you had typed it in.
 - **Covers:** Your browser loads the pictures straight from Open Library and Google Books, so these services see your internet address then, as with any website you visit. Open Library passes this on to the Internet Archive (https://archive.org), where its covers are stored.

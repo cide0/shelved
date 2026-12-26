@@ -1,0 +1,112 @@
+<script setup lang="ts">
+// A page or the cover while it turns, with something on both sides. It goes into the 3D book.
+import { computed } from 'vue'
+import { coverStrip, pageStrips } from '../opening/sheet.ts'
+
+const { width, part, stiff, single } = defineProps<{
+  width: number
+  /** How far it has turned, from 0 to 1. */
+  part: number
+  /** The cover does not bend. */
+  stiff?: boolean
+  /** Without a left side, the sheet fades away there. */
+  single: boolean
+}>()
+
+const strips = computed(() => (stiff ? [coverStrip(part)] : pageStrips(width, part)))
+const stripWidth = computed(() => width / strips.value.length)
+const opacity = computed(() => (single ? Math.min(1, (1 - part) / 0.3) : 1))
+</script>
+
+<template>
+  <!-- It shows what is in the book anyway, for less than a second. -->
+  <div class="sheet" :class="{ stiff }" aria-hidden="true" inert>
+    <div
+      v-for="({ x, z, angle, shade: [left, right] }, i) in strips"
+      :key="i"
+      class="strip"
+      :style="{
+        width: `${stripWidth}px`,
+        transform: `translate3d(${x}px, 0, ${z}px) rotateY(${angle}deg)`,
+        '--overlap': stiff ? '0px' : '1.6px',
+      }"
+    >
+      <div class="side" :style="{ opacity, '--from': left * 0.3, '--to': right * 0.3 }">
+        <div class="content" :style="{ left: `${-i * stripWidth}px` }"><slot name="front" /></div>
+      </div>
+      <div class="side back" :style="{ opacity, '--from': right * 0.18, '--to': left * 0.18 }">
+        <div class="content" :style="{ left: `${stiff ? 0 : (i + 1) * stripWidth - width + 0.8}px` }">
+          <slot name="back" />
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.sheet {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: translateZ(1px);
+  transform-style: preserve-3d;
+}
+
+.strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+}
+
+.side {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  width: calc(100% + var(--overlap));
+  height: 100%;
+  backface-visibility: hidden;
+}
+
+.back {
+  transform: rotateY(180deg);
+}
+
+.content {
+  position: absolute;
+  top: 0;
+  width: var(--width);
+  height: 100%;
+}
+
+.side::after {
+  position: absolute;
+  background: linear-gradient(
+    90deg,
+    hsl(from var(--color-oak-dark) h 58% 7% / var(--from)),
+    hsl(from var(--color-oak-dark) h 58% 7% / var(--to))
+  );
+  content: '';
+  inset: 0;
+}
+
+.stiff .side {
+  overflow: visible;
+}
+
+.stiff .side::after {
+  display: none;
+}
+
+/* The cover is a little bigger than the pages. */
+.stiff .back::before {
+  position: absolute;
+  border-radius: 8px 0 0 8px;
+  background: var(--book);
+  content: '';
+  inset: -7px 0 -7px -8px;
+}
+</style>

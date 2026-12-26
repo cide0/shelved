@@ -1,0 +1,558 @@
+<script setup lang="ts">
+// A book that is taken off the shelf. It flies to the middle of the screen, can be turned in every direction,
+// opened and leafed through, and goes back to its spot.
+import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue'
+import type { Book } from '../../../shared/books.ts'
+import { isCalm, isPhone } from '../device.ts'
+import { useAnimations } from '../opening/animate.ts'
+import { useGestures } from '../opening/gestures.ts'
+import {
+  closedPlacing,
+  ease,
+  flightAt,
+  frontPlacing,
+  layoutFor,
+  placingBetween,
+  restRotation,
+  spotOf,
+  type Placing,
+} from '../opening/layout.ts'
+import { lastSpread, pagesOf, sameSpread } from '../opening/pages.ts'
+import { playPageSound } from '../opening/pageSound.ts'
+import { useLoadedPicture } from '../opening/picture.ts'
+import { between, combine, degreesBetween, turnAround } from '../opening/rotation.ts'
+import type { OnScreen } from '../shelf.ts'
+import type { Standing } from '../standing.ts'
+import AppButton from './AppButton.vue'
+import BookSpread from './BookSpread.vue'
+import ClosedBook from './ClosedBook.vue'
+import EditBookOverlay from './EditBookOverlay.vue'
+import GoogleLink from './GoogleLink.vue'
+import GoogleNote from './GoogleNote.vue'
+import IconButton from './IconButton.vue'
+
+const { item, screen, titleSize, highlighted, byKeyboard, brightness } = defineProps<{
+  item: Standing
+  /** Where the shelf is right now. The user may turn the phone while the book is open. */
+  screen: OnScreen
+  /** Of the title on the spine, as it is on the shelf. */
+  titleSize: number
+  /** Whether the book was highlighted when it was clicked. */
+  highlighted: boolean
+  /** Whether the book was opened with the keyboard. */
+  byKeyboard: boolean
+  /** How bright the book is on the shelf otherwise, where 1 is normal. */
+  brightness: number
+}>()
+const emit = defineEmits<{
+  /** It is back at its spot. */
+  close: []
+  edited: [book: Book]
+  /** It is deleted and can't be seen any longer. */
+  deleted: []
+}>()
+
+const { animate, keepMoving } = useAnimations()
+const picture = useLoadedPicture(() => item.book.coverUrl)
+
+const layout = shallowRef(layoutFor(window.innerWidth, window.innerHeight))
+const scale = computed(() => layout.value.height / item.book.height)
+const thickness = computed(() => item.width * scale.value)
+const pages = computed(() => pagesOf(item.book))
+
+/** "moving" is everything between the shelf, the closed book in the middle and the open one. */
+const state = ref<'moving' | 'closed' | 'open'>('moving')
+/** While something moves by itself or a finger holds a page. */
+let busy = true
+let wantsToLeave = false
+
+// The closed book.
+const placing = shallowRef<Placing>(closedPlacing(layout.value, thickness.value))
+/** How far it is pulled out, and how far it has come to the middle. */
+const out = ref(0)
+const arrived = ref(0)
+const shelfBrightness = ref(highlighted ? 1.16 : brightness)
+
+// The open book.
+const isSpread = ref(false)
+const cover = ref(0)
+const position = ref(0)
+const textSize = ref<number>()
+
+const dialog = useTemplateRef('dialog')
+const closedBook = useTemplateRef('closedBook')
+const nextButton = useTemplateRef('nextButton')
+let usesKeyboard = byKeyboard
+/** With the mouse, the dialog itself gets the focus, as the frame for the keyboard would appear otherwise. */
+const focusOn = async (element: () => { $el: HTMLElement } | null) => {
+  await nextTick()
+  const target = usesKeyboard ? element()?.$el : dialog.value
+  target?.focus({ preventScroll: true })
+}
+
+function fly(part: number) {
+  const spot = spotOf(item.pose, item.height, screen)
+  const flight = flightAt(part, spot, layout.value, thickness.value)
+  placing.value = flight
+  out.value = flight.out
+  arrived.value = flight.arrived
+}
+fly(0)
+
+/** One thing at a time. What the user wants in the meantime is ignored, except for closing the book. */
+async function act(action: () => Promise<void>) {
+  if (busy) return
+  busy = true
+  await action()
+  busy = false
+  measure()
+  if (wantsToLeave) await leave()
+}
+
+async function takeOut() {
+  let part = 0
+  await animate(1150, (now) => fly((part = now)), () => wantsToLeave)
+  if (wantsToLeave) return putBack(part)
+  busy = false
+  measure()
+  state.value = 'closed'
+  await focusOn(() => closedBook.value)
+}
+
+async function putBack(from = 1) {
+  shelfBrightness.value = brightness
+  await animate(900 * from, (part) => fly(from * (1 - part)))
+  emit('close')
+}
+
+/** Turns the closed book the shortest way. */
+async function straighten(to: Placing, isOver?: () => boolean) {
+  const from = placing.value
+  const degrees = degreesBetween(from.rotation, to.rotation)
+  await animate(
+    240 + degrees * 2.2,
+    (part) => {
+      const eased = ease(part)
+      placing.value = placingBetween(from, to, eased, between(from.rotation, to.rotation, eased))
+    },
+    isOver,
+  )
+}
+
+const open = () =>
+  state.value === 'closed' &&
+  act(async () => {
+    state.value = 'moving'
+    spinning = undefined
+    await straighten(frontPlacing(layout.value, thickness.value), () => wantsToLeave)
+    if (wantsToLeave) return
+    position.value = 0
+    isSpread.value = true
+    await animate(900, (part) => (cover.value = ease(part)), () => wantsToLeave)
+    if (wantsToLeave) return
+    state.value = 'open'
+    await focusOn(() => nextButton.value)
+  })
+
+/** Back to the closed cover. */
+async function shut() {
+  state.value = 'moving'
+  const from = cover.value
+  await animate(700 * from, (part) => (cover.value = from * (1 - ease(part))))
+  isSpread.value = false
+  const front = frontPlacing(layout.value, thickness.value)
+  const rest = closedPlacing(layout.value, thickness.value)
+  await animate(260, (part) => {
+    const eased = ease(part)
+    placing.value = placingBetween(front, rest, eased, between(front.rotation, rest.rotation, eased))
+  })
+}
+
+async function leave() {
+  wantsToLeave = true
+  if (busy) return
+  busy = true
+  state.value = 'moving'
+  spinning = undefined
+  if (isSpread.value) await shut()
+  if (degreesBetween(placing.value.rotation, restRotation) > 1 || placing.value.y !== layout.value.lift) {
+    await straighten(closedPlacing(layout.value, thickness.value))
+  }
+  await putBack()
+}
+
+// Turning the closed book.
+
+/** Belongs to the spinning after the book was let go. Another one, or none, ends it. */
+let spinning: object | undefined
+
+function spin(x: number, y: number) {
+  const speed = layout.value.single ? 0.55 : 0.42
+  const rotation = combine(turnAround(-y, x, 0, Math.hypot(x, y) * speed), placing.value.rotation)
+  placing.value = closedPlacing(layout.value, thickness.value, rotation)
+}
+
+/** It keeps spinning for a moment and slows down. */
+function spinOn(x: number, y: number) {
+  if (isCalm()) return
+  const own = (spinning = {})
+  keepMoving((time) => {
+    if (spinning !== own) return false
+    spin(x * time, y * time)
+    x *= Math.exp(-time / 420)
+    y *= Math.exp(-time / 420)
+    return Math.hypot(x, y) > 0.02
+  })
+}
+
+// Turning pages.
+
+const canTurn = (direction: 1 | -1) =>
+  direction > 0 ? position.value < lastSpread(pages.value, layout.value.single) : position.value > 0
+
+/** Lets a sheet turn to a spread, also from where a finger has let it go. */
+async function turnTo(spread: number) {
+  const from = position.value
+  const way = spread - from
+  const easing = Number.isInteger(from) ? ease : (part: number) => 1 - (1 - part) ** 2
+  await animate(Math.max(180, 780 * Math.abs(way)), (part) => (position.value = from + way * easing(part)))
+  position.value = spread
+}
+
+function turn(direction: 1 | -1) {
+  if (state.value !== 'open' || busy) return
+  if (canTurn(direction)) {
+    playPageSound()
+    void act(() => turnTo(position.value + direction))
+  } else if (direction < 0) {
+    void act(async () => {
+      await shut()
+      state.value = 'closed'
+      await focusOn(() => closedBook.value)
+    })
+  }
+}
+
+let held = { spread: 0, direction: 1 }
+const { listeners, filterClick } = useGestures({
+  mode: () => {
+    if (busy) return
+    return state.value === 'closed' ? 'spin' : state.value === 'open' ? 'turn' : undefined
+  },
+  hold: () => (spinning = undefined),
+  spin,
+  throwAway: spinOn,
+  startTurn: (direction) => {
+    if (!canTurn(direction)) {
+      turn(direction)
+      return false
+    }
+    busy = true
+    held = { spread: position.value, direction }
+    return true
+  },
+  turn: (part) => (position.value = held.spread + held.direction * part),
+  endTurn: (isDone) => {
+    if (isDone) playPageSound()
+    busy = false
+    void act(() => turnTo(held.spread + (isDone ? held.direction : 0)))
+  },
+  width: () => layout.value.width,
+})
+
+/** The second click of a double click on the shelf does not send the book back. */
+const start = performance.now()
+const clickBeside = () => performance.now() - start > 500 && leave()
+
+const arrows: Record<string, [x: number, y: number]> = {
+  ArrowLeft: [-40, 0],
+  ArrowRight: [40, 0],
+  ArrowUp: [0, -40],
+  ArrowDown: [0, 40],
+}
+
+const touch = () => (usesKeyboard = false)
+
+function press(event: KeyboardEvent) {
+  usesKeyboard = true
+  if (editing.value || event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    return void leave()
+  }
+  const arrow = arrows[event.key]
+  if (!arrow) return
+  if (state.value === 'closed' && !busy) {
+    event.preventDefault()
+    spinning = undefined
+    spin(...arrow)
+  } else if (arrow[0]) {
+    turn(arrow[0] > 0 ? 1 : -1)
+  }
+}
+
+/** The window has another size. While something moves, this has to wait. */
+function measure() {
+  const next = layoutFor(window.innerWidth, window.innerHeight)
+  if (busy || JSON.stringify(next) === JSON.stringify(layout.value)) return
+  const { single } = layout.value
+  layout.value = next
+  textSize.value = undefined
+  if (isSpread.value) {
+    position.value = Math.min(lastSpread(pages.value, next.single), sameSpread(position.value, single, next.single))
+    placing.value = frontPlacing(next, thickness.value)
+  } else {
+    spinning = undefined
+    placing.value = closedPlacing(next, thickness.value)
+  }
+}
+
+onMounted(() => {
+  // From here on, the browser keeps the focus out of the page behind it.
+  dialog.value!.showModal()
+  if (!usesKeyboard) dialog.value!.focus()
+  window.addEventListener('pointerdown', touch)
+  window.addEventListener('keydown', press)
+  window.addEventListener('resize', measure)
+  void takeOut()
+})
+onBeforeUnmount(() => dialog.value!.close())
+onUnmounted(() => {
+  window.removeEventListener('pointerdown', touch)
+  window.removeEventListener('keydown', press)
+  window.removeEventListener('resize', measure)
+})
+
+// Editing and deleting.
+
+const editing = ref(false)
+const visible = ref(1)
+
+function showEdited(book: Book) {
+  emit('edited', book)
+  editing.value = false
+  void leave()
+}
+
+async function vanish() {
+  editing.value = false
+  state.value = 'moving'
+  busy = true
+  await animate(300, (part) => (visible.value = 1 - part))
+  emit('deleted')
+}
+
+const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.value.y + placing.value.y}px`)
+</script>
+
+<template>
+  <!-- The browser closes a dialog by itself if somebody insists, for example with the back button of a phone. -->
+  <dialog
+    ref="dialog"
+    tabindex="-1"
+    :aria-label="`${item.book.title} by ${item.book.author}`"
+    :style="{
+      '--book': item.book.spineColor,
+      '--on-book': item.book.textColor,
+      '--width': `${layout.width}px`,
+      '--height': `${layout.height}px`,
+      '--x': `${layout.x}px`,
+      '--y': `${layout.y}px`,
+      '--title-lines': layout.titleLines,
+      '--span': `${layout.span}px`,
+      '--padding': `${layout.padding}px`,
+      '--below': `${layout.below}px`,
+      // Seen straight on, wherever it is, so that no side of it appears too early.
+      perspectiveOrigin: origin,
+      opacity: visible,
+    }"
+    @cancel.self.prevent="leave"
+    @close.self="emit('close')"
+    v-on="listeners"
+    @click.capture="filterClick"
+    @click.self="clickBeside"
+    @dragstart.prevent
+  >
+    <div class="dark" :style="{ opacity: arrived }" @click="clickBeside" />
+    <BookSpread
+      v-if="isSpread"
+      v-model:text-size="textSize"
+      :book="item.book"
+      v-bind="{ pages, picture, titleSize, scale, layout, cover, position }"
+      :width="item.width"
+      @turn="turn"
+    />
+    <ClosedBook
+      v-else
+      ref="closedBook"
+      :book="item.book"
+      v-bind="{ picture, titleSize, scale, placing, out }"
+      :width="item.width"
+      :brightness="shelfBrightness"
+      @open="open"
+    />
+
+    <template v-if="state === 'open'">
+      <IconButton class="previous" :class="{ low: layout.single && !layout.low }" label="Previous page" @click="turn(-1)">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+      </IconButton>
+      <!-- Not disabled at the end, as a disabled button loses the focus. -->
+      <IconButton
+        ref="nextButton"
+        class="next"
+        :class="{ low: layout.single && !layout.low }"
+        label="Next page"
+        :aria-disabled="!canTurn(1) && Number.isInteger(position)"
+        @click="turn(1)"
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+      </IconButton>
+    </template>
+    <div v-if="state === 'closed'" class="below" :class="{ flat: layout.low }">
+      <div class="buttons">
+        <AppButton variant="raised" @click="editing = true">Edit</AppButton>
+        <GoogleNote v-if="item.book.googleId">
+          <GoogleLink :id="item.book.googleId" :title="item.book.title" />
+        </GoogleNote>
+      </div>
+      <p>{{ isPhone() ? 'Swipe to turn the book, tap to open it' : 'Drag to turn the book, click to open it' }}</p>
+    </div>
+    <IconButton v-if="state !== 'moving'" class="close" label="Close the book" @click="leave">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+    </IconButton>
+  </dialog>
+  <EditBookOverlay
+    v-if="editing"
+    :book="item.book"
+    @close="editing = false"
+    @saved="showEdited"
+    @deleted="vanish"
+  />
+</template>
+
+<style scoped>
+dialog {
+  --left: calc(var(--x) - var(--width) / 2);
+  --top: calc(var(--y) - var(--height) / 2);
+
+  position: fixed;
+  overflow: hidden;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  inset: 0;
+  outline: none;
+  perspective: 2400px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+dialog::backdrop {
+  background: none;
+}
+
+dialog:active :deep(.book) {
+  cursor: grabbing;
+}
+
+.dark {
+  position: absolute;
+  background: color-mix(in srgb, color-mix(in srgb, var(--color-background), var(--color-shadow) 60%) 84%, transparent);
+  inset: 0;
+}
+
+.close,
+.previous,
+.next {
+  position: absolute;
+}
+
+.close {
+  top: 16px;
+  right: 16px;
+}
+
+.previous,
+.next {
+  top: calc(var(--y) - 24px);
+}
+
+.previous {
+  left: calc(var(--x) - var(--span) - 76px);
+}
+
+.next {
+  left: calc(var(--x) + var(--span) + 28px);
+}
+
+/* On phones, they are below the page. */
+.low {
+  top: auto;
+  bottom: 18px;
+}
+
+.low.previous {
+  left: calc(50% - 68px);
+}
+
+.low.next {
+  left: calc(50% + 20px);
+}
+
+[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.3;
+}
+
+path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.below {
+  position: absolute;
+  top: var(--below);
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--color-text-muted);
+  gap: 8px;
+  line-height: 1.4;
+  pointer-events: none;
+  text-align: center;
+}
+
+/* There is only room for one row. */
+.flat {
+  flex-direction: row;
+  justify-content: center;
+  gap: 16px;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 0 12px;
+  gap: 10px 16px;
+}
+
+.buttons > * {
+  pointer-events: auto;
+}
+
+p {
+  margin: 0;
+}
+</style>

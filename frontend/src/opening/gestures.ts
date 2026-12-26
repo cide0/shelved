@@ -1,0 +1,114 @@
+// The mouse and the fingers on a book that is taken off the shelf: they spin the closed book and turn pages.
+
+export interface Gestures {
+  /** What a movement does right now, if anything. */
+  mode: () => 'spin' | 'turn' | undefined
+  /** The pointer has started to press the closed book. */
+  hold: () => void
+  /** By how many pixels the closed book was dragged. */
+  spin: (x: number, y: number) => void
+  /** It was let go with this speed, in pixels per millisecond. */
+  throwAway: (x: number, y: number) => void
+  /** A finger starts to turn a page: 1 = to the next one, -1 = back. Returns false if there is none. */
+  startTurn: (direction: 1 | -1) => boolean
+  /** How far the finger has moved the page, from 0 to 1. */
+  turn: (part: number) => void
+  endTurn: (isDone: boolean) => void
+  /** How far a finger moves to turn a whole page. */
+  width: () => number
+}
+
+type Step = [time: number, x: number, y: number]
+
+/** Listeners for the element around the book. */
+export function useGestures(book: Gestures) {
+  let press: { event: PointerEvent; x: number; y: number; isDrag: boolean; direction?: 1 | -1 } | undefined
+  /** The latest movements, for the speed at the end. */
+  let trail: Step[] = []
+  /** How far a page has turned. */
+  let part = 0
+  // The click after a press is only one if nothing was dragged. A tap that opened the book also ends in a
+  // click, which the browser sends to what is there now: the overlay with the book.
+  let canClick = false
+
+  function capture({ currentTarget, pointerId }: PointerEvent) {
+    try {
+      ;(currentTarget as Element).setPointerCapture(pointerId)
+    } catch {
+      // The pointer is already gone.
+    }
+  }
+
+  function pointerdown(event: PointerEvent) {
+    if (!event.isPrimary) return
+    if (press) end(event, false)
+    canClick = true
+    if (event.button || !book.mode() || (book.mode() === 'turn' && event.pointerType === 'mouse')) return
+    press = { event, x: event.clientX, y: event.clientY, isDrag: false }
+    trail = []
+    if (book.mode() === 'spin') book.hold()
+  }
+
+  function pointermove(event: PointerEvent) {
+    if (!press || !event.isPrimary) return
+    const x = event.clientX - press.x
+    const y = event.clientY - press.y
+    if (press.direction) {
+      part = Math.min(0.98, Math.max(0, (-x * press.direction) / (book.width() * 0.95)))
+      return book.turn(part)
+    }
+    const mode = book.mode()
+    if (!press.isDrag) {
+      if (Math.hypot(x, y) < (event.pointerType === 'mouse' ? 5 : 10)) return
+      if (mode === 'turn' && (Math.abs(x) < 10 || Math.abs(x) < Math.abs(y))) return
+      press.isDrag = true
+      canClick = false
+      capture(event)
+    }
+    if (mode === 'turn') {
+      const direction = x < 0 ? 1 : -1
+      part = 0
+      if (book.startTurn(direction)) press = { ...press, x: event.clientX, direction }
+      else press = undefined
+    } else if (mode === 'spin') {
+      press.x = event.clientX
+      press.y = event.clientY
+      book.spin(x, y)
+      trail = [...trail, [event.timeStamp, x, y] satisfies Step].filter(([time]) => event.timeStamp - time < 90)
+    }
+  }
+
+  function end(event: PointerEvent, isUp: boolean) {
+    if (!press || !event.isPrimary) return
+    const { direction, event: start } = press
+    press = undefined
+    if (direction) {
+      const speed = (part * book.width()) / Math.max(1, event.timeStamp - start.timeStamp)
+      return book.endTurn(isUp && (part > 0.35 || (part > 0.05 && speed > 0.3)))
+    }
+    const latest = trail.filter(([time]) => event.timeStamp - time < 90)
+    if (!isUp || latest.length < 2 || book.mode() !== 'spin') return
+    const time = Math.max(16, event.timeStamp - latest[0]![0])
+    const sum = (i: 1 | 2) => latest.reduce((sum, step) => sum + step[i], 0)
+    book.throwAway(sum(1) / time, sum(2) / time)
+  }
+
+  /** Has to come before all other clicks. Those of the keyboard have no detail and always count. */
+  function filterClick(event: MouseEvent) {
+    if (event.detail && !canClick) {
+      event.stopPropagation()
+      event.preventDefault()
+    }
+    canClick = false
+  }
+
+  return {
+    filterClick,
+    listeners: {
+      pointerdown,
+      pointermove,
+      pointerup: (event: PointerEvent) => end(event, true),
+      pointercancel: (event: PointerEvent) => end(event, false),
+    },
+  }
+}

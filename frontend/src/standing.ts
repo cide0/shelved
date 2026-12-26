@@ -4,6 +4,7 @@ import { shelf, type Pose } from '../../shared/shelf.ts'
 import { corners, isSamePose, overlaps, type Item } from './arrange/geometry.ts'
 import { makeRoom } from './arrange/newBooks.ts'
 import { closest } from './arrange/place.ts'
+import { makeRoomFor } from './arrange/resize.ts'
 import { settle } from './arrange/settle.ts'
 import { gap, type Moves } from './arrange/space.ts'
 import { bookWidth } from './shelf.ts'
@@ -79,3 +80,16 @@ export function findPlaces(books: Book[]): Poses {
   }
   return poses
 }
+
+/** The new places after a book was edited, as it may be thicker or thinner now. */
+export function placesAfterEdit(books: Book[], edited: Book): Poses {
+  const items = standingBooks(books.map((book) => (book.id === edited.id ? edited : book)))
+  const item = items.find(({ book }) => book === edited)
+  const old = books.find(({ id }) => id === edited.id)
+  const oldWidth = old && bookWidth(old.pages)
+  if (!item || !oldWidth || oldWidth === item.width) return new Map()
+  return posesOf(makeRoomFor(item, oldWidth, items) ?? new Map())
+}
+
+/** The new places after a book is gone: what lay or leaned on it falls. */
+export const placesWithout = (books: Book[]): Poses => posesOf(settle(standingBooks(books)))

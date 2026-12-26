@@ -145,16 +145,6 @@ describe('the mouse over a book', () => {
     expect(lit()).toEqual([])
   })
 
-  it('does nothing new with a click', async () => {
-    const { mouse, lit } = await open()
-    await mouse(1, 'pointermove')
-    const at = { clientX: second[0], clientY: second[1] }
-    await mouse(1, 'pointerdown', { buttons: 1, ...at })
-    await mouse(1, 'pointerup', at)
-    expect(lit()).toEqual([1])
-    expect(document.querySelector('.handle')).toBeNull()
-  })
-
   it.each([
     ['zooming', () => document.querySelector('.view')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }))],
     ['a new window size', () => resize()],
@@ -168,6 +158,41 @@ describe('the mouse over a book', () => {
   })
 })
 
+describe('taking a book off the shelf', () => {
+  const isTaken = () => document.querySelector('dialog') !== null
+  const at = ([clientX, clientY]: readonly [number, number]) => ({ pointerType: 'mouse', clientX, clientY })
+
+  it('needs one click with the mouse', async () => {
+    const { finger } = await open()
+    await finger('pointerdown', ...second, at(second))
+    expect(isTaken()).toBe(false)
+    await finger('pointerup', ...second, at(second))
+    expect(document.querySelector('dialog')!.getAttribute('aria-label')).toBe('Book 1 by Michael Ende')
+  })
+
+  it('needs a second tap on the same book with a finger', async () => {
+    const { tap } = await open()
+    await tap(...first)
+    await tap(...second)
+    expect(isTaken()).toBe(false)
+    await tap(...second)
+    expect(isTaken()).toBe(true)
+  })
+
+  it('does not happen with the tap that lets a picked book go', async () => {
+    isPhone = true
+    const { finger, tap } = await open()
+    await finger('pointerdown', ...first)
+    await wait(400)
+    await finger('pointerup', ...first)
+    expect(document.querySelector('.handle')).not.toBeNull()
+    // The view has come closer, but the finger is still on the same book.
+    await tap(...first)
+    expect(document.querySelector('.handle')).toBeNull()
+    expect(isTaken()).toBe(false)
+  })
+})
+
 describe('a tap', () => {
   it('highlights a book, also when the finger leaves the screen', async () => {
     const { tap, finger, lit, info } = await open()
@@ -177,13 +202,6 @@ describe('a tap', () => {
     expect(info()!.textContent).toContain('Book 0')
     await tap(...second)
     expect(lit()).toEqual([1])
-  })
-
-  it('does nothing new the second time', async () => {
-    const { tap, lit } = await open()
-    await tap(...first)
-    await tap(...first)
-    expect(lit()).toEqual([0])
   })
 
   it('beside the books takes the highlight away', async () => {

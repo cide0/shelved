@@ -264,13 +264,12 @@ describe('moving books', () => {
     expect((await get('')).body[0].title).toBe('Momo')
   })
 
-  it('saves nothing if one of the books belongs to somebody else or does not exist', async () => {
+  it('leaves out what belongs to somebody else or no longer exists, and saves the rest', async () => {
     const jonas = await createUser('Jonas')
     const own = (await add()).body.id
     const other = (await add({}, jonas.cookie)).body.id
-    expect(await move([{ id: own, ...pose }, { id: other, ...pose }])).toBe(404)
-    expect(await move([{ id: own, ...pose }, { id: 2 ** 31 - 1, ...pose }])).toBe(404)
-    expect(await poses()).toEqual([null])
+    expect(await move([{ id: own, ...pose }, { id: other, ...pose }, { id: 2 ** 31 - 1, ...pose }])).toBe(204)
+    expect(await poses()).toEqual([pose])
     expect(await poses(jonas.cookie)).toEqual([null])
   })
 
@@ -297,6 +296,76 @@ describe('moving books', () => {
     expect(await move({ id: 1, ...pose })).toBe(400)
     expect(await move([null])).toBe(400)
     expect(await move([], '')).toBe(401)
+  })
+})
+
+async function send(method: string, id: unknown, fields?: object, cookie = mira.cookie) {
+  const response = await fetch(`${url}/${id}`, {
+    method,
+    headers: { 'content-type': 'application/json', origin: new URL(url).origin, cookie },
+    body: fields && JSON.stringify({ ...form, ...fields }),
+  })
+  return { status: response.status, body: response.status === 204 ? null : ((await response.json()) as any) }
+}
+
+describe('editing a book', () => {
+  it('saves the form and keeps the cover, colors, height and place', async () => {
+    vi.mocked(findCover).mockResolvedValueOnce(cover)
+    const old = (await add()).body
+    vi.mocked(findCover).mockClear()
+    const fields = { title: ' Emma ', author: 'Jane Austen', pages: '', owned: false, timesRead: 0, rating: null, comment: '' }
+    const { status, body } = await send('PUT', old.id, { ...fields, height: 9, coverUrl: 'x', googleId: 'XvApAQAAMAAJ' })
+    expect(status).toBe(200)
+    expect(body).toEqual({ ...old, ...fields, title: 'Emma', pages: null })
+    expect((await get('')).body).toEqual([body])
+    expect(findCover).not.toHaveBeenCalled()
+  })
+
+  it('looks for the cover again with another ISBN', async () => {
+    const old = (await add({ googleId: '-Ff2DwAAQBAJ' })).body
+    vi.mocked(findCover).mockResolvedValueOnce(cover)
+    const { body } = await send('PUT', old.id, { isbn: '9783551551672' })
+    expect(findCover).toHaveBeenLastCalledWith('9783551551672', null)
+    expect(body).toEqual({ ...old, isbn: '9783551551672', coverUrl: cover.url, googleId: null, spineColor: '#A31C0E', textColor: '#FFFFFF' })
+    // There is none for the next one, and the old one would be wrong.
+    expect((await send('PUT', old.id, {})).body).toMatchObject({ coverUrl: null, googleId: null })
+  })
+
+  it('is still the same book at Google when it only had no ISBN before', async () => {
+    const old = (await add({ isbn: '', googleId: '-Ff2DwAAQBAJ' })).body
+    expect((await send('PUT', old.id, {})).body.googleId).toBe('-Ff2DwAAQBAJ')
+    expect(findCover).toHaveBeenLastCalledWith('9783522202107', '-Ff2DwAAQBAJ')
+  })
+
+  it('checks everything like adding one', async () => {
+    const old = (await add()).body
+    expect(await send('PUT', old.id, { title: '', isbn: 'x' })).toEqual({
+      status: 400,
+      body: { errors: { title: 'Enter a title.', isbn: 'This is no valid ISBN. Check the digits.' } },
+    })
+    expect((await send('PUT', old.id, { rating: 6 })).status).toBe(400)
+    expect((await get('')).body).toEqual([old])
+  })
+})
+
+describe('deleting a book', () => {
+  it('only takes this one off the shelf', async () => {
+    const [one, two] = [(await add()).body, (await add()).body]
+    expect((await send('DELETE', one.id)).status).toBe(204)
+    expect((await get('')).body).toEqual([two])
+    expect((await send('DELETE', one.id)).status).toBe(404)
+  })
+})
+
+describe.each(['PUT', 'DELETE'])('%s', (method) => {
+  it('finds no books of others and no unknown ones', async () => {
+    const jonas = await createUser('Jonas')
+    const other = (await add({}, jonas.cookie)).body
+    for (const id of [other.id, 2 ** 31 - 1, 2 ** 31, 0, -1, 'x', '1.5', '1e3']) {
+      expect((await send(method, id, { title: 'Mine' })).status).toBe(404)
+    }
+    expect((await get('', jonas.cookie)).body).toEqual([other])
+    expect((await send(method, other.id, {}, '')).status).toBe(401)
   })
 })
 

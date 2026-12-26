@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto'
-import { and, asc, eq, getTableColumns, TransactionRollbackError } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns } from 'drizzle-orm'
 import { maxBooks, type Book, type BookDetails, type MovedBook, type OwnDetails } from '../../shared/books.ts'
-import { plainColors } from './colors.ts'
+import { plainColors, type SpineColors } from './colors.ts'
 import type { FoundCover } from './covers.ts'
 import type { Database } from './database.ts'
 import { books, users } from './schema.ts'
@@ -12,6 +12,12 @@ const { ownerId, addedAt, ...bookFields } = getTableColumns(books)
 export const listBooks = (db: Database, owner: number): Promise<Book[]> =>
   db.select(bookFields).from(books).where(eq(ownerId, owner)).orderBy(asc(books.id))
 
+/** Without a cover, they are chosen by chance. */
+function colorsOf(cover: FoundCover | null | undefined): SpineColors {
+  const { spineColor, textColor } = cover ?? plainColors()
+  return { spineColor, textColor }
+}
+
 /** Expects details without problems. Returns nothing if the shelf is full. */
 export async function addBook(
   db: Database,
@@ -19,7 +25,6 @@ export async function addBook(
   details: BookDetails & OwnDetails,
   cover: FoundCover | undefined,
 ): Promise<Book | undefined> {
-  const { spineColor, textColor } = cover ?? plainColors()
   return db.transaction(async (tx) => {
     // Two books that arrive at the same time are counted one after the other.
     await tx.select({ id: users.id }).from(users).where(eq(users.id, owner)).for('update')
@@ -31,8 +36,7 @@ export async function addBook(
         ownerId: owner,
         googleId: details.googleId ?? cover?.googleId ?? null,
         coverUrl: cover?.url ?? null,
-        spineColor,
-        textColor,
+        ...colorsOf(cover),
         // In the pixels of the shelf, where a compartment is 172 high.
         height: randomInt(110, 153),
       })
@@ -41,24 +45,50 @@ export async function addBook(
   })
 }
 
-/** Saves the new places of a user's books. If one of the books is not theirs, it saves none and returns false. */
-export async function moveBooks(db: Database, owner: number, moved: MovedBook[]): Promise<boolean> {
+/** Only finds a book of this user. */
+const isOwn = (owner: number, id: number) => and(eq(books.id, id), eq(ownerId, owner))
+
+export const findBook = async (db: Database, owner: number, id: number): Promise<Book | undefined> =>
+  (await db.select(bookFields).from(books).where(isOwn(owner, id)))[0]
+
+/**
+ * Expects details without problems. Without a `cover`, the book keeps its own one and its colors, null takes
+ * it away. Returns nothing if the user has no such book.
+ */
+export async function changeBook(
+  db: Database,
+  owner: number,
+  id: number,
+  details: BookDetails & OwnDetails,
+  cover?: FoundCover | null,
+): Promise<Book | undefined> {
+  const newLook = cover !== undefined && {
+    coverUrl: cover?.url ?? null,
+    googleId: details.googleId ?? cover?.googleId ?? null,
+    ...colorsOf(cover),
+  }
+  const [book] = await db
+    .update(books)
+    .set({ ...details, ...newLook })
+    .where(isOwn(owner, id))
+    .returning(bookFields)
+  return book
+}
+
+/** Returns false if the user has no such book. */
+export async function deleteBook(db: Database, owner: number, id: number): Promise<boolean> {
+  const deleted = await db.delete(books).where(isOwn(owner, id)).returning({ id: books.id })
+  return deleted.length > 0
+}
+
+/**
+ * Saves the new places of a user's books. It leaves out what is not theirs, as a book may have been deleted
+ * in another window in the meantime. The places of all others still count then.
+ */
+export async function moveBooks(db: Database, owner: number, moved: MovedBook[]): Promise<void> {
   // Always in the same order, so that two requests never wait for each other.
   const inOrder = moved.toSorted((a, b) => a.id - b.id)
-  try {
-    await db.transaction(async (tx) => {
-      for (const { id, ...pose } of inOrder) {
-        const found = await tx
-          .update(books)
-          .set({ pose })
-          .where(and(eq(books.id, id), eq(ownerId, owner)))
-          .returning({ id: books.id })
-        if (!found.length) tx.rollback()
-      }
-    })
-    return true
-  } catch (error) {
-    if (error instanceof TransactionRollbackError) return false
-    throw error
-  }
+  await db.transaction(async (tx) => {
+    for (const { id, ...pose } of inOrder) await tx.update(books).set({ pose }).where(isOwn(owner, id))
+  })
 }

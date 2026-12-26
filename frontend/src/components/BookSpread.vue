@@ -1,0 +1,160 @@
+<script setup lang="ts">
+// The open book: the pages on both sides, or a single one on phones, and the sheet that is just turning.
+import { computed } from 'vue'
+import type { Book } from '../../../shared/books.ts'
+import { lastSpread, leftPage, rightPage, type Page } from '../opening/pages.ts'
+import { shadows } from '../opening/sheet.ts'
+import type { Layout } from '../opening/layout.ts'
+import BookFront from './BookFront.vue'
+import BookPage from './BookPage.vue'
+import RoundSpine from './RoundSpine.vue'
+import TurningSheet from './TurningSheet.vue'
+
+const { pages, layout, cover, position, width, scale } = defineProps<{
+  book: Book
+  pages: Page[]
+  picture?: string
+  width: number
+  titleSize: number
+  scale: number
+  layout: Layout
+  /** How far the cover is open, from 0 to 1. */
+  cover: number
+  /** The spread that is open. While a page turns, it is between two of them. */
+  position: number
+}>()
+const emit = defineEmits<{ turn: [direction: 1 | -1] }>()
+/** Of the texts on the first page. */
+const textSize = defineModel<number>('textSize')
+
+const single = computed(() => layout.single)
+const last = computed(() => lastSpread(pages, single.value))
+const spread = computed(() => Math.floor(position))
+const turned = computed(() => position - spread.value)
+
+/** Everything a page needs to know. The turning sheet shows the same pages. */
+const right = (spread: number) => ({
+  page: rightPage(pages, spread, single.value),
+  back: single.value && spread > 0,
+  next: spread < last.value,
+})
+const left = (spread: number) => ({
+  page: leftPage(pages, spread, single.value),
+  left: true,
+  back: !single.value && spread > 0,
+})
+
+const shade = computed(() => shadows(cover < 1 ? cover : turned.value))
+// The closed book is in the middle of the screen, and so is the fold of the open one.
+const moved = computed(() => (single.value ? 0 : (layout.width / 2) * cover))
+/** On phones, the spine folds away under the page. */
+const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, (cover - 0.15) / 0.5)) : 0))
+</script>
+
+<template>
+  <!-- It is always behind the cover and the pages, and disappears under them. -->
+  <div v-if="cover < 1" class="under" :style="{ '--thickness': `${width * scale}px`, transform: `translateX(${moved}px)` }">
+    <div :style="{ transform: `rotateY(${spineAngle}deg)` }">
+      <RoundSpine class="spine" v-bind="{ book, width, scale, titleSize }" />
+    </div>
+  </div>
+  <div class="spread" :style="{ transform: `translateX(${moved}px)` }">
+    <div v-if="!single && cover === 1" class="half left" :style="{ '--shade': shade.left }">
+      <BookPage v-model:size="textSize" :book="book" v-bind="left(spread)" @turn="emit('turn', $event)" />
+    </div>
+    <div class="half right" :style="{ '--shade': shade.right }">
+      <BookPage
+        v-model:size="textSize"
+        :book="book"
+        v-bind="right(turned ? spread + 1 : spread)"
+        @turn="emit('turn', $event)"
+      />
+    </div>
+    <TurningSheet v-if="cover < 1" stiff :width="layout.width" :part="cover" :single="single">
+      <template #front><BookFront class="front" :book="book" :picture="picture" /></template>
+      <template #back>
+        <BookPage :size="textSize" :book="book" v-bind="single ? { page: 'cover', left: true } : left(spread)" />
+      </template>
+    </TurningSheet>
+    <TurningSheet v-else-if="turned" :width="layout.width" :part="turned" :single="single">
+      <template #front><BookPage :size="textSize" :book="book" v-bind="right(spread)" /></template>
+      <template #back><BookPage :size="textSize" :book="book" v-bind="left(spread + 1)" /></template>
+    </TurningSheet>
+  </div>
+</template>
+
+<style scoped>
+.under,
+.spread {
+  position: absolute;
+  top: var(--top);
+  left: var(--left);
+  width: var(--width);
+  height: var(--height);
+  transform-style: preserve-3d;
+}
+
+.under {
+  pointer-events: none;
+}
+
+.under > div {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+}
+
+.spine {
+  position: absolute;
+  top: -7px;
+  left: calc((var(--width) - var(--thickness)) / 2);
+  height: calc(100% + 14px);
+  transform: translateZ(calc(var(--thickness) / -2)) rotateY(-90deg) translateZ(calc(var(--width) / 2));
+}
+
+.front {
+  inset: -7px -8px -7px 0;
+}
+
+.half {
+  --brown: hsl(from var(--color-oak-dark) h 58% 7% / 0.75);
+  --light-brown: hsl(from var(--color-oak-dark) h 58% 7% / 0.1);
+
+  position: absolute;
+  inset: 0;
+}
+
+.half.left {
+  transform: translateX(-100%);
+}
+
+/* The cover below the pages. */
+.half::before {
+  position: absolute;
+  border-radius: 0 8px 8px 0;
+  background: var(--book);
+  box-shadow: 0 22px 50px color-mix(in srgb, var(--color-shadow) 55%, transparent);
+  content: '';
+  inset: -7px -8px -7px 0;
+}
+
+.half.left::before {
+  border-radius: 8px 0 0 8px;
+  inset: -7px 0 -7px -8px;
+}
+
+/* The shadow of a turning page. */
+.half::after {
+  position: absolute;
+  background: linear-gradient(90deg, var(--brown), var(--light-brown) 75%);
+  content: '';
+  inset: 0;
+  opacity: var(--shade);
+  pointer-events: none;
+}
+
+.half.left::after {
+  background: linear-gradient(270deg, var(--brown), var(--light-brown) 75%);
+}
+</style>

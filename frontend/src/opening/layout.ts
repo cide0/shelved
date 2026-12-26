@@ -1,0 +1,171 @@
+// The size of a book that is taken off the shelf, and its way to the middle of the screen.
+import type { Pose } from '../../../shared/shelf.ts'
+import type { OnScreen } from '../shelf.ts'
+import { combine, toCss, turnAround, turnSideways, type Rotation } from './rotation.ts'
+import { bulgeOf } from './spineArc.ts'
+
+export interface Layout {
+  /** Shows one page at a time. */
+  single: boolean
+  /** A phone that is held sideways. */
+  low: boolean
+  /** Of a page, and so also of the cover. */
+  width: number
+  height: number
+  /** The middle of the open book on the screen. */
+  x: number
+  y: number
+  /** How many lines of the title fit on a plain cover, above two lines with the author. */
+  titleLines: number
+  /** Around the text on a page. */
+  padding: number
+  /** From the middle of the open book to its side. */
+  span: number
+  /** How big the closed book is compared to the open one, and how much higher it is. */
+  closedSize: number
+  lift: number
+  /** Where the buttons below the closed book start. */
+  below: number
+}
+
+export function layoutFor(screenWidth: number, screenHeight: number): Layout {
+  const low = screenHeight < 500
+  const single = low || screenWidth < 760
+  let width: number
+  let height: number
+  let y = screenHeight / 2
+  if (low) {
+    height = screenHeight - 28
+    width = Math.min(screenWidth - 190, 480)
+  } else if (single) {
+    width = Math.min(screenWidth - 32, 460)
+    height = Math.min(screenHeight - 168, width * 1.62)
+    // Between the X at the top and the arrows at the bottom.
+    y = 68 + (screenHeight - 68 - 84) / 2
+  } else {
+    width = Math.min((screenWidth - 200) / 2, 500)
+    height = Math.min(screenHeight - 120, width * 1.46)
+    width = Math.min(width, height * 0.74)
+  }
+  width = Math.round(width)
+  height = Math.round(height)
+  const closedSize = low ? 0.74 : 0.86
+  const lift = low ? -36 : -28
+  return {
+    single,
+    low,
+    width,
+    height,
+    x: screenWidth / 2,
+    y,
+    // The sizes of both texts are in BookFront.
+    titleLines: Math.floor((height * 0.86 - width * 0.14) / (width * 0.114)),
+    padding: single ? 26 : 38,
+    span: single ? width / 2 : width,
+    closedSize,
+    lift,
+    below: y + lift + (height * closedSize) / 2 + 26,
+  }
+}
+
+/** A closed book is turned by this many degrees, so that a part of its spine stays visible. */
+const restAngle = 28
+export const restRotation = turnSideways(restAngle)
+
+/** Where the 3D book is: its middle from the middle of the layout, and its one size for width and height. */
+export interface Placing {
+  x: number
+  y: number
+  size: number
+  /** How far it is moved back, so that the side that faces the user is not enlarged by the perspective. */
+  depth: number
+  rotation: Rotation
+}
+
+/** For a book that is turned sideways by this many degrees. */
+function depthAt(degrees: number, { width }: Layout, thickness: number): number {
+  const radians = (degrees * Math.PI) / 180
+  return -(Math.sin(radians) * (width / 2 + bulgeOf(thickness)) + (Math.cos(radians) * thickness) / 2)
+}
+
+/** The closed book in the middle, turned in any direction. */
+export const closedPlacing = (layout: Layout, thickness: number, rotation = restRotation): Placing => ({
+  x: 0,
+  y: layout.lift,
+  size: layout.closedSize,
+  depth: depthAt(restAngle, layout, thickness),
+  rotation,
+})
+
+/** Seen straight from the front, exactly where the pages are when it opens. */
+export const frontPlacing = (layout: Layout, thickness: number): Placing => ({
+  x: 0,
+  y: 0,
+  size: 1,
+  depth: depthAt(0, layout, thickness),
+  rotation: turnSideways(0),
+})
+
+/** Mixes everything but the rotation, which needs its own way. */
+export function placingBetween(from: Placing, to: Placing, part: number, rotation: Rotation): Placing {
+  const mix = (a: number, b: number) => a + (b - a) * part
+  return {
+    x: mix(from.x, to.x),
+    y: mix(from.y, to.y),
+    size: mix(from.size, to.size),
+    depth: mix(from.depth, to.depth),
+    rotation,
+  }
+}
+
+/** A book on the shelf, as it is on the screen. */
+export interface Spot {
+  x: number
+  y: number
+  height: number
+  angle: number
+}
+
+export const spotOf = ({ x, y, angle }: Pose, height: number, { left, top, scale }: OnScreen): Spot => ({
+  x: left + x * scale,
+  y: top + y * scale,
+  height: height * scale,
+  angle,
+})
+
+/** Slow at both ends. */
+export const ease = (part: number): number => (part < 0.5 ? 4 * part ** 3 : 1 - (2 - 2 * part) ** 3 / 2)
+
+const limit = (value: number) => Math.min(1, Math.max(0, value))
+
+export interface Flight extends Placing {
+  /** How far it is pulled out, from 0 to 1. Until then, only its spine can be seen. */
+  out: number
+  /** How far it is on its way to the middle, from 0 to 1. */
+  arrived: number
+}
+
+/**
+ * The way from the shelf (0) to the middle (1). The book is pulled out in the angle it has on the shelf and
+ * only then turns straight.
+ */
+export function flightAt(part: number, spot: Spot, layout: Layout, thickness: number): Flight {
+  const out = limit(part / 0.3)
+  const arrived = ease(limit((part - 0.22) / 0.78))
+  const mix = (from: number, to: number) => from + (to - from) * arrived
+  const tilt = (spot.angle * Math.PI) / 180
+  const pulled = spot.height * 0.1 * ease(out)
+  const angle = mix(90, restAngle)
+  return {
+    x: mix(spot.x + Math.sin(tilt) * pulled - layout.x, 0),
+    y: mix(spot.y - Math.cos(tilt) * pulled - layout.y, layout.lift),
+    size: mix((spot.height / layout.height) * (1 + 0.1 * ease(out) * (1 - arrived)), layout.closedSize),
+    depth: depthAt(angle, layout, thickness),
+    rotation: combine(turnAround(0, 0, 1, spot.angle * (1 - arrived)), turnSideways(angle)),
+    out,
+    arrived,
+  }
+}
+
+export const placingToCss = ({ x, y, size, depth, rotation }: Placing): string =>
+  `translate3d(${x}px, ${y}px, 0) scale3d(${size}, ${size}, ${size}) translateZ(${depth}px) ${toCss(rotation)}`

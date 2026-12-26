@@ -1,0 +1,110 @@
+<script setup lang="ts">
+// One side of an open book. Its edges turn the page.
+import type { Book } from '../../../shared/books.ts'
+import type { Page } from '../opening/pages.ts'
+import FirstPage from './FirstPage.vue'
+
+defineProps<{
+  book: Book
+  page: Page
+  /** To the left of the fold. */
+  left?: boolean
+  /** Whether there is a page before and after it that a click on its edges leads to. */
+  back?: boolean
+  next?: boolean
+}>()
+const emit = defineEmits<{ turn: [direction: 1 | -1] }>()
+const size = defineModel<number>('size')
+</script>
+
+<template>
+  <div class="page" :class="{ left, cover: page === 'cover' }">
+    <FirstPage v-if="page === 'first'" v-model:size="size" :book="book" />
+    <span v-else-if="page === 'empty'" class="hidden">This page is empty.</span>
+    <!-- The round buttons do the same, so the keyboard and screen readers don't need these. -->
+    <div v-if="back" class="edge back" aria-hidden="true" @click="emit('turn', -1)">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="m15 5-7 7 7 7" /></svg>
+    </div>
+    <div v-if="next" class="edge" aria-hidden="true" @click="emit('turn', 1)">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="m9 5 7 7-7 7" /></svg>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.page {
+  --fold: hsl(from var(--color-oak-dark) h 65% 17% / 0.42);
+
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  width: var(--width);
+  height: var(--height);
+  padding: var(--padding);
+  background: var(--color-paper);
+  box-shadow:
+    inset 22px 0 26px -18px var(--fold),
+    inset -3px 0 0 -1px var(--color-paper-edge);
+  color: var(--color-ink);
+}
+
+.left {
+  box-shadow:
+    inset -22px 0 26px -18px var(--fold),
+    inset 3px 0 0 -1px var(--color-paper-edge);
+}
+
+.cover {
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--color-background) 30%, transparent),
+      color-mix(in srgb, var(--color-background) 30%, transparent)
+    ),
+    var(--book);
+  box-shadow: inset -22px 0 26px -18px color-mix(in srgb, var(--color-shadow) 50%, transparent);
+}
+
+.page :deep(:focus-visible) {
+  outline-color: var(--color-ink-accent);
+}
+
+.edge {
+  --glow: color-mix(in srgb, var(--color-ink-accent) 14%, transparent);
+
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  width: calc(var(--padding) - 4px);
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  opacity: 0.55;
+  place-items: center;
+}
+
+.back {
+  right: auto;
+  left: 0;
+}
+
+@media (hover: hover) {
+  .edge:hover {
+    background: linear-gradient(90deg, transparent, var(--glow));
+    opacity: 1;
+  }
+
+  .back:hover {
+    background: linear-gradient(270deg, transparent, var(--glow));
+  }
+}
+
+path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+</style>

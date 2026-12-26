@@ -27,3 +27,11 @@ export const addBook = (form: BookForm, use: (book: Book) => void) =>
 
 /** Saves all of them or none. It also arrives if the page is closed or reloaded right after a move. */
 export const saveMoves = (moved: MovedBook[]) => call('/books/poses', { ...json('PUT', moved), keepalive: true })
+
+export const editBook = (id: number, form: BookForm, use: (book: Book) => void) =>
+  call(`/books/${id}`, { ...json('PUT', form), signal: patient() }, use)
+
+export const deleteBook = (id: number) => call(`/books/${id}`, { method: 'DELETE' })
+
+/** How an ISBN is shown, with its usual hyphen. */
+export const isbnText = (isbn: string): string => `ISBN ${isbn.slice(0, 3)}-${isbn.slice(3)}`

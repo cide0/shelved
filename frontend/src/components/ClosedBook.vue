@@ -1,0 +1,183 @@
+<script setup lang="ts">
+// The closed book as a 3D box, with its cover, rounded spine, back and the edges of its pages. OpenBook
+// says where it is. Its depth is the width of the spine, enlarged as much as its height.
+import { computed } from 'vue'
+import type { Book } from '../../../shared/books.ts'
+import { placingToCss, type Placing } from '../opening/layout.ts'
+import { bulgeOf, pagesOutline } from '../opening/spineArc.ts'
+import BookFront from './BookFront.vue'
+import RoundSpine from './RoundSpine.vue'
+
+const { width, scale, out } = defineProps<{
+  book: Book
+  picture?: string
+  width: number
+  titleSize: number
+  scale: number
+  placing: Placing
+  /** How far it is pulled out of the shelf, from 0 to 1. Until then, only its spine is there. */
+  out: number
+  /** Of the spine on the shelf, where 1 is normal. */
+  brightness: number
+}>()
+const emit = defineEmits<{ open: [] }>()
+
+const thickness = computed(() => width * scale)
+const outline = computed(() => ({ clipPath: pagesOutline(thickness.value) }))
+const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
+</script>
+
+<template>
+  <div
+    class="book"
+    :class="{ pulling: out < 1 }"
+    role="button"
+    tabindex="0"
+    :aria-label="`Open ${book.title}`"
+    :style="{
+      '--thickness': `${thickness}px`,
+      '--bulge': `${bulgeOf(thickness)}px`,
+      '--lap': `${1.5 / placing.size}px`,
+      '--curve': 1 - out,
+      '--brightness': 1 + (brightness - 1) * (1 - out),
+      transform: placingToCss(placing),
+    }"
+    @click="emit('open')"
+    @keydown.enter.prevent="!$event.repeat && emit('open')"
+    @keydown.space.prevent="!$event.repeat && emit('open')"
+  >
+    <BookFront class="side front" :book="book" :picture="picture" />
+    <RoundSpine class="spine" v-bind="{ book, width, scale, titleSize }" :flat="out < 1" />
+    <div class="side back" />
+    <div class="side inside-front" />
+    <div class="side inside-back" />
+    <div class="side edge right"><i /></div>
+    <div class="side edge top" :style="outline"><i :style="pages" /></div>
+    <div class="side edge bottom" :style="outline"><i :style="pages" /></div>
+  </div>
+</template>
+
+<style scoped>
+.book {
+  --half: calc(var(--thickness) / 2);
+  /* The inside of the cover, and its rim around the pages. */
+  --dark-book:
+    linear-gradient(
+      color-mix(in srgb, var(--color-background) 30%, transparent),
+      color-mix(in srgb, var(--color-background) 30%, transparent)
+    ),
+    var(--book);
+
+  position: absolute;
+  top: var(--top);
+  left: var(--left);
+  width: var(--width);
+  height: var(--height);
+  cursor: grab;
+  outline: none;
+  transform-style: preserve-3d;
+}
+
+.side,
+.spine {
+  position: absolute;
+}
+
+.side {
+  backface-visibility: hidden;
+}
+
+.pulling .side {
+  visibility: hidden;
+}
+
+.spine {
+  left: calc((var(--width) - var(--thickness)) / 2);
+  transform: rotateY(-90deg) translateZ(calc(var(--width) / 2));
+}
+
+.spine :deep(.whole) {
+  filter: brightness(var(--brightness));
+}
+
+.front {
+  inset: 0;
+  transform: translateZ(var(--half));
+}
+
+.back {
+  border-radius: 4px 0 0 4px;
+  background:
+    linear-gradient(
+      270deg,
+      color-mix(in srgb, var(--color-shadow) 28%, transparent),
+      color-mix(in srgb, var(--color-text) 16%, transparent) 2.5%,
+      color-mix(in srgb, var(--color-shadow) 18%, transparent) 5%,
+      transparent 8%
+    ),
+    var(--book);
+  inset: 0;
+  transform: rotateY(180deg) translateZ(var(--half));
+}
+
+.book:focus-visible .front,
+.book:focus-visible .back {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.inside-front,
+.inside-back {
+  background: var(--dark-book);
+  inset: 0;
+}
+
+.inside-front {
+  transform: translateZ(calc(var(--half) - 1px)) rotateY(180deg);
+}
+
+.inside-back {
+  transform: translateZ(calc(1px - var(--half)));
+}
+
+/* The rim of the cover, and the pages inside it. They end exactly where the cover ends and never cut through
+   it, because browsers draw thin wrong lines where two surfaces cross. */
+.edge {
+  background: var(--dark-book);
+}
+
+i {
+  --shade: hsl(from var(--color-oak-dark) h 67% 9% / 0.5);
+
+  position: absolute;
+  background:
+    linear-gradient(var(--across), var(--shade), transparent 7px calc(100% - 7px), var(--shade)),
+    repeating-linear-gradient(var(--across), var(--color-paper) 0 2px, var(--color-paper-edge) 2px 3px);
+  inset: 4px;
+}
+
+.right {
+  --across: 90deg;
+
+  top: 2px;
+  left: calc((var(--width) - var(--thickness)) / 2 + 1px);
+  width: calc(var(--thickness) - 2px);
+  height: calc(100% - 4px);
+  transform: rotateY(90deg) translateZ(calc(var(--width) / 2));
+}
+
+.top,
+.bottom {
+  --across: 0deg;
+
+  top: calc((var(--height) - var(--thickness)) / 2);
+  left: calc(-1 * var(--bulge));
+  width: calc(100% - 2px + var(--bulge));
+  height: var(--thickness);
+  transform: rotateX(90deg) translateZ(calc(var(--height) / 2));
+}
+
+.bottom {
+  transform: rotateX(-90deg) translateZ(calc(var(--height) / 2));
+}
+</style>

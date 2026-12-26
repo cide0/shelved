@@ -1,18 +1,31 @@
 <script setup lang="ts">
 // The spine of a book as it is seen on the shelf: rounded, with the title from bottom to top.
-import { onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import { titleSize } from '../shelf.ts'
 
-const { book } = defineProps<{ book: Book; width: number }>()
+const {
+  book,
+  scale = 1,
+  titleSize: knownSize,
+} = defineProps<{
+  book: Book
+  width: number
+  /** Bigger than on the shelf, with everything on it. */
+  scale?: number
+  /** The size of the title on the shelf. Without it, it is worked out here. */
+  titleSize?: number
+}>()
 
 const title = useTemplateRef('title')
-const size = ref(14)
+const fittingSize = ref(14)
+const size = computed(() => knownSize ?? fittingSize.value)
 
 function fitTitle() {
+  if (knownSize) return
   // Also counts what is cut off.
   const length = title.value?.scrollHeight ?? 0
-  size.value = titleSize((length * 14) / size.value, book.height)
+  fittingSize.value = titleSize((length * 14) / size.value, book.height)
 }
 
 onMounted(() => {
@@ -20,19 +33,21 @@ onMounted(() => {
   // Until the font is loaded, the titles have the width of another one.
   void document.fonts?.ready.then(fitTitle)
 })
+watch(() => book.title, fitTitle, { flush: 'post' })
 </script>
 
 <template>
   <span
     class="spine"
     :style="{
-      '--width': `${width}px`,
-      height: `${book.height}px`,
+      '--width': `${width * scale}px`,
+      height: `${book.height * scale}px`,
+      padding: `${8 * scale}px 0`,
       backgroundColor: book.spineColor,
       color: book.textColor,
     }"
   >
-    <span ref="title" class="title" :style="{ fontSize: `${size}px` }">{{ book.title }}</span>
+    <span ref="title" class="title" :style="{ fontSize: `${size * scale}px` }">{{ book.title }}</span>
   </span>
 </template>
 
@@ -40,15 +55,15 @@ onMounted(() => {
 .spine {
   --dark: var(--color-shadow);
   --light: var(--color-text);
-  --top: calc(var(--width) * 0.11);
-  --bottom: calc(var(--width) * 0.05);
+  /* The curved ends. The 3D book makes them straight while it is pulled out. */
+  --top: calc(var(--width) * 0.11 * var(--curve, 1));
+  --bottom: calc(var(--width) * 0.05 * var(--curve, 1));
 
   display: flex;
   overflow: hidden;
   width: var(--width);
   align-items: center;
   justify-content: flex-end;
-  padding: 8px 0;
   border-radius: 50% / var(--top) var(--top) var(--bottom) var(--bottom);
   background-image: linear-gradient(
     90deg,

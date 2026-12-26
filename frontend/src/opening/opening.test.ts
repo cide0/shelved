@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest'
+import type { Book } from '../../../shared/books.ts'
+import { closedPlacing, ease, flightAt, frontPlacing, layoutFor, spotOf } from './layout.ts'
+import { lastSpread, leftPage, pagesOf, rightPage, sameSpread, type Page } from './pages.ts'
+import { between, combine, degreesBetween, toCss, turnAround, turnSideways, type Rotation } from './rotation.ts'
+import { coverStrip, pageStrips, shadows } from './sheet.ts'
+import { bulgeOf, pagesOutline, spineArc, spineStrips } from './spineArc.ts'
+
+const expectClose = (a: Rotation, b: Rotation) => expect(degreesBetween(a, b)).toBeLessThan(0.001)
+
+describe('the rotation', () => {
+  it('adds up turns, in any direction', () => {
+    expectClose(combine(turnSideways(30), turnSideways(40)), turnSideways(70))
+    expectClose(combine(turnSideways(200), turnSideways(200)), turnSideways(40))
+    const [first, then] = [turnSideways(90), turnAround(1, 0, 0, 90)]
+    expect(degreesBetween(combine(then, first), combine(first, then))).toBeGreaterThan(80)
+  })
+
+  it('stays exact after many small turns', () => {
+    let rotation = turnSideways(0)
+    for (let i = 0; i < 3600; i++) rotation = combine(turnAround(1, 2, 0, 0.5), rotation)
+    expect(Math.hypot(...rotation)).toBeCloseTo(1, 10)
+    expectClose(rotation, turnSideways(0))
+  })
+
+  it('goes back the shortest way', () => {
+    const [from, to] = [turnSideways(350), turnSideways(28)]
+    expect(degreesBetween(from, to)).toBeCloseTo(38)
+    expectClose(between(from, to, 0), from)
+    expectClose(between(from, to, 0.5), turnSideways(9))
+    expectClose(between(from, to, 1), to)
+    expectClose(between(to, to, 0.3), to)
+  })
+
+  it('is written for the browser', () => {
+    expect(toCss(turnSideways(0))).toBe('rotate3d(0, 1, 0, 0deg)')
+    expect(toCss(turnSideways(90))).toBe(`rotate3d(0, 1, 0, ${Math.PI / 2}rad)`)
+  })
+})
+
+describe('the rounded spine', () => {
+  it('starts and ends at the covers and bulges out by 24% of the thickness', () => {
+    const arc = spineArc(100)
+    expect(arc).toHaveLength(12)
+    expect(arc[0]!.x).toBeCloseTo(0)
+    expect(arc[0]!.z).toBeCloseTo(0)
+    expect(arc[11]!.x).toBeCloseTo(100)
+    expect(arc[11]!.z).toBeCloseTo(0)
+    expect(bulgeOf(100)).toBe(24)
+    expect(Math.max(...arc.map(({ z }) => z))).toBeLessThanOrEqual(24)
+    expect(arc[5]!.z).toBeGreaterThan(23.5)
+  })
+
+  it('has strips that follow the arc without gaps', () => {
+    const strips = spineStrips(60)
+    const arc = spineArc(60)
+    expect(strips.reduce((sum, { width }) => sum + width, 0)).toBeCloseTo(60)
+    strips.forEach(({ x, z, length, angle }, i) => {
+      const radians = (angle * Math.PI) / 180
+      expect(x + length * Math.cos(radians)).toBeCloseTo(arc[i + 1]!.x)
+      expect(z - length * Math.sin(radians)).toBeCloseTo(arc[i + 1]!.z)
+    })
+  })
+
+  it('is also the outline of the pages', () => {
+    const outline = pagesOutline(50)
+    expect(outline).toMatch(/^polygon\(12\.00px 0\.00%, /)
+    expect(outline).toMatch(/12\.00px 100\.00%, 100% 100%, 100% 0\)$/)
+  })
+})
+
+describe('a turning page', () => {
+  it('lies flat at both ends', () => {
+    const start = pageStrips(450, 0)
+    expect(start.map(({ x }) => x)).toEqual([0, 50, 100, 150, 200, 250, 300, 350, 400])
+    expect(start.every(({ z, angle, shade }) => !z && !angle && shade.every((dark) => !dark))).toBe(true)
+    const end = pageStrips(450, 1)
+    expect(end.every(({ z, angle }) => Math.abs(z) < 1e-9 && angle === -180)).toBe(true)
+    expect(end[8]!.x).toBeCloseTo(-400)
+  })
+
+  it('bends on the way, with the outer edge ahead and above the book', () => {
+    const strips = pageStrips(450, 0.5)
+    strips.slice(1).forEach(({ z, angle, shade }, i) => {
+      expect(angle).toBeLessThan(strips[i]!.angle)
+      expect(z).toBeGreaterThan(0)
+      // Two strips have the same shade where they meet.
+      expect(shade[0]).toBe(strips[i]!.shade[1])
+    })
+  })
+
+  it('throws its shadow only to the side above which it is', () => {
+    expect(shadows(0.2)).toEqual({ left: 0, right: expect.any(Number) })
+    expect(shadows(0.9)).toEqual({ left: expect.any(Number), right: 0 })
+    expect(shadows(0).right).toBe(0)
+    expect(coverStrip(0.5).angle).toBe(-90)
+  })
+})
+
+describe('the pages', () => {
+  const pages = pagesOf({} as Book)
+
+  it('start with the inside of the cover next to the first page', () => {
+    expect([leftPage(pages, 0, false), rightPage(pages, 0, false)]).toEqual(['cover', 'first'])
+    expect([leftPage(pages, 0, true), rightPage(pages, 0, true)]).toEqual(['empty', 'first'])
+  })
+
+  it('can be turned once so far, with empty paper behind the first page', () => {
+    for (const single of [true, false]) {
+      expect(lastSpread(pages, single)).toBe(1)
+      expect(rightPage(pages, 1, single)).toBe('empty')
+    }
+    expect(leftPage(pages, 1, false)).toBe('empty')
+  })
+
+  it('go on for as long as there are more', () => {
+    const many = Array<Page>(6).fill('empty')
+    expect([lastSpread(many, true), lastSpread(many, false)]).toEqual([5, 3])
+    expect(lastSpread(many.slice(1), false)).toBe(2)
+  })
+
+  it('stay open when the phone is turned', () => {
+    expect([0, 1, 2, 3, 4].map((spread) => sameSpread(spread, true, false))).toEqual([0, 1, 1, 2, 2])
+    expect([0, 1, 2].map((spread) => sameSpread(spread, false, true))).toEqual([0, 2, 4])
+    expect(sameSpread(3, true, true)).toBe(3)
+  })
+})
+
+describe('the size of the book', () => {
+  it.each([
+    ['a computer', 1440, 900, { single: false, low: false, width: 500, height: 730, titleLines: 9 }],
+    ['a phone', 390, 844, { single: true, low: false, width: 358, height: 580, titleLines: 10 }],
+    ['a phone held sideways', 844, 390, { single: true, low: true, width: 480, height: 362, titleLines: 4 }],
+  ])('fits on %s', (_name, width, height, expected) => {
+    const layout = layoutFor(width, height)
+    expect(layout).toMatchObject(expected)
+    expect(layout.y - layout.height / 2).toBeGreaterThan(0)
+    expect(layout.y + layout.height / 2).toBeLessThan(height)
+    // The buttons are below the closed book, and still on the screen.
+    expect(layout.below).toBeGreaterThan(layout.y + layout.lift + (layout.height * layout.closedSize) / 2)
+    expect(layout.below + 48).toBeLessThan(height)
+  })
+})
+
+describe('the way to the middle', () => {
+  const layout = layoutFor(1440, 900)
+  const spot = spotOf({ x: 100, y: 200, angle: -13 }, 140, { left: 20, top: 100, scale: 1.1 })
+  const thickness = 150
+
+  it('starts exactly where the spine is on the shelf', () => {
+    expect(spot).toEqual({ x: 20 + 110, y: 100 + 220, height: 154, angle: -13 })
+    const start = flightAt(0, spot, layout, thickness)
+    expect(start).toMatchObject({ out: 0, arrived: 0, x: 130 - layout.x, y: 320 - layout.y })
+    expect(start.size * layout.height).toBeCloseTo(154)
+    expectClose(start.rotation, combine(turnAround(0, 0, 1, -13), turnSideways(90)))
+    // The top of the bulge is at the front, so that the perspective doesn't enlarge it.
+    expect(start.depth).toBeCloseTo(-(layout.width / 2 + bulgeOf(thickness)))
+  })
+
+  it('pulls the book out in its own angle first', () => {
+    const { rotation, x, y, arrived } = flightAt(0.22, spot, layout, thickness)
+    expect(arrived).toBe(0)
+    expectClose(rotation, flightAt(0, spot, layout, thickness).rotation)
+    const [dx, dy] = [x + layout.x - spot.x, y + layout.y - spot.y]
+    expect((Math.atan2(dx, -dy) * 180) / Math.PI).toBeCloseTo(-13)
+  })
+
+  it('ends as the closed book in the middle', () => {
+    const end = flightAt(1, spot, layout, thickness)
+    const { rotation, ...closed } = closedPlacing(layout, thickness)
+    expect(end).toMatchObject({ ...closed, out: 1, arrived: 1 })
+    expectClose(end.rotation, rotation)
+    expect(frontPlacing(layout, thickness)).toMatchObject({ x: 0, y: 0, size: 1, depth: -75 })
+  })
+
+  it('is slow at both ends', () => {
+    expect([ease(0), ease(0.5), ease(1)]).toEqual([0, 0.5, 1])
+    expect(ease(0.1)).toBeLessThan(0.01)
+  })
+})

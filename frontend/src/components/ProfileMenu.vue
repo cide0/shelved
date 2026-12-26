@@ -28,10 +28,15 @@ function openOverlay(name: typeof overlay.value) {
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined
+/** Where the mouse was last moved to. */
+let mouse: { x: number; y: number } | undefined
+const follow = ({ clientX: x, clientY: y }: PointerEvent) => (mouse = { x, y })
 
 function enter(event: PointerEvent) {
   if (event.pointerType === 'touch') return
   clearTimeout(timer)
+  // The mouse has not moved here. Something above the menu was closed, such as a book with its X.
+  if (event.clientX === mouse?.x && event.clientY === mouse.y) return
   opened.value ??= 'hover'
 }
 
@@ -47,11 +52,13 @@ const closeBeside = (event: PointerEvent) => isBeside(event.target) && close()
 const closeWithEsc = (event: KeyboardEvent) => event.key === 'Escape' && close()
 
 onMounted(() => {
+  document.addEventListener('pointermove', follow)
   document.addEventListener('pointerdown', closeBeside)
   document.addEventListener('keydown', closeWithEsc)
 })
 onUnmounted(() => {
   clearTimeout(timer)
+  document.removeEventListener('pointermove', follow)
   document.removeEventListener('pointerdown', closeBeside)
   document.removeEventListener('keydown', closeWithEsc)
 })

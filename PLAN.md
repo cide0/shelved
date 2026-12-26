@@ -941,10 +941,10 @@ Four choices are still open and are made during this step:
 
 ### Step 13: Opening a book
 
-- [ ] Add the 3D book that slides out of the shelf, turns, can be spun freely and goes back to its spot
-- [ ] Add opening the cover, turning pages with sound, and the arrow buttons and keys
-- [ ] Add the first page with title, author, rating, comment, marks and ISBN
-- [ ] Add the “Edit” button below the closed book, with the form for editing and deleting it
+- [x] Add the 3D book that slides out of the shelf, turns, can be spun freely and goes back to its spot
+- [x] Add opening the cover, turning pages with sound, and the arrow buttons and keys
+- [x] Add the first page with title, author, rating, comment, marks and ISBN
+- [x] Add the “Edit” button below the closed book, with the form for editing and deleting it
 
 **Gets:** from Opening a book, “How it opens”, “First page” without the friends’ ratings, and “Building the animation”; from Books, “Adding a book”, “Read mark”, “Books that are not owned” and “Rating and comment”; `design/arranging-preview`, above all `book.js`, `book.css`, `sound.js`, `spine.js` and `spine.css`
 

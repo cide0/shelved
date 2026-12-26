@@ -74,6 +74,18 @@ describe('profile menu', () => {
     expect(entries()).toEqual([])
   })
 
+  it('stays closed if the mouse is only over it because something above it is gone', async () => {
+    const { menu, entries } = show()
+    const pointer = (type: string, clientX: number) =>
+      menu.get('.menu').trigger(type, { pointerType: 'mouse', clientX, clientY: 40 })
+    document.dispatchEvent(new MouseEvent('pointermove', { clientX: 900, clientY: 40 }))
+    await pointer('pointerenter', 900)
+    expect(entries()).toEqual([])
+    await pointer('pointerleave', 700)
+    await pointer('pointerenter', 901)
+    expect(entries()).toEqual(all)
+  })
+
   it('stays open after a click when the mouse leaves', async () => {
     const { button, entries, pointer } = show()
     await pointer('pointerenter')

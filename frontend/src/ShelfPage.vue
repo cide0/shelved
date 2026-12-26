@@ -13,7 +13,7 @@ import ZoomArea from './components/ZoomArea.vue'
 import { isPhone } from './device.ts'
 import { matches, wordsOf } from './matching.ts'
 import { useSavingMoves } from './savingMoves.ts'
-import { applyPoses, findPlaces, type Poses } from './standing.ts'
+import { applyPoses, findPlaces, placesAfterEdit, placesWithout, type Poses } from './standing.ts'
 
 const area = useTemplateRef('area')
 const shelfBooks = useTemplateRef('shelfBooks')
@@ -108,6 +108,22 @@ function showNew(book: Book) {
   area.value?.showWhole()
 }
 
+/** Its place is only known here for sure, as the last move may not be saved yet. */
+function showEdited(edited: Book) {
+  const old = books.value.find(({ id }) => id === edited.id)
+  if (!old) return
+  const book = { ...edited, pose: old.pose }
+  const poses = placesAfterEdit(books.value, book)
+  books.value = books.value.map((other) => (other === old ? book : other))
+  move(poses)
+}
+
+function remove(id: number) {
+  books.value = books.value.filter((book) => book.id !== id)
+  if (added.value?.id === id) added.value = undefined
+  move(placesWithout(books.value))
+}
+
 /** Anywhere but on the shelf, it takes the highlight of a book away. */
 function press(event: PointerEvent) {
   setFull(false)
@@ -176,6 +192,8 @@ function press(event: PointerEvent) {
             :area="area"
             @move="move"
             @full="setNoRoom(true)"
+            @edited="showEdited"
+            @deleted="remove"
           />
         </OakShelf>
       </ZoomArea>

@@ -135,6 +135,10 @@ button {
   z-index: 3;
 }
 
+.taken {
+  visibility: hidden;
+}
+
 .picked .spine,
 button:focus-visible .spine {
   outline: calc(2.5px / var(--scale, 1)) solid var(--color-accent);
