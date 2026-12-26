@@ -1,4 +1,7 @@
-import { onBeforeUnmount, onMounted, type ShallowRef } from 'vue'
+import { onBeforeUnmount, onMounted, ref, type ShallowRef } from 'vue'
+
+/** How many overlays are open. */
+export const openWindows = ref(0)
 
 /**
  * Opens the dialog of an overlay together with its component, and calls `close` when the user wants to close it. The
@@ -15,8 +18,12 @@ export function useDialog(dialog: Readonly<ShallowRef<HTMLDialogElement | null>>
       page.style.setProperty('--scrollbar-width', `${window.innerWidth - page.clientWidth}px`)
     }
     dialog.value!.showModal()
+    openWindows.value++
   })
-  onBeforeUnmount(() => dialog.value!.close())
+  onBeforeUnmount(() => {
+    dialog.value!.close()
+    openWindows.value--
+  })
 
   // The dialog itself is only hit beside the panel. A click counts when it starts and ends there, and not when text
   // was selected with the mouse and let go outside.

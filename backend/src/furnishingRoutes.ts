@@ -1,18 +1,21 @@
 import { Router, type Response } from 'express'
 import type { FormErrors } from '../../shared/accounts.ts'
 import { decorationKinds, type DecorationKind, type DecorationPlace, type MovedDecoration } from '../../shared/decorations.ts'
+import type { Dog } from '../../shared/dog.ts'
 import { soldTypes, type ShelfType, type SoldType } from '../../shared/shelf.ts'
 import { tooFewCoins } from '../../shared/shop.ts'
 import { isId, type Unknown } from './bookRoutes.ts'
 import type { Database } from './database.ts'
 import {
   buyDecoration,
+  buyDog,
   buySection,
   buyType,
   changeColor,
   changeType,
   findOwnShelf,
   moveDecorations,
+  moveDog,
 } from './furnishing.ts'
 
 // The app never sends this.
@@ -37,6 +40,12 @@ function readMoved(list: unknown): MovedDecoration[] | undefined {
     moved.push({ id, place: place && { bay: bay as number, x: x as number } })
   }
   return moved
+}
+
+/** Returns nothing if anything is wrong with it. Whether it is in front of the shelf is checked later. */
+function readDog(body: unknown): Dog | undefined {
+  const { x, away }: Unknown<Dog> = body ?? {}
+  if (Number.isFinite(x) && typeof away === 'boolean') return { x: x as number, away }
 }
 
 /** Everything below /api/shelf, the look of the user's own one. shelfRoutes.ts has those of friends. */
@@ -86,6 +95,16 @@ export function furnishingRoutes(db: Database): Router {
   router.put('/decorations', async (request, response) => {
     const moved = readMoved(request.body)
     if (!moved || !(await moveDecorations(db, response.locals.user!.id, moved))) return refuse(response)
+    response.sendStatus(204)
+  })
+
+  router.post('/dog', async (_request, response) => {
+    send(response, await buyDog(db, response.locals.user!.id), tooFewCoins)
+  })
+
+  router.put('/dog', async (request, response) => {
+    const dog = readDog(request.body)
+    if (!dog || !(await moveDog(db, response.locals.user!.id, dog))) return refuse(response)
     response.sendStatus(204)
   })
 

@@ -1,15 +1,15 @@
 <script setup lang="ts">
-// The name of a clicked decoration and the button that puts it away. It is not a part of the shelf, so it has the same
+// The name of a clicked decoration or of the dog bed, and the button that puts it away. It is not a part of the shelf, so it has the same
 // size at every zoom.
 import { computed, onMounted, useTemplateRef } from 'vue'
-import { decorationNames } from '../../../shared/decorations.ts'
-import type { StandingDecoration } from '../decorating.ts'
-import { belowBoard, type OnScreen } from '../shelf.ts'
 import AppButton from './AppButton.vue'
 
-const { item, screen, byKeyboard } = defineProps<{
-  item: StandingDecoration
-  screen: OnScreen
+const { x, top, bottom, byKeyboard } = defineProps<{
+  name: string
+  /** The middle of it on the screen, its upper edge, and where the room below it starts. */
+  x: number
+  top: number
+  bottom: number
   /** The button gets the focus then. */
   byKeyboard: boolean
 }>()
@@ -21,11 +21,10 @@ const emit = defineEmits<{
 
 const height = 101
 const place = computed(() => {
-  const { left, top, scale } = screen
-  const below = belowBoard(item.pose, screen) + 8
-  const above = top + (item.pose.y - item.height / 2) * scale - 8 - height
+  const below = bottom + 8
+  const above = top - 8 - height
   const isBelow = below + height + 8 <= window.innerHeight
-  return { '--x': `${left + item.pose.x * scale}px`, top: `${isBelow ? below : Math.max(8, above)}px`, height: `${height}px` }
+  return { '--x': `${x}px`, top: `${isBelow ? below : Math.max(8, above)}px`, height: `${height}px` }
 })
 
 const box = useTemplateRef('box')
@@ -38,12 +37,12 @@ onMounted(() => byKeyboard && box.value!.querySelector('button')!.focus({ preven
       ref="box"
       class="decoration"
       role="group"
-      :aria-label="decorationNames[item.decoration.kind]"
+      :aria-label="name"
       :style="place"
       @keydown.tab="emit('leave', $event)"
       @wheel.prevent
     >
-      <p aria-hidden="true">{{ decorationNames[item.decoration.kind] }}</p>
+      <p aria-hidden="true">{{ name }}</p>
       <AppButton variant="outlined" @click="emit('putAway')">Put away</AppButton>
     </div>
   </Teleport>
@@ -62,7 +61,7 @@ onMounted(() => byKeyboard && box.value!.querySelector('button')!.focus({ preven
   background: var(--color-surface-raised);
   box-shadow: 0 16px 40px color-mix(in srgb, var(--color-shadow) 60%, transparent);
   touch-action: none;
-  /* In the middle of the decoration, but never outside of the screen. 100% is the size of the box. */
+  /* In the middle of what was clicked, but never outside of the screen. 100% is the size of the box. */
   translate: clamp(8px - var(--x), -50%, 100vw - 8px - var(--x) - 100%);
 }
 

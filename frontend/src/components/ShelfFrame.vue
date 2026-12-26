@@ -6,6 +6,8 @@ import { shelf, shelfWidth, type ShelfLook } from '../../../shared/shelf.ts'
 defineProps<ShelfLook & {
   /** The last section was just bought. */
   isExtended?: boolean
+  /** There is a dog bed in front of it, which needs some of the floor. */
+  hasDog?: boolean
 }>()
 
 const lid = '0 0, 0 0, -130px -330px'
@@ -27,7 +29,7 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
 </script>
 
 <template>
-  <div class="shelf" :class="type" :style="{ width: `${shelfWidth(sections)}px`, '--plastic': color }">
+  <div class="shelf" :class="[type, { floored: hasDog }]" :style="{ width: `${shelfWidth(sections)}px`, '--plastic': color }">
     <div class="board lid" :style="{ backgroundPosition: lid }" />
     <div class="frame">
       <div class="post" />
@@ -65,6 +67,10 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
 
   position: relative;
   padding: 0 8px 28px;
+}
+
+.floored {
+  padding-bottom: 116px;
 }
 
 /* A stain and not a filter, which would be slow while the user zooms. */

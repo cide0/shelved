@@ -4,10 +4,12 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { decorationKinds, decorationNames, type DecorationKind } from '../../../shared/decorations.ts'
 import { plainShelf, type ShelfType, type SoldType } from '../../../shared/shelf.ts'
 import { prices } from '../../../shared/shop.ts'
+import dogCard from '../assets/dog-card.webp'
 import { formatCoins } from '../coins.ts'
 import { collection, drawingOf, loadCollection, loadPatterns, patternCount } from '../covers.ts'
 import {
   buyDecoration,
+  buyDog,
   buySection,
   buyType,
   changeType,
@@ -22,6 +24,7 @@ import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
 import CoinBalance from './CoinBalance.vue'
 import DecorationPicture from './DecorationPicture.vue'
+import InUse from './InUse.vue'
 import PriceButton from './PriceButton.vue'
 import ShelfPicture from './ShelfPicture.vue'
 import WheelPicture from './WheelPicture.vue'
@@ -57,13 +60,18 @@ const spin = reactive(
 )
 
 /** Something about the own shelf, which then shows it. One of them at a time, as each closes the shop. */
-type Task = ShelfType | 'section' | DecorationKind
+type Task = ShelfType | 'section' | 'dog' | DecorationKind
 const isDecoration = (task: Task): task is DecorationKind => decorationKinds.some((kind) => kind === task)
 const task = ref<Task>()
 const changing = reactive(
   useSending(async () => {
     const chosen = task.value!
     if (isDecoration(chosen)) return buyDecoration(chosen, (decoration) => show({ decoration }))
+    if (chosen === 'dog') {
+      const errors = await buyDog()
+      if (!errors) show('dog')
+      return errors
+    }
     const isOwned = chosen === 'oak' || ownShelf.value?.owned.some((type) => type === chosen)
     const errors = await (chosen === 'section' ? buySection() : isOwned ? changeType(chosen) : buyType(chosen as SoldType))
     if (!errors) show(chosen === 'section' ? 'section' : 'type')
@@ -162,6 +170,27 @@ const types = computed(() => {
         </div>
         <p v-if="task === kind && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
       </section>
+      <section class="item">
+        <div class="picture" aria-hidden="true"><img class="dog" :src="dogCard" alt="" draggable="false" /></div>
+        <div>
+          <h3>Wiener dog</h3>
+          <p>With its own bed</p>
+        </div>
+        <!-- Gray until it is known whether the user already has it. -->
+        <PriceButton
+          v-if="!ownShelf?.dog"
+          :price="prices.dog"
+          :disabled="changing.sending || !ownShelf"
+          @click="start('dog')"
+        >
+          <span class="hidden">Wiener dog, </span>
+        </PriceButton>
+        <AppButton v-else-if="ownShelf.dog.away" variant="outlined" @click="show('dog')">
+          Place it<span class="hidden">, Wiener dog</span>
+        </AppButton>
+        <InUse v-else />
+        <p v-if="task === 'dog' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
+      </section>
       <section v-for="{ type, name, isOwned, isUsed } in types" :key="type" class="item">
         <div class="picture" :class="type" aria-hidden="true"><ShelfPicture :type="type" :color="color" /></div>
         <div>
@@ -181,12 +210,7 @@ const types = computed(() => {
         <AppButton v-else-if="type === 'plastic' && isUsed" variant="outlined" @click="show('color')">
           Change color<span class="hidden">, {{ name }}</span>
         </AppButton>
-        <p v-else-if="isUsed" class="used">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" />
-          </svg>
-          In use
-        </p>
+        <InUse v-else-if="isUsed" />
         <AppButton v-else variant="outlined" :disabled="changing.sending" @click="start(type)">
           Use<span class="hidden">, {{ name }}</span>
         </AppButton>
@@ -308,21 +332,8 @@ p {
 }
 
 /* All buttons of a row are at the same height. */
-.item button,
-.used {
+.item button {
   margin-top: auto;
-}
-
-/* As high as the buttons next to it. */
-.used {
-  display: flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-accent);
-  font-size: 1rem;
-  font-weight: 700;
-  gap: 8px;
 }
 
 .picture {
@@ -337,6 +348,11 @@ p {
 .decoration {
   width: 104px;
   height: 108px;
+}
+
+/* The bed is much wider than high. */
+.dog {
+  width: min(150px, 90%);
 }
 
 /* The buttons stand next to each other on every screen. */

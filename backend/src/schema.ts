@@ -15,6 +15,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
 import type { DecorationKind, DecorationPlace } from '../../shared/decorations.ts'
+import type { Dog } from '../../shared/dog.ts'
 import type { NotificationKind } from '../../shared/friends.ts'
 import { firstColor, type Pose, type ShelfType, type SoldType } from '../../shared/shelf.ts'
 import { createFriendCode } from './tokens.ts'
@@ -45,6 +46,8 @@ export const users = pgTable(
     ownedShelves: text('owned_shelves').array().$type<SoldType[]>().notNull().default([]),
     shelfType: text('shelf_type').$type<ShelfType>().notNull().default('oak'),
     shelfColor: text('shelf_color').notNull().default(firstColor),
+    // The dog bed in front of the shelf. Empty until the user buys it, and there is only one.
+    dog: jsonb('dog').$type<Dog>(),
   },
   // Each username exists only once, whatever its upper and lower case.
   (table) => [uniqueIndex('users_username_unique').on(sql`lower(${table.username})`)],

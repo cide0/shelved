@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, borrow books from them, lend them yours and give them back, see how they rated the same books, earn coins, win more on a daily wheel of fortune, and spend them on random covers for your books, more shelf space, plant pots and cacti, and other kinds of shelves.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, borrow books from them, lend them yours and give them back, see how they rated the same books, earn coins, win more on a daily wheel of fortune, and spend them on random covers for your books, more shelf space, plant pots and cacti, a dog, and other kinds of shelves.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -97,7 +97,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
 
 ### Your shelf
 
-- **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall. In the shop, you can make it longer and get other kinds of shelves, plant pots and cacti, see "Shop".
+- **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall. In the shop, you can make it longer and get other kinds of shelves, plant pots, cacti and a dog, see "Shop".
   - The logo at the top left always leads back to the start of your own shelf. On phones, the small icon of the app takes its place.
 - **Number of books:** Next to "Your shelf" you see how many books you have and how many fit on your shelf, for example "48 / 50". Books you have borrowed count too, and so do your own ones that are lent. Each section from the shop makes room for 25 more. The number can go above the limit, for example "51 / 50", as described under "Borrowing books".
 - **Search your shelf:** Type a title or an author into the search field above the shelf. The books that match are highlighted while you type, and everything else on the shelf gets darker.
@@ -129,8 +129,15 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
   - Books stop in front of them, as at the side of the shelf. No book slides through them, lies on them or leans on them: a book you tilt towards one lies flat next to it.
   - Click or tap one to see its name and the button **Put away**. You can place it again for free in the shop.
   - If a borrowed book has no place because of them, a note on the shelf says "Put away a decoration to make room." The book gets its place as soon as there is room.
+- **Wiener dog:** The long-haired wiener dog from the shop lives in front of your shelf, which moves up a little to make room for its bed. It sleeps there, gets up now and then, walks around, looks at you and goes back to its bed.
+  - Click or tap the dog to pet it, also while it is walking. It wags its tail, and hearts come up. It goes on for as long as you hold it or stroke it with the mouse or your finger.
+  - Drag the bed to the left or right to move it, on phones too, where you don't have to hold it first. At the edge of the shelf area, the view moves along. If the dog is out for a walk, it finds its way to the new place.
+  - Click or tap the bed to see the button **Put away**. The dog goes with it, and you can place both again for free in the shop. While the dog is asleep, click the edge of the bed, as a click on the dog pets it.
+  - A search makes both darker, like the rest of the shelf.
+  - The dog rests while a window or a book is open. If your device is set to reduce motion, it sleeps all the time, and you still see a heart when you pet it.
 - **With the keyboard:** Press Tab until a book has a frame. Enter or the space bar opens it. The left and right arrow keys move it along the board, also into the next section, up and down to another board. On the round handle, left and right tilt the book.
   - The plant pots and cacti come after the books. The arrow keys move them to the next gaps, Enter opens the small window with "Put away", and Esc closes it.
+  - Then come the dog bed, which works the same way with the left and right arrow keys, and the dog. Enter pets it.
 - **Title and author:** Move the mouse over a book to highlight it and to see its title and author. They appear just below the board, at the same height for all books on it, and have the same size at every zoom.
   - If there is no room below the board, they appear just above the highest book on it. If you have zoomed in so far that there is no room there either, they are at the bottom of the screen and cover a part of the books.
   - Where there is little room, long titles get wider instead of higher. If a title or an author still doesn't fit, it ends with three dots.
@@ -149,7 +156,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
 - **Wheel button:** The round button with the wheel, to the left of the plus, opens the wheel of fortune. It glows purple while a spin is waiting. See "Wheel of Fortune".
 - **Address:** Each shelf has its own address with a fixed number, for example `/shelf/7`. It stays the same when you change your username. All other addresses, except a reset link, lead to your own shelf.
 
-Notes: Each change on your shelf is saved right away. If that doesn't work, a message says so and the app tries again every few seconds, as long as you stay on your shelf. If you change your shelf in two windows at once, books can end up in the same place. The app then finds a new place for one of them the next time you open the page. If a plant pot or a cactus is in the same place as a book, the book stays, and the other one moves to the closest gap or is put away. If the new place of a plant pot or a cactus can't be saved, it goes back to where it was.
+Notes: Each change on your shelf is saved right away. If that doesn't work, a message says so and the app tries again every few seconds, as long as you stay on your shelf. If you change your shelf in two windows at once, books can end up in the same place. The app then finds a new place for one of them the next time you open the page. If a plant pot or a cactus is in the same place as a book, the book stays, and the other one moves to the closest gap or is put away. If the new place of a plant pot or a cactus can't be saved, it goes back to where it was. The dog bed stays where you put it, and the app keeps trying to save it.
 
 ### Visiting a shelf
 
@@ -159,6 +166,7 @@ You can visit the shelves of your friends. They look and work like your own shel
   - Instead of "Your shelf", you see the profile picture and the name of your friend, for example "Anna's shelf".
   - Each name is a normal link, so you can also open the shelf in a new tab.
 - **Their kind of shelf:** You see the shelf as your friend does, with its sections, its wood or its color, and with the plant pots and cacti on it. What else they have bought or put away stays hidden.
+- **Pet their dog:** If your friend has a wiener dog, it lives in front of the shelf here too. Click or tap it to pet it. Only you see that, and the dog does something else on each screen. You can't move its bed.
 - **Look around:** Search, zoom, and the title and author of a book work as on your own shelf. The search only finds the books of your friend.
 - **Open a book:** You can take books off the shelf, turn them around, look inside and leaf through them. You see your friend's rating, comment and quotes, but never notes. This also works for books your friend has borrowed, even if you don't know their owner. How to like a quote and what the average rating means is described under "Opening a book".
 - **Borrow a book:** Next to the title and author of a book, and below the closed book, there is the button **Request to borrow**. It is described under "Borrowing books".
@@ -309,6 +317,7 @@ Click your coins at the top right to open the shop. It is there on every shelf y
 | More shelf space | 2,000 |
 | Plant pot | 2,000 |
 | Cactus | 2,000 |
+| Wiener dog | 10,000 |
 | Dark wooden shelf | 2,000 |
 | Plastic shelf | 3,000 |
 
@@ -323,6 +332,8 @@ Click your coins at the top right to open the shop. It is there on every shelf y
 - **Plant pot and Cactus:** You can buy as many as you like. The new one stands in the widest gap on your shelf, the view moves there, and you drag it to where you want it. See "Your shelf".
   - If there is no gap that is wide enough, it is yours, but put away at first.
   - The card shows how many you have put away, for example "1 put away". **Place it** puts one of them back on your shelf for free.
+- **Wiener dog:** It comes with its own bed, which stands on the floor in front of your shelf right away. How you pet the dog and move its bed is described under "Your shelf".
+  - Each shelf can have one dog. The card says "In use" while it is there. After you have put it away, **Place it** brings it back for free, to the same place as before.
 - **Dark wooden shelf and Plastic shelf:** You buy each of them once, and your shelf changes right away. Your books and sections stay as they are.
   - **Use** below a shelf you own changes to it for free, as often as you like. "In use" marks the current one. The oak shelf is there too once you own another one.
 - **Shelf color:** The plastic shelf can have any color. You choose it right after buying the shelf, and later with **Change color** in the shop.
@@ -331,7 +342,7 @@ Click your coins at the top right to open the shop. It is there on every shelf y
   - On phones, the panel is below the shelf, or next to it when you hold the phone sideways.
   - On a keyboard, press Tab to get to the field and the slider, and change them with the arrow keys.
 
-Notes: You can't give anything you bought back or give it to somebody else. If the connection breaks while you open a box, look at **Change cover** before you try again: if the coins are gone, the new cover is there. The same goes for a new section: look at your coins and the number next to "Your shelf" first. A plant pot or a cactus is put away then, and you find it in the shop. The box has sounds. If your device is set to reduce motion, you see the new cover at once.
+Notes: You can't give anything you bought back or give it to somebody else. If the connection breaks while you open a box, look at **Change cover** before you try again: if the coins are gone, the new cover is there. The same goes for a new section: look at your coins and the number next to "Your shelf" first. A plant pot or a cactus is put away then, and you find it in the shop. You never pay twice for the dog or for a kind of shelf. The box has sounds. If your device is set to reduce motion, you see the new cover at once.
 
 ### Wheel of Fortune
 
@@ -392,7 +403,7 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 - **Friends and notifications:** The database contains your friend code, who your friends are, the open friend requests and your notifications. Whoever enters your code sees your username, and your friends and everybody you sent a request to also see your profile picture. Your code is only shown to you. A declined request and a removed friend are deleted from the database at once, and all of it is deleted together with your account.
 - **Borrowing:** The database contains the open requests for books, who has borrowed which book, and the borrower's own rating, comment, number of times read and place on the shelf for it. When a book is given back, this entry is deleted. The borrower then has a copy of the book with their own details, and until they have answered whether they keep it, the database knows which book it was. Only the owner of a book sees who has asked for it. Friends who visit one of the two shelves see that a book is lent or borrowed, but the app doesn't send them the name of the other person. The friends of the borrower see the book there with the details and rating of the borrower, not with those of the owner. A request that is taken back or answered is deleted at once. The notifications about it keep the title of the book, also when the book itself is deleted later. All of it is deleted together with your account. Only the notification that a book is back or gone for this reason stays with the other person, with the title and without your name.
 - **Unboxed covers:** The database contains which covers you have unboxed and which book each of them is on. Everybody who can see the book sees its cover, but nobody else sees the others. A cover stays when you delete the book it is on, and all of them are deleted together with your account.
-- **Your shelf:** The database contains how many sections your shelf has, which kinds of shelves you own, which one you use, the color of the plastic shelf, and your plant pots and cacti with their places. Your friends see your shelf as it is, but not what else you own or have put away. All of it is deleted together with your account.
+- **Your shelf:** The database contains how many sections your shelf has, which kinds of shelves you own, which one you use, the color of the plastic shelf, your plant pots and cacti with their places, and whether you have a dog, where its bed is and if it is put away. What the dog does and who pets it is not saved. Your friends see your shelf as it is, but not what else you own or have put away. All of it is deleted together with your account.
 - **Coins:** The database contains how many coins you have, but not what you have spent them on. It also remembers the title, author and ISBN of each book that you have added, read, rated or lent, and to which friend you lent it, so that a book earns its coins only once. This stays when you delete the book. Nobody else can see any of it. What belongs to a friend is deleted together with their account, and all of it together with yours.
 - **Wheel of fortune:** The database contains the day of your last free spin and how many respins you have left. Your prizes are only saved as coins and respins, not one by one. Your browser sends the name of its time zone, such as "Europe/Berlin", so that the app knows when it is midnight for you. The time zone itself is not saved. Nobody else can see any of this, and it is deleted together with your account.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, also of books for the wishlist, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.

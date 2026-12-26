@@ -30,6 +30,17 @@ export interface Held {
 /** This close to the edge of the shelf's part of the screen, the view moves along. */
 const edge = 48
 
+/** Moves the view along while the pointer is close to its edge, or only to the sides. */
+export function followEdge(area: Zoom, { clientX, clientY }: PointerEvent, time: number, isFlat = false) {
+  const { left, top, width, height } = area.edges()
+  const speed = (at: number, size: number) =>
+    Math.min(1, Math.max(0, edge - at) / edge) - Math.min(1, Math.max(0, at - size + edge) / edge)
+  const step = 0.55 * Math.min(40, time)
+  const x = speed(clientX - left, width) * step
+  const y = isFlat ? 0 : speed(clientY - top, height) * step
+  if (x || y) area.moveBy(x, y)
+}
+
 export function onScreen(area: Zoom): OnScreen {
   const { left, top } = area.edges()
   const { x, y, scale } = area.view!
@@ -76,7 +87,7 @@ export function useMoving(
       held.value = { item, turning: false, pose: next, moves, blocked: !moves }
     })
     if (event.pointerType !== 'mouse') area()!.comeCloser(event)
-    requestAnimationFrame(followEdge)
+    requestAnimationFrame(moveAlong)
   }
 
   function tilt(item: Standing, event: PointerEvent) {
@@ -96,20 +107,12 @@ export function useMoving(
   }
 
   let last = 0
-  function followEdge(now: number) {
+  function moveAlong(now: number) {
     if (!held.value || held.value.turning) return
-    const time = Math.min(40, now - last)
+    const time = now - last
     last = now
-    if (hasMoved()) {
-      const { left, top, width, height } = area()!.edges()
-      const speed = (at: number, size: number) =>
-        Math.min(1, Math.max(0, edge - at) / edge) - Math.min(1, Math.max(0, at - size + edge) / edge)
-      const step = 0.55 * time
-      const x = speed(pointer.clientX - left, width) * step
-      const y = speed(pointer.clientY - top, height) * step
-      if (x || y) area()!.moveBy(x, y)
-    }
-    requestAnimationFrame(followEdge)
+    if (hasMoved()) followEdge(area()!, pointer, time)
+    requestAnimationFrame(moveAlong)
   }
 
   function letGo() {

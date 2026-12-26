@@ -1,6 +1,7 @@
-// The shelf itself: its sections, its type and its color, and the decorations on it.
+// The shelf itself: its sections, its type and its color, the decorations on it and the dog in front of it.
 import { and, asc, eq, getTableColumns, isNotNull, sql, type SQL } from 'drizzle-orm'
 import { decorationSizes, type DecorationKind, type MovedDecoration } from '../../shared/decorations.ts'
+import { bedPlace, firstDog, type Dog } from '../../shared/dog.ts'
 import { bayWith, countBays, type FurnishedShelf, type OwnShelf, type ShelfType, type SoldType } from '../../shared/shelf.ts'
 import { prices, type Bought } from '../../shared/shop.ts'
 import { countSections, lockUser } from './books.ts'
@@ -8,7 +9,7 @@ import { countCoins, takeCoins } from './coins.ts'
 import type { Database } from './database.ts'
 import { decorations, users } from './schema.ts'
 
-const lookFields = { type: users.shelfType, color: users.shelfColor, sections: users.sections }
+const lookFields = { type: users.shelfType, color: users.shelfColor, sections: users.sections, dog: users.dog }
 
 const { ownerId, ...decorationFields } = getTableColumns(decorations)
 const isOwn = (owner: number) => eq(ownerId, owner)
@@ -18,7 +19,8 @@ const listDecorations = (db: Database, where: SQL | undefined) =>
 /** What a visitor sees. It says nothing about what else the owner has. */
 export async function findLook(db: Database, owner: number): Promise<FurnishedShelf> {
   const [look] = await db.select(lookFields).from(users).where(eq(users.id, owner))
-  return { ...look!, decorations: await listDecorations(db, and(isOwn(owner), isNotNull(decorations.place))) }
+  const dog = look!.dog?.away ? null : look!.dog
+  return { ...look!, dog, decorations: await listDecorations(db, and(isOwn(owner), isNotNull(decorations.place))) }
 }
 
 export async function findOwnShelf(db: Database, owner: number): Promise<OwnShelf> {
@@ -81,6 +83,27 @@ export const buyDecoration = (db: Database, owner: number, kind: DecorationKind)
     if (!(await takeCoins(tx, owner, prices[kind]))) return
     await tx.insert(decorations).values({ ownerId: owner, kind })
     return showBought(tx, owner)
+  })
+
+/** Whoever already has one pays nothing, and nothing changes. Returns nothing if there are too few coins. */
+export const buyDog = (db: Database, owner: number): Promise<BoughtShelf | undefined> =>
+  db.transaction(async (tx) => {
+    await lockUser(tx, owner)
+    if (!(await findOwnShelf(tx, owner)).dog) {
+      if (!(await takeCoins(tx, owner, prices.dog))) return
+      await change(tx, owner, { dog: firstDog })
+    }
+    return showBought(tx, owner)
+  })
+
+/** Moves the bed or puts it away. Returns false if the user has none, or if a part of it would not be in front of the shelf. */
+export const moveDog = (db: Database, owner: number, dog: Dog): Promise<boolean> =>
+  db.transaction(async (tx) => {
+    await lockUser(tx, owner)
+    const shelf = await findOwnShelf(tx, owner)
+    if (!shelf.dog || dog.x !== bedPlace(dog.x, shelf.sections)) return false
+    await change(tx, owner, { dog })
+    return true
   })
 
 /** Whether all of it is in one compartment of a shelf with this many sections. */

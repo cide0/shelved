@@ -2,6 +2,7 @@
 import { shallowRef, watch } from 'vue'
 import type { FormErrors } from '../../shared/accounts.ts'
 import type { DecorationKind, DecorationPlace, MovedDecoration } from '../../shared/decorations.ts'
+import type { Dog } from '../../shared/dog.ts'
 import type { OwnShelf, ShelfType, SoldType } from '../../shared/shelf.ts'
 import { buying } from './coins.ts'
 import { call, json, user } from './session.ts'
@@ -9,8 +10,11 @@ import { call, json, user } from './session.ts'
 /** Known as soon as the backend has said it. */
 export const ownShelf = shallowRef<OwnShelf>()
 
-/** What was just chosen in the shop, or the id of a decoration to place. The own shelf shows it as soon as it is open. */
-export type ShelfNews = 'section' | 'type' | 'color' | { decoration: number }
+/**
+ * What was just chosen in the shop, or the id of a decoration to place. The dog is placed again if it was put away. The
+ * own shelf shows it as soon as it is open.
+ */
+export type ShelfNews = 'section' | 'type' | 'color' | 'dog' | { decoration: number }
 export const shelfNews = shallowRef<ShelfNews>()
 
 // Somebody else may log in next.
@@ -22,15 +26,15 @@ watch(
 
 let isOpen = false
 /**
- * Call it when the own shelf shows its decorations, and when it is closed. In between, it knows best where they are,
- * as the last moves may not be saved yet.
+ * Call it when the own shelf shows its decorations and the dog, and when it is closed. In between, it knows best where
+ * they are, as the last moves may not be saved yet.
  */
 export const holdPlaces = (open: boolean) => void (isOpen = open)
 
 function takeOver(shelf: OwnShelf) {
   const here = new Map(ownShelf.value?.decorations.map((decoration) => [decoration.id, decoration]))
   const decorations = shelf.decorations.map((decoration) => (isOpen && here.get(decoration.id)) || decoration)
-  ownShelf.value = { ...shelf, decorations }
+  ownShelf.value = { ...shelf, decorations, dog: (isOpen && ownShelf.value?.dog) || shelf.dog }
 }
 
 /** An answer that was on its way while something changed here is out of date. */
@@ -64,6 +68,9 @@ const buy = (path: string, fields: object) =>
 /** Makes the shelf longer at its right end. */
 export const buySection = () => buy('/shelf/sections', {})
 
+/** The dog and its bed are on the shelf right away. */
+export const buyDog = () => buy('/shelf/dog', {})
+
 /** Hands over the id of the new decoration, which is put away at first. */
 export const buyDecoration = (kind: DecorationKind, use: (id: number) => void) =>
   change(
@@ -78,6 +85,8 @@ export const saveDecorations = (places: Map<number, DecorationPlace | null>) => 
   const moved: MovedDecoration[] = [...places].map(([id, place]) => ({ id, place }))
   return call('/shelf/decorations', { ...json('PUT', moved), keepalive: true })
 }
+
+export const saveDog = (dog: Dog) => call('/shelf/dog', { ...json('PUT', dog), keepalive: true })
 
 /** A bought type is in use at once. */
 export const buyType = (type: SoldType) => buy('/shelf/types', { type })

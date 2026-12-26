@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import type { FormErrors } from '../../shared/accounts.ts'
 import { maxBooks, type Book } from '../../shared/books.ts'
 import { decorationSizes } from '../../shared/decorations.ts'
+import { bedWidth } from '../../shared/dog.ts'
 import type { Person } from '../../shared/friends.ts'
 import { plainShelf, shelf, shelfWidth, type ShelfLook } from '../../shared/shelf.ts'
 import type { Wish } from '../../shared/wishes.ts'
@@ -42,6 +43,7 @@ import {
   type Poses,
 } from './standing.ts'
 import { useDecorations } from './useDecorations.ts'
+import { useDog } from './useDog.ts'
 
 const { id } = defineProps<{
   /** From the address: whose shelf it is. */
@@ -71,6 +73,7 @@ const {
   move: moveDecorations,
   repair,
 } = useDecorations(isVisit, () => standingBooks(books.value))
+const { dog, failed: dogFailed, move: moveDog } = useDog(knownLook)
 /** The color that the user is trying out, as long as the panel for it is open. */
 const tried = ref<string>()
 const look = computed<ShelfLook>(() => {
@@ -231,7 +234,8 @@ function say(text: string, time = 2600) {
 
 /** A short message on top of the shelf. */
 const note = computed(() => {
-  if (savingFailed.value || placingFailed.value) return 'Your last changes aren’t saved yet. The app keeps trying.'
+  const isUnsaved = savingFailed.value || placingFailed.value || dogFailed.value
+  if (isUnsaved) return 'Your last changes aren’t saved yet. The app keeps trying.'
   if (message.value) return message.value
   if (found.value?.size === 0) return 'No matching books'
   return isCrowded.value ? shelfCrowded : ''
@@ -244,8 +248,8 @@ function showStart() {
 
 const isExtended = ref(false)
 
-/** The decoration that was just placed from the shop. */
-const arrived = ref<number>()
+/** What was just placed from the shop: the id of a decoration, or the dog. */
+const arrived = ref<number | 'dog'>()
 /** It first stands in the widest gap, and the user drags it from there. */
 async function placeDecoration(id: number) {
   const decoration = decorations.value.find((other) => other.id === id)
@@ -261,9 +265,25 @@ async function placeDecoration(id: number) {
   area.value?.show(place.x - half, place.x + half)
 }
 
+/** A new one has its place already, and one that was put away gets its old one back. */
+async function placeDog() {
+  const known = ownShelf.value!.dog
+  if (!known) return
+  if (known.away) moveDog({ ...known, away: false })
+  arrived.value = 'dog'
+  say(`${isPhone() ? 'Tap' : 'Click'} the dog to pet it.`, 4200)
+  await nextTick()
+  area.value?.show(known.x - bedWidth / 2, known.x + bedWidth / 2)
+}
+
+const sayPutAway = () => say('You can place it again in the shop.', 4200)
 function putAway(id: number) {
   moveDecorations(new Map([[id, null]]))
-  say('You can place it again in the shop.', 4200)
+  sayPutAway()
+}
+function putDogAway() {
+  moveDog({ ...dog.value!, away: true })
+  sayPutAway()
 }
 
 /** Something was bought or changed in the shop, which always shows it on the own shelf. */
@@ -276,6 +296,7 @@ watch([shelfNews, loaded], async () => {
   shelfBooks.value?.letGo()
   tried.value = undefined
   if (typeof news === 'object') return placeDecoration(news.decoration)
+  if (news === 'dog') return placeDog()
   const { sections, type, color } = ownShelf.value
   if (news === 'section') {
     isExtended.value = true
@@ -430,11 +451,12 @@ function press(event: PointerEvent) {
         @change="shelfBooks?.changeView()"
         @tap="shelfBooks?.tap($event)"
       >
-        <ShelfFrame ref="frame" v-bind="look" :is-extended="isExtended" :class="{ unknown: !knownLook && !failed }">
+        <ShelfFrame ref="frame" v-bind="look" :is-extended="isExtended" :has-dog="Boolean(dog)" :class="{ unknown: !knownLook && !failed }">
           <ShelfBooks
             ref="shelfBooks"
             :books="books"
             :decorations="decorations"
+            :dog="dog"
             :sections="look.sections"
             :space="space"
             :read-only="isVisit"
@@ -446,6 +468,8 @@ function press(event: PointerEvent) {
             @move="move"
             @place="moveDecorations"
             @put-away="putAway"
+            @move-dog="moveDog"
+            @put-dog-away="putDogAway"
             @full="say('Not enough room here.')"
             @crowded="say('There is not enough space for it here.')"
             @edited="showEdited"
@@ -454,7 +478,7 @@ function press(event: PointerEvent) {
         </ShelfFrame>
       </ZoomArea>
       <ColorPanel v-if="tried" v-model="tried" class="colors" @done="saveColor" @close="tried = undefined" />
-      <p class="note" role="status">{{ note }}</p>
+      <p class="note" :class="{ aside: dog }" role="status">{{ note }}</p>
     </main>
     <AddBookOverlay
       v-if="adding"
@@ -637,6 +661,14 @@ h1 {
 .note:empty {
   padding: 0;
   box-shadow: none;
+}
+
+/* The dog would be behind it. On upright phones, there is enough room below the shelf. */
+@media (min-width: 760px), (max-height: 500px) {
+  .aside {
+    left: 16px;
+    translate: none;
+  }
 }
 
 @media (max-width: 759px), (max-height: 500px) {

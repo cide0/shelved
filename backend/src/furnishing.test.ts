@@ -51,7 +51,7 @@ async function send(who: typeof mira, method: string, path: string, fields?: unk
   })
   return { status: response.status, body: response.status === 204 ? null : ((await response.json()) as any) }
 }
-const plain = { type: 'oak', color: '#4FA3FF', sections: 0, decorations: [], owned: [] }
+const plain = { type: 'oak', color: '#4FA3FF', sections: 0, decorations: [], dog: null, owned: [] }
 const shelfOf = async (who: typeof mira) => (await send(who, 'GET', 'shelf')).body
 const coinsOf = async (who: typeof mira) => (await db.select().from(users).where(eq(users.id, who.id)))[0]!.coins
 const poor = { status: 409, body: { errors: { form: 'You don’t have enough coins.' } } }
@@ -165,7 +165,7 @@ it('shows a visitor how the shelf looks, but not what else its owner has', async
   await send(mira, 'POST', 'shelf/types', { type: 'plastic' })
   await send(mira, 'POST', 'shelf/sections')
   const { body } = await send(jonas, 'GET', `shelves/${mira.id}`)
-  expect(body.shelf).toEqual({ type: 'plastic', color: '#4FA3FF', sections: 1, decorations: [] })
+  expect(body.shelf).toEqual({ type: 'plastic', color: '#4FA3FF', sections: 1, decorations: [], dog: null })
   expect(body.owner).toEqual({ id: mira.id, username: 'Mira', picture: null })
 })
 
@@ -259,5 +259,66 @@ describe('decorations', () => {
     await buy('plant')
     await db.delete(users).where(eq(users.id, mira.id))
     expect(await db.$count(decorations)).toBe(0)
+  })
+})
+
+describe('the dog', () => {
+  const buy = (who = mira) => send(who, 'POST', 'shelf/dog')
+  const move = async (dog: unknown, who = mira) => (await send(who, 'PUT', 'shelf/dog', dog)).status
+  const dogOf = async (who: typeof mira) => (await shelfOf(who)).dog
+  const seenBy = async (who: typeof mira) => (await send(who, 'GET', `shelves/${mira.id}`)).body.shelf.dog
+
+  it('is bought once, and comes with its bed in front of the shelf', async () => {
+    const shelf = { ...plain, dog: { x: 850, away: false } }
+    expect(await buy()).toEqual({ status: 200, body: { coins: 0, shelf } })
+    expect((await send(mira, 'GET', 'books')).body).toEqual({ books: [], shelf })
+  })
+
+  it('costs and changes nothing the second time', async () => {
+    await db.update(users).set({ coins: 25_000 }).where(eq(users.id, mira.id))
+    await buy()
+    await move({ x: 300, away: true })
+    const { status, body } = await buy()
+    expect([status, body.coins, body.shelf.dog]).toEqual([200, 15_000, { x: 300, away: true }])
+  })
+
+  it('needs enough coins', async () => {
+    await db.update(users).set({ coins: 9999 }).where(eq(users.id, mira.id))
+    expect(await buy()).toEqual(poor)
+    expect([await dogOf(mira), await coinsOf(mira)]).toEqual([null, 9999])
+  })
+
+  it('only gets a place where all of its bed is in front of the shelf', async () => {
+    await buy()
+    for (const x of [210, 890, 500.25]) expect(await move({ x, away: false })).toBe(204)
+    for (const x of [209, 891, 1440, -500, 1e300]) expect(await move({ x, away: false })).toBe(400)
+    expect(await dogOf(mira)).toEqual({ x: 500.25, away: false })
+    await db.update(users).set({ sections: 1 }).where(eq(users.id, mira.id))
+    expect(await move({ x: 1440, away: false })).toBe(204)
+    expect(await move({ x: 1441, away: false })).toBe(400)
+  })
+
+  it.each([undefined, null, [], {}, { x: 300 }, { away: false }, { x: '300', away: false }, { x: null, away: true }, { x: 300, away: 0 }])(
+    'refuses %o', async (dog) => {
+      await buy()
+      expect(await move(dog)).toBe(400)
+      expect(await dogOf(mira)).toEqual({ x: 850, away: false })
+    },
+  )
+
+  it('can’t be placed by somebody who has none, and keeps nothing else that is sent', async () => {
+    expect(await move({ x: 300, away: false }, jonas)).toBe(400)
+    expect(await dogOf(jonas)).toBeNull()
+    await buy()
+    await move({ x: 300, away: false, name: 'Rex' })
+    expect(await dogOf(mira)).toEqual({ x: 300, away: false })
+  })
+
+  it('is shown to visitors, unless it is put away', async () => {
+    expect(await seenBy(jonas)).toBeNull()
+    await buy()
+    expect(await seenBy(jonas)).toEqual({ x: 850, away: false })
+    await move({ x: 850, away: true })
+    expect(await seenBy(jonas)).toBeNull()
   })
 })

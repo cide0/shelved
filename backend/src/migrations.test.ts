@@ -193,7 +193,7 @@ it('gives everybody an oak shelf without more sections, and keeps their books, p
   })
   const [accounts, ...others] = old
   expect(accounts).toHaveLength(2)
-  const look = { sections: 0, owned_shelves: [], shelf_type: 'oak', shelf_color: '#4FA3FF' }
+  const look = { sections: 0, owned_shelves: [], shelf_type: 'oak', shelf_color: '#4FA3FF', dog: null }
   expect((await db.execute(all[0]!)).rows).toEqual(accounts!.map((row) => ({ ...(row as object), ...look })))
   for (const [i, rows] of others.entries()) expect((await db.execute(all[i + 1]!)).rows).toEqual(rows)
 }, 20_000)
@@ -213,6 +213,22 @@ it('keeps everything on the shelves when decorations are added', async () => {
     for (const table of all) old.push((await db.execute(table)).rows)
   })
   expect(old.map(({ length }) => length)).toEqual([1, 2, 1])
-  for (const [i, rows] of old.entries()) expect((await db.execute(all[i]!)).rows).toEqual(rows)
+  for (const [i, rows] of old.entries()) expect((await db.execute(all[i]!)).rows).toMatchObject(rows)
   expect((await db.execute(sql`select * from decorations`)).rows).toEqual([])
+}, 20_000)
+
+it('keeps the accounts and decorations when the dog is added, which nobody has yet', async () => {
+  const all = [sql`select * from users order by id`, sql`select * from decorations order by id`]
+  const old: unknown[][] = []
+  const db = await migrateFrom(17, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code, coins, sections, owned_shelves, shelf_type)
+      values ('mira', 'x', 'ABCDEFGH', 4200, 2, '{dark}', 'dark'), ('jonas', 'x', 'ABCDEFGJ', 0, 0, '{}', 'oak')`)
+    await db.execute(sql`insert into decorations (owner_id, kind, place) values (1, 'plant', '{"x": 300, "bay": 1}'), (1, 'cactus', null)`)
+    for (const table of all) old.push((await db.execute(table)).rows)
+  })
+  const [accounts, decorations] = old
+  expect([accounts!.length, decorations!.length]).toEqual([2, 2])
+  expect((await db.execute(all[0]!)).rows).toEqual(accounts!.map((row) => ({ ...(row as object), dog: null })))
+  expect((await db.execute(all[1]!)).rows).toEqual(decorations)
 }, 20_000)

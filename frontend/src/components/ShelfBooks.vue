@@ -2,7 +2,8 @@
 // The books and decorations of a shelf, and everything the user does with them there. This goes into ShelfFrame.
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { Book } from '../../../shared/books.ts'
-import type { Decoration } from '../../../shared/decorations.ts'
+import { decorationNames, type Decoration } from '../../../shared/decorations.ts'
+import type { Dog } from '../../../shared/dog.ts'
 import { bayAt, bayWith, rowOf, shelf, shelfWidth, type Pose } from '../../../shared/shelf.ts'
 import { bounds, corners } from '../arrange/geometry.ts'
 import { closest, place, turn } from '../arrange/place.ts'
@@ -11,7 +12,7 @@ import { gap, type Moves, type Space } from '../arrange/space.ts'
 import type { BorrowingHere } from '../borrowing.ts'
 import { gapsAround, nextPlace, placeIn, poseAt, standingDecorations, type DecorationPlaces, type StandingDecoration } from '../decorating.ts'
 import { onScreen, useMoving, type Thing } from '../moving.ts'
-import { bookNear, headsFor, infoPlace, loanHeight, requestHeight } from '../shelf.ts'
+import { belowBoard, bookNear, headsFor, infoPlace, loanHeight, requestHeight } from '../shelf.ts'
 import { posesOf, standingBooks, type Poses, type Standing } from '../standing.ts'
 import BookControls from './BookControls.vue'
 import BookInfo from './BookInfo.vue'
@@ -19,12 +20,15 @@ import DecorationBox from './DecorationBox.vue'
 import OpenBook from './OpenBook.vue'
 import ShelfBook from './ShelfBook.vue'
 import ShelfDecoration from './ShelfDecoration.vue'
+import ShelfDog from './ShelfDog.vue'
 import type ZoomArea from './ZoomArea.vue'
 import type { Point } from '../zoom.ts'
 
 const { books, decorations, sections, space, area, found, readOnly, borrowing } = defineProps<{
   books: Book[]
   decorations: Decoration[]
+  /** The dog in front of the shelf, if there is one. */
+  dog?: Dog
   /** How many sections the shelf has. */
   sections: number
   /** What the shelf with its decorations is for the books. */
@@ -35,8 +39,8 @@ const { books, decorations, sections, space, area, found, readOnly, borrowing } 
   borrowing: BorrowingHere
   /** The id of the book that was just added. */
   added?: number
-  /** The id of the decoration that was just placed from the shop. */
-  arrived?: number
+  /** The decoration that was just placed from the shop, by its id, or the dog. */
+  arrived?: number | 'dog'
   /** The ids of the books that a search has found, during a search. */
   found?: Set<number>
   /** What shows the shelf. */
@@ -49,6 +53,8 @@ const emit = defineEmits<{
   /** The same for decorations. */
   place: [DecorationPlaces]
   putAway: [decoration: number]
+  moveDog: [Dog]
+  putDogAway: []
   /** There is no room to turn a book. */
   full: []
   /** There is no gap for a decoration. */
@@ -154,13 +160,35 @@ const focused = ref<number>()
 const scaleFor = ({ book: { id } }: Standing) =>
   id === picked.value || id === focused.value ? { '--scale': screen.value?.scale } : undefined
 
+const bed = useTemplateRef('bed')
+/** The dog bed is carried by itself, and nothing else moves with it. */
+const isBusy = computed(() => Boolean(held.value || bed.value?.isDragging))
+
 // The decoration that was clicked, with the box that puts it away.
 const asked = shallowRef<{ id: number; byKeyboard: boolean }>()
 const askedItem = computed(() => placed.value.find(({ decoration }) => decoration.id === asked.value?.id))
+const askedBox = computed(() => {
+  const item = askedItem.value
+  if (!item || !asked.value || !screen.value || held.value) return
+  const { left, top, scale } = screen.value
+  return {
+    name: decorationNames[item.decoration.kind],
+    byKeyboard: asked.value.byKeyboard,
+    x: left + item.pose.x * scale,
+    top: top + (item.pose.y - item.height / 2) * scale,
+    bottom: belowBoard(item.pose, screen.value),
+  }
+})
+/** Whatever it belongs to. */
+function hideBox() {
+  asked.value = undefined
+  bed.value?.hideBox()
+}
 
 function ask({ decoration: { id } }: StandingDecoration, byKeyboard = false) {
   unlight()
   picked.value = undefined
+  hideBox()
   asked.value = { id, byKeyboard }
 }
 
@@ -185,7 +213,16 @@ async function putAway() {
   const index = placed.value.indexOf(askedItem.value!)
   asked.value = undefined
   emit('putAway', id)
-  if (!byKeyboard) return
+  if (byKeyboard) await focusDecorationAt(index)
+}
+
+function putDogAway(byKeyboard: boolean) {
+  emit('putDogAway')
+  if (byKeyboard) void focusDecorationAt(placed.value.length)
+}
+
+/** Or the one before it, if there is no more. */
+async function focusDecorationAt(index: number) {
   await nextTick()
   const next = decorationButtons()[Math.min(index, placed.value.length - 1)] ?? list.value!.querySelector('li:last-child button')
   next?.focus({ preventScroll: true })
@@ -193,14 +230,15 @@ async function putAway() {
 
 function pick({ book }: Standing) {
   unlight()
-  asked.value = undefined
+  hideBox()
   picked.value = book.id
 }
 
 function letGo() {
   unlight()
   cancel()
-  asked.value = undefined
+  bed.value?.cancel()
+  hideBox()
   picked.value = undefined
   area?.goBack()
 }
@@ -218,6 +256,10 @@ function itemAt({ clientX, clientY, pointerType }: PointerEvent) {
 
 /** The mouse carries something at once. A finger has to hold it first, so that a swipe can start on a book. */
 function grab(start: PointerEvent, now: PointerEvent, isHeld: boolean) {
+  if (bed.value?.isOn(start)) {
+    attendDog()
+    return bed.value.grab(start, now, isHeld)
+  }
   if (readOnly) return false
   const item = itemAt(start)
   const isPicked = item && !isDecoration(item) && item.book.id === picked.value
@@ -225,7 +267,8 @@ function grab(start: PointerEvent, now: PointerEvent, isHeld: boolean) {
   const from = isHeld ? now : start
   if (isDecoration(item)) {
     unlight()
-    asked.value = picked.value = undefined
+    hideBox()
+    picked.value = undefined
     carry(item, from, landDecoration(item))
   } else {
     pick(item)
@@ -235,11 +278,22 @@ function grab(start: PointerEvent, now: PointerEvent, isHeld: boolean) {
   return true
 }
 
+/** For the dog and its bed. */
+function attendDog() {
+  unlight()
+  hideBox()
+  picked.value = undefined
+}
+
 /** A finger first highlights a book, and only the second tap opens it. */
 function tap(event: PointerEvent) {
+  hideBox()
+  if (bed.value?.isOn(event)) {
+    attendDog()
+    return bed.value.tap(event)
+  }
   const item = itemAt(event)
   if (item && isDecoration(item)) return ask(item)
-  asked.value = undefined
   const before = picked.value
   const highlighted = lit.value
   if (!item || before !== undefined) letGo()
@@ -420,6 +474,7 @@ function turnTo(item: Standing, angle: number) {
 function pressEsc(event: KeyboardEvent) {
   if (event.key !== 'Escape') return
   if (held.value) return cancel()
+  if (bed.value?.isAsking()) return bed.value.closeBox()
   if (document.activeElement?.closest('.decoration')) return closeBox()
   // The focus does not get lost together with the handle and the button.
   const isOnControls = document.activeElement?.closest('.handle, .lay, .info')
@@ -434,10 +489,17 @@ onUnmounted(() => window.removeEventListener('keydown', pressEsc))
 /** The view is another one now. */
 function changeView() {
   unlight()
-  asked.value = undefined
+  hideBox()
 }
 
-defineExpose({ grab, tap, changeView, letGo, held })
+defineExpose({
+  grab,
+  tap,
+  changeView,
+  letGo,
+  /** Whether something is in the user's hand. */
+  held: isBusy,
+})
 </script>
 
 <template>
@@ -491,6 +553,19 @@ defineExpose({ grab, tap, changeView, letGo, held })
       @click="!$event.detail && !readOnly && ask(item, true)"
     />
   </ul>
+  <ShelfDog
+    v-if="dog"
+    ref="bed"
+    :bed="dog"
+    :sections="sections"
+    :read-only="readOnly"
+    :is-resting="Boolean(taken)"
+    :arrived="arrived === 'dog'"
+    :missed="Boolean(found)"
+    :area="area"
+    @move="emit('moveDog', $event)"
+    @put-away="putDogAway"
+  />
   <div
     v-if="landing"
     class="landing"
@@ -511,11 +586,9 @@ defineExpose({ grab, tap, changeView, letGo, held })
     @turn-to="turnTo(itemWith(picked)!, $event)"
   />
   <DecorationBox
-    v-if="askedItem && asked && screen && !held"
-    :key="asked.id"
-    :item="askedItem"
-    :screen="screen"
-    :by-keyboard="asked.byKeyboard"
+    v-if="askedBox"
+    :key="asked?.id"
+    v-bind="askedBox"
     @put-away="putAway"
     @leave="leaveBox"
   />

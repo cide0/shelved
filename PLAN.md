@@ -1108,9 +1108,9 @@ Four choices are still open and are made during this step:
 
 ### Step 28: Dog bed and wiener dog
 
-- [ ] Add the bed in front of the shelf, with dragging and “Put away”
-- [ ] Add the dog that sleeps, gets up, walks, turns and goes back
-- [ ] Add petting, for friends too
+- [x] Add the bed in front of the shelf, with dragging and “Put away”
+- [x] Add the dog that sleeps, gets up, walks, turns and goes back
+- [x] Add petting, for friends too
 
 **Gets:** from Shop, the table and the point about the dog; from Design, the points about the dog; `design/shelf-decorations`, `design/screens/shop/`
 
