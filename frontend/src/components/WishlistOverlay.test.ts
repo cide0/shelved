@@ -1,0 +1,226 @@
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Wish } from '../../../shared/wishes.ts'
+import { addDialogs } from './testDialog.ts'
+import WishlistOverlay from './WishlistOverlay.vue'
+
+enableAutoUnmount(afterEach)
+
+const wish = (id: number, title: string, more: Partial<Wish> = {}): Wish => ({
+  id,
+  title,
+  author: 'Michael Ende',
+  pages: 304,
+  coverUrl: null,
+  googleId: null,
+  amazon: `https://www.amazon.de/s?k=${id}`,
+  thalia: `https://www.thalia.de/suche?sq=${id}`,
+  ...more,
+})
+
+let answers: Record<string, () => Response | Promise<Response>>
+const json = (status: number, body: unknown) => () => Response.json(body, { status })
+const fetchMock = vi.fn<typeof fetch>(async (path, options) => answers[`${options?.method ?? 'GET'} ${path}`]!())
+
+beforeEach(() => {
+  addDialogs()
+  answers = {
+    'GET /api/wishlist': json(200, [wish(3, 'Momo'), wish(2, 'Emma'), wish(1, 'Faust')]),
+    'GET /api/shelves/8/wishlist': json(200, [wish(9, 'Dune')]),
+    'DELETE /api/wishlist/2': () => new Response(null, { status: 204 }),
+  }
+  fetchMock.mockClear()
+  vi.stubGlobal('fetch', fetchMock)
+})
+afterEach(() => vi.unstubAllGlobals())
+
+const anna = { id: 8, username: 'anna', picture: null }
+
+async function open(props = {}) {
+  const page = mount(WishlistOverlay, { attachTo: document.body, props })
+  await flushPromises()
+  const button = (label: string) =>
+    page.findAll('button').find((button) => (button.attributes('aria-label') ?? button.text()) === label)!
+  return {
+    page,
+    button,
+    title: () => page.get('h2').text(),
+    names: () => page.findAll('li strong').map((name) => name.text()),
+    errors: () => page.findAll('[role="alert"]').map((error) => error.text()),
+    focused: () => document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.textContent.trim(),
+    listIsHidden: () => page.get('ul').element.parentElement!.style.display === 'none',
+    click: async (label: string) => {
+      button(label).element.focus()
+      button(label).element.click()
+      await flushPromises()
+    },
+  }
+}
+const edit = (title: string) => `Edit the links of “${title}”`
+const shelve = (title: string) => `Put “${title}” on your shelf`
+
+describe('the list', () => {
+  it('shows each book with its links, which open safely in a new tab', async () => {
+    answers['GET /api/wishlist'] = json(200, [wish(3, 'Momo'), wish(2, 'Emma', { pages: 1 }), wish(1, 'Faust', { pages: null })])
+    const { page, title, names } = await open()
+    expect(title()).toBe('Wishlist')
+    expect(names()).toEqual(['Momo', 'Emma', 'Faust'])
+    const [first, second, third] = page.findAll('li')
+    expect(first!.text()).toContain('Michael Ende')
+    expect(first!.text()).toContain('304 pages')
+    expect(second!.text()).toMatch(/1 page(?!s)/)
+    expect(third!.text()).not.toContain('page')
+    const links = first!.findAll('a')
+    expect(links.map((link) => link.text())).toEqual(['Amazon: Momo', 'Thalia: Momo'])
+    expect(links.map((link) => link.attributes('href'))).toEqual([wish(3, '').amazon, wish(3, '').thalia])
+    for (const link of links) {
+      expect(link.attributes()).toMatchObject({ target: '_blank', rel: 'noopener noreferrer' })
+    }
+    expect(page.text()).not.toContain('Google')
+    expect(page.find('img[alt="Powered by Google"]').exists()).toBe(false)
+  })
+
+  it('names Google once and links to each book from there', async () => {
+    answers['GET /api/wishlist'] = json(200, [wish(3, 'Momo', { googleId: '-Ff2DwAAQBAJ' }), wish(2, 'Emma', { googleId: 'XvApAQAAMAAJ' })])
+    const { page } = await open()
+    expect(page.findAll('img[alt="Powered by Google"]')).toHaveLength(1)
+    expect(page.findAll('.facts a').map((link) => link.attributes('href'))).toEqual([
+      'https://books.google.com/books?id=-Ff2DwAAQBAJ',
+      'https://books.google.com/books?id=XvApAQAAMAAJ',
+    ])
+  })
+
+  it('of a friend can only be looked at', async () => {
+    const { page, title, names } = await open({ friend: anna })
+    expect(title()).toBe('anna’s wishlist')
+    expect(names()).toEqual(['Dune'])
+    expect(page.findAll('li button')).toHaveLength(0)
+    expect(page.findAll('li a')).toHaveLength(2)
+  })
+
+  it('says when it is empty, and what is wrong', async () => {
+    answers['GET /api/wishlist'] = json(200, [])
+    answers['GET /api/shelves/8/wishlist'] = json(200, [])
+    const status = ({ page }: Awaited<ReturnType<typeof open>>) =>
+      page.findAll('[role="status"]').map((text) => text.text()).join('')
+    expect(status(await open())).toBe('No books here yet. Add one with the plus button and choose “Wishlist”.')
+    expect(status(await open({ friend: anna }))).toBe('anna has no books here yet.')
+    answers['GET /api/shelves/8/wishlist'] = json(404, { errors: { shelf: 'You can only visit the shelves of your friends.' } })
+    const closed = await open({ friend: anna })
+    expect([status(closed), closed.errors()]).toEqual(['', ['You can only visit the shelves of your friends.']])
+    answers['GET /api/wishlist'] = () => Promise.reject(new TypeError('Failed to fetch'))
+    expect((await open()).errors()).toEqual(['Something went wrong. Try again in a moment.'])
+  })
+
+  it('reads out which book is new', async () => {
+    const { page } = await open({ added: wish(3, 'Momo') })
+    expect(page.text()).toContain('“Momo” is on your wishlist now.')
+  })
+})
+
+describe('putting a book on the shelf', () => {
+  it('hands it over, and only one at a time', async () => {
+    let finish = (_response: Response) => {}
+    answers['POST /api/wishlist/2/shelf'] = () => new Promise((resolve) => (finish = resolve))
+    const { page, click } = await open()
+    await click(shelve('Emma'))
+    await click(shelve('Emma'))
+    await click(shelve('Momo'))
+    expect(fetchMock.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(1)
+    finish(Response.json({ id: 77 }, { status: 201 }))
+    await flushPromises()
+    expect(page.emitted('shelved')).toEqual([[{ id: 77 }]])
+  })
+
+  it('says next to the book that the shelf is full', async () => {
+    answers['POST /api/wishlist/2/shelf'] = json(409, { errors: { form: 'Your shelf is full.' } })
+    const { page, click, names } = await open()
+    await click(shelve('Emma'))
+    expect(page.findAll('li')[1]!.get('[role="alert"]').text()).toBe('Your shelf is full.')
+    expect(page.findAll('[role="alert"]')).toHaveLength(1)
+    expect(names()).toHaveLength(3)
+    expect(page.emitted('shelved')).toBeUndefined()
+  })
+})
+
+describe('editing the links', () => {
+  it('starts with the links as they are, and leads back to the same book', async () => {
+    const { page, click, title, focused, listIsHidden } = await open()
+    await click(edit('Emma'))
+    expect(title()).toBe('Edit links')
+    expect(listIsHidden()).toBe(true)
+    expect(page.findAll('input').map((input) => input.element.value)).toEqual([wish(2, '').amazon, wish(2, '').thalia])
+    await click('Back')
+    expect(title()).toBe('Wishlist')
+    expect(focused()).toBe(edit('Emma'))
+  })
+
+  it('saves both and shows what the backend made of them', async () => {
+    const saved = wish(2, 'Emma', { amazon: 'https://shop.example/' })
+    answers['PUT /api/wishlist/2/links'] = json(200, saved)
+    const { page, click, focused, names } = await open()
+    await click(edit('Emma'))
+    const [amazon, thalia] = page.findAll('input')
+    await amazon!.setValue('https://shop.example')
+    await thalia!.setValue('')
+    await page.get('form').trigger('submit')
+    await flushPromises()
+    expect(JSON.parse(fetchMock.mock.lastCall![1]!.body as string)).toEqual({ amazon: 'https://shop.example', thalia: '' })
+    expect(focused()).toBe(edit('Emma'))
+    expect(names()).toEqual(['Momo', 'Emma', 'Faust'])
+    expect(page.findAll('li')[1]!.findAll('a').map((link) => link.attributes('href'))).toEqual([saved.amazon, saved.thalia])
+  })
+
+  it('shows what is wrong below the field, and forgets it afterwards', async () => {
+    const error = 'Enter a web address that starts with https://.'
+    answers['PUT /api/wishlist/2/links'] = json(400, { errors: { thalia: error } })
+    const { page, click, errors } = await open()
+    await click(edit('Emma'))
+    await page.findAll('input')[1]!.setValue('http://x')
+    await page.get('form').trigger('submit')
+    await flushPromises()
+    expect(errors()).toEqual([error])
+    expect(document.activeElement).toBe(page.findAll('input')[1]!.element)
+    await click('Back')
+    await click(edit('Emma'))
+    expect(errors()).toEqual([])
+    expect(page.findAll('input')[1]!.element.value).toBe(wish(2, '').thalia)
+  })
+})
+
+describe('removing a book', () => {
+  it('asks first, and leads back to the list', async () => {
+    const { page, click, focused, names, title } = await open()
+    await click(edit('Emma'))
+    await click('Remove from wishlist')
+    expect(page.text()).toContain('Remove this book?')
+    expect(focused()).toBe('Cancel')
+    await click('Cancel')
+    expect(focused()).toContain('Remove from wishlist')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    await click('Remove from wishlist')
+    await click('Remove')
+    expect(title()).toBe('Wishlist')
+    expect(names()).toEqual(['Momo', 'Faust'])
+    expect(focused()).toBe(edit('Faust'))
+  })
+
+  it('of the last one leaves the text for an empty list', async () => {
+    answers['GET /api/wishlist'] = json(200, [wish(2, 'Emma')])
+    const { click, focused } = await open()
+    await click(edit('Emma'))
+    await click('Remove from wishlist')
+    await click('Remove')
+    expect(focused()).toContain('No books here yet.')
+  })
+
+  it('stays open if it did not work', async () => {
+    answers['DELETE /api/wishlist/2'] = json(404, { errors: { form: 'This book is no longer on your wishlist.' } })
+    const { click, errors, title } = await open()
+    await click(edit('Emma'))
+    await click('Remove from wishlist')
+    await click('Remove')
+    expect([title(), errors()]).toEqual(['Edit links', ['This book is no longer on your wishlist.']])
+  })
+})

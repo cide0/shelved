@@ -5,6 +5,8 @@ import ProfileMenu from './ProfileMenu.vue'
 const emit = defineEmits<{
   /** A click on the logo, also when the own shelf is already open. */
   home: []
+  /** Opens the own wishlist. */
+  wishlist: []
 }>()
 </script>
 
@@ -22,7 +24,7 @@ const emit = defineEmits<{
       </picture>
     </RouterLink>
     <slot />
-    <ProfileMenu />
+    <ProfileMenu @wishlist="emit('wishlist')" />
   </header>
 </template>
 

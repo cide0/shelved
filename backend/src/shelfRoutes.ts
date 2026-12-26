@@ -1,28 +1,38 @@
 import { and, eq } from 'drizzle-orm'
-import { Router } from 'express'
+import { Router, type Response } from 'express'
 import type { FormErrors } from '../../shared/accounts.ts'
-import type { VisitedShelf } from '../../shared/friends.ts'
+import type { Person, VisitedShelf } from '../../shared/friends.ts'
 import { personFields } from './accounts.ts'
 import { readId } from './bookRoutes.ts'
 import { listBooks } from './books.ts'
 import type { Database } from './database.ts'
 import { mayVisit } from './friends.ts'
 import { users } from './schema.ts'
+import { listWishes } from './wishes.ts'
 
 /** Everything below /api/shelves. The number in the address is the id of the owner. */
 export function shelfRoutes(db: Database): Router {
   const router = Router()
 
-  router.get('/:id', async (request, response) => {
-    const id = readId(request.params.id)
-    const visitor = response.locals.user!.id
-    const [owner] = id
-      ? await db.select(personFields).from(users).where(and(eq(users.id, id), mayVisit(db, visitor, users.id)))
-      : []
-    if (owner) return void response.json({ owner, books: await listBooks(db, owner.id) } satisfies VisitedShelf)
+  /** The owner, if the user may visit them. */
+  async function findOwner(idText: string, response: Response): Promise<Person | undefined> {
+    const id = readId(idText)
+    const isOwner = id && and(eq(users.id, id), mayVisit(db, response.locals.user!.id, users.id))
+    const [owner] = isOwner ? await db.select(personFields).from(users).where(isOwner) : []
+    if (owner) return owner
     // The same whether the user exists or not.
     const shelf = 'You can only visit the shelves of your friends.'
     response.status(404).json({ errors: { shelf } satisfies FormErrors })
+  }
+
+  router.get('/:id', async (request, response) => {
+    const owner = await findOwner(request.params.id, response)
+    if (owner) response.json({ owner, books: await listBooks(db, owner.id) } satisfies VisitedShelf)
+  })
+
+  router.get('/:id/wishlist', async (request, response) => {
+    const owner = await findOwner(request.params.id, response)
+    if (owner) response.json(await listWishes(db, owner.id))
   })
 
   return router

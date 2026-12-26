@@ -60,6 +60,22 @@ export const resetLinks = pgTable('reset_links', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 })
 
+// What a book is and how it looks, the same on a shelf and on a wishlist.
+const bookDetails = {
+  title: text('title').notNull(),
+  author: text('author').notNull(),
+  // Always 13 digits.
+  isbn: text('isbn'),
+  pages: integer('pages'),
+  // The address at Open Library or Google Books. The picture itself is never saved.
+  coverUrl: text('cover_url'),
+  // Only for books whose details or cover come from Google Books, as they need a link to it.
+  googleId: text('google_id'),
+  // Colors like #7A5BD0.
+  spineColor: text('spine_color').notNull(),
+  textColor: text('text_color').notNull(),
+}
+
 // The books on the shelves. A user's books are deleted together with the account.
 export const books = pgTable(
   'books',
@@ -68,18 +84,7 @@ export const books = pgTable(
     ownerId: integer('owner_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    title: text('title').notNull(),
-    author: text('author').notNull(),
-    // Always 13 digits.
-    isbn: text('isbn'),
-    pages: integer('pages'),
-    // The address at Open Library or Google Books. The picture itself is never saved.
-    coverUrl: text('cover_url'),
-    // Only for books whose details or cover come from Google Books, as they need a link to it.
-    googleId: text('google_id'),
-    // Colors like #7A5BD0.
-    spineColor: text('spine_color').notNull(),
-    textColor: text('text_color').notNull(),
+    ...bookDetails,
     // Random, and chosen only once.
     height: integer('height').notNull(),
     // The place on the shelf. The browser works it out, so it is empty until then.
@@ -92,6 +97,22 @@ export const books = pgTable(
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index('books_owner_id_index').on(table.ownerId)],
+)
+
+// The books on the wishlists.
+export const wishes = pgTable(
+  'wishes',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    ownerId: integer('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    ...bookDetails,
+    // Only links that the owner has set. The automatic ones are worked out from the details.
+    amazonLink: text('amazon_link'),
+    thaliaLink: text('thalia_link'),
+  },
+  (table) => [index('wishes_owner_id_index').on(table.ownerId)],
 )
 
 // The quotes in the books, which everyone who opens a book can read. In a book of somebody else, a quote stays

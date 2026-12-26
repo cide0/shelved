@@ -4,33 +4,58 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PGlite } from '@electric-sql/pglite'
 import { sql } from 'drizzle-orm'
-import { drizzle } from 'drizzle-orm/pglite'
+import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite'
 import { migrate } from 'drizzle-orm/pglite/migrator'
 import { expect, it } from 'vitest'
 
 const migrations = fileURLToPath(new URL('../migrations', import.meta.url))
 
-it('gives everybody who already has an account a friend code of their own', async () => {
+/** Applies all migrations before this one, then fills the tables, then applies the others. */
+async function migrateFrom(first: number, fill: (db: PgliteDatabase) => Promise<unknown>): Promise<PgliteDatabase> {
   const before = await mkdtemp(join(tmpdir(), 'shelved-'))
   await cp(migrations, before, { recursive: true })
   const path = join(before, 'meta/_journal.json')
   const journal = JSON.parse(await readFile(path, 'utf8'))
-  journal.entries = journal.entries.filter(({ idx }: { idx: number }) => idx < 6)
+  journal.entries = journal.entries.filter(({ idx }: { idx: number }) => idx < first)
   await writeFile(path, JSON.stringify(journal))
 
   const db = drizzle(new PGlite())
   await migrate(db, { migrationsFolder: before })
-  await db.execute(sql`
-    insert into users (username, password_hash) select 'user ' || n, 'x' from generate_series(1, 200) n`)
-  await db.execute(sql`
-    insert into books (owner_id, title, author, spine_color, text_color, height, owned, times_read, comment)
-    select id, 'Momo', 'Michael Ende', '#7A5BD0', '#FFFFFF', 140, true, 0, '' from users`)
+  await fill(db)
   await migrate(db, { migrationsFolder: migrations })
+  await rm(before, { recursive: true })
+  return db
+}
+
+it('gives everybody who already has an account a friend code of their own', async () => {
+  const db = await migrateFrom(6, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash) select 'user ' || n, 'x' from generate_series(1, 200) n`)
+    await db.execute(sql`
+      insert into books (owner_id, title, author, spine_color, text_color, height, owned, times_read, comment)
+      select id, 'Momo', 'Michael Ende', '#7A5BD0', '#FFFFFF', 140, true, 0, '' from users`)
+  })
 
   const { rows } = await db.execute<{ username: string; code: string }>(sql`
     select username, friend_code as code from users join books on owner_id = users.id order by users.id`)
   expect(rows.map(({ username }) => username)).toEqual(Array.from({ length: 200 }, (_, i) => `user ${i + 1}`))
   for (const { code } of rows) expect(code).toMatch(/^[2-9A-HJKMNP-Z]{8}$/)
   expect(new Set(rows.map(({ code }) => code)).size).toBe(200)
-  await rm(before, { recursive: true })
+}, 20_000)
+
+it('keeps all books when the wishlists are added', async () => {
+  const all = sql`select * from books order by id`
+  let old: unknown[] = []
+  const db = await migrateFrom(8, async (db) => {
+    await db.execute(sql`insert into users (username, password_hash, friend_code) values ('mira', 'x', 'ABCDEFGH')`)
+    await db.execute(sql`
+      insert into books
+        (owner_id, title, author, isbn, google_id, spine_color, text_color, height, pose, owned, times_read, rating, comment)
+      select id, 'Momo ' || n, 'Michael Ende', '9783522202107', 'XvApAQAAMAAJ', '#7A5BD0', '#FFFFFF', 140,
+        '{"x":1,"y":2,"angle":3}', true, 2, 5, 'Good.' from users, generate_series(1, 3) n`)
+    old = (await db.execute(all)).rows
+  })
+  expect(old).toHaveLength(3)
+  expect((await db.execute(all)).rows).toEqual(old)
+  expect((await db.execute(sql`select * from wishes`)).rows).toEqual([])
 }, 20_000)

@@ -1,0 +1,20 @@
+// What the backend and the browser tell each other about wishlists.
+import type { BookDetails } from './books.ts'
+
+/** A book on a wishlist, as its owner and their friends see it. */
+export interface Wish extends Omit<BookDetails, 'isbn'> {
+  id: number
+  coverUrl: string | null
+  /** The owner's own link, or otherwise the automatic one. */
+  amazon: string
+  thalia: string
+}
+
+/** The form for both links, as it was typed in. An empty text brings the automatic link back. */
+export type LinksForm = Pick<Wish, 'amazon' | 'thalia'>
+
+export const maxLink = 2000
+
+/** How many books fit on a wishlist. */
+export const maxWishes = 200
+export const wishlistFull = `Your wishlist is full. It holds up to ${maxWishes} books.`

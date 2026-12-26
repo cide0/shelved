@@ -1011,9 +1011,9 @@ Four choices are still open and are made during this step:
 
 ### Step 19: Wishlist
 
-- [ ] Add the switch between “Shelf” and “Wishlist” when adding a book
-- [ ] Add the wishlist overlay with both shop links, “Edit links” with “Remove from wishlist”, and the button that puts a book on the shelf
-- [ ] Add the entry in the dropdown and the button on friends’ shelves
+- [x] Add the switch between “Shelf” and “Wishlist” when adding a book
+- [x] Add the wishlist overlay with both shop links, “Edit links” with “Remove from wishlist”, and the button that puts a book on the shelf
+- [x] Add the entry in the dropdown and the button on friends’ shelves
 
 **Gets:** Wishlist; from Design, the points about the wishlist and the full shelf; `design/screens/wishlist`
 

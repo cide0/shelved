@@ -56,14 +56,20 @@ export interface OwnDetails {
   comment: string
 }
 
-/** The form for adding a book, with the texts as they were typed in. The backend finds the cover. */
-export interface BookForm extends OwnDetails {
+/** What a book has when the user says nothing else about it. */
+export const noOwnDetails: OwnDetails = { owned: true, timesRead: 0, rating: null, comment: '' }
+
+/** The form for adding a book to the wishlist, with the texts as they were typed in. The backend finds the cover. */
+export interface DetailsForm {
   title: string
   author: string
   isbn: string
   pages: string
   googleId: string | null
 }
+
+/** The same for a book on the shelf. */
+export interface BookForm extends DetailsForm, OwnDetails {}
 
 /** A book on a shelf. */
 export interface Book extends BookDetails, OwnDetails {

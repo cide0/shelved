@@ -8,7 +8,7 @@ export const addedOnVisit = shallowRef<Book>()
 export const loadBooks = (use: (books: Book[]) => void) => call('/books', undefined, use)
 
 // The backend may have to wait for several outside services.
-const patient = (signal?: AbortSignal): AbortSignal => {
+export const patient = (signal?: AbortSignal): AbortSignal => {
   const timeout = AbortSignal.timeout(40_000)
   return signal ? AbortSignal.any([signal, timeout]) : timeout
 }

@@ -1,6 +1,8 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MovedBook } from '../../shared/books.ts'
+import AddBookOverlay from './components/AddBookOverlay.vue'
+import ShelfBooks from './components/ShelfBooks.vue'
 import { addDialogs } from './components/testDialog.ts'
 import { createTestRouter } from './components/testRouter.ts'
 import ShelfPage from './ShelfPage.vue'
@@ -17,6 +19,8 @@ const books = Array.from({ length: 18 }, (_, id) => ({
   pose: null,
 }))
 
+const wish = { id: 3, title: 'Emma', author: 'Jane Austen', pages: 9, coverUrl: null, googleId: null, amazon: 'https://a.example', thalia: 'https://t.example' }
+
 /** What the backend has. */
 let stored: typeof books
 let resize: () => void
@@ -24,6 +28,8 @@ let resize: () => void
 let saved: MovedBook[][]
 let answer: () => Promise<Response>
 let isPhone: boolean
+/** New books take until this is over to arrive. */
+let slow: Promise<void> | undefined
 
 beforeEach(() => {
   addDialogs()
@@ -31,8 +37,12 @@ beforeEach(() => {
   stored = books
   answer = async () => new Response(null, { status: 204 })
   isPhone = false
+  slow = undefined
   vi.stubGlobal('fetch', async (path: string, options: RequestInit) => {
     if (path.endsWith('/entries')) return Response.json({ quotes: [], notes: [] })
+    if (options?.method === 'POST') await slow
+    if (path === '/api/wishlist/3/shelf') return Response.json({ ...stored[0], id: 98 }, { status: 201 })
+    if (path.endsWith('/wishlist')) return Response.json([wish])
     if (path === '/api/shelves/8') return Response.json({ owner: { id: 8, username: 'Anna', picture: null }, books: stored })
     if (path === '/api/books' && options?.method === 'POST') return Response.json({ ...stored[0], id: 99 }, { status: 201 })
     if (path !== '/api/books/poses') return Response.json(stored)
@@ -499,17 +509,77 @@ describe('the number of books', () => {
     expect(page.find('.full').exists()).toBe(false)
   })
 
-  it.each([50, 51])('says for a moment that the shelf is full with %i books', async (count) => {
+  it.each([50, 51])('still opens the window with %i books, as the wishlist has space', async (count) => {
     fill(count)
     const { page } = await open()
     expect(page.get('.count').text()).toContain(`${count} / 50`)
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     await page.get(plus).trigger('click')
-    expect(page.get('[role="alert"]').text()).toBe('Your shelf is full.')
-    expect(page.find('dialog').exists()).toBe(false)
-    await vi.advanceTimersByTimeAsync(5000)
-    vi.useRealTimers()
-    expect(page.find('[role="alert"]').exists()).toBe(false)
+    const adding = page.getComponent(AddBookOverlay)
+    expect(adding.props('isShelfFull')).toBe(true)
+    adding.vm.$emit('wished', wish)
+    await flushPromises()
+    expect(titles(page)).toEqual(['Wishlist'])
+  })
+})
+
+const titles = (page: Awaited<ReturnType<typeof open>>['page']) => page.findAll('dialog h2').map((title) => title.text())
+
+describe('the wishlist', () => {
+  it('opens from the menu, and a book from it is highlighted on the shelf', async () => {
+    const { page } = await open()
+    await page.get('.menu > button').trigger('click')
+    await page.findAll('.menu li button')[0]!.trigger('click')
+    await flushPromises()
+    expect(titles(page)).toEqual(['Wishlist'])
+    await page.get('[aria-label="Put “Emma” on your shelf"]').trigger('click')
+    await flushPromises()
+    expect(titles(page)).toEqual([])
+    expect(page.getComponent(ShelfBooks).props('added')).toBe(98)
+    expect(page.get('.count').text()).toContain('19 / 50')
+  })
+
+  it.each(['wishlist', 'plus'])('shows a book on the shelf even if the window (%s) was closed before it arrived', async (from) => {
+    let arrive!: () => void
+    slow = new Promise((resolve) => (arrive = resolve))
+    const { page } = await open()
+    if (from === 'wishlist') {
+      await page.get('.menu > button').trigger('click')
+      await page.findAll('.menu li button')[0]!.trigger('click')
+      await flushPromises()
+      await page.get('[aria-label="Put “Emma” on your shelf"]').trigger('click')
+    } else {
+      await page.get('[aria-label="Add a book"]').trigger('click')
+      await page.findAll('dialog button').find((button) => button.text() === 'Type it in')!.trigger('click')
+      await page.get('[name="title"]').setValue('Emma')
+      await page.get('[name="author"]').setValue('Jane Austen')
+      await page.get('form.book').trigger('submit')
+    }
+    await page.get('dialog [aria-label="Close"]').trigger('click')
+    // Whatever the user does in the meantime stays as it is.
+    await page.get('input[type="search"], .search input').setValue('book 1')
+    arrive()
+    await flushPromises()
+    expect(titles(page)).toEqual([])
+    expect(page.getComponent(ShelfBooks).props('added')).toBe(from === 'wishlist' ? 98 : 99)
+    expect(page.get('.count').text()).toContain('19 / 50')
+    expect(page.get<HTMLInputElement>('.search input').element.value).toBe('book 1')
+  })
+
+  it('of a friend opens with the button next to their name, and the own one after adding a book', async () => {
+    const { page } = await open('8')
+    await page.get('[aria-label="Anna’s wishlist"]').trigger('click')
+    await flushPromises()
+    expect(titles(page)).toEqual(['Anna’s wishlist'])
+    expect(page.findAll('.buttons')).toHaveLength(0)
+    await page.get('[aria-label="Close"]').trigger('click')
+    await page.get('[aria-label="Add a book"]').trigger('click')
+    const adding = page.getComponent(AddBookOverlay)
+    // Only the backend knows.
+    expect(adding.props('isShelfFull')).toBe(false)
+    adding.vm.$emit('wished', wish)
+    await flushPromises()
+    expect(titles(page)).toEqual(['Wishlist'])
+    expect(page.findAll('.buttons')).toHaveLength(1)
   })
 })
 

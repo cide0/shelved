@@ -10,6 +10,7 @@ import {
   shelfFull,
   type BookDetails,
   type BookForm,
+  type DetailsForm,
   type MovedBook,
   type OwnDetails,
 } from '../../shared/books.ts'
@@ -28,10 +29,10 @@ export const notFound: { errors: FormErrors } = { errors: { form: 'This book is 
 export const notThere: { errors: FormErrors } = { errors: { form: 'This book is no longer there.' } }
 
 /** A slow service does not keep the user waiting. The book then has no cover. */
-const findCoverInTime = (isbn: string | null, googleId: string | null) =>
+export const findCoverInTime = (isbn: string | null, googleId: string | null) =>
   Promise.race([findCover(isbn, googleId), sleep(12_000, undefined)])
 
-const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
+export const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 
 /** Everything below /api/books. */
 export function bookRoutes(db: Database): Router {
@@ -53,7 +54,7 @@ export function bookRoutes(db: Database): Router {
   // One moved book can move many others, so their places arrive together.
   router.put('/poses', async (request, response) => {
     const moved = readMovedBooks(request.body)
-    if (!moved) return void response.status(400).json({ errors: { form: 'This request is not valid.' } })
+    if (!moved) return void response.status(400).json({ errors: { form: notValid } })
     await moveBooks(db, response.locals.user!.id, moved)
     response.sendStatus(204)
   })
@@ -126,7 +127,7 @@ export function bookRoutes(db: Database): Router {
   return router
 }
 
-type Unknown<Fields> = { [Field in keyof Fields]?: unknown }
+export type Unknown<Fields> = { [Field in keyof Fields]?: unknown }
 
 const isBetween = (value: unknown, min: number, max: number): value is number =>
   Number.isFinite(value) && (value as number) >= min && (value as number) <= max
@@ -155,34 +156,45 @@ function readMovedBooks(list: unknown): MovedBook[] | undefined {
   return moved
 }
 
-/** Only takes over the fields of the form, whatever else a browser sends. */
-function readForm(form: Unknown<BookForm>): { errors: FormErrors; book?: BookDetails & OwnDetails } {
+// The forms never send this.
+const notValid = 'This request is not valid.'
+const tooLong = (text: string, max: number) => (text.length > max ? `Use at most ${max} characters.` : undefined)
+const hasErrors = (errors: FormErrors) => Object.values(errors).some(Boolean)
+const isNumber = (value: unknown, min: number, max: number): value is number =>
+  Number.isInteger(value) && (value as number) >= min && (value as number) <= max
+
+/** Only takes over the fields that say what the book is, whatever else a browser sends. */
+export function readDetails(form: Unknown<DetailsForm>): { errors: FormErrors; details?: BookDetails } {
   const title = cleanText(textOf(form.title))
   const author = cleanText(textOf(form.author))
   const isbnText = textOf(form.isbn).trim()
   const isbn = readIsbn(isbnText) ?? null
   const pagesText = textOf(form.pages).trim()
   const pages = pagesText ? (/^\d{1,4}$/.test(pagesText) ? Number(pagesText) : NaN) : null
-  const comment = cleanLines(textOf(form.comment))
-  const { googleId = null, owned, timesRead, rating = null } = form
-
-  const tooLong = (text: string, max: number) => (text.length > max ? `Use at most ${max} characters.` : undefined)
-  const isNumber = (value: unknown, min: number, max: number): value is number =>
-    Number.isInteger(value) && (value as number) >= min && (value as number) <= max
+  const { googleId = null } = form
+  const isGoogleIdOrNull = googleId === null || isGoogleId(googleId)
 
   const errors: FormErrors = {
     title: isVisible(title) ? tooLong(title, maxText) : 'Enter a title.',
     author: isVisible(author) ? tooLong(author, maxText) : 'Enter an author.',
     isbn: isbnText && !isbn ? 'This is no valid ISBN. Check the digits.' : undefined,
     pages: pages === null || isNumber(pages, 1, maxPages) ? undefined : `Use a number from 1 to ${maxPages}.`,
-    comment: tooLong(comment, maxComment),
+    form: isGoogleIdOrNull ? undefined : notValid,
   }
-  const isGoogleIdOrNull = googleId === null || isGoogleId(googleId)
+  if (!isGoogleIdOrNull || hasErrors(errors)) return { errors }
+  return { errors, details: { title, author, isbn, pages, googleId } }
+}
+
+/** The same for a book on the shelf, with what the user says about it. */
+function readForm(form: Unknown<BookForm>): { errors: FormErrors; book?: BookDetails & OwnDetails } {
+  const { errors, details } = readDetails(form)
+  const comment = cleanLines(textOf(form.comment))
+  errors.comment = tooLong(comment, maxComment)
+  const { owned, timesRead, rating = null } = form
   const isRating = rating === null || isNumber(rating, 1, 5)
-  if (!isGoogleIdOrNull || !isRating || typeof owned !== 'boolean' || !isNumber(timesRead, 0, maxTimesRead)) {
-    // The form never sends this.
-    return { errors: { ...errors, form: 'This request is not valid.' } }
+  if (!isRating || typeof owned !== 'boolean' || !isNumber(timesRead, 0, maxTimesRead)) {
+    return { errors: { ...errors, form: notValid } }
   }
-  if (Object.values(errors).some(Boolean)) return { errors }
-  return { errors, book: { title, author, isbn, pages, googleId, owned, timesRead, rating, comment } }
+  if (!details || hasErrors(errors)) return { errors }
+  return { errors, book: { ...details, owned, timesRead, rating, comment } }
 }

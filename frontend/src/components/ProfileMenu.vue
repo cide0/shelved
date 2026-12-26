@@ -5,10 +5,14 @@ import { logOut, user } from '../session.ts'
 import AdminOverlay from './AdminOverlay.vue'
 import CountBadge from './CountBadge.vue'
 import FriendsOverlay from './FriendsOverlay.vue'
+import GiftIcon from './GiftIcon.vue'
 import IconButton from './IconButton.vue'
 import NotificationsOverlay from './NotificationsOverlay.vue'
 import SettingsOverlay from './SettingsOverlay.vue'
 import UserPicture from './UserPicture.vue'
+
+/** The page opens the wishlist itself, as it also does so after a new book, and shows a book that leaves it. */
+const emit = defineEmits<{ wishlist: [] }>()
 
 const menu = useTemplateRef('menu')
 // Opened by the mouse, it closes when the mouse leaves. After a click, it stays open.
@@ -35,6 +39,11 @@ function openOverlay(name: typeof overlay.value) {
   // First, as the overlay later gives the focus back to where it is now.
   close()
   overlay.value = name
+}
+
+function openWishlist() {
+  close()
+  emit('wishlist')
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -92,6 +101,9 @@ onUnmounted(() => {
     </IconButton>
     <div v-if="opened" class="dropdown">
       <ul @click="close">
+        <li>
+          <button type="button" @click="openWishlist"><GiftIcon />Wishlist</button>
+        </li>
         <li>
           <button type="button" @click="openOverlay('settings')">
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">

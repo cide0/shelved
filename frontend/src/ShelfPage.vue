@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { maxBooks, shelfFull, type Book } from '../../shared/books.ts'
+import { maxBooks, type Book } from '../../shared/books.ts'
 import type { Person } from '../../shared/friends.ts'
+import type { Wish } from '../../shared/wishes.ts'
 import { addedOnVisit, loadBooks } from './books.ts'
 import AddBookOverlay from './components/AddBookOverlay.vue'
+import GiftIcon from './components/GiftIcon.vue'
 import IconButton from './components/IconButton.vue'
 import InputField from './components/InputField.vue'
 import MenuBar from './components/MenuBar.vue'
@@ -12,6 +14,7 @@ import OakShelf from './components/OakShelf.vue'
 import SearchIcon from './components/SearchIcon.vue'
 import ShelfBooks from './components/ShelfBooks.vue'
 import UserPicture from './components/UserPicture.vue'
+import WishlistOverlay from './components/WishlistOverlay.vue'
 import ZoomArea from './components/ZoomArea.vue'
 import { isPhone } from './device.ts'
 import { visitShelf } from './friends.ts'
@@ -98,20 +101,14 @@ function submitSearch() {
   if (isPhone()) (document.activeElement as HTMLElement | null)?.blur()
 }
 
-/** Something that is only shown for a moment. */
-function useMoment(time: number) {
-  const isOn = ref(false)
-  let timer: ReturnType<typeof setTimeout> | undefined
-  function set(on: boolean) {
-    isOn.value = on
-    clearTimeout(timer)
-    if (on) timer = setTimeout(() => (isOn.value = false), time)
-  }
-  return [isOn, set] as const
+const hasNoRoom = ref(false)
+let timer: ReturnType<typeof setTimeout> | undefined
+/** Only for a moment. */
+function showNoRoom() {
+  hasNoRoom.value = true
+  clearTimeout(timer)
+  timer = setTimeout(() => (hasNoRoom.value = false), 2600)
 }
-
-const [hasNoRoom, setNoRoom] = useMoment(2600)
-const [isFull, setFull] = useMoment(5000)
 
 /** A short message on top of the shelf. */
 const note = computed(() => {
@@ -128,13 +125,20 @@ function showWhole() {
 const adding = ref(false)
 function openAdding() {
   shelfBooks.value?.letGo()
-  // On a visit, only the backend knows whether the own shelf is full.
-  if (!isVisit && books.value.length >= maxBooks) return setFull(true)
   adding.value = true
+}
+
+/** The wishlist that is open: the one of a friend, or the own one, maybe with a book that was just added. */
+const wishlist = shallowRef<{ friend?: Person; added?: Wish }>()
+function openWishlist(what: typeof wishlist.value = {}) {
+  shelfBooks.value?.letGo()
+  adding.value = false
+  wishlist.value = what
 }
 
 function showNew(book: Book) {
   adding.value = false
+  wishlist.value = undefined
   if (isVisit) {
     addedOnVisit.value = book
     return void router.push('/')
@@ -144,6 +148,16 @@ function showNew(book: Book) {
   showBooks([...books.value, book])
   // It may be somewhere else than where the user has zoomed in.
   area.value?.showWhole()
+}
+
+let isGone = false
+onUnmounted(() => (isGone = true))
+/** The user has closed the window and may be doing something else, so the book only appears on the shelf. */
+function addLate(book: Book) {
+  // The own shelf loads its books when it is opened.
+  if (isVisit || isGone) return
+  added.value = book
+  showBooks([...books.value, book])
 }
 
 /** Its place is only known here for sure, as the last move may not be saved yet. */
@@ -164,7 +178,6 @@ function remove(id: number) {
 
 /** Anywhere but on the shelf, it takes the highlight of a book away. */
 function press(event: PointerEvent) {
-  setFull(false)
   if (!(event.target as Element).closest('.view')) shelfBooks.value?.letGo()
 }
 </script>
@@ -172,15 +185,12 @@ function press(event: PointerEvent) {
 <template>
   <!-- A pinch on a trackpad arrives as a wheel with Ctrl. It only zooms the shelf, never the page. -->
   <div class="page" @wheel.ctrl.prevent @pointerdown="press">
-    <MenuBar @home="showWhole">
-      <div class="add">
-        <IconButton variant="accent" label="Add a book" @click="openAdding">
-          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" />
-          </svg>
-        </IconButton>
-        <p v-if="isFull" class="full" role="alert">{{ shelfFull }}</p>
-      </div>
+    <MenuBar @home="showWhole" @wishlist="openWishlist()">
+      <IconButton variant="accent" label="Add a book" @click="openAdding">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" />
+        </svg>
+      </IconButton>
     </MenuBar>
     <main v-if="missing" class="missing">
       <h1>No shelf here</h1>
@@ -193,6 +203,9 @@ function press(event: PointerEvent) {
           <template v-if="owner">
             <UserPicture class="picture" :user="owner" :size="36" />
             <h1>{{ owner.username }}’s shelf</h1>
+            <IconButton class="gift" :label="`${owner.username}’s wishlist`" @click="openWishlist({ friend: owner })">
+              <GiftIcon />
+            </IconButton>
           </template>
         </div>
         <div v-else class="title">
@@ -241,7 +254,7 @@ function press(event: PointerEvent) {
             :found="found"
             :area="area"
             @move="move"
-            @full="setNoRoom(true)"
+            @full="showNoRoom"
             @edited="showEdited"
             @deleted="remove"
           />
@@ -249,7 +262,21 @@ function press(event: PointerEvent) {
       </ZoomArea>
       <p class="note" role="status">{{ note }}</p>
     </main>
-    <AddBookOverlay v-if="adding" @close="adding = false" @added="showNew" />
+    <AddBookOverlay
+      v-if="adding"
+      :is-shelf-full="!isVisit && books.length >= maxBooks"
+      :add-late="addLate"
+      @close="adding = false"
+      @added="showNew"
+      @wished="(wish) => openWishlist({ added: wish })"
+    />
+    <WishlistOverlay
+      v-if="wishlist"
+      v-bind="wishlist"
+      :add-late="addLate"
+      @close="wishlist = undefined"
+      @shelved="showNew"
+    />
   </div>
 </template>
 
@@ -261,29 +288,6 @@ function press(event: PointerEvent) {
   flex-direction: column;
   /* Fingers do not zoom the page either. */
   touch-action: pan-x pan-y;
-}
-
-.add {
-  position: relative;
-}
-
-/* In the same dark box as other texts on top of the page. On phones, it just fits above "Your shelf". */
-.full {
-  position: absolute;
-  z-index: 1;
-  top: calc(100% + 2px);
-  left: 50%;
-  width: max-content;
-  margin: 0;
-  padding: 6px 12px;
-  border-radius: 8px;
-  background: var(--color-surface-raised);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-shadow) 60%, transparent);
-  color: var(--color-danger);
-  font-size: 0.875rem;
-  line-height: 1.2;
-  pointer-events: none;
-  translate: -50%;
 }
 
 main {
@@ -336,6 +340,11 @@ h1 {
 .friend h1 {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* Higher than the name, but the row stays as high as it is without it. */
+.gift {
+  margin-block: -6px;
 }
 
 .missing {

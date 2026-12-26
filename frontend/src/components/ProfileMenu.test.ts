@@ -17,7 +17,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const all = ['Settings', 'Friends', 'Notifications', 'Log out']
+const all = ['Wishlist', 'Settings', 'Friends', 'Notifications', 'Log out']
 
 function show() {
   const menu = mount(ProfileMenu, { attachTo: document.body })
@@ -164,12 +164,22 @@ describe('profile menu', () => {
     expect(document.activeElement).toBe(button.element)
   })
 
+  it('asks the page to open the wishlist, which later gives the focus back to the button', async () => {
+    const { menu, button, entries, entry } = show()
+    await button.trigger('click')
+    entry('Wishlist').element.focus()
+    await entry('Wishlist').trigger('click')
+    expect(menu.emitted('wishlist')).toHaveLength(1)
+    expect(entries()).toEqual([])
+    expect(document.activeElement).toBe(button.element)
+  })
+
   it('has the admin page only for the admin, right above "Log out"', async () => {
     vi.stubGlobal('fetch', async (path: string) => Response.json(path.includes('count') ? { count: 0 } : []))
     user.value!.isAdmin = true
     const { menu, button, entries, entry } = show()
     await button.trigger('click')
-    expect(entries()).toEqual(['Settings', 'Friends', 'Notifications', 'Admin', 'Log out'])
+    expect(entries()).toEqual(['Wishlist', 'Settings', 'Friends', 'Notifications', 'Admin', 'Log out'])
     entry('Admin').element.focus()
     await entry('Admin').trigger('click')
     await flushPromises()

@@ -1,8 +1,18 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, useId, useTemplateRef, watch } from 'vue'
-import { readIsbn, type Book, type Cover, type FoundBook, type OwnDetails } from '../../../shared/books.ts'
+import { computed, nextTick, onUnmounted, reactive, ref, useId, useTemplateRef, watch } from 'vue'
+import {
+  noOwnDetails,
+  readIsbn,
+  shelfFull,
+  type Book,
+  type Cover,
+  type FoundBook,
+  type OwnDetails,
+} from '../../../shared/books.ts'
+import type { Wish } from '../../../shared/wishes.ts'
 import { addBook, isbnText, loadCover } from '../books.ts'
 import { useSending } from '../sending.ts'
+import { addWish } from '../wishes.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
 import BarcodeScanner from './BarcodeScanner.vue'
@@ -11,9 +21,19 @@ import BookFields from './BookFields.vue'
 import BookSearch from './BookSearch.vue'
 import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
+import ListSwitch from './ListSwitch.vue'
 import OwnFields from './OwnFields.vue'
 
-const emit = defineEmits<{ close: []; added: [book: Book] }>()
+const { isShelfFull, addLate } = defineProps<{
+  /** Only the wishlist takes books then. On a visit, only the backend knows about it. */
+  isShelfFull?: boolean
+  /** Takes a book that only arrives after the window was closed, when it can't tell anything any more. */
+  addLate?: (book: Book) => void
+}>()
+const emit = defineEmits<{ close: []; added: [book: Book]; wished: [wish: Wish] }>()
+
+let isClosed = false
+onUnmounted(() => (isClosed = true))
 
 // "edit" are the fields with the details of a found book, "type" the same fields for a book of one's own.
 const step = ref<'search' | 'scan' | 'details' | 'edit' | 'type'>('search')
@@ -39,7 +59,9 @@ const typedIsbn = computed({
 const typed = ref({ ...noDetails, isbn: typedIsbn })
 const details = computed(() => (step.value === 'type' ? typed.value : found.value))
 // These stay the same when the user goes back and chooses another edition.
-const own = ref<OwnDetails>({ owned: true, timesRead: 0, rating: null, comment: '' })
+const own = ref<OwnDetails>({ ...noOwnDetails })
+const list = ref<'shelf' | 'wishlist'>('shelf')
+watch(list, () => (adding.errors = {}))
 
 const isbn = computed(() => readIsbn(found.value.isbn) ?? null)
 // With the ISBN of another book, it is no longer the book that was found at Google.
@@ -117,13 +139,18 @@ async function typeIsbn() {
 
 const adding = reactive(
   useSending(async () => {
-    const id = step.value === 'type' ? null : googleId.value
-    const errors = await addBook({ ...details.value, googleId: id, ...own.value }, (book) => emit('added', book))
+    const book = { ...details.value, googleId: step.value === 'type' ? null : googleId.value }
+    const errors =
+      list.value === 'shelf'
+        ? await addBook({ ...book, ...own.value }, (added) => (isClosed ? addLate?.(added) : emit('added', added)))
+        : await addWish(book, (wish) => emit('wished', wish))
     const isInFields = errors && (errors.title || errors.author || errors.isbn || errors.pages)
     if (isInFields && step.value === 'details') step.value = 'edit'
     return errors
   }),
 )
+
+const isFull = computed(() => isShelfFull && list.value === 'shelf')
 
 const pagesText = computed(() => {
   const { pages } = found.value
@@ -162,7 +189,8 @@ const pagesText = computed(() => {
       <GoogleNote v-if="step !== 'type' && coverId">
         <GoogleLink :id="coverId" :title="found.title" />
       </GoogleNote>
-      <OwnFields v-model="own" :errors="adding.errors" />
+      <ListSwitch v-model="list" :class="{ early: step === 'details' }" />
+      <OwnFields v-if="list === 'shelf'" v-model="own" :errors="adding.errors" />
     </form>
 
     <template #footer>
@@ -173,8 +201,10 @@ const pagesText = computed(() => {
         </div>
       </div>
       <div v-if="isForm" class="footer add">
-        <p v-if="adding.errors.form" class="error" role="alert">{{ adding.errors.form }}</p>
-        <AppButton type="submit" :form="formId" :disabled="adding.sending">Add to shelf</AppButton>
+        <AppButton type="submit" :form="formId" :disabled="adding.sending || isFull">Add to {{ list }}</AppButton>
+        <p v-if="isFull || adding.errors.form" class="error" role="alert">
+          {{ isFull ? shelfFull : adding.errors.form }}
+        </p>
       </div>
     </template>
   </AppOverlay>
@@ -264,11 +294,19 @@ small {
   color: var(--color-danger);
   font-size: 0.875rem;
   line-height: 1.2;
+  text-align: center;
 }
 
 @media (max-width: 600px) {
   .picture {
     width: 92px;
+  }
+}
+
+/* Low screens have no room for both, and with a full shelf the switch is what the user needs. */
+@media (max-height: 500px) {
+  .early {
+    order: -1;
   }
 }
 

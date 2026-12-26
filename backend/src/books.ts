@@ -19,31 +19,42 @@ function colorsOf(cover: FoundCover | null | undefined): SpineColors {
   return { spineColor, textColor }
 }
 
+/** Everything a cover decides about a book. It may also come from Google when the details do not. */
+export const lookOf = ({ googleId }: BookDetails, cover: FoundCover | null | undefined) => ({
+  googleId: googleId ?? cover?.googleId ?? null,
+  coverUrl: cover?.url ?? null,
+  ...colorsOf(cover),
+})
+
+/** Two books that arrive at the same time are counted one after the other. */
+export const lockUser = (tx: Database, id: number) =>
+  tx.select({ id: users.id }).from(users).where(eq(users.id, id)).for('update')
+
 /** Expects details without problems. Returns nothing if the shelf is full. */
-export async function addBook(
+export const addBook = (
   db: Database,
   owner: number,
   details: BookDetails & OwnDetails,
   cover: FoundCover | undefined,
-): Promise<Book | undefined> {
-  return db.transaction(async (tx) => {
-    // Two books that arrive at the same time are counted one after the other.
-    await tx.select({ id: users.id }).from(users).where(eq(users.id, owner)).for('update')
-    if ((await tx.$count(books, eq(ownerId, owner))) >= maxBooks) return
-    const [book] = await tx
-      .insert(books)
-      .values({
-        ...details,
-        ownerId: owner,
-        googleId: details.googleId ?? cover?.googleId ?? null,
-        coverUrl: cover?.url ?? null,
-        ...colorsOf(cover),
-        // In the pixels of the shelf, where a compartment is 172 high.
-        height: randomInt(110, 153),
-      })
-      .returning(bookFields)
-    return book
+): Promise<Book | undefined> =>
+  db.transaction(async (tx) => {
+    await lockUser(tx, owner)
+    return insertBook(tx, owner, { ...details, ...lookOf(details, cover) })
   })
+
+/** Expects that the user is locked. Returns nothing if the shelf is full. */
+export async function insertBook(
+  tx: Database,
+  owner: number,
+  book: BookDetails & OwnDetails & ReturnType<typeof lookOf>,
+): Promise<Book | undefined> {
+  if ((await tx.$count(books, eq(ownerId, owner))) >= maxBooks) return
+  const [added] = await tx
+    .insert(books)
+    // The height is in the pixels of the shelf, where a compartment is 172 high.
+    .values({ ...book, ownerId: owner, height: randomInt(110, 153) })
+    .returning(bookFields)
+  return added
 }
 
 /** Only finds a book of this user. */
@@ -67,11 +78,7 @@ export async function changeBook(
   details: BookDetails & OwnDetails,
   cover?: FoundCover | null,
 ): Promise<Book | undefined> {
-  const newLook = cover !== undefined && {
-    coverUrl: cover?.url ?? null,
-    googleId: details.googleId ?? cover?.googleId ?? null,
-    ...colorsOf(cover),
-  }
+  const newLook = cover !== undefined && lookOf(details, cover)
   const [book] = await db
     .update(books)
     .set({ ...details, ...newLook })

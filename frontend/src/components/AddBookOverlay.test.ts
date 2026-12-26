@@ -61,8 +61,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function open() {
-  const page = mount(AddBookOverlay, { attachTo: document.body })
+function open(props = {}) {
+  const page = mount(AddBookOverlay, { attachTo: document.body, props })
   const visible = <Type extends HTMLElement = HTMLElement>(selector: string) =>
     page.findAll<Type>(selector).filter((found) => {
       for (let e: HTMLElement | null = found.element; e; e = e.parentElement) {
@@ -876,7 +876,7 @@ describe('the own details', () => {
 
   it('have a rating that can be taken back', async () => {
     const overlay = await details()
-    const stars = overlay.page.findAll<HTMLInputElement>('input[type="radio"]')
+    const stars = overlay.page.findAll<HTMLInputElement>('input[type="radio"][aria-label]')
     const names = stars.map((star) => star.attributes('aria-label'))
     expect(names).toEqual(['No rating', '1 star', '2 stars', '3 stars', '4 stars', '5 stars'])
     const checked = () => stars.findIndex((star) => star.element.checked)
@@ -893,5 +893,70 @@ describe('the own details', () => {
     expect(checked()).toBe(0)
     await overlay.submit()
     expect(overlay.sent().rating).toBeNull()
+  })
+})
+
+describe('the switch between shelf and wishlist', () => {
+  const choose = async (overlay: ReturnType<typeof open>, list: 'shelf' | 'wishlist') => {
+    await overlay.page.get(`input[value="${list}"]`).setValue()
+    await flushPromises()
+  }
+  const send = async (overlay: ReturnType<typeof open>) => {
+    await overlay.page.get('form.book').trigger('submit')
+    await flushPromises()
+  }
+
+  it('starts with the shelf, and hides the own details for the wishlist', async () => {
+    const wish = { id: 5, title: 'Momo' }
+    answers.add = () => Response.json(wish, { status: 201 })
+    const overlay = open()
+    await overlay.type('momo')
+    await overlay.choose()
+    expect(overlay.page.get<HTMLInputElement>('input[value="shelf"]').element.checked).toBe(true)
+    await overlay.input('Your comment').setValue('Great.')
+    await choose(overlay, 'wishlist')
+    expect(overlay.page.text()).not.toMatch(/I own this book|Times read|Your rating|Your comment/)
+    expect(overlay.button('Add to shelf')).toBeUndefined()
+    expect(overlay.button('Add to wishlist')).toBeDefined()
+    // What was typed in comes back.
+    await choose(overlay, 'shelf')
+    expect(overlay.input('Your comment').element.value).toBe('Great.')
+
+    await choose(overlay, 'wishlist')
+    await send(overlay)
+    expect(fetchMock.mock.lastCall![0]).toBe('/api/wishlist')
+    expect(overlay.sent()).toEqual({ title: 'Momo', author: 'Michael Ende', isbn: '9783522202107', pages: '304', googleId: null })
+    expect(overlay.page.emitted('wished')).toEqual([[wish]])
+    expect(overlay.page.emitted('added')).toBeUndefined()
+  })
+
+  it('is also there for a book that is typed in, and errors open the fields', async () => {
+    answers.add = () => Response.json({ errors: { title: 'Enter a title.' } }, { status: 400 })
+    const overlay = open()
+    await overlay.click('Type it in')
+    await choose(overlay, 'wishlist')
+    await send(overlay)
+    expect(overlay.errors()).toEqual(['Enter a title.'])
+    answers.add = () => Response.json({ errors: { form: 'Your wishlist is full.' } }, { status: 409 })
+    await send(overlay)
+    expect(overlay.errors()).toEqual(['Your wishlist is full.'])
+    // This is only about the wishlist.
+    await choose(overlay, 'shelf')
+    expect(overlay.errors()).toEqual([])
+  })
+
+  it('only leaves the wishlist when the shelf is full', async () => {
+    const overlay = open({ isShelfFull: true })
+    await overlay.type('momo')
+    expect(overlay.errors()).toEqual([])
+    await overlay.choose()
+    expect(overlay.errors()).toEqual(['Your shelf is full.'])
+    const button = overlay.button('Add to shelf')
+    expect(button.element.disabled).toBe(true)
+    // Below the button.
+    expect(button.element.nextElementSibling!.textContent).toContain('Your shelf is full.')
+    await choose(overlay, 'wishlist')
+    expect(overlay.errors()).toEqual([])
+    expect(overlay.button('Add to wishlist').element.disabled).toBe(false)
   })
 })

@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, become friends with other users, visit their shelves, and see how they rated the same books.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, and see how they rated the same books.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -43,7 +43,7 @@ Notes: At most 5 accounts per hour can be created from the same internet connect
   - You can also change only the upper and lower case of your name.
 - **Password:** Enter your current password and a new one, and click "Change password". This logs you out everywhere else, only the browser you are using stays logged in.
   - Wrong passwords count for the same limit as at the login, so after 10 of them you have to wait for 15 minutes.
-- **Delete account:** The app asks you once more before it deletes your account with your picture, your shelf, everything you wrote in your books and your friendships for good. After that, you are back on the login page. The admin account doesn't have this button.
+- **Delete account:** The app asks you once more before it deletes your account with your picture, your shelf, your wishlist, everything you wrote in your books and your friendships for good. After that, you are back on the login page. The admin account doesn't have this button.
 
 Notes: A picture can have up to 20 MB and 50 megapixels. Other formats, such as HEIC or GIF, don't work, but iPhones turn their photos into JPEG themselves. You can replace your picture, but not remove it.
 
@@ -56,13 +56,13 @@ Notes: A picture can have up to 20 MB and 50 megapixels. Other formats, such as 
 - **Reset link:** The round button with the key creates a link that lets this user set a new password. It appears below the username, and the button next to it copies it, so you can send it to the user.
   - A new link for the same user replaces the older one, which stops working at once.
   - The link starts with the address you have open at that moment. Create it on the live site if the user should open it there.
-- **Delete a user:** The red trash can asks you once more before it deletes the account with its picture, its shelf and its friendships for good. The user is logged out everywhere.
+- **Delete a user:** The red trash can asks you once more before it deletes the account with its picture, its shelf, its wishlist and its friendships for good. The user is logged out everywhere.
 
 Notes: You see a link only until you close the overlay. After that, you can create a new one. The admin account itself has no trash can.
 
 ### Adding books
 
-The round button with the plus at the top right adds a book to your shelf.
+The round button with the plus at the top right adds a book to your shelf or to your wishlist.
 
 - **Search:** Type a title, an author or an ISBN, or a mix of title and author. From three characters on, the search starts by itself when you stop typing. Enter starts it at once, also for shorter texts. For a very short title, add the author, for example "Es King".
   - It always asks Google Books and the German National Library, which knows nearly all books from Germany, at the same time. The books from Google Books are at the top, those from the library are below with their own heading.
@@ -78,16 +78,17 @@ The round button with the plus at the top right adds a book to your shelf.
   - Your browser asks you first if shelved may use the camera. It only runs while the scanner is open and the page is visible.
   - The picture never leaves your phone.
   - If the camera can't be used, a short text says why and what you can do. **Type in the ISBN** leads back to the search field.
-- **Add this book:** Click a result to see its details, and "Add to shelf" to add it. With "Edit" you can change the title, the author, the ISBN and the number of pages first.
+- **Add this book:** Click a result to see its details, and "Add to shelf" or "Add to wishlist" to add it. With "Edit" you can change the title, the author, the ISBN and the number of pages first.
   - If you enter the ISBN of another book, the cover changes with it, and the link to the old book at Google Books disappears.
   - The arrow at the top left leads back to your results.
 - **Type in a book:** "Type it in" lets you enter a book yourself. Title and author are required, the ISBN and the pages are not. If you searched for an ISBN, it is already filled in. It goes away when you search for something else, unless you changed it.
-- **Your own details:** For each book, you can save if you own it, how many times you have read it (up to 99), a rating with 1 to 5 stars and a comment with up to 500 characters. All of them are optional.
+- **Shelf or wishlist:** The switch below the details decides where the book goes. It starts with "Shelf". For the wishlist, there are no own details to fill in, and your wishlist opens afterwards with the new book at the top.
+- **Your own details:** For each book on your shelf, you can save if you own it, how many times you have read it (up to 99), a rating with 1 to 5 stars and a comment with up to 500 characters. All of them are optional.
   - A short text below the comment tells you when you come close to the limit.
   - Another click on the same star takes your rating back.
 - **Cover:** The app looks for the cover at Open Library first, then at Google Books. While it looks, a small circle turns on the empty cover. If there is none, you see a plain cover with the title.
 - **Color:** The book on your shelf gets the strongest color of its cover, and a large area counts more than a small one. If the cover is almost only white, gray and black, it gets the most common of these. Books without a cover get one of six colors by chance.
-- **Full shelf:** If your shelf is full, the button opens nothing and "Your shelf is full." appears in red below it for a few seconds. If it only became full while you were adding a book, for example in another window, this text appears above "Add to shelf".
+- **Full shelf:** If your shelf is full, "Add to shelf" is gray and "Your shelf is full." appears in red below it. You can still add books to your wishlist. If the shelf only became full while you were adding a book, for example in another window, the text appears after you click the button.
 
 Notes: Your shelf holds up to 50 books. The search shows up to 20 books from Google Books and 30 from the library. Not every book has a cover, a year or a number of pages there. How you change or delete a book is described under "Opening a book". The scanner needs a secure address that starts with `https://`, only `localhost` works without it. Computers don't have the button for it.
 
@@ -130,7 +131,7 @@ Notes: Your shelf holds up to 50 books. The search shows up to 20 books from Goo
   - When you change the size of the window or turn your phone, the same part of the shelf stays in the middle.
 - **Profile button:** The round button at the top right shows your profile picture, or the first letter of your username. Its menu opens when you move the mouse over it, click it or tap it on phones.
   - After a click or tap, it stays open until you click beside it, click the button again or press the Esc key.
-  - Its entries, such as "Settings" and "Friends", open on top of your shelf. The X, the Esc key or a click beside them closes them again.
+  - Its entries, such as "Wishlist" and "Friends", open on top of your shelf. The X, the Esc key or a click beside them closes them again.
   - A small yellow number at the button shows how many new notifications you have.
 - **Address:** Each shelf has its own address with a fixed number, for example `/shelf/7`. It stays the same when you change your username. All other addresses, except a reset link, lead to your own shelf.
 
@@ -145,9 +146,28 @@ You can visit the shelves of your friends. They look and work like your own shel
   - Each name is a normal link, so you can also open the shelf in a new tab.
 - **Look around:** Search, zoom, and the title and author of a book work as on your own shelf. The search only finds the books of your friend.
 - **Open a book:** You can take books off the shelf, turn them around, look inside and leaf through them. You see your friend's rating, comment and quotes, but never notes. How to like a quote and what the average rating means is described under "Opening a book".
-- **Add a book:** The button with the plus still adds a book to your own shelf, and takes you there afterwards. If your shelf is full, you see that above "Add to shelf".
+- **See their wishlist:** The round button with the gift next to the name opens the wishlist of your friend. It is described under "Wishlist".
+- **Add a book:** The button with the plus still adds a book to your own shelf, and takes you there afterwards. If your shelf is full, you see that below "Add to shelf" after you click it. A book for your own wishlist can be added here too.
 
-Notes: You can't move, edit or delete books on a friend's shelf, or write in them. Your friends don't see that you visited them. If you open the address of a shelf that doesn't exist or doesn't belong to a friend, a short text says that there is no shelf for you, and a button leads back to yours. When a friendship ends, both of you can't open each other's shelves from that moment on.
+Notes: You can't move, edit or delete books on a friend's shelf, or write in them. Your friends don't see that you visited them. If you open the address of a shelf that doesn't exist or doesn't belong to a friend, a short text says that there is no shelf for you, and a button leads back to yours. When a friendship ends, both of you can't open each other's shelves and wishlists from that moment on.
+
+### Wishlist
+
+The wishlist is for books you want to have. "Wishlist" is the first entry in the menu of the profile button at the top right.
+
+- **Add a book:** Click the button with the plus, choose a book and set the switch to "Wishlist". This also works while your shelf is full.
+- **Your books:** You see the cover, title, author and number of pages of each book, with the newest one at the top. If something about a book comes from Google Books, there is also a link to it.
+- **Links to the shops:** "Amazon" and "Thalia" below a book open it at Amazon (https://www.amazon.de) or Thalia (https://www.thalia.de) in a new tab. The app creates both links by itself.
+  - With an ISBN, the Amazon link searches for exactly this edition, and the Thalia link opens the book itself. If Thalia doesn't sell this edition, you see its homepage instead.
+  - Without an ISBN, both links search the shop for the title and the author.
+- **Edit links:** The round button with the pencil lets you replace both links with your own ones, for example if you want another edition. Clear a field to get the automatic link back.
+  - A link has to start with `https://` and can't contain a username or a password. If something is wrong, a short red text below the field tells you.
+- **Put a book on your shelf:** The round button with the books moves a book from your wishlist to your shelf, where it has a purple frame. It is saved as owned and not read yet, and you can change that with **Edit** as for every other book.
+  - If your shelf is full, "Your shelf is full." appears in red below the button, and the book stays on your wishlist.
+- **Remove a book:** "Remove from wishlist" is below the fields of "Edit links". The app asks you once more before the book is gone.
+- **Wishlists of friends:** On the shelf of a friend, the round button with the gift next to the name opens their wishlist. You see the same books and links as they do, but can't change anything.
+
+Notes: A wishlist holds up to 200 books. An own link has up to 2000 characters. The title, the author and the ISBN of a book can't be changed on the wishlist, only before you add it or when it is on your shelf. Nobody gets a notification about a wish.
 
 ### Opening a book
 
@@ -207,7 +227,7 @@ Notes: A quote or a note has up to 500 characters and needs a page number from 1
   - If something is wrong with the code, a short red text below the field tells you.
 - **Answer a request:** It is in your notifications, with the buttons **Accept** and **Decline**. If you accept it, the other person gets a notification. If you decline it, nobody is told, and the other person can ask you again.
 - **List of friends:** "Friends" shows the profile picture and username of all your friends, sorted from A to Z. A click on one of them opens their shelf.
-- **Remove a friend:** Click the small X next to the name. The app asks you once more. Your friend is not told, and you disappear from their list too. From then on, you can't open each other's shelves.
+- **Remove a friend:** Click the small X next to the name. The app asks you once more. Your friend is not told, and you disappear from their list too. From then on, you can't open each other's shelves and wishlists.
 - **Notifications:** You get one when somebody would like to be your friend and when somebody accepted your request. The newest ones are at the top.
   - The yellow number of new ones is at the profile button, next to "Notifications" in the menu and in the title of the list. While the app is open, it is updated every minute and when you come back to the page.
   - When you open the list, the number at the profile button disappears. In the list, new notifications have a yellow "New" label until you close it.
@@ -219,10 +239,12 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 - **Accounts:** The database contains your username and your password. The password is saved as a hash, which nobody can turn back into the password. No email address is saved.
 - **Profile pictures:** Only the small square version is saved in the database, 256 pixels wide and high. The file you upload is not kept, and everything hidden in it, such as the place where a photo was taken, is removed. Your browser keeps pictures it has already loaded.
 - **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Your friends can see your books with your rating, your comment, whether you own them and how many times you have read them. Your rating also counts in the average that your friends see in the same book, wherever they open it, and they see it there with your username and profile picture. Nobody else can see any of this or learns that you rated a book. A book that you delete is removed from the database at once, and all of them are deleted together with your account.
+- **Wishlist:** The database contains the details of the books on your wishlist, the address of the cover, the color the book will get on your shelf, and the links you have set yourself. Your friends see the title, author, number of pages, cover and links of each book. Nobody else can see your wishlist. A book that you remove is deleted from the database at once, and all of them are deleted together with your account.
+  - The app sends nothing to Amazon or Thalia itself. Only when you click one of the links, your browser opens the shop, which then sees your internet address and which book you look for, as with any website you visit.
 - **Quotes and notes:** The database contains their text and page number, the book they belong to and who wrote them. Your notes are only ever sent to you. Everybody who can open a book sees its quotes with the username and profile picture of who wrote them, which is the owner of the book and their friends. When you delete a quote, a note or the whole book, they are removed from the database at once. All of them are also deleted together with your account.
 - **Likes:** The database contains who likes which quote. Everybody who can open the book sees the usernames and profile pictures of all who like a quote, also of people they are not friends with. A like that you take back is deleted at once, and all of them are deleted together with the quote or your account.
 - **Friends and notifications:** The database contains your friend code, who your friends are, the open friend requests and your notifications. Whoever enters your code sees your username, and your friends and everybody you sent a request to also see your profile picture. Your code is only shown to you. A declined request and a removed friend are deleted from the database at once, and all of it is deleted together with your account.
-- **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
+- **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, also of books for the wishlist, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
 - **Summary and preview:** When you take a book off the shelf, the app sends its number at Google or its ISBN to Google Books, and also its title and the last name of its author if something is missing. Your username and your internet address are not sent along. The app remembers the answers for six hours, but only in its memory and not in the database.
   - Only when you click "Google Preview", your browser connects to Google itself and loads Google's viewer. Google then sees your internet address and which book you look at, as with any website you visit. The viewer runs in a separate frame, where it can't reach your shelf or your login.
 - **Camera:** Your browser reads the barcode itself, with a program (https://www.npmjs.com/package/barcode-detector) that is part of the app and not an outside service. The picture is never sent or saved, only the ISBN is searched for as if you had typed it in.

@@ -57,6 +57,13 @@
       "when": 1798299835005,
       "tag": "0007_likes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798302766076,
+      "tag": "0008_wishlist",
+      "breakpoints": true
     }
   ]
 }
