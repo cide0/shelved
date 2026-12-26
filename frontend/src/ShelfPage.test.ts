@@ -31,6 +31,7 @@ beforeEach(() => {
   answer = async () => new Response(null, { status: 204 })
   isPhone = false
   vi.stubGlobal('fetch', async (path: string, options: RequestInit) => {
+    if (path.endsWith('/entries')) return Response.json({ quotes: [], notes: [] })
     if (path !== '/api/books/poses') return Response.json(stored)
     saved.push(JSON.parse(options.body as string))
     return answer()

@@ -7,7 +7,8 @@ export function addDialogs(): void {
   HTMLDialogElement.prototype.showModal = function () {
     focusBefore.set(this, document.activeElement)
     this.open = true
-    this.querySelector<HTMLElement>('button, input')?.focus()
+    const first = this.querySelector<HTMLElement>('[autofocus]') ?? this.querySelector<HTMLElement>('button, input')
+    first?.focus()
   }
   HTMLDialogElement.prototype.close = function () {
     this.open = false

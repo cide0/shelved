@@ -1,0 +1,12 @@
+import type { Entries, Entry, EntryForm, EntryKind } from '../../shared/entries.ts'
+import { call, json } from './session.ts'
+
+export const loadEntries = (book: number, use: (entries: Entries) => void) =>
+  call(`/books/${book}/entries`, undefined, use)
+
+/** Without an `id`, it is a new one. */
+export const saveEntry = (book: number, kind: EntryKind, id: number | undefined, form: EntryForm, use: (saved: Entry) => void) =>
+  call(`/books/${book}/${kind}s${id ? `/${id}` : ''}`, json(id ? 'PUT' : 'POST', form), use)
+
+export const deleteEntry = (book: number, kind: EntryKind, id: number) =>
+  call(`/books/${book}/${kind}s/${id}`, { method: 'DELETE' })

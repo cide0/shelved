@@ -2,7 +2,7 @@
 // The open book: the pages on both sides, or a single one on phones, and the sheet that is just turning.
 import { computed } from 'vue'
 import type { Book } from '../../../shared/books.ts'
-import { lastSpread, leftPage, rightPage, type Page } from '../opening/pages.ts'
+import { lastSpread, leftPage, rightPage, type Page, type PageEvents } from '../opening/pages.ts'
 import { shadows } from '../opening/sheet.ts'
 import type { Layout } from '../opening/layout.ts'
 import BookFront from './BookFront.vue'
@@ -23,7 +23,7 @@ const { pages, layout, cover, position, width, scale } = defineProps<{
   /** The spread that is open. While a page turns, it is between two of them. */
   position: number
 }>()
-const emit = defineEmits<{ turn: [direction: 1 | -1] }>()
+const emit = defineEmits<PageEvents>()
 /** Of the texts on the first page. */
 const textSize = defineModel<number>('textSize')
 
@@ -44,6 +44,14 @@ const left = (spread: number) => ({
   back: !single.value && spread > 0,
 })
 
+/** The turning sheet has none of these. */
+const listeners: { [Name in keyof PageEvents]: (...values: PageEvents[Name]) => void } = {
+  turn: (direction) => emit('turn', direction),
+  write: (kind, entry) => emit('write', kind, entry),
+  remove: (kind, entry) => emit('remove', kind, entry),
+  retry: () => emit('retry'),
+}
+
 const shade = computed(() => shadows(cover < 1 ? cover : turned.value))
 // The closed book is in the middle of the screen, and so is the fold of the open one.
 const moved = computed(() => (single.value ? 0 : (layout.width / 2) * cover))
@@ -60,14 +68,14 @@ const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, 
   </div>
   <div class="spread" :style="{ transform: `translateX(${moved}px)` }">
     <div v-if="!single && cover === 1" class="half left" :style="{ '--shade': shade.left }">
-      <BookPage v-model:size="textSize" :book="book" v-bind="left(spread)" @turn="emit('turn', $event)" />
+      <BookPage v-model:size="textSize" :book="book" v-bind="left(spread)" v-on="listeners" />
     </div>
     <div class="half right" :style="{ '--shade': shade.right }">
       <BookPage
         v-model:size="textSize"
         :book="book"
         v-bind="right(turned ? spread + 1 : spread)"
-        @turn="emit('turn', $event)"
+        v-on="listeners"
       />
     </div>
     <TurningSheet v-if="cover < 1" stiff :width="layout.width" :part="cover" :single="single">

@@ -1,20 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import type { FormErrors } from '../../../shared/accounts.ts'
 import { maxComment, maxTimesRead, type OwnDetails } from '../../../shared/books.ts'
 import CountField from './CountField.vue'
-import InputField from './InputField.vue'
+import LongTextField from './LongTextField.vue'
 import StarRating from './StarRating.vue'
 
 defineProps<{ errors: FormErrors }>()
 const book = defineModel<OwnDetails>({ required: true })
-
-// These texts stay the same while typing, so that screen readers read each of them only once.
-const hint = computed(() => {
-  const { length } = book.value.comment
-  if (length >= maxComment) return `Limit of ${maxComment} characters reached.`
-  if (length >= maxComment - 50) return `Use at most ${maxComment} characters.`
-})
 </script>
 
 <template>
@@ -24,16 +16,7 @@ const hint = computed(() => {
   </label>
   <CountField v-model="book.timesRead" label="Times read" :max="maxTimesRead" />
   <StarRating v-model="book.rating" />
-  <InputField
-    v-model="book.comment"
-    label="Your comment"
-    name="comment"
-    multiline
-    :maxlength="maxComment"
-    :hint="hint"
-    :error="errors.comment"
-  />
-  <p class="hidden" role="status">{{ hint }}</p>
+  <LongTextField v-model="book.comment" label="Your comment" name="comment" :max="maxComment" :error="errors.comment" />
 </template>
 
 <style scoped>

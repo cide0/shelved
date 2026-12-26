@@ -43,7 +43,10 @@ export function useGestures(book: Gestures) {
     if (!event.isPrimary) return
     if (press) end(event, false)
     canClick = true
-    if (event.button || !book.mode() || (book.mode() === 'turn' && event.pointerType === 'mouse')) return
+    if (event.button || !book.mode()) return
+    // Buttons and links on a page are only tapped.
+    const isOnButton = Boolean((event.target as Element).closest('button, a'))
+    if (book.mode() === 'turn' && (event.pointerType === 'mouse' || isOnButton)) return
     press = { event, x: event.clientX, y: event.clientY, isDrag: false }
     trail = []
     if (book.mode() === 'spin') book.hold()

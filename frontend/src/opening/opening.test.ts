@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import type { Book } from '../../../shared/books.ts'
+import type { Entry } from '../../../shared/entries.ts'
 import { closedPlacing, ease, flightAt, frontPlacing, layoutFor, spotOf } from './layout.ts'
-import { lastSpread, leftPage, pagesOf, rightPage, sameSpread, type Page } from './pages.ts'
+import {
+  bookmarkAt,
+  fillPages,
+  lastSpread,
+  leftPage,
+  pagesOf,
+  rightPage,
+  sameSpread,
+  spreadWith,
+  type Page,
+} from './pages.ts'
 import { between, combine, degreesBetween, toCss, turnAround, turnSideways, type Rotation } from './rotation.ts'
 import { coverStrip, pageStrips, shadows } from './sheet.ts'
 import { bulgeOf, pagesOutline, spineArc, spineStrips } from './spineArc.ts'
@@ -98,19 +108,17 @@ describe('a turning page', () => {
 })
 
 describe('the pages', () => {
-  const pages = pagesOf({} as Book)
+  const pages = pagesOf('loading')
 
   it('start with the inside of the cover next to the first page', () => {
     expect([leftPage(pages, 0, false), rightPage(pages, 0, false)]).toEqual(['cover', 'first'])
     expect([leftPage(pages, 0, true), rightPage(pages, 0, true)]).toEqual(['empty', 'first'])
   })
 
-  it('can be turned once so far, with empty paper behind the first page', () => {
-    for (const single of [true, false]) {
-      expect(lastSpread(pages, single)).toBe(1)
-      expect(rightPage(pages, 1, single)).toBe('empty')
-    }
-    expect(leftPage(pages, 1, false)).toBe('empty')
+  it('have one that waits for the quotes and notes', () => {
+    for (const single of [true, false]) expect(lastSpread(pages, single)).toBe(1)
+    expect([leftPage(pages, 1, false), rightPage(pages, 1, false)]).toEqual(['loading', 'empty'])
+    expect(rightPage(pages, 1, true)).toBe('loading')
   })
 
   it('go on for as long as there are more', () => {
@@ -123,6 +131,58 @@ describe('the pages', () => {
     expect([0, 1, 2, 3, 4].map((spread) => sameSpread(spread, true, false))).toEqual([0, 1, 1, 2, 2])
     expect([0, 1, 2].map((spread) => sameSpread(spread, false, true))).toEqual([0, 2, 4])
     expect(sameSpread(3, true, true)).toBe(3)
+  })
+})
+
+describe('filling pages', () => {
+  const entry = (id: number): Entry => ({ id, page: id, text: 'x' })
+  /** Fills pages of 500 with entries of these heights. With smaller letters, they need up to a third less. */
+  function fill(...heights: number[]) {
+    const shrink = (index: number, room: number) => {
+      const height = Math.max((heights[index]! * 2) / 3, Math.min(heights[index]!, room))
+      return { size: height / heights[index]!, height }
+    }
+    const entries = heights.map((_, i) => entry(i + 1))
+    return fillPages('quote', entries, { heading: 40, entries: heights, end: 60, shrink }, 500)
+  }
+  const ids = (pages: ReturnType<typeof fill>) => pages.map(({ entries }) => entries.map(({ entry }) => entry.id))
+  const sizes = (pages: ReturnType<typeof fill>) => pages.flatMap(({ entries }) => entries.map(({ size }) => size))
+
+  it('puts as many on each as fit, with the button after the last one', () => {
+    expect(fill()).toEqual([{ kind: 'quote', entries: [], starts: true, ends: true }])
+    const pages = fill(200, 200, 100, 400, 100, 340)
+    expect(ids(pages)).toEqual([[1, 2], [3, 4], [5, 6]])
+    expect(pages.map(({ starts, ends }) => [starts, ends])).toEqual([[true, false], [false, false], [false, true]])
+    expect(sizes(pages)).toEqual([1, 1, 1, 1, 1, 1])
+  })
+
+  it('gives the button a page of its own if there is no room below the last one', () => {
+    expect(ids(fill(200, 200))).toEqual([[1, 2]])
+    const pages = fill(200, 201)
+    expect(ids(pages)).toEqual([[1, 2], []])
+    expect(pages[1]).toMatchObject({ starts: false, ends: true })
+  })
+
+  it('makes the letters of a single one smaller if it would be higher than its page', () => {
+    const pages = fill(480, 100, 600, 10)
+    expect(ids(pages)).toEqual([[1], [2], [3], [4]])
+    expect(sizes(pages)).toEqual([460 / 480, 1, 500 / 600, 1])
+  })
+
+  it('never leaves the heading alone, even if the page has to scroll', () => {
+    expect(ids(fill(720, 10))).toEqual([[1], [2]])
+    expect(sizes(fill(900))[0]).toBeCloseTo(2 / 3)
+  })
+
+  it('finds the same entry again on other pages', () => {
+    const pages = pagesOf(fill(400, 400, 400, 400, 400))
+    expect(bookmarkAt(pages, 0, false)).toBeUndefined()
+    expect(bookmarkAt(pages, 2, false)).toEqual({ kind: 'quote', id: 3 })
+    expect(bookmarkAt(pages, 2, true)).toEqual({ kind: 'quote', id: 2 })
+    expect(spreadWith(pages, { kind: 'quote', id: 4 }, true)).toBe(4)
+    expect(spreadWith(pages, { kind: 'quote', id: 4 }, false)).toBe(2)
+    expect(spreadWith(pages, { kind: 'quote' }, true)).toBe(5)
+    expect(spreadWith(pages, { kind: 'note', id: 4 }, true)).toBeUndefined()
   })
 })
 

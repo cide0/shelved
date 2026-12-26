@@ -954,9 +954,9 @@ Four choices are still open and are made during this step:
 
 ### Step 14: Quotes and notes
 
-- [ ] Add the quotes section with adding, changing and deleting
-- [ ] Add the private notes section after it
-- [ ] Add new pages automatically and turn to the page of a new entry
+- [x] Add the quotes section with adding, changing and deleting
+- [x] Add the private notes section after it
+- [x] Add new pages automatically and turn to the page of a new entry
 
 **Gets:** from Opening a book, “Favorite quotes”, “Notes” and “Writing, editing and deleting”; `design/arranging-preview`
 

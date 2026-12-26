@@ -14,6 +14,7 @@ import {
   type OwnDetails,
 } from '../../shared/books.ts'
 import { shelf } from '../../shared/shelf.ts'
+import { cleanLines, isVisible } from '../../shared/text.ts'
 import { addBook, changeBook, deleteBook, findBook, listBooks, moveBooks } from './books.ts'
 import { findCover, findCovers } from './covers.ts'
 import type { Database } from './database.ts'
@@ -21,7 +22,7 @@ import { isGoogleId } from './google.ts'
 import { cleanText } from './library.ts'
 import { searchBooks } from './search.ts'
 
-const notFound: { errors: FormErrors } = { errors: { form: 'This book is no longer on your shelf.' } }
+export const notFound: { errors: FormErrors } = { errors: { form: 'This book is no longer on your shelf.' } }
 
 /** A slow service does not keep the user waiting. The book then has no cover. */
 const findCoverInTime = (isbn: string | null, googleId: string | null) =>
@@ -125,7 +126,7 @@ const isInBay = (y: unknown): y is number =>
 // The largest number that an id can have in the database.
 const isId = (id: unknown): id is number => Number.isInteger(id) && isBetween(id, 1, 2 ** 31 - 1)
 
-const readId = (text: string): number | undefined => {
+export const readId = (text: string): number | undefined => {
   const id = /^\d{1,10}$/.test(text) ? Number(text) : 0
   return isId(id) ? id : undefined
 }
@@ -151,15 +152,10 @@ function readForm(form: Unknown<BookForm>): { errors: FormErrors; book?: BookDet
   const isbn = readIsbn(isbnText) ?? null
   const pagesText = textOf(form.pages).trim()
   const pages = pagesText ? (/^\d{1,4}$/.test(pagesText) ? Number(pagesText) : NaN) : null
-  const comment = textOf(form.comment)
-    .replace(/\r\n?/g, '\n')
-    .replace(/[^\P{Cc}\n]/gu, '')
-    .trim()
+  const comment = cleanLines(textOf(form.comment))
   const { googleId = null, owned, timesRead, rating = null } = form
 
   const tooLong = (text: string, max: number) => (text.length > max ? `Use at most ${max} characters.` : undefined)
-  // Letters, numbers, punctuation and symbols can be seen, but for example no zero-width spaces.
-  const isVisible = (text: string) => /[\p{L}\p{N}\p{P}\p{S}]/u.test(text)
   const isNumber = (value: unknown, min: number, max: number): value is number =>
     Number.isInteger(value) && (value as number) >= min && (value as number) <= max
 

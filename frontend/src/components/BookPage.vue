@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // One side of an open book. Its edges turn the page.
 import type { Book } from '../../../shared/books.ts'
-import type { Page } from '../opening/pages.ts'
+import type { Page, PageEvents } from '../opening/pages.ts'
+import BookSection from './BookSection.vue'
 import FirstPage from './FirstPage.vue'
+import LoadingPage from './LoadingPage.vue'
 
 defineProps<{
   book: Book
@@ -13,13 +15,22 @@ defineProps<{
   back?: boolean
   next?: boolean
 }>()
-const emit = defineEmits<{ turn: [direction: 1 | -1] }>()
+const emit = defineEmits<PageEvents>()
 const size = defineModel<number>('size')
 </script>
 
 <template>
   <div class="page" :class="{ left, cover: page === 'cover' }">
     <FirstPage v-if="page === 'first'" v-model:size="size" :book="book" />
+    <!-- With the key, each page starts at its top, if it is one of the few that scroll. -->
+    <BookSection
+      v-else-if="typeof page === 'object'"
+      :key="`${page.kind}-${page.entries[0]?.entry.id}`"
+      :page="page"
+      @write="(kind, entry) => emit('write', kind, entry)"
+      @remove="(kind, entry) => emit('remove', kind, entry)"
+    />
+    <LoadingPage v-else-if="page === 'loading' || page === 'failed'" :failed="page === 'failed'" @retry="emit('retry')" />
     <span v-else-if="page === 'empty'" class="hidden">This page is empty.</span>
     <!-- The round buttons do the same, so the keyboard and screen readers don't need these. -->
     <div v-if="back" class="edge back" aria-hidden="true" @click="emit('turn', -1)">

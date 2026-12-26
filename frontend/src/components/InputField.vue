@@ -38,10 +38,10 @@ function clear(event: MouseEvent) {
       <slot name="icon" />
       <textarea
         v-if="multiline"
+        rows="2"
         v-bind="$attrs"
         :id="id"
         v-model="value"
-        rows="2"
         :aria-invalid="error ? true : undefined"
         :aria-describedby="error || hint ? `${id}-text` : undefined"
       />

@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there and open them.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them and write your favorite quotes and notes into them.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -43,7 +43,7 @@ Notes: At most 5 accounts per hour can be created from the same internet connect
   - You can also change only the upper and lower case of your name.
 - **Password:** Enter your current password and a new one, and click "Change password". This logs you out everywhere else, only the browser you are using stays logged in.
   - Wrong passwords count for the same limit as at the login, so after 10 of them you have to wait for 15 minutes.
-- **Delete account:** The app asks you once more before it deletes your account with your picture and your shelf for good. After that, you are back on the login page. The admin account doesn't have this button.
+- **Delete account:** The app asks you once more before it deletes your account with your picture, your shelf and everything you wrote in your books for good. After that, you are back on the login page. The admin account doesn't have this button.
 
 Notes: A picture can have up to 20 MB and 50 megapixels. Other formats, such as HEIC or GIF, don't work, but iPhones turn their photos into JPEG themselves. You can replace your picture, but not remove it.
 
@@ -146,6 +146,14 @@ Notes: You only see your own shelf so far, so every other address except a reset
 - **Open it:** Click or tap the closed book, or press Enter. If you have turned it, it first turns back to its cover.
 - **First page:** It shows the title, the author, your rating and your comment. Below them, you see if you have read the book and how many times, and "Not owned" if it isn't yours. The ISBN is at the bottom. What you haven't filled in is left out.
   - Long texts get a little smaller so that everything fits. If that is not enough, for example on a phone held sideways, you can scroll the page.
+- **Favorite quotes:** They follow the first page. **Add a quote** opens a small window for the text and the page number it comes from. This also works for books you don't own.
+  - Each quote shows who added it and its page number. They are sorted by page number, and quotes from the same page are in the order you added them.
+  - The pencil changes a quote, and the trash can deletes it after the app has asked you once more.
+- **My notes:** They follow the quotes and work the same way, with **Add a note**. Only you can see your notes.
+- **New pages:** Each page holds as many quotes or notes as fit. If you add more, the book gets new pages by itself, and the notes move back.
+  - After saving, the book turns to the page with the new or changed quote or note. After deleting, it stays where you are.
+  - If you turn your phone or change the size of the window, the pages are filled again, and the quote or note you were reading stays open.
+  - If a very long text doesn't fit on a page, for example on a phone held sideways, its letters get a little smaller. If that is not enough, you can scroll the page.
 - **Turn the pages:** Click the edge of a page or the round arrow buttons, or use the left and right arrow keys. You hear the sound of paper.
   - Computers show two pages side by side, phones one at a time. There, you can also swipe, and the page follows your finger. The arrow buttons are below the book, or next to it when you hold the phone sideways.
   - Turning back from the first page closes the cover.
@@ -156,13 +164,14 @@ Notes: You only see your own shelf so far, so every other address except a reset
 - **Delete a book:** "Delete book" is at the bottom of the same fields. The app asks you once more before the book is gone for good. What lay or leaned on it falls down.
 - **Google Books:** If something about the book comes from Google Books, the link to it is below the closed book and on the first page.
 
-Notes: There is only empty paper after the first page so far. The sound can't be turned off in the app. If your device is set to show less motion, the book opens and closes without animations.
+Notes: A quote or a note has up to 500 characters and needs a page number from 1 to 9999. Each book holds up to 200 quotes and 200 of your notes. If they can't be loaded, the page after the first one says so, and **Try again** loads them again. The sound can't be turned off in the app. If your device is set to show less motion, the book opens and closes without animations.
 
 ### Data
 
 - **Accounts:** The database contains your username and your password. The password is saved as a hash, which nobody can turn back into the password. No email address is saved.
 - **Profile pictures:** Only the small square version is saved in the database, 256 pixels wide and high. The file you upload is not kept, and everything hidden in it, such as the place where a photo was taken, is removed. Your browser keeps pictures it has already loaded.
 - **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address is saved, not the picture. Only you can see your books. A book that you delete is removed from the database at once, and all of them are deleted together with your account.
+- **Quotes and notes:** The database contains their text and page number, the book they belong to and who wrote them. Your notes are only ever sent to you. Only you can see your quotes so far, as nobody else can open your books. When you delete a quote, a note or the whole book, they are removed from the database at once. All of them are also deleted together with your account.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
 - **Camera:** Your browser reads the barcode itself, with a program (https://www.npmjs.com/package/barcode-detector) that is part of the app and not an outside service. The picture is never sent or saved, only the ISBN is searched for as if you had typed it in.
 - **Covers:** Your browser loads the pictures straight from Open Library and Google Books, so these services see your internet address then, as with any website you visit. Open Library passes this on to the Internet Archive (https://archive.org), where its covers are stored.

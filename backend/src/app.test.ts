@@ -101,6 +101,8 @@ describe('without a login', () => {
     ['GET', '/api/books/search'],
     ['GET', '/api/books/covers'],
     ['GET', '/api/books/cover'],
+    ['GET', '/api/books/1/entries'],
+    ['POST', '/api/books/1/notes'],
     ['GET', '/api/admin/users'],
     ['DELETE', '/api/admin/users/1'],
     ['POST', '/api/admin/users/1/reset-link'],

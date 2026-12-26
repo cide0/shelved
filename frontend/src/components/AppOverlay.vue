@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useId, useTemplateRef } from 'vue'
+import { onBeforeUnmount, onMounted, shallowRef, useId, useTemplateRef } from 'vue'
 import IconButton from './IconButton.vue'
 
 defineProps<{
   title: string
   /** Keeps its height, whatever is shown inside. */
   steady?: boolean
+  /** For a few fields or a question. */
+  small?: boolean
   /** Shows a button that leads to what was open before. */
   canGoBack?: boolean
 }>()
@@ -27,6 +29,17 @@ onMounted(() => {
   dialog.value!.showModal()
 })
 onBeforeUnmount(() => dialog.value!.close())
+
+/** The part of the screen that the keyboard of a phone leaves free, if it covers the page. */
+const free = shallowRef<{ top: string; bottom: string; height: string }>()
+function makeRoom() {
+  const { offsetTop, height, scale } = window.visualViewport!
+  const isCovered = Math.abs(scale - 1) < 0.01 && height < document.documentElement.clientHeight - 1
+  free.value = isCovered ? { top: `${offsetTop}px`, bottom: 'auto', height: `${height}px` } : undefined
+}
+const changes = ['resize', 'scroll'] as const
+onMounted(() => changes.forEach((change) => window.visualViewport?.addEventListener(change, makeRoom)))
+onBeforeUnmount(() => changes.forEach((change) => window.visualViewport?.removeEventListener(change, makeRoom)))
 
 // Its events are used with .self, as a cancelled file selection inside sends a "cancel" event too.
 
@@ -52,6 +65,7 @@ defineExpose({
 <template>
   <dialog
     ref="dialog"
+    :style="free"
     :aria-labelledby="titleId"
     @cancel.self.prevent="emit('close')"
     @close.self="emit('close')"
@@ -59,7 +73,7 @@ defineExpose({
     @mouseup="pressedBeside &&= isBeside($event)"
     @click.self="click"
   >
-    <div class="panel" :class="{ steady }">
+    <div class="panel" :class="{ steady, small }">
       <header :class="{ back: canGoBack }">
         <IconButton v-if="canGoBack" label="Back" @click="emit('back')">
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
@@ -90,6 +104,7 @@ dialog {
   border: 0;
   background: none;
   color: inherit;
+  container: overlay / size;
 }
 
 dialog[open] {
@@ -118,6 +133,10 @@ dialog::backdrop {
 
 .steady {
   height: 640px;
+}
+
+.small {
+  max-width: 460px;
 }
 
 header {
@@ -165,6 +184,18 @@ h2 {
 @media (max-width: 600px), (max-height: 500px) {
   dialog {
     padding: 16px;
+  }
+}
+
+/* Next to the keyboard of a phone that is held sideways, everything scrolls together. */
+@container overlay (max-height: 300px) {
+  .panel {
+    overflow-y: auto;
+  }
+
+  .content {
+    flex: none;
+    overflow: visible;
   }
 }
 

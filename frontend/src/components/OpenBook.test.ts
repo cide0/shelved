@@ -2,7 +2,9 @@
 import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book, MovedBook } from '../../../shared/books.ts'
+import type { Entries, Quote } from '../../../shared/entries.ts'
 import ShelfPage from '../ShelfPage.vue'
+import { user } from '../session.ts'
 import { addDialogs } from './testDialog.ts'
 
 enableAutoUnmount(afterEach)
@@ -27,7 +29,11 @@ const book = (id: number, more: Partial<Book> = {}): Book => ({
   ...more,
 })
 
+const mira = { id: 7, username: 'Mira', picture: null }
+const quote = (id: number, page: number, writer: Quote['writer'] = mira): Quote => ({ id, page, text: `Quote ${id}`, writer })
+
 let books: Book[]
+let entries: Entries | undefined
 let moved: MovedBook[][]
 let sent: [method: string, path: string, body: any][]
 let answer: () => Response
@@ -35,10 +41,13 @@ let answer: () => Response
 beforeEach(() => {
   addDialogs()
   books = [book(0), book(1), book(2)]
+  entries = { quotes: [], notes: [] }
+  user.value = { ...mira, isAdmin: false }
   moved = []
   sent = []
   answer = () => new Response(null, { status: 204 })
   vi.stubGlobal('fetch', async (path: string, { method = 'GET', body }: RequestInit) => {
+    if (path === '/api/books/1/entries') return entries ? Response.json(entries) : new Response('', { status: 503 })
     if (method === 'GET') return Response.json(books)
     const fields = body && JSON.parse(body as string)
     if (path === '/api/books/poses') return moved.push(fields), new Response(null, { status: 204 })
@@ -179,6 +188,7 @@ describe('an open book', () => {
     expect(document.activeElement).toBe(named('Next page'))
     await click(named('Next page')!)
     expect(document.querySelector('dialog .first')).toBeNull()
+    // The quotes are on the left, and the notes on the right.
     expect(named('Next page')!.getAttribute('aria-disabled')).toBe('true')
     await click(named('Next page')!)
     await press('ArrowLeft')
@@ -193,6 +203,147 @@ describe('an open book', () => {
     await press('Enter')
     await click(named('Close the book')!)
     expect(dialog()).toBeNull()
+  })
+})
+
+describe('quotes and notes', () => {
+  const half = (side: 'left' | 'right') => document.querySelector<HTMLElement>(`dialog .half.${side}`)!
+  const texts = () => [...document.querySelectorAll('.half .entry p')].map((text) => text.textContent)
+  const onPage = (text: string) =>
+    [...document.querySelectorAll<HTMLElement>('.half button')].find((button) => button.textContent!.trim() === text)!
+  const inEntry = (id: string, label: string) =>
+    document.querySelector<HTMLElement>(`.half [data-entry="${id}"] [aria-label="${label}"]`)
+  const textarea = () => document.querySelector<HTMLTextAreaElement>('textarea')
+
+  async function openEntries(more?: Entries) {
+    if (more) entries = more
+    await takeOut()
+    await press('Enter')
+    await press('ArrowRight')
+  }
+
+  /** As if each entry had this height. The page of a computer has room for 654. */
+  function withHeight(height: number) {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return { height: this.classList.contains('entry') ? height : 60 } as DOMRect
+    })
+  }
+
+  it('have two sections that say when they are empty', async () => {
+    await openEntries()
+    expect(half('left').textContent).toContain('Favorite quotes')
+    expect(half('left').textContent).toContain('No quotes yet.')
+    expect(half('right').textContent).toContain('My notes')
+    expect(half('right').textContent).toContain('Only you can see your notes.')
+    expect(half('right').textContent).toContain('No notes yet.')
+    expect(onPage('Add a quote')).toBeDefined()
+    expect(onPage('Add a note')).toBeDefined()
+  })
+
+  it('show who wrote a quote, and only the writer can change it', async () => {
+    const jonas = { id: 8, username: 'Jonas', picture: null }
+    await openEntries({ quotes: [quote(1, 5), quote(2, 6, jonas), quote(3, 7, null)], notes: [{ id: 1, page: 9, text: 'Note' }] })
+    expect(texts()).toEqual(['“Quote 1”', '“Quote 2”', '“Quote 3”', 'Note'])
+    const about = [...document.querySelectorAll('.half .from')].map((from) => from.textContent)
+    expect(about).toEqual(['Mira · page 5', 'Jonas · page 6', 'Page 7', 'Page 9'])
+    const canEdit = ['quote-1', 'quote-2', 'quote-3'].map((id) => Boolean(inEntry(id, 'Edit this quote')))
+    expect(canEdit).toEqual([true, false, false])
+    expect(document.querySelectorAll('.half [aria-label="Delete this quote"]')).toHaveLength(3)
+    expect(inEntry('note-1', 'Edit this note')).not.toBeNull()
+  })
+
+  it('are written in a window, and the book turns to the page of the new one', async () => {
+    withHeight(290)
+    await openEntries({ quotes: [1, 2, 3, 4, 5, 6].map((id) => quote(id, id * 10)), notes: [] })
+    expect(texts()).toEqual(['“Quote 1”', '“Quote 2”', '“Quote 3”', '“Quote 4”'])
+    await press('ArrowRight')
+    onPage('Add a quote').focus()
+    await click(onPage('Add a quote'))
+    expect(document.activeElement).toBe(textarea())
+    // They belong to the text now.
+    await press('ArrowLeft')
+    expect(texts()).toEqual(['“Quote 5”', '“Quote 6”'])
+    await click(button('Save'))
+    expect(document.body.textContent).toContain('Write the quote first.')
+    expect(document.body.textContent).toContain('Enter the page number, for example 42.')
+    expect(sent).toEqual([])
+    textarea()!.value = 'New'
+    textarea()!.dispatchEvent(new Event('input'))
+    await field('page', '15')
+    answer = () => Response.json({ ...quote(5, 15), text: 'New' }, { status: 201 })
+    await click(button('Save'))
+    expect(sent).toEqual([['POST', '/api/books/1/quotes', { text: 'New', page: '15' }]])
+    expect(textarea()).toBeNull()
+    expect(texts()).toEqual(['“Quote 1”', '“New”', '“Quote 2”', '“Quote 3”'])
+    expect(document.activeElement).toBe(inEntry('quote-5', 'Edit this quote'))
+  })
+
+  it('stay as they are when saving does not work, and are changed when it does', async () => {
+    await openEntries({ quotes: [], notes: [{ id: 1, page: 9, text: 'Old' }, { id: 2, page: 10, text: 'Other' }] })
+    await click(inEntry('note-1', 'Edit this note')!)
+    expect(textarea()!.value).toBe('Old')
+    await field('page', '11')
+    answer = () => new Response('', { status: 503 })
+    await click(button('Save'))
+    expect(document.body.textContent).toContain('Something went wrong. Try again in a moment.')
+    answer = () => Response.json({ id: 1, page: 11, text: 'Old' })
+    await click(button('Save'))
+    expect(sent.at(-1)).toEqual(['PUT', '/api/books/1/notes/1', { text: 'Old', page: '11' }])
+    expect(texts()).toEqual(['Other', 'Old'])
+  })
+
+  it('don’t show the frame of the keyboard after a click with the mouse', async () => {
+    await openEntries()
+    window.dispatchEvent(new Event('pointerdown'))
+    onPage('Add a note').focus()
+    await click(onPage('Add a note'))
+    await press('x')
+    document.querySelectorAll('dialog')[1]!.dispatchEvent(new Event('cancel', { cancelable: true }))
+    await flushPromises()
+    expect(textarea()).toBeNull()
+    expect(document.activeElement).toBe(dialog())
+  })
+
+  it('are deleted after a question, and the last page that is left is open', async () => {
+    withHeight(230)
+    await openEntries({ quotes: [], notes: [1, 2, 3].map((id) => ({ id, page: id, text: `Note ${id}` })) })
+    await press('ArrowRight')
+    expect(texts()).toEqual(['Note 3'])
+    answer = () => new Response(null, { status: 204 })
+    await click(inEntry('note-3', 'Delete this note')!)
+    expect(document.activeElement).toBe(button('Cancel'))
+    await click(button('Cancel'))
+    expect(sent).toEqual([])
+    expect(texts()).toEqual(['Note 3'])
+    await click(inEntry('note-3', 'Delete this note')!)
+    await click(button('Delete'))
+    expect(sent).toEqual([['DELETE', '/api/books/1/notes/3', undefined]])
+    expect(texts()).toEqual(['Note 1', 'Note 2'])
+    expect(document.querySelectorAll('dialog')).toHaveLength(1)
+  })
+
+  it('can be loaded again if that did not work', async () => {
+    entries = undefined
+    await openEntries()
+    expect(half('left').textContent).toContain('can’t be loaded right now')
+    entries = { quotes: [quote(1, 1)], notes: [] }
+    await click(onPage('Try again'))
+    expect(texts()).toEqual(['“Quote 1”'])
+  })
+
+  it('stay open at the same entry when the window gets another size', async () => {
+    withHeight(290)
+    await openEntries({ quotes: [quote(1, 1), quote(2, 2), quote(3, 3), quote(4, 4), quote(5, 5)], notes: [] })
+    await press('ArrowRight')
+    expect(texts()).toEqual(['“Quote 5”'])
+    vi.stubGlobal('innerWidth', 390)
+    window.dispatchEvent(new Event('resize'))
+    await flushPromises()
+    expect(texts()).toEqual(['“Quote 5”'])
+    vi.stubGlobal('innerWidth', 1440)
+    window.dispatchEvent(new Event('resize'))
+    await flushPromises()
+    expect(texts()).toEqual(['“Quote 5”'])
   })
 })
 

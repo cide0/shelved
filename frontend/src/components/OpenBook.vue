@@ -3,8 +3,10 @@
 // opened and leafed through, and goes back to its spot.
 import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue'
 import type { Book } from '../../../shared/books.ts'
+import type { Entry, EntryForm, EntryKind } from '../../../shared/entries.ts'
 import { isCalm, isPhone } from '../device.ts'
 import { useAnimations } from '../opening/animate.ts'
+import { useEntries } from '../opening/entries.ts'
 import { useGestures } from '../opening/gestures.ts'
 import {
   closedPlacing,
@@ -17,7 +19,15 @@ import {
   spotOf,
   type Placing,
 } from '../opening/layout.ts'
-import { lastSpread, pagesOf, sameSpread } from '../opening/pages.ts'
+import {
+  bookmarkAt,
+  lastSpread,
+  pagesOf,
+  sameSpread,
+  spreadWith,
+  type Bookmark,
+  type EntriesPage,
+} from '../opening/pages.ts'
 import { playPageSound } from '../opening/pageSound.ts'
 import { useLoadedPicture } from '../opening/picture.ts'
 import { between, combine, degreesBetween, turnAround } from '../opening/rotation.ts'
@@ -26,10 +36,13 @@ import type { Standing } from '../standing.ts'
 import AppButton from './AppButton.vue'
 import BookSpread from './BookSpread.vue'
 import ClosedBook from './ClosedBook.vue'
+import DeleteEntryOverlay from './DeleteEntryOverlay.vue'
 import EditBookOverlay from './EditBookOverlay.vue'
+import EntriesFiller from './EntriesFiller.vue'
 import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
 import IconButton from './IconButton.vue'
+import WriteEntryOverlay from './WriteEntryOverlay.vue'
 
 const { item, screen, titleSize, highlighted, byKeyboard, brightness } = defineProps<{
   item: Standing
@@ -58,7 +71,12 @@ const picture = useLoadedPicture(() => item.book.coverUrl)
 const layout = shallowRef(layoutFor(window.innerWidth, window.innerHeight))
 const scale = computed(() => layout.value.height / item.book.height)
 const thickness = computed(() => item.width * scale.value)
-const pages = computed(() => pagesOf(item.book))
+
+// They are loaded while the book is on its way, which never waits for them.
+const { entries, failed, load, save, remove } = useEntries(item.book.id)
+/** The pages with quotes and notes, as soon as it is known what fits on them. */
+const sections = shallowRef<EntriesPage[]>()
+const pages = computed(() => pagesOf(sections.value ?? (failed.value ? 'failed' : 'loading')))
 
 /** "moving" is everything between the shelf, the closed book in the middle and the open one. */
 const state = ref<'moving' | 'closed' | 'open'>('moving')
@@ -212,6 +230,7 @@ const canTurn = (direction: 1 | -1) =>
 
 /** Lets a sheet turn to a spread, also from where a finger has let it go. */
 async function turnTo(spread: number) {
+  bookmark = undefined
   const from = position.value
   const way = spread - from
   const easing = Number.isInteger(from) ? ease : (part: number) => 1 - (1 - part) ** 2
@@ -231,6 +250,16 @@ function turn(direction: 1 | -1) {
       await focusOn(() => closedBook.value)
     })
   }
+}
+
+/** Turns to any spread like to the next one, however many pages are in between. */
+async function goTo(spread: number) {
+  if (state.value !== 'open' || busy || spread === position.value) return
+  playPageSound()
+  await act(() => {
+    position.value = spread - Math.sign(spread - position.value)
+    return turnTo(spread)
+  })
 }
 
 let held = { spread: 0, direction: 1 }
@@ -274,8 +303,10 @@ const arrows: Record<string, [x: number, y: number]> = {
 const touch = () => (usesKeyboard = false)
 
 function press(event: KeyboardEvent) {
+  // What is typed in a window does not mean that the user finds the way with the keyboard.
+  if (editing.value || writing.value || deleting.value) return
   usesKeyboard = true
-  if (editing.value || event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.altKey || event.ctrlKey || event.metaKey) return
   if (event.key === 'Escape') {
     event.preventDefault()
     return void leave()
@@ -291,16 +322,27 @@ function press(event: KeyboardEvent) {
   }
 }
 
+/** What the user is reading, until they turn the page. It stays open when the pages are filled anew. */
+let bookmark: Bookmark | undefined
+
 /** The window has another size. While something moves, this has to wait. */
 function measure() {
   const next = layoutFor(window.innerWidth, window.innerHeight)
   if (busy || JSON.stringify(next) === JSON.stringify(layout.value)) return
+  // This is only the keyboard of a phone.
+  if (writing.value && next.x === layout.value.x) return
   const { single } = layout.value
+  bookmark ??= bookmarkAt(pages.value, position.value, single)
   layout.value = next
   textSize.value = undefined
   if (isSpread.value) {
     position.value = Math.min(lastSpread(pages.value, next.single), sameSpread(position.value, single, next.single))
     placing.value = frontPlacing(next, thickness.value)
+    // By then, the pages are filled for the new size.
+    void nextTick(() => {
+      const spread = bookmark && spreadWith(pages.value, bookmark, next.single)
+      position.value = spread ?? Math.min(position.value, lastSpread(pages.value, next.single))
+    })
   } else {
     spinning = undefined
     placing.value = closedPlacing(next, thickness.value)
@@ -342,6 +384,60 @@ async function vanish() {
   emit('deleted')
 }
 
+// Writing and deleting quotes and notes.
+
+const writing = shallowRef<{ kind: EntryKind; entry?: Entry }>()
+const deleting = shallowRef<{ kind: EntryKind; entry: Entry }>()
+
+function write(kind: EntryKind, entry?: Entry) {
+  if (!busy) writing.value = { kind, entry }
+}
+
+function askToDelete(kind: EntryKind, entry: Entry) {
+  if (!busy) deleting.value = { kind, entry }
+}
+
+/** The browser gives the focus back to the button that opened the window. */
+async function closeWindow() {
+  writing.value = deleting.value = undefined
+  await nextTick()
+  if (!usesKeyboard) dialog.value?.focus({ preventScroll: true })
+  // The keyboard of a phone needs a moment to disappear.
+  setTimeout(() => dialog.value && measure(), 500)
+}
+
+async function retry() {
+  await load()
+  // Its button is gone now.
+  if (!dialog.value?.contains(document.activeElement)) await focusOn(() => nextButton.value)
+}
+
+async function saveWritten(form: EntryForm) {
+  const written = writing.value!
+  const { kind, entry } = written
+  let id = 0
+  const errors = await save(kind, entry?.id, form, (saved) => (id = saved.id))
+  // The user may have closed the window in the meantime.
+  if (errors || writing.value !== written) return errors
+  await closeWindow()
+  await goTo(spreadWith(pages.value, { kind, id }, layout.value.single) ?? position.value)
+  bookmark = { kind, id }
+  if (usesKeyboard) dialog.value?.querySelector<HTMLElement>(`.half [data-entry="${kind}-${id}"] button`)?.focus()
+}
+
+async function removeAsked() {
+  const asked = deleting.value!
+  const errors = await remove(asked.kind, asked.entry.id)
+  if (errors) return errors
+  bookmark = undefined
+  if (deleting.value === asked) {
+    await closeWindow()
+    // The button that opened the window is gone.
+    await focusOn(() => nextButton.value)
+  }
+  await goTo(Math.min(position.value, lastSpread(pages.value, layout.value.single)))
+}
+
 const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.value.y + placing.value.y}px`)
 </script>
 
@@ -349,6 +445,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
   <!-- The browser closes a dialog by itself if somebody insists, for example with the back button of a phone. -->
   <dialog
     ref="dialog"
+    class="stage"
     tabindex="-1"
     :aria-label="`${item.book.title} by ${item.book.author}`"
     :style="{
@@ -373,6 +470,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
     @click.self="clickBeside"
     @dragstart.prevent
   >
+    <EntriesFiller v-if="entries" :entries="entries" :layout="layout" @filled="sections = $event" />
     <div class="dark" :style="{ opacity: arrived }" @click="clickBeside" />
     <BookSpread
       v-if="isSpread"
@@ -381,6 +479,9 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
       v-bind="{ pages, picture, titleSize, scale, layout, cover, position }"
       :width="item.width"
       @turn="turn"
+      @write="write"
+      @remove="askToDelete"
+      @retry="retry"
     />
     <ClosedBook
       v-else
@@ -428,10 +529,13 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
     @saved="showEdited"
     @deleted="vanish"
   />
+  <WriteEntryOverlay v-if="writing" v-bind="writing" :save="saveWritten" @close="closeWindow" />
+  <DeleteEntryOverlay v-if="deleting" :kind="deleting.kind" :remove="removeAsked" @close="closeWindow" />
 </template>
 
 <style scoped>
-dialog {
+/* Not all dialogs, as this would also change the windows that open on top of this one. */
+.stage {
   --left: calc(var(--x) - var(--width) / 2);
   --top: calc(var(--y) - var(--height) / 2);
 
@@ -453,11 +557,11 @@ dialog {
   -webkit-user-select: none;
 }
 
-dialog::backdrop {
+.stage::backdrop {
   background: none;
 }
 
-dialog:active :deep(.book) {
+.stage:active :deep(.book) {
   cursor: grabbing;
 }
 

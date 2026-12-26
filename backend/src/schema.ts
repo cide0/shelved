@@ -88,6 +88,39 @@ export const books = pgTable(
   (table) => [index('books_owner_id_index').on(table.ownerId)],
 )
 
+// The quotes in the books, which everyone who opens a book can read. In a book of somebody else, a quote stays
+// without a name when its writer's account is deleted.
+export const quotes = pgTable(
+  'quotes',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    bookId: integer('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    writerId: integer('writer_id').references(() => users.id, { onDelete: 'set null' }),
+    page: integer('page').notNull(),
+    text: text('text').notNull(),
+  },
+  (table) => [index('quotes_book_id_index').on(table.bookId), index('quotes_writer_id_index').on(table.writerId)],
+)
+
+// The notes in the books. They have a table of their own, as only their writer may ever get them.
+export const notes = pgTable(
+  'notes',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    bookId: integer('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    writerId: integer('writer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    page: integer('page').notNull(),
+    text: text('text').notNull(),
+  },
+  (table) => [index('notes_book_id_index').on(table.bookId), index('notes_writer_id_index').on(table.writerId)],
+)
+
 // The accounts created in the last hour, only for the limit per internet connection. It is not
 // connected with the users, so nobody can see later who used which connection.
 export const signUps = pgTable('sign_ups', {
