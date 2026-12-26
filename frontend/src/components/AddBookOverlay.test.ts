@@ -657,6 +657,15 @@ describe('typing in a book', () => {
     expect(overlay.sent()).toMatchObject({ title: 'Meine Reise', author: 'Oma', isbn: '', pages: '', googleId: null })
   })
 
+  it('stays open and says so when the shelf became full in the meantime', async () => {
+    answers.add = () => Response.json({ errors: { form: 'Your shelf is full.' } }, { status: 409 })
+    const overlay = open()
+    await overlay.click('Type it in')
+    await overlay.submit()
+    expect(overlay.errors()).toEqual(['Your shelf is full.'])
+    expect(overlay.page.emitted('added')).toBeUndefined()
+  })
+
   it('keeps the values when the user searches again in between', async () => {
     const overlay = open()
     await overlay.click('Type it in')

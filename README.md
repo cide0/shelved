@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf and arrange them there.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them and search for them there.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -81,13 +81,21 @@ The round button with the plus at the top right adds a book to your shelf.
   - Another click on the same star takes your rating back.
 - **Cover:** The app looks for the cover at Open Library first, then at Google Books. While it looks, a small circle turns on the empty cover. If there is none, you see a plain cover with the title.
 - **Color:** The book on your shelf gets the strongest color of its cover, and a large area counts more than a small one. If the cover is almost only white, gray and black, it gets the most common of these. Books without a cover get one of six colors by chance.
+- **Full shelf:** If your shelf is full, the button opens nothing and "Your shelf is full." appears in red below it for a few seconds. If it only became full while you were adding a book, for example in another window, this text appears above "Add to shelf".
 
-Notes: The search shows up to 20 books from Google Books and 30 from the library. Not every book has a cover, a year or a number of pages there. You can't change or delete a book on your shelf yet.
+Notes: Your shelf holds up to 50 books. The search shows up to 20 books from Google Books and 30 from the library. Not every book has a cover, a year or a number of pages there. You can't change or delete a book on your shelf yet.
 
 ### Your shelf
 
 - **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall.
   - The logo at the top left always leads back to your shelf and shows all of it again. On phones, the small icon of the app takes its place.
+- **Number of books:** Next to "Your shelf" you see how many books you have and how many fit on your shelf, for example "48 / 50".
+- **Search your shelf:** Type a title or an author into the search field above the shelf. The books that match are highlighted while you type, and all others get darker.
+  - You can mix words from the title and the author, in any order, and parts of words are enough. Upper and lower case, accents and punctuation don't matter, and "Müller" is also found as "Muller" or "Mueller".
+  - If you have zoomed in and none of the matching books is visible, the view moves to one of them.
+  - If nothing matches, a small note says "No matching books".
+  - The X in the field or the Esc key ends the search. It also ends when you add a new book.
+  - On phones, the field is below "Your shelf", or next to it when you hold the phone sideways.
 - **Your books:** You see their rounded spines, with the title from bottom to top.
   - A new book stands in a free spot near the top left. It has a purple frame until you add the next one or reload the page. If no spot is wide enough, the other books slide together. If that is not enough either, the app stands up tilted and then lying books on one board, in the same order.
   - Books you added before you could arrange them stand in a row, in the order you added them.
@@ -119,7 +127,7 @@ Notes: The search shows up to 20 books from Google Books and 30 from the library
   - "Settings" opens on top of your shelf. The X, the Esc key or a click beside it closes it again.
 - **Address:** Each shelf has its own address with a fixed number, for example `/shelf/7`.
 
-Notes: You only see your own shelf so far, so every other address except a reset link leads there too. When all three compartments are full, further books are saved but not shown yet. Each change on your shelf is saved right away. If that doesn't work, a message says so and the app tries again every few seconds, as long as the page is open. If you change your shelf in two windows at once, books can end up in the same place. The app then finds a new place for one of them the next time you open the page.
+Notes: You only see your own shelf so far, so every other address except a reset link leads there too. Each change on your shelf is saved right away. If that doesn't work, a message says so and the app tries again every few seconds, as long as the page is open. If you change your shelf in two windows at once, books can end up in the same place. The app then finds a new place for one of them the next time you open the page.
 
 ### Data
 

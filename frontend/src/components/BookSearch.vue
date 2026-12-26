@@ -6,6 +6,7 @@ import BookCover from './BookCover.vue'
 import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
 import InputField from './InputField.vue'
+import SearchIcon from './SearchIcon.vue'
 import SearchingIcon from './SearchingIcon.vue'
 
 const emit = defineEmits<{ choose: [book: FoundBook] }>()
@@ -136,10 +137,7 @@ const facts = ({ year, pages }: FoundBook) =>
       >
         <template #icon>
           <SearchingIcon v-if="searching" />
-          <svg v-else viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path d="m16 16 4.5 4.5" />
-            <circle cx="11" cy="11" r="6.5" />
-          </svg>
+          <SearchIcon v-else />
         </template>
       </InputField>
     </form>
@@ -186,13 +184,6 @@ const facts = ({ year, pages }: FoundBook) =>
   margin: -4px -8px 0;
   padding: 4px 8px 8px;
   background: var(--color-surface);
-}
-
-svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-width: 2;
 }
 
 p {

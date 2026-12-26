@@ -18,6 +18,8 @@ const { books, area } = defineProps<{
   books: Book[]
   /** The id of the book that was just added. */
   added?: number
+  /** The ids of the books that a search has found, during a search. */
+  found?: Set<number>
   /** What shows the shelf. */
   area: InstanceType<typeof ZoomArea> | null
 }>()
@@ -181,6 +183,8 @@ defineExpose({ grab, tap, unlight, letGo, held })
       :held="item === held?.item"
       :class="{
         new: item.book.id === added,
+        found: found?.has(item.book.id),
+        missed: found && !found.has(item.book.id),
         lit: item.book.id === lit,
         picked: item.book.id === picked,
         carried: item === held?.item && !held.turning,

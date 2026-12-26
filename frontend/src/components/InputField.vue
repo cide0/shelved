@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useId } from 'vue'
+import { ref, useId, useTemplateRef } from 'vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -9,6 +9,8 @@ const { type = 'text' } = defineProps<{
   labelHidden?: boolean
   type?: 'text' | 'password'
   multiline?: boolean
+  /** Shows a button that empties the field. */
+  clearable?: boolean
   hint?: string
   /** Shown in red in place of the hint. */
   error?: string
@@ -20,6 +22,13 @@ const shown = ref(false)
 
 // A shown password is a text for the browser, which must not correct it or send it to a spell checker.
 const exactly = { autocapitalize: 'none', autocorrect: 'off', spellcheck: false } as const
+
+const input = useTemplateRef('input')
+function clear(event: MouseEvent) {
+  value.value = ''
+  // The button is gone now. After a tap beside the field, no keyboard opens.
+  if (document.activeElement === event.currentTarget) input.value!.focus()
+}
 </script>
 
 <template>
@@ -40,10 +49,11 @@ const exactly = { autocapitalize: 'none', autocorrect: 'off', spellcheck: false 
         v-else
         v-bind="{ ...(type === 'password' && exactly), ...$attrs }"
         :id="id"
+        ref="input"
         v-model="value"
         :aria-label="labelHidden ? label : undefined"
         :type="shown ? 'text' : type"
-        :class="{ password: type === 'password' }"
+        :class="{ short: type === 'password' || clearable }"
         :aria-invalid="error ? true : undefined"
         :aria-describedby="error || hint ? `${id}-text` : undefined"
       />
@@ -61,6 +71,11 @@ const exactly = { autocapitalize: 'none', autocorrect: 'off', spellcheck: false 
             <circle cx="12" cy="12" r="3" />
             <path v-if="shown" d="M4 4l16 16" />
           </g>
+        </svg>
+      </button>
+      <button v-if="clearable && value" type="button" aria-label="Clear" @mousedown.prevent @click="clear">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2" />
         </svg>
       </button>
     </div>
@@ -143,13 +158,13 @@ input::placeholder {
   pointer-events: none;
 }
 
-/* Long passwords end before the button. */
-.password {
+/* Long texts end before the button. */
+.short {
   padding-right: 48px;
 }
 
 /* Edge has a button of its own. */
-.password::-ms-reveal {
+input::-ms-reveal {
   display: none;
 }
 

@@ -54,22 +54,26 @@ function changeByHand(from: Point, to: Point, factor?: number) {
 }
 
 let flight: number | undefined
+/** Where the flight ends. */
+let target: View | undefined
 
 function stop() {
   cancelAnimationFrame(flight ?? 0)
-  flight = undefined
+  flight = target = undefined
 }
 
 /** Moves to another view within a moment. */
 function fly(to: View, then?: () => void) {
   stop()
+  target = to
   const from = view.value!
   const start = performance.now()
   const step = (now: number) => {
     const part = isCalm() ? 1 : Math.min(1, Math.max(0, (now - start) / 260))
     view.value = viewBetween(from, to, 1 - (1 - part) ** 3)
-    flight = part < 1 ? requestAnimationFrame(step) : undefined
-    if (part === 1) then?.()
+    if (part < 1) return void (flight = requestAnimationFrame(step))
+    flight = target = undefined
+    then?.()
   }
   flight = requestAnimationFrame(step)
 }
@@ -189,14 +193,15 @@ defineExpose({
   goBack: () => {
     if (before) fly(before, () => (before = undefined))
   },
-  /** Moves a point of the content into the middle if it is not visible. */
-  reveal: ({ x, y }: Point) => {
-    if (!view.value) return
+  /** Moves the first of these points of the content into the middle if none of them is visible. */
+  reveal: (...points: Point[]) => {
+    const from = target ?? view.value
+    if (!from) return
     const { room } = sizes
-    const point = { x: view.value.x + x * view.value.scale, y: view.value.y + y * view.value.scale }
-    const isVisible = (at: number, size: number) => at > 40 && at < size - 40
-    if (isVisible(point.x, room.width) && isVisible(point.y, room.height)) return
-    fly(changeView(view.value, sizes, point, { x: room.width / 2, y: room.height / 2 }))
+    const isInside = (at: number, size: number) => at > 40 && at < size - 40
+    const [first, ...others] = points.map(({ x, y }) => ({ x: from.x + x * from.scale, y: from.y + y * from.scale }))
+    if (!first || [first, ...others].some(({ x, y }) => isInside(x, room.width) && isInside(y, room.height))) return
+    fly(changeView(from, sizes, first, { x: room.width / 2, y: room.height / 2 }))
   },
 })
 </script>

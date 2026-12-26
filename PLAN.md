@@ -920,9 +920,9 @@ Four choices are still open and are made during this step:
 
 ### Step 11: Search and full shelf
 
-- [ ] Add the search bar that highlights matching books, darkens the others and moves the view to a match
-- [ ] Add the number of books next to “Your shelf”
-- [ ] Stop adding books at 50, with the text “Your shelf is full.”
+- [x] Add the search bar that highlights matching books, darkens the others and moves the view to a match
+- [x] Add the number of books next to “Your shelf”
+- [x] Stop adding books at 50, with the text “Your shelf is full.”
 
 **Gets:** from Books, the points about the limit; from Design, the points about the search, the indicator and the full shelf; `design/screens/search`, `design/screens/full-shelf/`
 

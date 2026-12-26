@@ -55,6 +55,23 @@ describe('input field', () => {
     expect(field.emitted('update:modelValue')).toEqual([['a\nb']])
   })
 
+  it('can have a button that empties it and leaves the cursor there', async () => {
+    const field = mount(InputField, {
+      props: { ...props, clearable: true, 'onUpdate:modelValue': (modelValue) => field.setProps({ modelValue }) },
+      attachTo: document.body,
+    })
+    expect(field.find('button').exists()).toBe(false)
+    await field.get('input').setValue('mira')
+    const button = field.get('button')
+    expect(button.attributes('aria-label')).toBe('Clear')
+    button.element.focus()
+    await button.trigger('click')
+    expect(field.get('input').element.value).toBe('')
+    expect(field.find('button').exists()).toBe(false)
+    expect(document.activeElement).toBe(field.get('input').element)
+    field.unmount()
+  })
+
   it('is a text input unless it is for a password', () => {
     expect(mount(InputField, { props }).get('input').attributes('type')).toBe('text')
     const password = mount(InputField, { props: { ...props, type: 'password' } })

@@ -87,8 +87,26 @@ button {
   text-align: inherit;
 }
 
-.lit {
+.lit,
+.found {
   filter: brightness(1.16);
+}
+
+/* Darkens a book, but not its frame. */
+.spine {
+  position: relative;
+}
+
+.spine::after {
+  position: absolute;
+  background: var(--color-shadow);
+  content: '';
+  inset: 0;
+  opacity: 0;
+}
+
+.missed:not(.held) .spine::after {
+  opacity: 0.7;
 }
 
 /* The frame of a new book is thicker than the one of a picked book, which also has a handle. */
@@ -106,6 +124,11 @@ button {
   .new .spine {
     outline-width: 7px;
   }
+}
+
+/* The frame of a new book would look like a match. */
+.missed.new:not(.picked) button:not(:focus-visible) .spine {
+  outline-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-shadow));
 }
 
 .picked {
@@ -147,6 +170,10 @@ button:focus-visible .spine {
   .held,
   .tipping {
     transition: filter 0.16s;
+  }
+
+  .spine::after {
+    transition: opacity 0.16s;
   }
 
   .new button {

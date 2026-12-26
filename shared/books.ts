@@ -73,6 +73,10 @@ export const maxPages = 9999
 export const maxTimesRead = 99
 export const maxComment = 500
 
+/** How many books fit on a shelf. */
+export const maxBooks = 50
+export const shelfFull = 'Your shelf is full.'
+
 /** Returns the 13 digits of an ISBN, however it is written, or nothing when it is none. */
 export function readIsbn(text: string): string | undefined {
   const isbn = text.replace(/^\s*ISBN(-1[03])?:?/i, '').replace(/[\s\p{Pd}]/gu, '').toUpperCase()

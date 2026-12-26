@@ -6,6 +6,7 @@ import { loadUsers } from '../session.ts'
 import AdminUser from './AdminUser.vue'
 import AppOverlay from './AppOverlay.vue'
 import InputField from './InputField.vue'
+import SearchIcon from './SearchIcon.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -49,10 +50,7 @@ async function remove(user: User) {
         enterkeyhint="search"
       >
         <template #icon>
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path d="m16 16 4.5 4.5" />
-            <circle cx="11" cy="11" r="6.5" />
-          </svg>
+          <SearchIcon />
         </template>
       </InputField>
     </div>
@@ -82,13 +80,6 @@ async function remove(user: User) {
   margin: -4px -8px 0;
   padding: 4px 8px;
   background: var(--color-surface);
-}
-
-svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-width: 2;
 }
 
 ul {

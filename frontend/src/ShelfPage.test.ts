@@ -16,6 +16,8 @@ const books = Array.from({ length: 18 }, (_, id) => ({
   pose: null,
 }))
 
+/** What the backend has. */
+let stored: typeof books
 let resize: () => void
 /** The places that were sent to the backend, and what it answers. */
 let saved: MovedBook[][]
@@ -25,10 +27,11 @@ let isPhone: boolean
 beforeEach(() => {
   addDialogs()
   saved = []
+  stored = books
   answer = async () => new Response(null, { status: 204 })
   isPhone = false
   vi.stubGlobal('fetch', async (path: string, options: RequestInit) => {
-    if (path !== '/api/books/poses') return Response.json(books)
+    if (path !== '/api/books/poses') return Response.json(stored)
     saved.push(JSON.parse(options.body as string))
     return answer()
   })
@@ -382,5 +385,109 @@ describe('moving a book', () => {
     send('pointerup', 50)
     await flushPromises()
     expect(saved[2]).toEqual([expect.objectContaining({ id: 17, angle: 90 })])
+  })
+})
+
+describe('the search', () => {
+  const all = Array.from({ length: 18 }, (_, id) => id)
+
+  async function openSearch() {
+    const { page, ...rest } = await open()
+    const input = page.get<HTMLInputElement>('input[name="search"]')
+    const items = () => page.findAll('[aria-label="Books"] li')
+    const having = (name: string) => items().flatMap((item, id) => (item.classes(name) ? [id] : []))
+    return {
+      page,
+      ...rest,
+      input,
+      found: () => having('found'),
+      missed: () => having('missed'),
+      note: () => page.get('.note').text(),
+      transform: () => page.get<HTMLElement>('.content').element.style.transform,
+    }
+  }
+
+  it('highlights the books that match and darkens all others until the text is gone', async () => {
+    const { input, found, missed } = await openSearch()
+    expect([found(), missed()]).toEqual([[], []])
+    await input.setValue('ENDE book 17')
+    expect(found()).toEqual([17])
+    expect(missed()).toEqual(all.slice(0, 17))
+    await input.setValue(' ')
+    expect([found(), missed()]).toEqual([[], []])
+  })
+
+  it('says when nothing matches', async () => {
+    const { input, missed, note } = await openSearch()
+    await input.setValue('Tolkien')
+    expect(note()).toBe('No matching books')
+    expect(missed()).toEqual(all)
+    await input.setValue('')
+    expect(note()).toBe('')
+  })
+
+  it('ends with Esc in the field', async () => {
+    const { input, missed } = await openSearch()
+    await input.setValue('17')
+    await input.trigger('keydown', { key: 'Escape' })
+    expect(input.element.value).toBe('')
+    expect(missed()).toEqual([])
+  })
+
+  it('takes the highlight of a book away', async () => {
+    const { input, tap, lit } = await openSearch()
+    await tap(...first)
+    expect(lit()).toEqual([0])
+    await input.setValue('17')
+    expect(lit()).toEqual([])
+  })
+
+  it('moves the view to a match only if none is visible', async () => {
+    const { page, input, transform } = await openSearch()
+    // Close to the first book, which stays visible.
+    for (let i = 0; i < 8; i++) {
+      page.get('.view').element.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, clientX: first[0], clientY: 168 }))
+    }
+    await flushPromises()
+    const before = transform()
+    await input.setValue('ende')
+    await wait(50)
+    expect(transform()).toBe(before)
+    await input.setValue('book 16')
+    await wait(50)
+    expect(transform()).not.toBe(before)
+  })
+})
+
+describe('the number of books', () => {
+  const fill = (count: number) => {
+    stored = Array.from({ length: count }, (_, id) => ({ ...books[0]!, id, pages: 1 }))
+  }
+  const plus = '[aria-label="Add a book"]'
+
+  it('is next to the title', async () => {
+    const { page } = await open()
+    expect(page.get('.count').text()).toContain('18 / 50')
+  })
+
+  it('lets the user add a book as long as there is space', async () => {
+    fill(49)
+    const { page } = await open()
+    await page.get(plus).trigger('click')
+    expect(page.find('dialog').exists()).toBe(true)
+    expect(page.find('.full').exists()).toBe(false)
+  })
+
+  it.each([50, 51])('says for a moment that the shelf is full with %i books', async (count) => {
+    fill(count)
+    const { page } = await open()
+    expect(page.get('.count').text()).toContain(`${count} / 50`)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await page.get(plus).trigger('click')
+    expect(page.get('[role="alert"]').text()).toBe('Your shelf is full.')
+    expect(page.find('dialog').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(5000)
+    vi.useRealTimers()
+    expect(page.find('[role="alert"]').exists()).toBe(false)
   })
 })

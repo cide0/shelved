@@ -7,6 +7,7 @@ import {
   maxText,
   maxTimesRead,
   readIsbn,
+  shelfFull,
   type BookDetails,
   type BookForm,
   type MovedBook,
@@ -35,7 +36,9 @@ export function bookRoutes(db: Database): Router {
     if (!book) return void response.status(400).json({ errors })
     // A slow service does not keep the user waiting. The book then has no cover.
     const cover = await Promise.race([findCover(book.isbn, book.googleId), sleep(12_000, undefined)])
-    response.status(201).json(await addBook(db, response.locals.user!.id, book, cover))
+    const added = await addBook(db, response.locals.user!.id, book, cover)
+    if (added) return void response.status(201).json(added)
+    response.status(409).json({ errors: { form: shelfFull } satisfies FormErrors })
   })
 
   // One moved book can move many others, so their places arrive together.
