@@ -5,6 +5,7 @@ import { createMemoryHistory, type Router } from 'vue-router'
 import App from './App.vue'
 import { addDialogs } from './components/testDialog.ts'
 import { createAppRouter } from './router.ts'
+import { plainShelf } from '../../shared/shelf.ts'
 import html from '../index.html?raw'
 import { api, unreachable, user } from './session.ts'
 
@@ -17,6 +18,7 @@ vi.mock('altcha/external', () => {
 const mira = { id: 7, username: 'Mira', isAdmin: false, picture: null }
 
 type Answer = () => Response | Promise<Response>
+const ownBooks = (books: unknown[]) => ({ books, shelf: { ...plainShelf, owned: [] } })
 const json = (status: number, body: unknown) => () => Response.json(body, { status })
 
 let answers: Record<string, Answer>
@@ -56,7 +58,7 @@ beforeEach(() => {
   user.value = undefined
   answers = {
     '/api/me': json(401, { error: 'Log in first.' }),
-    '/api/books': json(200, []),
+    '/api/books': json(200, ownBooks([])),
   }
   vi.stubGlobal('fetch', fetchMock)
   // jsdom has no layout, so the shelf is never measured here.
@@ -469,7 +471,7 @@ describe('own shelf', () => {
 
   it('shows the books of the user', async () => {
     answers['/api/me'] = json(200, mira)
-    answers['/api/books'] = json(200, [momo, { ...momo, id: 2, title: 'Jim Knopf' }])
+    answers['/api/books'] = json(200, ownBooks([momo, { ...momo, id: 2, title: 'Jim Knopf' }]))
     await open('/')
     expect(found().map((book) => book.text())).toEqual(['Momo by Michael Ende', 'Jim Knopf by Michael Ende'])
     expect(found()[0]!.get('.spine').attributes('style')).toMatch(/height: 130px/)
@@ -484,7 +486,7 @@ describe('own shelf', () => {
 
   it('highlights a new book, says its title and closes the overlay', async () => {
     answers['/api/me'] = json(200, mira)
-    answers['/api/books'] = json(200, [{ ...momo, id: 2, title: 'Jim Knopf' }])
+    answers['/api/books'] = json(200, ownBooks([{ ...momo, id: 2, title: 'Jim Knopf' }]))
     await open('/')
     const plus = page.get<HTMLButtonElement>('button[aria-label="Add a book"]')
     plus.element.focus()

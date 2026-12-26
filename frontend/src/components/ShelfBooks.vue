@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// The books of a shelf, and everything the user does with them there. This goes into OakShelf.
+// The books of a shelf, and everything the user does with them there. This goes into ShelfFrame.
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { Book } from '../../../shared/books.ts'
-import { shelf } from '../../../shared/shelf.ts'
+import { bayAt, bayWith, rowOf, shelf, shelfWidth } from '../../../shared/shelf.ts'
 import { bounds, corners } from '../arrange/geometry.ts'
 import { closest, place, turn } from '../arrange/place.ts'
 import { settle } from '../arrange/settle.ts'
-import { bayAt, gap, type Moves } from '../arrange/space.ts'
+import { gap, type Moves } from '../arrange/space.ts'
 import type { BorrowingHere } from '../borrowing.ts'
 import { onScreen, useMoving } from '../moving.ts'
 import { bookNear, headsFor, infoPlace, loanHeight, requestHeight } from '../shelf.ts'
@@ -18,8 +18,10 @@ import ShelfBook from './ShelfBook.vue'
 import type ZoomArea from './ZoomArea.vue'
 import type { Point } from '../zoom.ts'
 
-const { books, area, found, readOnly, borrowing } = defineProps<{
+const { books, sections, area, found, readOnly, borrowing } = defineProps<{
   books: Book[]
+  /** How many sections the shelf has. */
+  sections: number
   /** The shelf of a friend: nothing can be moved or changed. */
   readOnly: boolean
   /** What can be borrowed here, which is nothing on the own shelf. */
@@ -46,7 +48,12 @@ const items = computed(() => standingBooks(books))
 const itemWith = (id: number | undefined) => items.value.find(({ book }) => book.id === id)
 
 const move = (moves: Moves<Standing>) => emit('move', posesOf(moves))
-const { held, carry, tilt, follow, cancel, poseOf, landing } = useMoving(() => area, () => items.value, move)
+const { held, carry, tilt, follow, cancel, poseOf, landing } = useMoving(
+  () => area,
+  () => items.value,
+  () => sections,
+  move,
+)
 
 const screen = computed(() => area?.view && onScreen(area))
 
@@ -102,6 +109,14 @@ const controls = computed(() => {
     covered: Boolean(info.value),
   }
 })
+
+const focused = ref<number>()
+/**
+ * For frames that are equally thick at every zoom. Only the book with the frame gets this: browsers would update the
+ * styles of all books with every step of the zoom if they inherited it.
+ */
+const scaleFor = ({ book: { id } }: Standing) =>
+  id === picked.value || id === focused.value ? { '--scale': screen.value?.scale } : undefined
 
 function pick({ book }: Standing) {
   unlight()
@@ -225,8 +240,14 @@ function leave(event: PointerEvent, { book }: Standing) {
 
 function focus(event: FocusEvent, item: Standing) {
   if (!(event.target as Element).matches(':focus-visible')) return
+  focused.value = item.book.id
   area?.reveal(item.pose)
   if (item.book.id !== picked.value) light(item)
+}
+
+function blur(event: FocusEvent, { book }: Standing) {
+  focused.value = undefined
+  if (book.id === lit.value && !isInInfo(event.relatedTarget)) unlight()
 }
 
 const infoBox = useTemplateRef('infoBox')
@@ -259,26 +280,28 @@ function moveWithKey(event: KeyboardEvent, item: Standing) {
   pick(item)
   const { pose } = item
   if (way.down) {
-    const bay = shelf.bays[bayAt(pose.y) + way.down]
-    return bay && finish(closest(item, { ...pose, y: bay.board - item.height / 2 }, items.value))
+    const bay = bayAt(pose)
+    if (!shelf.bays[rowOf(bay) + way.down]) return
+    const y = bayWith(bay + way.down).board - item.height / 2
+    return finish(closest(item, { ...pose, y }, items.value, sections))
   }
-  for (let distance = 12; distance < shelf.width; distance += 12) {
-    const moves = place(item, { ...pose, x: pose.x + way.right * distance }, items.value)
+  for (let distance = 12; distance < shelfWidth(sections); distance += 12) {
+    const moves = place(item, { ...pose, x: pose.x + way.right * distance }, items.value, sections)
     const x = moves?.get(item)?.x ?? pose.x
     if ((x - pose.x) * way.right > 1) return finish(moves)
   }
 
   function finish(moves: Moves<Standing> | undefined) {
     if (!moves) return
-    const settled = settle(items.value, moves)
+    const settled = settle(items.value, sections, moves)
     move(settled)
     area?.reveal(settled.get(item) ?? pose)
   }
 }
 
 function turnTo(item: Standing, angle: number) {
-  const moves = turn(item, angle, items.value)
-  if (moves) move(settle(items.value, moves))
+  const moves = turn(item, angle, items.value, sections)
+  if (moves) move(settle(items.value, sections, moves))
   else emit('full')
 }
 
@@ -308,6 +331,7 @@ defineExpose({ grab, tap, unlight, letGo, held })
       :item="item"
       :pose="poseOf(item)"
       :held="item === held?.item"
+      :style="scaleFor(item)"
       :class="{
         new: item.book.id === added,
         found: found?.has(item.book.id),
@@ -321,7 +345,7 @@ defineExpose({ grab, tap, unlight, letGo, held })
       @pointermove="hover($event, item)"
       @pointerleave="leave($event, item)"
       @focusin="focus($event, item)"
-      @focusout="item.book.id === lit && !isInInfo($event.relatedTarget) && unlight()"
+      @focusout="blur($event, item)"
       @keydown.tab="goToButton($event, item)"
       @keydown="moveWithKey($event, item)"
       @click="!$event.detail && takeOut(item, true)"
@@ -335,6 +359,7 @@ defineExpose({ grab, tap, unlight, letGo, held })
       height: `${landing.item.height}px`,
       translate: `calc(${landing.pose.x}px - 50%) calc(${landing.pose.y}px - 50%)`,
       rotate: `${landing.pose.angle}deg`,
+      '--scale': screen?.scale,
     }"
   />
   <BookControls

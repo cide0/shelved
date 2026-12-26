@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// Shows its content as a whole, and lets the user zoom and move it with the mouse or the fingers.
+// Shows its content as a whole or the beginning of it, and lets the user zoom and move it with the mouse or the fingers.
 import { onMounted, onUnmounted, shallowRef, useTemplateRef } from 'vue'
 import { isCalm, isPhone } from '../device.ts'
-import { changeView, resizeView, viewBetween, wholeView, type Point, type Sizes, type View } from '../zoom.ts'
+import { changeView, resizeView, startView, viewBetween, type Point, type Sizes, type View } from '../zoom.ts'
 
-const { grab, locked } = defineProps<{
+const { grab, locked, startWidth } = defineProps<{
+  /** How much of the content is shown at the start, from its left side. Without it, all of it. */
+  startWidth?: number
   /**
    * Asked when a press starts to move or was `held` for a moment. If something was grabbed, the
    * pointer no longer belongs to the view.
@@ -15,7 +17,7 @@ const { grab, locked } = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  /** The user has zoomed or moved the content, or the window has another size. */
+  /** The user has zoomed or moved the content, or the window or the content has another size. */
   change: []
   /** A click or a tap that neither moved nor zoomed the content, with the event that started it. */
   tap: [PointerEvent]
@@ -35,9 +37,11 @@ function measure() {
     height: element.offsetHeight,
   })
   const old = sizes
-  sizes = { room: size(area.value!), content: size(content.value!) }
+  const now = { room: size(area.value!), content: size(content.value!), startWidth }
+  if (JSON.stringify(now) === JSON.stringify(old)) return
+  sizes = now
   stop()
-  view.value = view.value ? resizeView(view.value, old, sizes) : wholeView(sizes)
+  view.value = view.value ? resizeView(view.value, old, sizes) : startView(sizes)
   before &&= resizeView(before, old, sizes)
   emit('change')
 }
@@ -63,13 +67,13 @@ function stop() {
 }
 
 /** Moves to another view within a moment. */
-function fly(to: View, then?: () => void) {
+function fly(to: View, then?: () => void, time = 260) {
   stop()
   target = to
   const from = view.value!
   const start = performance.now()
   const step = (now: number) => {
-    const part = isCalm() ? 1 : Math.min(1, Math.max(0, (now - start) / 260))
+    const part = isCalm() ? 1 : Math.min(1, Math.max(0, (now - start) / time))
     view.value = viewBetween(from, to, 1 - (1 - part) ** 3)
     if (part < 1) return void (flight = requestAnimationFrame(step))
     flight = target = undefined
@@ -154,6 +158,7 @@ let observer: ResizeObserver
 onMounted(() => {
   observer = new ResizeObserver(measure)
   observer.observe(area.value!)
+  observer.observe(content.value!)
   for (const [name, listener] of Object.entries(listeners)) {
     window.addEventListener(name, listener as EventListener)
   }
@@ -172,11 +177,22 @@ defineExpose({
   view,
   /** Where this area is on the screen. */
   edges: () => area.value!.getBoundingClientRect(),
-  showWhole: () => {
+  showStart: () => {
     stop()
     before = undefined
-    if (view.value) view.value = wholeView(sizes)
+    if (view.value) view.value = startView(sizes)
     emit('change')
+  },
+  /** Moves gently to a part of the content at the size of the start, also if it has just been added. */
+  show: (left: number, right: number) => {
+    const from = view.value
+    if (!from) return
+    measure()
+    before = undefined
+    view.value = from
+    const start = startView(sizes)
+    const middle = start.x + ((left + right) / 2) * start.scale
+    fly(changeView(start, sizes, { x: middle, y: 0 }, { x: sizes.room.width / 2, y: 0 }), undefined, 600)
   },
   /** Does nothing while the view is flying. */
   moveBy: (x: number, y: number) => {
@@ -221,12 +237,7 @@ defineExpose({
     <div
       ref="content"
       class="content"
-      :style="
-        view && {
-          transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
-          '--scale': view.scale,
-        }
-      "
+      :style="view && { transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }"
     >
       <slot />
     </div>

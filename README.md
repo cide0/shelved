@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, borrow books from them, lend them yours and give them back, see how they rated the same books, earn coins, win more on a daily wheel of fortune, and spend them on random covers for your books.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, borrow books from them, lend them yours and give them back, see how they rated the same books, earn coins, win more on a daily wheel of fortune, and spend them on random covers for your books, more shelf space and other kinds of shelves.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -43,7 +43,7 @@ Notes: At most 5 accounts per hour can be created from the same internet connect
   - You can also change only the upper and lower case of your name.
 - **Password:** Enter your current password and a new one, and click "Change password". This logs you out everywhere else, only the browser you are using stays logged in.
   - Wrong passwords count for the same limit as at the login, so after 10 of them you have to wait for 15 minutes.
-- **Delete account:** The app asks you once more before it deletes your account with your picture, your shelf, your wishlist, everything you wrote in your books, your friendships, your coins and your unboxed covers for good. After that, you are back on the login page. This also works while books are lent, see "Borrowing books". The admin account doesn't have this button.
+- **Delete account:** The app asks you once more before it deletes your account with your picture, your shelf, your wishlist, everything you wrote in your books, your friendships, your coins and everything you bought with them for good. After that, you are back on the login page. This also works while books are lent, see "Borrowing books". The admin account doesn't have this button.
 
 Notes: A picture can have up to 20 MB and 50 megapixels. Other formats, such as HEIC or GIF, don't work, but iPhones turn their photos into JPEG themselves. You can replace your picture, but not remove it.
 
@@ -92,46 +92,47 @@ The round button with the plus at the top right adds a book to your shelf or to 
 - **Color:** The book on your shelf gets the strongest color of its cover, and a large area counts more than a small one. If the cover is almost only white, gray and black, it gets the most common of these. Books without a cover get one of six colors by chance.
 - **Full shelf:** If your shelf is full, "Add to shelf" is gray and "Your shelf is full." appears in red below it. You can still add books to your wishlist. If the shelf only became full while you were adding a book, for example in another window, the text appears after you click the button.
 
-Notes: Your shelf holds up to 50 books, including those you have borrowed. The search shows up to 20 books from Google Books and 30 from the library. Not every book has a cover, a year or a number of pages there. How you change or delete a book is described under "Opening a book". The scanner needs a secure address that starts with `https://`, only `localhost` works without it. Computers don't have the button for it.
+Notes: Your shelf holds up to 50 books at first, including those you have borrowed, and 25 more with each section you buy in the shop. The search shows up to 20 books from Google Books and 30 from the library. Not every book has a cover, a year or a number of pages there. How you change or delete a book is described under "Opening a book". The scanner needs a secure address that starts with `https://`, only `localhost` works without it. Computers don't have the button for it.
 
 ### Your shelf
 
-- **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall.
-  - The logo at the top left always leads back to your own shelf and shows all of it again. On phones, the small icon of the app takes its place.
-- **Number of books:** Next to "Your shelf" you see how many books you have and how many fit on your shelf, for example "48 / 50". Books you have borrowed count too, and so do your own ones that are lent. The number can go above the limit, for example "51 / 50", as described under "Borrowing books".
+- **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall. In the shop, you can make it longer and get other kinds of shelves, see "Shop".
+  - The logo at the top left always leads back to the start of your own shelf. On phones, the small icon of the app takes its place.
+- **Number of books:** Next to "Your shelf" you see how many books you have and how many fit on your shelf, for example "48 / 50". Books you have borrowed count too, and so do your own ones that are lent. Each section from the shop makes room for 25 more. The number can go above the limit, for example "51 / 50", as described under "Borrowing books".
 - **Search your shelf:** Type a title or an author into the search field above the shelf. The books that match are highlighted while you type, and all others get darker.
   - You can mix words from the title and the author, in any order, and parts of words are enough. Upper and lower case, accents and punctuation don't matter, and "Müller" is also found as "Muller" or "Mueller".
-  - If you have zoomed in and none of the matching books is visible, the view moves to one of them.
+  - If none of the matching books is visible, the view moves to one of them.
   - If nothing matches, a small note says "No matching books".
   - The X in the field or the Esc key ends the search. It also ends when you add a new book.
   - On phones, the field is below "Your shelf", or next to it when you hold the phone sideways.
 - **Your books:** You see their rounded spines, with the title from bottom to top.
-  - A new book stands in a free spot near the top left. It has a purple frame until you add the next one or reload the page. If no spot is wide enough, the other books slide together. If that is not enough either, the app stands up tilted and then lying books on one board, in the same order.
+  - A new book stands in a free spot near the top left. It has a purple frame until you add the next one or reload the page. The view moves there if you can't see it. On a shelf with more sections, the first part fills up first. If no spot is wide enough, the other books slide together. If that is not enough either, the app stands up tilted and then lying books on one board, in the same order.
   - Books you added before you could arrange them stand in a row, in the order you added them.
   - Books with more pages are thicker. Everything below about 60 pages has the same smallest size, and everything above about 570 pages the same largest one. Books without a number of pages are drawn as if they had 200.
   - Each book gets a random height when you add it and keeps it.
   - Long titles are a little smaller. If a title still doesn't fit, it ends with three dots.
   - With an unboxed cover, the spine shows its pattern, and the title is on a small label.
 - **Lent and borrowed books:** A book you have lent stays in its place, but looks faded. A book you have borrowed has a purple border. They are described under "Borrowing books".
-- **Move a book:** Drag it with the mouse to any place on the shelf. A dashed outline shows where it will land. On phones, hold a book for a moment to pick it up. A normal swipe moves the view, also when it starts on a book.
+- **Move a book:** Drag it with the mouse to any place on the shelf, also into another section. A dashed outline shows where it will land. On phones, hold a book for a moment to pick it up. A normal swipe moves the view, also when it starts on a book.
   - Books never overlap. If you drop a book into a row, the others slide aside and keep their order.
   - No book floats: it falls down onto the board or the books below it. If more than half of a standing book would hang over the edge of those books, it lands next to them.
   - If you pull a book out of a pile, the books above it fall down.
   - The Esc key puts a book back while you are still dragging it.
-  - On phones, the shelf gets bigger while you hold a book. Tap an empty spot to see all of it again. At the edge of the screen, the view moves along.
+  - At the edge of the shelf area, the view moves along. On phones, the shelf also gets bigger while you hold a book. Tap an empty spot to go back to the view you had before.
 - **Tilt a book:** After you moved or held a book, it has a round handle. Drag the handle to turn the book. When you let go, the book leans against the next book or the side of the shelf. If there is nothing to lean on, it falls flat, also later when you move the book it leans on.
 - **Lay a book down:** The button "Lay down" below a book you moved or held lays it on its back, so that you can read the title from left to right. "Stand up" stands it up again.
   - You can stack lying books. If more than half of a lying book hangs over the one below it, it tips down, unless it lies on two books.
   - If there is no room, a short message tells you so.
-- **With the keyboard:** Press Tab until a book has a frame. Enter or the space bar opens it. The left and right arrow keys move it along the board, up and down to another board. On the round handle, left and right tilt the book.
+- **With the keyboard:** Press Tab until a book has a frame. Enter or the space bar opens it. The left and right arrow keys move it along the board, also into the next section, up and down to another board. On the round handle, left and right tilt the book.
 - **Title and author:** Move the mouse over a book to highlight it and to see its title and author. They appear just below the board, at the same height for all books on it, and have the same size at every zoom.
   - If there is no room below the board, they appear just above the highest book on it. If you have zoomed in so far that there is no room there either, they are at the bottom of the screen and cover a part of the books.
   - Where there is little room, long titles get wider instead of higher. If a title or an author still doesn't fit, it ends with three dots.
   - On phones, tap a book. It stays highlighted until you tap somewhere else or move the view. A second tap opens it. If you just miss a thin book, the closest one counts.
 - **Zoom:** Turn the mouse wheel or use two fingers on a trackpad. On phones, you pinch with two fingers. The place under the mouse or between your fingers stays where it is.
   - Only the shelf gets bigger, not the menu bar or the text.
-  - The page starts with the whole shelf in the middle, and you can't zoom out any further than that.
-- **Move the view:** When you are zoomed in, hold the mouse button beside the books and drag, or swipe with one finger. You can't move further than to the edges of the shelf. In a low window, though, you may only see the inside of an empty compartment and no wood.
+  - The page starts with the whole shelf in the middle. With more sections, it starts at the left end, in the same size as without them.
+  - You can zoom out until you see the whole shelf.
+- **Move the view:** When you don't see all of the shelf, hold the mouse button beside the books and drag, or swipe with one finger. You can't move further than to the edges of the shelf. In a low window, though, you may only see the inside of an empty compartment and no wood.
   - When you change the size of the window or turn your phone, the same part of the shelf stays in the middle.
 - **Profile button:** The round button at the top right shows your profile picture, or the first letter of your username. Its menu opens when you move the mouse over it, click it or tap it on phones.
   - After a click or tap, it stays open until you click beside it, click the button again or press the Esc key.
@@ -150,6 +151,7 @@ You can visit the shelves of your friends. They look and work like your own shel
 - **Open a friend's shelf:** Click a friend in "Friends". The logo or the back button of your browser leads back to your own shelf.
   - Instead of "Your shelf", you see the profile picture and the name of your friend, for example "Anna's shelf".
   - Each name is a normal link, so you can also open the shelf in a new tab.
+- **Their kind of shelf:** You see the shelf as your friend does, with its sections, its wood or its color. What else they have bought stays hidden.
 - **Look around:** Search, zoom, and the title and author of a book work as on your own shelf. The search only finds the books of your friend.
 - **Open a book:** You can take books off the shelf, turn them around, look inside and leaf through them. You see your friend's rating, comment and quotes, but never notes. This also works for books your friend has borrowed, even if you don't know their owner. How to like a quote and what the average rating means is described under "Opening a book".
 - **Borrow a book:** Next to the title and author of a book, and below the closed book, there is the button **Request to borrow**. It is described under "Borrowing books".
@@ -297,6 +299,9 @@ Click your coins at the top right to open the shop. It is there on every shelf y
 | --- | --- |
 | Random cover | 1,000 |
 | Wheel spin | 3,000 |
+| More shelf space | 2,000 |
+| Dark wooden shelf | 2,000 |
+| Plastic shelf | 3,000 |
 
 - **Buy something:** The price is the button. It is gray while you don't have enough coins. The app doesn't ask once more.
 - **Random cover:** A box drops in. Click or tap it to open it, and drag the book with your new cover out of it. On a keyboard, press Enter for both.
@@ -304,8 +309,17 @@ Click your coins at the top right to open the shop. It is there on every shelf y
   - There are 6,048 different covers. You never get the same one twice, and the card in the shop shows how many you have already.
   - Afterwards, "Unbox another" brings the next box, and "Done" closes the window. How you put a cover on a book is described under "Opening a book".
 - **Wheel spin:** The wheel of fortune opens right away with one more spin. You keep it until you use it, like a respin.
+- **More shelf space:** Your shelf gets one more section on the right, with room for 25 more books, and the view moves there. You can buy as many as you like. All books stay where they are.
+  - Books that had no place on a full shelf, for example borrowed ones, get one now.
+- **Dark wooden shelf and Plastic shelf:** You buy each of them once, and your shelf changes right away. Your books and sections stay as they are.
+  - **Use** below a shelf you own changes to it for free, as often as you like. "In use" marks the current one. The oak shelf is there too once you own another one.
+- **Shelf color:** The plastic shelf can have any color. You choose it right after buying the shelf, and later with **Change color** in the shop.
+  - Take one of the eight ready colors, or mix your own with the slider and the field above it. The shelf shows it at once.
+  - "Done" saves the color. The X or the Esc key brings the old one back.
+  - On phones, the panel is below the shelf, or next to it when you hold the phone sideways.
+  - On a keyboard, press Tab to get to the field and the slider, and change them with the arrow keys.
 
-Notes: You can't give covers back or give them to somebody else. If the connection breaks while you open a box, look at **Change cover** before you try again: if the coins are gone, the new cover is there. The box has sounds. If your device is set to reduce motion, you see the new cover at once.
+Notes: You can't give anything you bought back or give it to somebody else. If the connection breaks while you open a box, look at **Change cover** before you try again: if the coins are gone, the new cover is there. The same goes for a new section: look at your coins and the number next to "Your shelf" first. The box has sounds. If your device is set to reduce motion, you see the new cover at once.
 
 ### Wheel of Fortune
 
@@ -366,6 +380,7 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 - **Friends and notifications:** The database contains your friend code, who your friends are, the open friend requests and your notifications. Whoever enters your code sees your username, and your friends and everybody you sent a request to also see your profile picture. Your code is only shown to you. A declined request and a removed friend are deleted from the database at once, and all of it is deleted together with your account.
 - **Borrowing:** The database contains the open requests for books, who has borrowed which book, and the borrower's own rating, comment, number of times read and place on the shelf for it. When a book is given back, this entry is deleted. The borrower then has a copy of the book with their own details, and until they have answered whether they keep it, the database knows which book it was. Only the owner of a book sees who has asked for it. Friends who visit one of the two shelves see that a book is lent or borrowed, but the app doesn't send them the name of the other person. The friends of the borrower see the book there with the details and rating of the borrower, not with those of the owner. A request that is taken back or answered is deleted at once. The notifications about it keep the title of the book, also when the book itself is deleted later. All of it is deleted together with your account. Only the notification that a book is back or gone for this reason stays with the other person, with the title and without your name.
 - **Unboxed covers:** The database contains which covers you have unboxed and which book each of them is on. Everybody who can see the book sees its cover, but nobody else sees the others. A cover stays when you delete the book it is on, and all of them are deleted together with your account.
+- **Your shelf:** The database contains how many sections your shelf has, which kinds of shelves you own, which one you use, and the color of the plastic shelf. Your friends see your shelf as it is, but not what else you own. All of it is deleted together with your account.
 - **Coins:** The database contains how many coins you have, but not what you have spent them on. It also remembers the title, author and ISBN of each book that you have added, read, rated or lent, and to which friend you lent it, so that a book earns its coins only once. This stays when you delete the book. Nobody else can see any of it. What belongs to a friend is deleted together with their account, and all of it together with yours.
 - **Wheel of fortune:** The database contains the day of your last free spin and how many respins you have left. Your prizes are only saved as coins and respins, not one by one. Your browser sends the name of its time zone, such as "Europe/Berlin", so that the app knows when it is midnight for you. The time zone itself is not saved. Nobody else can see any of this, and it is deleted together with your account.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, also of books for the wishlist, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.

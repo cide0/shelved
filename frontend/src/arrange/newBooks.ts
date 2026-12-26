@@ -1,5 +1,5 @@
 // The places of books that have none yet.
-import { shelf, type Pose } from '../../../shared/shelf.ts'
+import { allBays, bayWith, type Bay, type Pose } from '../../../shared/shelf.ts'
 import { bounds, corners, isLying, isStraight, tolerance, type Item } from './geometry.ts'
 import { closest } from './place.ts'
 import { settle } from './settle.ts'
@@ -17,14 +17,15 @@ interface Unit<T> {
  * For a new book when no place is wide enough: on one board, tilted books stand up straight. If that
  * is not enough, lying books stand up too. The order from left to right stays the same.
  */
-export function makeRoom<T extends Item>(item: T, items: readonly T[]): Moves<T> | undefined {
+export function makeRoom<T extends Item>(item: T, items: readonly T[], sections: number): Moves<T> | undefined {
   for (const alsoLying of [false, true]) {
     let best: { spare: number; row: Unit<T>[] } | undefined
-    shelf.bays.forEach(({ board }, bay) => {
+    for (const bay of allBays(sections)) {
+      const walls = bayWith(bay)
       const upright = (book: T, x: number): Unit<T> => ({
         left: x - book.width / 2,
         right: x + book.width / 2,
-        poses: [[book, { x, y: board - book.height / 2, angle: 0 }]],
+        poses: [[book, { x, y: walls.board - book.height / 2, angle: 0 }]],
         goesTo: 0,
       })
       const standing: Unit<T>[] = []
@@ -39,13 +40,13 @@ export function makeRoom<T extends Item>(item: T, items: readonly T[]): Moves<T>
       }
 
       const row = [...joinPiles(resting), ...standing].sort((a, b) => a.left + a.right - b.left - b.right)
-      row.push(upright(item, shelf.right - item.width / 2))
+      row.push(upright(item, walls.right - item.width / 2))
       const needed = row.reduce((sum, { left, right }) => sum + right - left + gap, -gap)
-      const spare = shelf.right - shelf.left - needed
-      if (spare < 0 || (best && spare <= best.spare)) return
-      lineUp(row)
+      const spare = walls.right - walls.left - needed
+      if (spare < 0 || (best && spare <= best.spare)) continue
+      lineUp(row, walls)
       best = { spare, row }
-    })
+    }
     if (!best) continue
     const moved = ({ left, goesTo, poses }: Unit<T>) =>
       poses.map(([book, pose]): [T, Pose] => [book, { ...pose, x: pose.x + goesTo - left }])
@@ -69,13 +70,13 @@ function joinPiles<T>(units: Unit<T>[]): Unit<T>[] {
 }
 
 /** Each unit moves only as far as it has to, first to the right and then back to the left. */
-function lineUp(row: Unit<unknown>[]) {
-  let x = shelf.left
+function lineUp(row: Unit<unknown>[], { left, right }: Bay) {
+  let x = left
   for (const unit of row) {
     unit.goesTo = Math.max(unit.left, x)
     x = unit.goesTo + unit.right - unit.left + gap
   }
-  x = shelf.right
+  x = right
   for (const unit of [...row].reverse()) {
     unit.goesTo = Math.min(unit.goesTo, x - (unit.right - unit.left))
     x = unit.goesTo - gap

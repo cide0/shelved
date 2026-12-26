@@ -35,7 +35,7 @@ const look = { spineColor: '#A31C0E', textColor: '#FFFFFF', height: 140 }
 const createBook = async (owner: typeof mira, more: { title?: string; owned?: boolean } = {}) =>
   (await db.insert(books).values({ ownerId: owner.id, ...details, ...look, ...more }).returning())[0]!.id
 const fillShelf = (who: typeof mira) =>
-  db.insert(books).values(Array.from({ length: maxBooks }, () => ({ ownerId: who.id, ...details, ...look })))
+  db.insert(books).values(Array.from({ length: maxBooks(0) }, () => ({ ownerId: who.id, ...details, ...look })))
 
 beforeAll(async () => {
   db = await createTestDatabase()

@@ -33,6 +33,8 @@ export function onScreen(area: Zoom): OnScreen {
 export function useMoving(
   area: () => Zoom | null,
   items: () => Standing[],
+  /** How many sections the shelf has. */
+  sections: () => number,
   /** The user has let a book go. */
   done: (moves: Moves<Standing>) => void,
 ) {
@@ -62,7 +64,11 @@ export function useMoving(
       const isBack = Math.hypot(next.x - pose.x, next.y - pose.y) < 14
       const moves = isBack
         ? new Map()
-        : settle(items(), place(item, next, items()) ?? closest(item, next, items(), 6))
+        : settle(
+            items(),
+            sections(),
+            place(item, next, items(), sections()) ?? closest(item, next, items(), sections(), 6),
+          )
       held.value = { item, turning: false, pose: next, moves }
     })
     if (event.pointerType !== 'mouse') area()!.comeCloser(event)
@@ -77,10 +83,10 @@ export function useMoving(
     start(event, { item, turning: true, pose }, () => {
       const angle = normalAngle(pose.angle + angleOf(pointer) - angleOf(event))
       const straight = [0, 90, -90, 180, -180].find((other) => Math.abs(angle - other) < 4)
-      const turned = turn(item, straight ?? angle, items())
+      const turned = turn(item, straight ?? angle, items(), sections())
       if (!turned) return
       // It only falls after it is let go.
-      const moves = settle(items(), turned, item)
+      const moves = settle(items(), sections(), turned, item)
       held.value = { item, turning: true, pose: moves.get(item) ?? pose, moves }
     })
   }
@@ -105,7 +111,7 @@ export function useMoving(
   function letGo() {
     const { turning, moves } = held.value!
     held.value = undefined
-    if (moves) done(turning ? settle(items(), moves) : moves)
+    if (moves) done(turning ? settle(items(), sections(), moves) : moves)
   }
 
   const isPointer = (event: PointerEvent) => held.value && event.pointerId === pointer.pointerId

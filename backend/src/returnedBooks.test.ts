@@ -70,7 +70,7 @@ async function send(who: typeof mira, method: string, path: string, fields?: obj
   })
   return { status: response.status, body: response.status === 204 ? null : ((await response.json()) as any) }
 }
-const shelfOf = async (who: typeof mira) => (await send(who, 'GET', 'books')).body as any[]
+const shelfOf = async (who: typeof mira) => (await send(who, 'GET', 'books')).body.books as any[]
 const visit = async (who: typeof mira, owner: typeof mira) => (await send(who, 'GET', `shelves/${owner.id}`)).body
 const newsOf = async (who: typeof mira) =>
   (await send(who, 'GET', 'notifications')).body.map(({ kind, person, bookTitle }: any) => [kind, person?.username ?? null, bookTitle])
@@ -249,7 +249,7 @@ describe('until the borrower has decided', () => {
   })
 
   it('it counts for the limit, and friends only see that it isn’t owned', async () => {
-    await db.insert(books).values(Array.from({ length: maxBooks - 1 }, () => ({ ownerId: jonas.id, ...details, ...look, ...owners })))
+    await db.insert(books).values(Array.from({ length: maxBooks(0) - 1 }, () => ({ ownerId: jonas.id, ...details, ...look, ...owners })))
     const form = { ...details, pages: '300', timesRead: 0, rating: null, comment: '', owned: true }
     expect((await send(jonas, 'POST', 'books', form)).status).toBe(409)
     for (const who of [anna, mira]) {

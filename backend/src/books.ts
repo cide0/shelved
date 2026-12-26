@@ -111,9 +111,13 @@ async function putOn(tx: Database, owner: number, book: number, id: number): Pro
   return (await tx.update(covers).set({ bookId: book }).where(isOwnCover).returning(coverFields))[0]
 }
 
+export const countSections = async (db: Database, owner: number): Promise<number> =>
+  (await db.select({ sections: users.sections }).from(users).where(eq(users.id, owner)))[0]?.sections ?? 0
+
 /** Borrowed books count too, and so do those that are lent to others. */
 export const isShelfFull = async (db: Database, owner: number): Promise<boolean> =>
-  (await db.$count(books, eq(ownerId, owner))) + (await db.$count(loans, eq(borrowerId, owner))) >= maxBooks
+  (await db.$count(books, eq(ownerId, owner))) + (await db.$count(loans, eq(borrowerId, owner))) >=
+  maxBooks(await countSections(db, owner))
 
 /** Expects that the user is locked, and pays them. Returns nothing if the shelf is full. */
 export async function insertBook(

@@ -1,7 +1,6 @@
 // How the books are drawn on the shelf, and where the things around them go on the screen.
-import { shelf, type Pose } from '../../shared/shelf.ts'
+import { bayAt, bayWith, type Pose } from '../../shared/shelf.ts'
 import { bounds, corners, type Item } from './arrange/geometry.ts'
-import { bayAt } from './arrange/space.ts'
 import type { Point } from './zoom.ts'
 
 /** Books without a page count are as wide as those with 200 pages. */
@@ -43,7 +42,7 @@ export interface OnScreen {
 
 /** Just below the front edge of the board that a book is on. */
 export const belowBoard = (pose: Pose, { top, scale }: OnScreen) =>
-  top + (shelf.bays[bayAt(pose.y)]!.board + 7) * scale
+  top + (bayWith(bayAt(pose)).board + 7) * scale
 
 /** How far a mouse has to move until it is clear where it is going. */
 const clearWay = 10
@@ -87,9 +86,9 @@ export function infoPlace({ pose }: Item, items: readonly Item[], onScreen: OnSc
   const below = belowBoard(pose, onScreen) + infoMargin
   const roomBelow = screen - infoMargin - below
   if (roomBelow >= needed) return { y: below, above: false, room: roomBelow, covers: false }
-  const bay = bayAt(pose.y)
+  const bay = bayAt(pose)
   const tops = items
-    .filter((item) => bayAt(item.pose.y) === bay)
+    .filter((item) => bayAt(item.pose) === bay)
     .map((item) => bounds(corners(item, item.pose)).top)
   const above = onScreen.top + Math.min(...tops) * onScreen.scale - infoMargin
   // Zoomed in far, there may be no room above the books either.

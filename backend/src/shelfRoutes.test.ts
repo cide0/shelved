@@ -82,7 +82,7 @@ describe('the shelf of a friend', () => {
     const { status, body } = await send('GET', `shelves/${mira.id}`)
     expect(status).toBe(200)
     expect(body.owner).toEqual(person(mira, 'Mira'))
-    const own = (await send('GET', 'books', undefined, mira.cookie)).body
+    const own = (await send('GET', 'books', undefined, mira.cookie)).body.books
     expect(body.books).toEqual(own)
     expect(Object.keys(body.books[0]).sort()).toEqual([
       'author', 'comment', 'coverUrl', 'googleId', 'height', 'id', 'isbn', 'owned', 'pages', 'pose', 'rating',

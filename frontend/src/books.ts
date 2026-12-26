@@ -1,12 +1,13 @@
 import { shallowRef } from 'vue'
 import { earning } from './coins.ts'
 import { json, call } from './session.ts'
-import type { AtGoogle, Book, BookForm, Cover, MovedBook, Opinion, SearchResult } from '../../shared/books.ts'
+import type { AtGoogle, Book, BookForm, Cover, MovedBook, Opinion, OwnBooks, SearchResult } from '../../shared/books.ts'
 
 /** A book that was added while the user visited a friend. The own shelf shows it as new. */
 export const addedOnVisit = shallowRef<Book>()
 
-export const loadBooks = (use: (books: Book[]) => void) => call('/books', undefined, use)
+/** Hands over the books of the user, and how their shelf looks. */
+export const loadBooks = (use: (own: OwnBooks) => void) => call('/books', undefined, use)
 
 // The backend may have to wait for several outside services.
 export const patient = (signal?: AbortSignal): AbortSignal => {

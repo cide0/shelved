@@ -1,26 +1,29 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { maxBooks, type Book } from '../../shared/books.ts'
 import type { Person } from '../../shared/friends.ts'
+import { plainShelf, shelf, shelfWidth, type ShelfLook } from '../../shared/shelf.ts'
 import type { Wish } from '../../shared/wishes.ts'
 import { addedOnVisit, loadBooks } from './books.ts'
 import { loanNews, useBorrowing } from './borrowing.ts'
 import AddBookOverlay from './components/AddBookOverlay.vue'
+import ColorPanel from './components/ColorPanel.vue'
 import GiftIcon from './components/GiftIcon.vue'
 import IconButton from './components/IconButton.vue'
 import InputField from './components/InputField.vue'
 import MenuBar from './components/MenuBar.vue'
-import OakShelf from './components/OakShelf.vue'
 import SearchIcon from './components/SearchIcon.vue'
 import ShelfBooks from './components/ShelfBooks.vue'
+import ShelfFrame from './components/ShelfFrame.vue'
 import UserPicture from './components/UserPicture.vue'
 import WishlistOverlay from './components/WishlistOverlay.vue'
 import ZoomArea from './components/ZoomArea.vue'
 import { freeCoverOf } from './covers.ts'
-import { isPhone } from './device.ts'
+import { isCalm, isPhone } from './device.ts'
 import { visitShelf } from './friends.ts'
 import { matches, wordsOf } from './matching.ts'
+import { changeColor, expectShelf, ownShelf, shelfNews } from './ownShelf.ts'
 import { useSavingMoves } from './savingMoves.ts'
 import { user } from './session.ts'
 import { applyPoses, findPlaces, placesAfterEdit, placesWithout, type Poses } from './standing.ts'
@@ -35,6 +38,7 @@ const router = useRouter()
 
 const area = useTemplateRef('area')
 const shelfBooks = useTemplateRef('shelfBooks')
+const frame = useTemplateRef('frame')
 
 const books = shallowRef<Book[]>([])
 const loaded = ref(false)
@@ -42,6 +46,16 @@ const failed = ref(false)
 /** The friend whose shelf it is. */
 const owner = shallowRef<Person>()
 const borrowing = useBorrowing()
+
+const friendShelf = shallowRef<ShelfLook>()
+/** Nothing until the backend has said how the shelf looks. */
+const knownLook = computed(() => (isVisit ? friendShelf.value : ownShelf.value))
+/** The color that the user is trying out, as long as the panel for it is open. */
+const tried = ref<string>()
+const look = computed<ShelfLook>(() => {
+  const { type, color, sections } = knownLook.value ?? plainShelf
+  return { type, color: tried.value ?? color, sections }
+})
 /** Says that there is no shelf here that the user may see. */
 const missing = ref<string>()
 /** The new book stays highlighted until the next one is added. */
@@ -55,16 +69,19 @@ async function load() {
   const before = changes
   const own = ++loads
   const isOld = () => own !== loads || before !== changes
+  const takeOver = expectShelf()
   const errors = isVisit
     ? await visitShelf(id!, (shelf) => {
         if (isOld()) return
         owner.value = shelf.owner
         borrowing.set(shelf.borrowing)
+        friendShelf.value = shelf.shelf
         showBooks(shelf.books)
       })
-    : await loadBooks((list) => {
+    : await loadBooks(({ books, shelf }) => {
+        takeOver(shelf)
         if (isOld()) return
-        showBooks(keepPlaces(list))
+        showBooks(keepPlaces(books))
         added.value = addedOnVisit.value ?? added.value
         addedOnVisit.value = undefined
       })
@@ -110,8 +127,14 @@ const { failed: savingFailed, save } = useSavingMoves()
 function showBooks(list: Book[]) {
   books.value = list
   loaded.value = true
-  move(findPlaces(list))
+  move(findPlaces(list, look.value.sections))
 }
+
+// More room, also for borrowed books that had no place until now.
+watch(
+  () => look.value.sections,
+  (sections) => move(findPlaces(books.value, sections)),
+)
 
 function move(poses: Poses) {
   if (!poses.size) return
@@ -146,25 +169,55 @@ function submitSearch() {
   if (isPhone()) (document.activeElement as HTMLElement | null)?.blur()
 }
 
-const hasNoRoom = ref(false)
+const message = ref('')
 let timer: ReturnType<typeof setTimeout> | undefined
 /** Only for a moment. */
-function showNoRoom() {
-  hasNoRoom.value = true
+function say(text: string, time = 2600) {
+  message.value = text
   clearTimeout(timer)
-  timer = setTimeout(() => (hasNoRoom.value = false), 2600)
+  timer = setTimeout(() => (message.value = ''), time)
 }
 
 /** A short message on top of the shelf. */
 const note = computed(() => {
   if (savingFailed.value) return 'Your last changes aren’t saved yet. The app keeps trying.'
-  if (hasNoRoom.value) return 'Not enough room here.'
+  if (message.value) return message.value
   return found.value?.size === 0 ? 'No matching books' : ''
 })
 
-function showWhole() {
+function showStart() {
   shelfBooks.value?.letGo()
-  area.value?.showWhole()
+  area.value?.showStart()
+}
+
+const isExtended = ref(false)
+
+/** Something was bought or changed in the shop, which always shows it on the own shelf. */
+watch([shelfNews, loaded], async () => {
+  const news = shelfNews.value
+  if (!news) return
+  if (isVisit) return void router.push('/')
+  if (!loaded.value || !ownShelf.value) return
+  shelfNews.value = undefined
+  shelfBooks.value?.letGo()
+  tried.value = undefined
+  const { sections, type, color } = ownShelf.value
+  if (news === 'section') {
+    isExtended.value = true
+    say(`Your shelf now has room for ${maxBooks(sections)} books.`, 4200)
+    await nextTick()
+    return area.value?.show(shelfWidth(sections - 1), shelfWidth(sections))
+  }
+  if (news === 'type' && !isCalm()) frame.value?.$el.animate([{ opacity: 0.15 }, { opacity: 1 }], 450)
+  if (type === 'plastic') tried.value = color
+})
+
+async function saveColor() {
+  const color = tried.value!
+  const saving = color === ownShelf.value?.color ? undefined : changeColor(color)
+  tried.value = undefined
+  const errors = await saving
+  if (errors) say(errors.form ?? 'The color can’t be saved right now.', 4200)
 }
 
 const adding = ref(false)
@@ -192,8 +245,10 @@ function showNew(book: Book) {
   search.value = ''
   changes++
   showBooks([...books.value, book])
-  // It may be somewhere else than where the user has zoomed in.
-  area.value?.showWhole()
+  // It may be somewhere else than where the user has zoomed in, or in one of the sections.
+  area.value?.showStart()
+  const { pose } = books.value.find(({ id }) => id === book.id)!
+  if (pose) area.value?.reveal(pose)
 }
 
 let isGone = false
@@ -216,7 +271,7 @@ function showEdited(edited: Book) {
     return showBooks(keepPlaces(books.value.map((other) => (other === old ? edited : other))))
   }
   const book = { ...edited, pose: old.pose }
-  const poses = placesAfterEdit(books.value, book)
+  const poses = placesAfterEdit(books.value, book, look.value.sections)
   changes++
   // Its cover may have been on another one until now.
   books.value = freeCoverOf(book, books.value.map((other) => (other === old ? book : other)))
@@ -227,7 +282,7 @@ function remove(id: number) {
   changes++
   books.value = books.value.filter((book) => book.id !== id)
   if (added.value?.id === id) added.value = undefined
-  move(placesWithout(books.value))
+  move(placesWithout(books.value, look.value.sections))
 }
 
 /** Anywhere but on the shelf, it takes the highlight of a book away. */
@@ -239,7 +294,7 @@ function press(event: PointerEvent) {
 <template>
   <!-- A pinch on a trackpad arrives as a wheel with Ctrl. It only zooms the shelf, never the page. -->
   <div class="page" @wheel.ctrl.prevent @pointerdown="press">
-    <MenuBar @home="showWhole" @wishlist="openWishlist()">
+    <MenuBar @home="showStart" @wishlist="openWishlist()">
       <IconButton variant="accent" label="Add a book" @click="openAdding">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
           <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" />
@@ -265,8 +320,8 @@ function press(event: PointerEvent) {
         <div v-else class="title">
           <h1>Your shelf</h1>
           <p v-if="loaded" class="count">
-            <span aria-hidden="true">{{ books.length }} / {{ maxBooks }}</span>
-            <span class="hidden">{{ books.length }} of {{ maxBooks }} books</span>
+            <span aria-hidden="true">{{ books.length }} / {{ maxBooks(look.sections) }}</span>
+            <span class="hidden">{{ books.length }} of {{ maxBooks(look.sections) }} books</span>
           </p>
         </div>
         <form class="search" role="search" @submit.prevent="submitSearch">
@@ -294,32 +349,35 @@ function press(event: PointerEvent) {
       <ZoomArea
         ref="area"
         class="view"
+        :start-width="shelf.width"
         :grab="(...press) => Boolean(shelfBooks?.grab(...press))"
         :locked="Boolean(shelfBooks?.held)"
         @change="shelfBooks?.unlight()"
         @tap="shelfBooks?.tap($event)"
       >
-        <OakShelf>
+        <ShelfFrame ref="frame" v-bind="look" :is-extended="isExtended" :class="{ unknown: !knownLook && !failed }">
           <ShelfBooks
             ref="shelfBooks"
             :books="books"
+            :sections="look.sections"
             :read-only="isVisit"
             :borrowing="borrowing"
             :added="added?.id"
             :found="found"
             :area="area"
             @move="move"
-            @full="showNoRoom"
+            @full="say('Not enough room here.')"
             @edited="showEdited"
             @deleted="remove"
           />
-        </OakShelf>
+        </ShelfFrame>
       </ZoomArea>
+      <ColorPanel v-if="tried" v-model="tried" class="colors" @done="saveColor" @close="tried = undefined" />
       <p class="note" role="status">{{ note }}</p>
     </main>
     <AddBookOverlay
       v-if="adding"
-      :is-shelf-full="!isVisit && books.length >= maxBooks"
+      :is-shelf-full="!isVisit && books.length >= maxBooks(look.sections)"
       :add-late="addLate"
       @close="adding = false"
       @added="showNew"
@@ -462,6 +520,18 @@ h1 {
   flex: 1;
 }
 
+/* Not even for a moment, a shelf looks like another one. */
+.unknown {
+  visibility: hidden;
+}
+
+.colors {
+  position: absolute;
+  z-index: 2;
+  right: 16px;
+  bottom: 16px;
+}
+
 .note {
   position: absolute;
   /* Above the button that lays a book down. */
@@ -503,7 +573,25 @@ h1 {
   }
 }
 
+/* On phones, the shelf gets smaller above or beside the panel, so that the user sees all of it. */
+@media (max-width: 759px) and (min-height: 501px) {
+  .colors {
+    position: static;
+    margin: 0 8px 8px;
+  }
+}
+
 @media (max-height: 500px) {
+  .colors {
+    top: 8px;
+    right: 8px;
+    bottom: 8px;
+  }
+
+  .view:has(+ .colors) {
+    margin-right: 316px;
+  }
+
   .row {
     margin-block: 10px 6px;
   }

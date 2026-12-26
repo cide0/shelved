@@ -3,12 +3,14 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '../../shared/books.ts'
+import { plainShelf, type OwnShelf, type ShelfLook } from '../../shared/shelf.ts'
 import type { OwnCover } from '../../shared/shop.ts'
 import { coins, holdBalance, landCoins, releaseBalance } from './coins.ts'
 import { letTimePass } from './components/testClock.ts'
 import { addDialogs } from './components/testDialog.ts'
 import { createTestRouter } from './components/testRouter.ts'
 import { collection } from './covers.ts'
+import { ownShelf } from './ownShelf.ts'
 import { user } from './session.ts'
 import ShelfPage from './ShelfPage.vue'
 import { spinsLeft } from './spins.ts'
@@ -37,7 +39,7 @@ const jonas = { id: 8, username: 'Jonas', picture: null }
 const mushrooms = { id: 1, pattern: 'mushrooms-forest-3' }
 const plaid = { id: 2, pattern: 'plaid-cherry-1' }
 
-let state: { coins: number; respins: number; books: Book[]; covers: OwnCover[] }
+let state: { coins: number; respins: number; books: Book[]; covers: OwnCover[]; shelf: OwnShelf; friendShelf: ShelfLook }
 let sent: [method: string, path: string, body: any][]
 /** Takes the place of the next answer to something that is sent. */
 let instead: (() => Response | Promise<Response>) | undefined
@@ -56,6 +58,19 @@ function answer(method: string, path: string, body: any): Response {
     state.respins++
     return Response.json({ coins: state.coins, wait: 9_000_000, respins: state.respins })
   }
+  if (path.startsWith('/api/shelf/')) {
+    if (path.endsWith('/sections')) {
+      state.coins -= 2000
+      state.shelf = { ...state.shelf, sections: state.shelf.sections + 1 }
+    } else if (method === 'POST') {
+      state.coins -= body.type === 'dark' ? 2000 : 3000
+      state.shelf = { ...state.shelf, type: body.type, owned: [...state.shelf.owned, body.type] }
+    } else {
+      state.shelf = { ...state.shelf, ...body }
+      return Response.json(state.shelf)
+    }
+    return Response.json({ coins: state.coins, shelf: state.shelf })
+  }
   const unboxed = state.covers.find(({ id }) => id === body.cover)
   const cover = unboxed && { id: unboxed.id, pattern: unboxed.pattern }
   if (path === '/api/books') return Response.json(book(9, { title: body.title, ...(cover && { cover }) }), { status: 201 })
@@ -67,7 +82,7 @@ function answer(method: string, path: string, body: any): Response {
 beforeEach(() => {
   addDialogs()
   letTimePass()
-  state = { coins: 12_500, respins: 0, books: [book(1), book(2)], covers: [] }
+  state = { coins: 12_500, respins: 0, books: [book(1), book(2)], covers: [], shelf: { ...plainShelf, owned: [] }, friendShelf: plainShelf }
   sent = []
   instead = undefined
   user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null }
@@ -78,10 +93,11 @@ beforeEach(() => {
     if (path === '/api/me/coins') return Response.json({ coins: state.coins })
     if (path.startsWith('/api/wheel?')) return Response.json({ wait: 9_000_000, respins: state.respins })
     if (path === '/api/shelves/8') {
-      return Response.json({ owner: jonas, books: state.books, borrowing: { available: [], asked: [], isShelfFull: false } })
+      return Response.json({ owner: jonas, books: state.books, shelf: state.friendShelf, borrowing: { available: [], asked: [], isShelfFull: false } })
     }
     if (method === 'GET') {
-      if (path === '/api/books') return Response.json(state.books)
+      if (path === '/api/books') return Response.json({ books: state.books, shelf: state.shelf })
+      if (path === '/api/shelf') return Response.json(state.shelf)
       return Response.json(path === '/api/covers' ? state.covers : { count: 0 })
     }
     const fields = body && JSON.parse(body as string)
@@ -101,7 +117,9 @@ beforeEach(() => {
     },
   )
   URL.createObjectURL = () => 'blob:drawing'
-  const sizeOf = (element: HTMLElement) => (element.classList.contains('area') ? [1132, 680] : [1100, 664])
+  // The shelf is drawn at its own size, 16 to the right.
+  const sizeOf = (element: HTMLElement) =>
+    element.classList.contains('area') ? [1132, 680] : [parseFloat(element.querySelector<HTMLElement>('.shelf')?.style.width ?? '1100'), 664]
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
     return sizeOf(this)[0]!
   })
@@ -155,7 +173,9 @@ describe('the shop', () => {
     await openShop()
     expect(title()).toBe('Shop')
     expect(balances()).toEqual(['12,500 coins', '12,500 coins'])
-    expect(all('dialog h3').map(textOf)).toEqual(['Random cover', 'Wheel spin'])
+    expect(all('dialog h3').map(textOf)).toEqual([
+      'Random cover', 'Wheel spin', 'More shelf space', 'Dark wooden shelf', 'Plastic shelf',
+    ])
     expect(textOf(one('dialog .covers p'))).toBe('1 of 6,048 unboxed')
     expect(button('Random cover, 1,000 coins')!.disabled).toBe(false)
     expect(button('Wheel spin, 3,000 coins')!.disabled).toBe(false)
@@ -421,5 +441,208 @@ describe('typing in a book', () => {
     if (!one('dialog input[type="radio"]')) await click('Wishlist')
     await settle()
     expect(button('Unbox a cover 1,000 coins')).toBeUndefined()
+  })
+})
+
+/** What the shelf on the page looks like: its type, its color, and how many compartments stand side by side. */
+const shown = () => {
+  const { classList, style } = one('.view .shelf')!
+  const type = ['oak', 'dark', 'plastic'].find((type) => classList.contains(type))
+  return [type, style.getPropertyValue('--plastic'), all('.view .compartments').length]
+}
+const card = (name: string) => textOf(all('dialog h3').find((heading) => textOf(heading) === name)!.closest('section'))
+const count = () => textOf(one('.count [aria-hidden]'))
+const note = () => textOf(one('.note'))
+const viewX = () => parseFloat(/translate\(([-\d.]+)px/.exec(one('.view .content')!.style.transform)![1]!)
+const flight = () => vi.waitFor(() => expect(viewX()).toBeLessThan(16))
+
+describe('more shelf space', () => {
+  it('makes the shelf longer, closes the shop and shows the new section', async () => {
+    await open()
+    expect([count(), shown()[2], viewX()]).toEqual(['2 / 50', 1, 16])
+    await openShop()
+    await click('More shelf space, 2,000 coins')
+    expect(one('dialog')).toBeNull()
+    expect(sent).toEqual([['POST', '/api/shelf/sections', {}]])
+    expect([count(), shown()[2]]).toEqual(['2 / 75', 2])
+    expect(note()).toBe('Your shelf now has room for 75 books.')
+    expect(balances()).toEqual(['10,500 coins'])
+    await flight()
+    // Its right end is as far from the side as the left one was before.
+    await vi.waitFor(() => expect(viewX()).toBeCloseTo(1132 - 16 - 1650))
+    one('header a')!.click()
+    await settle()
+    expect(viewX()).toBe(16)
+  })
+
+  it('has places for books that had none', async () => {
+    // 51 of the widest ones fill the first part.
+    state.books = Array.from({ length: 53 }, (_, id) => book(id + 1, { pages: 9999, pose: null }))
+    await open()
+    expect(all('[aria-label="Books"] li')).toHaveLength(51)
+    await openShop()
+    await click('More shelf space, 2,000 coins')
+    expect(all('[aria-label="Books"] li')).toHaveLength(53)
+  })
+
+  it('starts with the first part at the same size', async () => {
+    state.shelf = { ...state.shelf, sections: 20 }
+    await open()
+    expect(shown()[2]).toBe(21)
+    expect(one('.view .content')!.style.transform).toBe('translate(16px, 8px) scale(1)')
+    expect(count()).toBe('2 / 550')
+    // All 550 books would get new styles with every step of the zoom.
+    expect(one('.view .content')!.style.getPropertyValue('--scale')).toBe('')
+  })
+
+  it('leads from the shelf of a friend to the own one, which shows it', async () => {
+    state.friendShelf = { type: 'plastic', color: '#112233', sections: 2 }
+    const page = await open('8')
+    expect(shown()).toEqual(['plastic', '#112233', 3])
+    await openShop()
+    await click('More shelf space, 2,000 coins')
+    expect(one('dialog')).toBeNull()
+    expect(page.vm.$router.currentRoute.value.path).toBe('/')
+    page.unmount()
+    await open()
+    expect(shown()).toEqual(['oak', '#4FA3FF', 2])
+    expect(note()).toBe('Your shelf now has room for 75 books.')
+    await flight()
+  })
+})
+
+describe('the types of the shelf', () => {
+  it('are in use at once after buying one, and can be switched for free', async () => {
+    await open()
+    await openShop()
+    await click('Dark wooden shelf, 2,000 coins')
+    expect(one('dialog')).toBeNull()
+    expect(shown()[0]).toBe('dark')
+    await openShop()
+    expect(all('dialog h3').map(textOf).at(-1)).toBe('Oak shelf')
+    expect(card('Dark wooden shelf')).toBe('Dark wooden shelf In use')
+    await click('Use, Oak shelf')
+    expect(shown()[0]).toBe('oak')
+    expect(one('dialog')).toBeNull()
+    expect(sent).toEqual([
+      ['POST', '/api/shelf/types', { type: 'dark' }],
+      ['PUT', '/api/shelf/type', { type: 'oak' }],
+    ])
+    expect(balances()).toEqual(['10,500 coins'])
+  })
+
+  it('stay as they are after a failed request, with a short text in the shop', async () => {
+    state.shelf = { ...state.shelf, owned: ['dark'] }
+    await open()
+    await openShop()
+    instead = () => new Response('', { status: 503 })
+    await click('Use, Dark wooden shelf')
+    expect(card('Dark wooden shelf')).toContain('Something went wrong. Try again in a moment.')
+    expect(shown()[0]).toBe('oak')
+  })
+
+  it('are gray without enough coins, but not those that the user has', async () => {
+    state.coins = 1999
+    state.shelf = { ...state.shelf, owned: ['dark'] }
+    await open()
+    await openShop()
+    expect(button('More shelf space, 2,000 coins')!.disabled).toBe(true)
+    expect(button('Plastic shelf, 3,000 coins')!.disabled).toBe(true)
+    expect(button('Use, Dark wooden shelf')!.disabled).toBe(false)
+  })
+})
+
+describe('the color of the plastic shelf', () => {
+  const panel = () => one('[role="dialog"]')
+  const slider = () => one<HTMLInputElement>('input[type="range"]')!
+  const turnTo = async (hue: number) => {
+    slider().value = String(hue)
+    slider().dispatchEvent(new Event('input'))
+    await settle()
+  }
+  const press = async (key: string, target: Element = one('[aria-label="Shade"]')!) => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    await settle()
+  }
+  beforeEach(() => {
+    state.shelf = { type: 'plastic', color: '#4FA3FF', sections: 0, owned: ['plastic'] }
+  })
+  const openPanel = async () => {
+    await open()
+    await openShop()
+    await click('Change color, Plastic shelf')
+    expect(panel()).not.toBeNull()
+  }
+
+  it('can be chosen right after the shelf was bought', async () => {
+    state.shelf = { ...plainShelf, owned: [] }
+    await open()
+    await openShop()
+    await click('Plastic shelf, 3,000 coins')
+    expect(shown()).toEqual(['plastic', '#4FA3FF', 1])
+    expect(document.activeElement).toBe(panel())
+    await click('Green')
+    expect(shown()[1]).toBe('#3FB68B')
+    expect(sent).toHaveLength(1)
+    await click('Done')
+    expect(panel()).toBeNull()
+    expect(sent.at(-1)).toEqual(['PUT', '/api/shelf/color', { color: '#3FB68B' }])
+    expect(shown()[1]).toBe('#3FB68B')
+  })
+
+  it('is mixed with the slider and the arrow keys, and only sent with "Done"', async () => {
+    await openPanel()
+    await turnTo(0)
+    expect(shown()[1]).toBe('#FF4F4F')
+    await press('ArrowDown')
+    await press('ArrowRight')
+    expect(shown()[1]).toBe('#F23F3F')
+    expect(one('[aria-label="Shade"]')!.getAttribute('aria-valuetext')).toBe('74% strong, 95% bright')
+    expect(sent).toEqual([])
+    await click('Done')
+    expect(sent).toEqual([['PUT', '/api/shelf/color', { color: '#F23F3F' }]])
+  })
+
+  it('shows a color when a white, gray or black shelf is turned', async () => {
+    await openPanel()
+    await click('White')
+    await turnTo(120)
+    expect(shown()[1]).toBe('#4DFF4D')
+  })
+
+  it.each([
+    ['the X', () => click('Close')],
+    ['Esc', () => press('Escape', document.body)],
+  ])('is the old one again after %s', async (_name, close) => {
+    await openPanel()
+    await click('Red')
+    await close()
+    expect(panel()).toBeNull()
+    expect(shown()[1]).toBe('#4FA3FF')
+    expect(sent).toEqual([])
+    expect(document.activeElement).toBe(one('[data-balance]'))
+  })
+
+  it('stays the old one after leaving the page', async () => {
+    const page = await open()
+    await openShop()
+    await click('Change color, Plastic shelf')
+    await click('Red')
+    page.unmount()
+    expect(ownShelf.value!.color).toBe('#4FA3FF')
+    expect(sent).toEqual([])
+  })
+
+  it('is the old one again if it can’t be saved, and says so', async () => {
+    await openPanel()
+    await click('Red')
+    let refuse!: (response: Response) => void
+    instead = () => new Promise<Response>((resolve) => (refuse = resolve))
+    await click('Done')
+    expect(shown()[1]).toBe('#FF5C5C')
+    refuse(new Response('', { status: 503 }))
+    await settle()
+    expect(shown()[1]).toBe('#4FA3FF')
+    expect(note()).toBe('Something went wrong. Try again in a moment.')
   })
 })

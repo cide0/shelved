@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeView, resizeView, viewBetween, wholeView, type Point, type Sizes, type View } from './zoom.ts'
+import { changeView, resizeView, startView, viewBetween, wholeView, type Point, type Sizes, type View } from './zoom.ts'
 
 const content = { width: 1100, height: 664 }
 const desktop: Sizes = { room: { width: 1424, height: 732 }, content }
@@ -131,5 +131,71 @@ describe('a new window size', () => {
   it('is never smaller than the whole shelf in the new window', () => {
     const view = zoom(wholeView(phone), phone, { x: 187, y: 353 }, 1.5)
     expect(resizeView(view, phone, desktop)).toEqual(wholeView(desktop))
+  })
+})
+
+describe('a shelf with more sections', () => {
+  const long = (sizes: Sizes, sections: number): Sizes => ({
+    room: sizes.room,
+    content: { ...content, width: 1100 + 550 * sections },
+    startWidth: 1100,
+  })
+  const drag = (view: View, sizes: Sizes, x: number, y = 0) => changeView(view, sizes, { x: 0, y: 0 }, { x, y })
+
+  it.each([
+    ['a computer', desktop],
+    ['a phone', phone],
+    ['a turned phone', landscape],
+  ])('starts with the first part at the size without sections on %s', (_name, sizes) => {
+    for (const sections of [1, 3, 20]) {
+      const start = startView(long(sizes, sections))
+      const { scale, y } = wholeView(sizes)
+      expect(start).toMatchObject({ scale, y })
+      expect(start.x).toBeGreaterThanOrEqual(16)
+      if (sections > 1) expect(start.x).toBe(16)
+    }
+    expect(startView(long(sizes, 0))).toEqual(wholeView(sizes))
+  })
+
+  it('shows all of it in the middle if there is room', () => {
+    const { x, scale } = startView(long(landscape, 1))
+    expect(x * 2 + 1650 * scale).toBeCloseTo(828)
+  })
+
+  it('can be moved to its end, but not further', () => {
+    const sizes = long(phone, 3)
+    const end = drag(startView(sizes), sizes, -1e6, 50)
+    expect(end.x + 2750 * end.scale).toBeCloseTo(374 - 16)
+    expect(end.y).toBeCloseTo(startView(sizes).y)
+    expect(drag(end, sizes, 1e6)).toEqual(startView(sizes))
+  })
+
+  it('is visible as a whole when it is zoomed out', () => {
+    const sizes = long(phone, 3)
+    const whole = zoom(startView(sizes), sizes, { x: 30, y: 300 }, 0.01)
+    expect(whole).toEqual(wholeView(sizes))
+    expect(whole.x).toBeCloseTo(16)
+    expect(2 * whole.y + 664 * whole.scale).toBeCloseTo(706)
+    // The point between the fingers stays where it is on the way back in, as far as the limits allow it.
+    const near = zoom(whole, sizes, { x: 200, y: 353 }, 6)
+    expectSamePlace(placeAt(near, { x: 200, y: 353 }), placeAt(whole, { x: 200, y: 353 }))
+  })
+
+  it('is at its start again in another window, or shows all of it, if it did before', () => {
+    const [before, after] = [long(phone, 3), long(landscape, 3)]
+    expect(resizeView(startView(before), before, after)).toEqual(startView(after))
+    expect(resizeView(wholeView(before), before, after)).toEqual(wholeView(after))
+    // A section was bought.
+    expect(resizeView(startView(phone), phone, before)).toEqual(startView(before))
+  })
+
+  it('still shows the whole height in another window at another place, if it was not zoomed', () => {
+    const before = long(desktop, 3)
+    const after = long({ ...desktop, room: { width: 1424, height: 676 } }, 3)
+    const view = drag(startView(before), before, -900)
+    const lower = resizeView(view, before, after)
+    expect(lower.scale).toBeCloseTo(startView(after).scale)
+    expect(lower.y).toBeCloseTo(startView(after).y)
+    expect(placeAt(lower, { x: 712, y: 0 }).x).toBeCloseTo(placeAt(view, { x: 712, y: 0 }).x)
   })
 })

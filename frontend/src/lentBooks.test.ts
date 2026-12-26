@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book, Loan } from '../../shared/books.ts'
 import type { Entries } from '../../shared/entries.ts'
 import type { AppNotification } from '../../shared/friends.ts'
+import { plainShelf } from '../../shared/shelf.ts'
 import { answerBorrowRequest, loanNews } from './borrowing.ts'
 import ShelfBooks from './components/ShelfBooks.vue'
 import { letTimePass } from './components/testClock.ts'
@@ -62,10 +63,10 @@ beforeEach(() => {
     if (path.endsWith('/google')) return new Response('', { status: 500 })
     if (path === '/api/notifications') return Response.json([news])
     if (path === '/api/shelves/8') {
-      return Response.json({ owner: jonas, books, borrowing: { available: [], asked: [], isShelfFull: false } })
+      return Response.json({ owner: jonas, books, shelf: plainShelf, borrowing: { available: [], asked: [], isShelfFull: false } })
     }
     if (path === '/api/books' && method === 'GET') {
-      const found = Response.json(books)
+      const found = Response.json({ books, shelf: { ...plainShelf, owned: [] } })
       await slow
       return found
     }

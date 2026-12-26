@@ -117,7 +117,7 @@ describe('adding a book', () => {
   it('pays nothing for a book that can’t be added', async () => {
     expect((await send(mira, 'POST', 'books', { ...form, title: '' })).status).toBe(400)
     const row = { ownerId: mira.id, title: 'x', author: 'x', spineColor: '#7A5BD0', textColor: '#FFFFFF', height: 140, owned: true, timesRead: 0, comment: '' }
-    await db.insert(books).values(Array.from({ length: maxBooks }, () => row))
+    await db.insert(books).values(Array.from({ length: maxBooks(0) }, () => row))
     expect((await send(mira, 'POST', 'books', { ...form, rating: 5 })).status).toBe(409)
     expect(await earned()).toBe(0)
     expect(await db.$count(earnings)).toBe(0)

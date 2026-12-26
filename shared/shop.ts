@@ -1,7 +1,7 @@
 // The shop: what everything costs, and what the backend and the browser tell each other about it.
 
 /** In coins. */
-export const prices = { cover: 1000, spin: 3000 }
+export const prices = { cover: 1000, spin: 3000, section: 2000, dark: 2000, plastic: 3000 }
 
 export const tooFewCoins = 'You don’t have enough coins.'
 

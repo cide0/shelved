@@ -1,14 +1,18 @@
 <script setup lang="ts">
-// Everything that can be bought. The price is the button. Later steps add more cards below the wide one.
-import { onMounted, reactive } from 'vue'
+// Everything that can be bought. The price is the button. Below the wide card, the order is the one of the design.
+import { computed, onMounted, reactive, ref } from 'vue'
+import { plainShelf, type ShelfType, type SoldType } from '../../../shared/shelf.ts'
 import { prices } from '../../../shared/shop.ts'
 import { formatCoins } from '../coins.ts'
 import { collection, drawingOf, loadCollection, loadPatterns, patternCount } from '../covers.ts'
+import { buySection, buyType, changeType, loadOwnShelf, ownShelf, shelfNews, type ShelfNews } from '../ownShelf.ts'
 import { useSending } from '../sending.ts'
 import { buySpin } from '../spins.ts'
+import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
 import CoinBalance from './CoinBalance.vue'
 import PriceButton from './PriceButton.vue'
+import ShelfPicture from './ShelfPicture.vue'
 import WheelPicture from './WheelPicture.vue'
 
 const emit = defineEmits<{
@@ -29,6 +33,8 @@ const examples = ['zigzag-mint-1', 'cutouts-coral-1', 'mountains-sunset-1'].map(
 onMounted(() => {
   void loadPatterns()
   void loadCollection()
+  // It may have changed on another device, and is not known yet on the shelf of a friend.
+  void loadOwnShelf()
 })
 
 const spin = reactive(
@@ -38,6 +44,42 @@ const spin = reactive(
     return errors
   }),
 )
+
+/** Something about the own shelf, which then shows it. One of them at a time, as each closes the shop. */
+type Task = ShelfType | 'section'
+const task = ref<Task>()
+const changing = reactive(
+  useSending(async () => {
+    const chosen = task.value!
+    const isOwned = chosen === 'oak' || ownShelf.value?.owned.some((type) => type === chosen)
+    const errors = await (chosen === 'section' ? buySection() : isOwned ? changeType(chosen) : buyType(chosen as SoldType))
+    if (!errors) show(chosen === 'section' ? 'section' : 'type')
+    return errors
+  }),
+)
+function start(chosen: Task) {
+  if (changing.sending) return
+  task.value = chosen
+  void changing.send()
+}
+
+function show(news: ShelfNews) {
+  shelfNews.value = news
+  emit('close')
+}
+
+const color = computed(() => (ownShelf.value ?? plainShelf).color)
+/** The oak one is only here to switch back to it. */
+const types = computed(() => {
+  const owned: SoldType[] = ownShelf.value?.owned ?? []
+  const used = ownShelf.value?.type
+  const list = [
+    { type: 'dark', name: 'Dark wooden shelf', isOwned: owned.includes('dark') },
+    { type: 'plastic', name: 'Plastic shelf', isOwned: owned.includes('plastic') },
+    ...(owned.length ? [{ type: 'oak', name: 'Oak shelf', isOwned: true } as const] : []),
+  ] as const
+  return list.map((shelf) => ({ ...shelf, isUsed: shelf.isOwned && shelf.type === used }))
+})
 </script>
 
 <template>
@@ -71,6 +113,47 @@ const spin = reactive(
           <span class="hidden">Wheel spin, </span>
         </PriceButton>
         <p v-if="spin.errors.form" class="error" role="alert">{{ spin.errors.form }}</p>
+      </section>
+      <section class="item">
+        <div class="picture" aria-hidden="true"><ShelfPicture type="oak" more /></div>
+        <div>
+          <h3>More shelf space</h3>
+          <p>Room for 25 more books</p>
+        </div>
+        <PriceButton :price="prices.section" :disabled="changing.sending" @click="start('section')">
+          <span class="hidden">More shelf space, </span>
+        </PriceButton>
+        <p v-if="task === 'section' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
+      </section>
+      <section v-for="{ type, name, isOwned, isUsed } in types" :key="type" class="item">
+        <div class="picture" :class="type" aria-hidden="true"><ShelfPicture :type="type" :color="color" /></div>
+        <div>
+          <h3>{{ name }}</h3>
+          <p v-if="type === 'plastic' && !isOwned">In any color you like</p>
+          <p v-else-if="type === 'plastic' && isUsed">In use</p>
+        </div>
+        <!-- Gray until it is known what the user already has. -->
+        <PriceButton
+          v-if="type !== 'oak' && !isOwned"
+          :price="prices[type]"
+          :disabled="changing.sending || !ownShelf"
+          @click="start(type)"
+        >
+          <span class="hidden">{{ name }}, </span>
+        </PriceButton>
+        <AppButton v-else-if="type === 'plastic' && isUsed" variant="outlined" @click="show('color')">
+          Change color<span class="hidden">, {{ name }}</span>
+        </AppButton>
+        <p v-else-if="isUsed" class="used">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" />
+          </svg>
+          In use
+        </p>
+        <AppButton v-else variant="outlined" :disabled="changing.sending" @click="start(type)">
+          Use<span class="hidden">, {{ name }}</span>
+        </AppButton>
+        <p v-if="task === type && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
       </section>
     </div>
   </AppOverlay>
@@ -188,8 +271,21 @@ p {
 }
 
 /* All buttons of a row are at the same height. */
-.item button {
+.item button,
+.used {
   margin-top: auto;
+}
+
+/* As high as the buttons next to it. */
+.used {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-accent);
+  font-size: 1rem;
+  font-weight: 700;
+  gap: 8px;
 }
 
 .picture {
@@ -197,7 +293,12 @@ p {
   height: 132px;
   border-radius: 12px;
   background: var(--color-surface-raised);
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
+}
+
+.picture.dark {
+  background: color-mix(in srgb, var(--color-surface-hover), var(--color-border) 12%);
 }
 
 .error {
@@ -205,9 +306,15 @@ p {
 }
 
 @container (max-width: 559px) {
+  /* A little wider than in other overlays, so that the texts fit into one line. */
   .shop {
+    margin-inline: -8px;
     gap: 22px 12px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .item button {
+    padding-inline: 6px;
   }
 
   .covers {

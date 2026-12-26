@@ -1,5 +1,5 @@
 // Tilted books: they stand on something with their lowest corner and lean against something.
-import { shelf, type Pose } from '../../../shared/shelf.ts'
+import { bayWith, type Pose } from '../../../shared/shelf.ts'
 import { bounds, corners, isApart, isNear, isStraight, lowestCorner, reach, type Item, type Shape } from './geometry.ts'
 import { push } from './push.ts'
 import { gap, inside, nudge, spaceBelow, type Moves, type Neighbor } from './space.ts'
@@ -14,7 +14,7 @@ export function levelsBelow(x: number, y: number, bay: number, others: Neighbor<
     .map(({ shape }) => bounds(shape))
     .filter(({ left, right, top }) => left <= x && right >= x && top >= y - tooLow)
     .map(({ top }) => top)
-  return [...tops.sort((a, b) => a - b), shelf.bays[bay]!.board]
+  return [...tops.sort((a, b) => a - b), bayWith(bay).board]
 }
 
 /** Puts a tilted book down close to this pose, or pushes others aside for it. */
@@ -55,10 +55,11 @@ export function fall<T extends Item>(item: T, pose: Pose, bay: number, others: N
 
   const spaceTo = (shape: Shape, other: Shape) => Math.max(-reach(shape, other), -reach(other, shape))
   const spaces = others.map(({ shape }) => spaceTo(start, shape))
+  const walls = bayWith(bay)
   const isStopped = (angle: number) => {
     const shape = corners(item, turned(angle))
     const { left, right } = bounds(shape)
-    if (left < shelf.left - 0.2 || right > shelf.right + 0.2) return true
+    if (left < walls.left - 0.2 || right > walls.right + 0.2) return true
     return others.some((other, i) => {
       if (isApart(shape, other.shape, 1)) return false
       const space = spaceTo(shape, other.shape)

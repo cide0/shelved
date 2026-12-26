@@ -8,6 +8,7 @@ import { listBorrowing } from './borrowing.ts'
 import { listBooks } from './books.ts'
 import type { Database } from './database.ts'
 import { mayVisit } from './friends.ts'
+import { findLook } from './furnishing.ts'
 import { users } from './schema.ts'
 import { listWishes } from './wishes.ts'
 
@@ -29,11 +30,12 @@ export function shelfRoutes(db: Database): Router {
   router.get('/:id', async (request, response) => {
     const owner = await findOwner(request.params.id, response)
     if (!owner) return
-    const [books, borrowing] = await Promise.all([
+    const [books, shelf, borrowing] = await Promise.all([
       listBooks(db, owner.id, response.locals.user!.id),
+      findLook(db, owner.id),
       listBorrowing(db, owner.id, response.locals.user!.id),
     ])
-    response.json({ owner, books, borrowing } satisfies VisitedShelf)
+    response.json({ owner, books, shelf, borrowing } satisfies VisitedShelf)
   })
 
   router.get('/:id/wishlist', async (request, response) => {

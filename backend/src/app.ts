@@ -7,6 +7,7 @@ import { borrowRoutes } from './borrowRoutes.ts'
 import { createCaptcha, type Captcha } from './captcha.ts'
 import { isUnreachable, withoutValues, type Database } from './database.ts'
 import { entryRoutes } from './entryRoutes.ts'
+import { furnishingRoutes } from './furnishingRoutes.ts'
 import { friendRoutes, notificationRoutes } from './friendRoutes.ts'
 import { shelfRoutes } from './shelfRoutes.ts'
 import { unboxingRoutes } from './unboxingRoutes.ts'
@@ -44,6 +45,7 @@ export function createApp({
   app.use('/api/covers', unboxingRoutes(db))
   app.use('/api/wishlist', wishRoutes(db))
   app.use('/api/wheel', wheelRoutes(db))
+  app.use('/api/shelf', furnishingRoutes(db))
   app.use('/api/shelves', shelfRoutes(db))
   app.use('/api/borrowing', borrowRoutes(db))
   app.use('/api/friends', friendRoutes(db))

@@ -1,5 +1,5 @@
 // Making room in a row: the other books slide aside and keep their order.
-import { shelf, type Pose } from '../../../shared/shelf.ts'
+import { bayWith, type Pose } from '../../../shared/shelf.ts'
 import { bounds, corners, isNear, reach, shift, tolerance, type Item, type Shape } from './geometry.ts'
 import { gap, inside, type Moves, type Neighbor } from './space.ts'
 
@@ -15,6 +15,7 @@ export function push<T extends Item>(
   wantedX: number,
 ): Moves<T> | undefined {
   const sideOf = rememberSides<T>()
+  const walls = bayWith(bay)
   let pose = start
   for (let round = 0; round < 10; round++) {
     const shape = corners(item, pose)
@@ -22,13 +23,13 @@ export function push<T extends Item>(
     if (!shifts) return
     const moved = (other: Neighbor<T>) => shift(other.shape, shifts.get(other) ?? 0)
 
-    // How far the pushed books now stick out of the shelf.
+    // How far the pushed books now stick out of the compartment.
     let left = 0
     let right = 0
     for (const other of shifts.keys()) {
       const edges = bounds(moved(other))
-      left = Math.max(left, shelf.left - edges.left)
-      right = Math.max(right, edges.right - shelf.right)
+      left = Math.max(left, walls.left - edges.left)
+      right = Math.max(right, edges.right - walls.right)
     }
     if (left < 0.1 && right < 0.1) {
       const overlaps = [...shifts.keys()].some(

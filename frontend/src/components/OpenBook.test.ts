@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AtGoogle, Book, MovedBook } from '../../../shared/books.ts'
 import type { Entries, Quote } from '../../../shared/entries.ts'
 import type { Person, Rating } from '../../../shared/friends.ts'
+import { plainShelf } from '../../../shared/shelf.ts'
 import ShelfPage from '../ShelfPage.vue'
 import { user } from '../session.ts'
 import { letTimePass } from './testClock.ts'
@@ -61,8 +62,8 @@ beforeEach(() => {
     if (path === '/api/books/1/ratings') return ratings ? Response.json(await ratings) : new Response('', { status: 503 })
     if (path === '/api/books/1/google') return atGoogle ? Response.json(atGoogle) : new Response('', { status: 500 })
     const borrowing = { available: [1], asked: [], isShelfFull }
-    if (path === '/api/shelves/8') return Response.json({ owner: jonas, books, borrowing })
-    if (method === 'GET') return Response.json(books)
+    if (path === '/api/shelves/8') return Response.json({ owner: jonas, books, shelf: plainShelf, borrowing })
+    if (method === 'GET') return Response.json({ books, shelf: { ...plainShelf, owned: [] } })
     const fields = body && JSON.parse(body as string)
     if (path === '/api/books/poses') return moved.push(fields), new Response(null, { status: 204 })
     sent.push([method, path, fields])

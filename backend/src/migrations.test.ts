@@ -150,7 +150,7 @@ it('gives everybody a free spin and keeps their coins when the wheel is added', 
     old = (await db.execute(all)).rows
   })
   expect(old).toHaveLength(2)
-  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), last_spin: null, respins: 0 })))
+  expect((await db.execute(all)).rows).toMatchObject(old.map((row) => ({ ...(row as object), last_spin: null, respins: 0 })))
 }, 20_000)
 
 it('keeps all books and their covers when covers can be unboxed', async () => {
@@ -175,4 +175,25 @@ it('keeps all books and their covers when covers can be unboxed', async () => {
   await add('mushrooms-forest-3', 1)
   await expect(add('mushrooms-forest-3', 2)).rejects.toThrow()
   await expect(add('plaid-cherry-1', 1)).rejects.toThrow()
+}, 20_000)
+
+it('gives everybody an oak shelf without more sections, and keeps their books, places and coins', async () => {
+  const all = [sql`select * from users order by id`, sql`select * from books order by id`, sql`select * from loans`]
+  let old: unknown[][] = []
+  const db = await migrateFrom(15, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code, coins, respins)
+      values ('mira', 'x', 'ABCDEFGH', 4200, 2), ('jonas', 'x', 'ABCDEFGJ', 0, 0)`)
+    await db.execute(sql`
+      insert into books (owner_id, title, author, spine_color, text_color, height, owned, times_read, comment, pose)
+      select 1, 'Momo', 'Michael Ende', '#7A5BD0', '#FFFFFF', 140, true, 0, '', '{"x": 100.25, "y": 121, "angle": 0}'
+      from generate_series(1, 2)`)
+    await db.execute(sql`insert into loans (book_id, borrower_id, pose) values (1, 2, '{"x": 70, "y": 121, "angle": 0}')`)
+    for (const table of all) old.push((await db.execute(table)).rows)
+  })
+  const [accounts, ...others] = old
+  expect(accounts).toHaveLength(2)
+  const look = { sections: 0, owned_shelves: [], shelf_type: 'oak', shelf_color: '#4FA3FF' }
+  expect((await db.execute(all[0]!)).rows).toEqual(accounts!.map((row) => ({ ...(row as object), ...look })))
+  for (const [i, rows] of others.entries()) expect((await db.execute(all[i + 1]!)).rows).toEqual(rows)
 }, 20_000)

@@ -78,7 +78,7 @@ async function send(who: typeof mira, method: string, path: string, fields?: obj
   })
   return { status: response.status, body: response.status === 204 ? null : ((await response.json()) as any) }
 }
-const shelfOf = async (who: typeof mira) => (await send(who, 'GET', 'books')).body as any[]
+const shelfOf = async (who: typeof mira) => (await send(who, 'GET', 'books')).body.books as any[]
 const visit = async (who: typeof mira, owner: typeof mira) => (await send(who, 'GET', `shelves/${owner.id}`)).body
 
 const form = { ...details, isbn: '', pages: '300', googleId: null, rating: null }
@@ -244,10 +244,10 @@ describe('the limit of a shelf', () => {
   const add = (who: typeof mira) => send(who, 'POST', 'books', form)
 
   it('counts borrowed books for the borrower, and lent ones still for the owner', async () => {
-    await createBooks(jonas, maxBooks - 1)
-    await createBooks(mira, maxBooks - 1)
+    await createBooks(jonas, maxBooks(0) - 1)
+    await createBooks(mira, maxBooks(0) - 1)
     for (const who of [mira, jonas]) {
-      expect(await shelfOf(who)).toHaveLength(maxBooks)
+      expect(await shelfOf(who)).toHaveLength(maxBooks(0))
       expect(await add(who)).toMatchObject({ status: 409, body: { errors: { form: 'Your shelf is full.' } } })
     }
     const other = await createBook(mira)
@@ -258,7 +258,7 @@ describe('the limit of a shelf', () => {
     // Requested before the shelf was full.
     const [request] = await db.insert(borrowRequests).values({ bookId: other, userId: jonas.id }).returning()
     expect((await send(mira, 'POST', `borrowing/requests/${request!.id}/accept`)).status).toBe(204)
-    expect(await shelfOf(jonas)).toHaveLength(maxBooks + 1)
+    expect(await shelfOf(jonas)).toHaveLength(maxBooks(0) + 1)
   })
 })
 

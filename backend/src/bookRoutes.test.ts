@@ -104,7 +104,7 @@ describe('adding a book', () => {
       comment: 'Every year.',
     })
     expect(findCover).toHaveBeenCalledWith('9783522202107', null)
-    expect((await get('')).body).toEqual([body])
+    expect((await get('')).body.books).toEqual([body])
     const [saved] = await db.select().from(books)
     expect(saved).toMatchObject({ ownerId: mira.id, addedAt: expect.any(Date) })
   })
@@ -138,8 +138,8 @@ describe('adding a book', () => {
     expect(body.coverUrl).toBeNull()
     expect(body.spineColor).toMatch(/^#[0-9A-F]{6}$/)
     expect(body.height).toBeLessThan(153)
-    expect((await get('', other.cookie)).body).toEqual([])
-    expect((await get('')).body).toHaveLength(1)
+    expect((await get('', other.cookie)).body.books).toEqual([])
+    expect((await get('')).body.books).toHaveLength(1)
   })
 
   it('keeps the link to Google Books when the details or the cover come from there', async () => {
@@ -205,19 +205,19 @@ describe('a full shelf', () => {
   it('takes no more books, but the shelves of others do', async () => {
     const jonas = await createUser('Jonas')
     await add()
-    await fill(maxBooks - 1)
+    await fill(maxBooks(0) - 1)
     expect((await add()).status).toBe(201)
     expect(await add()).toEqual({ status: 409, body: { errors: { form: 'Your shelf is full.' } } })
-    expect((await get('')).body).toHaveLength(maxBooks)
+    expect((await get('')).body.books).toHaveLength(maxBooks(0))
     expect((await add({}, jonas.cookie)).status).toBe(201)
   })
 
   it('takes only one of two books for the last place', async () => {
     await add()
-    await fill(maxBooks - 1)
+    await fill(maxBooks(0) - 1)
     const added = await Promise.all([add(), add(), add()])
     expect(added.map(({ status }) => status).sort()).toEqual([201, 409, 409])
-    expect(await db.$count(books)).toBe(maxBooks)
+    expect(await db.$count(books)).toBe(maxBooks(0))
   })
 })
 
@@ -227,8 +227,8 @@ describe('the books of a user', () => {
     await add({ title: 'Momo' })
     await add({ title: 'Emma' }, jonas.cookie)
     await add({ title: 'Faust' })
-    expect((await get('')).body.map(({ title }: Book) => title)).toEqual(['Momo', 'Faust'])
-    expect((await get('', jonas.cookie)).body.map(({ title }: Book) => title)).toEqual(['Emma'])
+    expect((await get('')).body.books.map(({ title }: Book) => title)).toEqual(['Momo', 'Faust'])
+    expect((await get('', jonas.cookie)).body.books.map(({ title }: Book) => title)).toEqual(['Emma'])
   })
 
   it('are deleted together with the account', async () => {
@@ -257,13 +257,13 @@ describe('moving books', () => {
     })
     return response.status
   }
-  const poses = async (cookie?: string) => (await get('', cookie)).body.map(({ pose }: Book) => pose)
+  const poses = async (cookie?: string) => (await get('', cookie)).body.books.map(({ pose }: Book) => pose)
 
   it('saves the places of several books at once, and leaves the others alone', async () => {
     const [one, two] = [(await add()).body.id, (await add()).body.id, (await add()).body.id]
     expect(await move([{ id: two, ...pose, x: 200 }, { id: one, ...pose, title: 'Emma' }])).toBe(204)
     expect(await poses()).toEqual([pose, { ...pose, x: 200 }, null])
-    expect((await get('')).body[0].title).toBe('Momo')
+    expect((await get('')).body.books[0].title).toBe('Momo')
   })
 
   it('leaves out what belongs to somebody else or no longer exists, and saves the rest', async () => {
@@ -319,7 +319,7 @@ describe('editing a book', () => {
     const { status, body } = await send('PUT', old.id, { ...fields, height: 9, coverUrl: 'x', googleId: 'XvApAQAAMAAJ' })
     expect(status).toBe(200)
     expect(body).toEqual({ ...old, ...fields, title: 'Emma', pages: null })
-    expect((await get('')).body).toEqual([body])
+    expect((await get('')).body.books).toEqual([body])
     expect(findCover).not.toHaveBeenCalled()
   })
 
@@ -346,7 +346,7 @@ describe('editing a book', () => {
       body: { errors: { title: 'Enter a title.', isbn: 'This is no valid ISBN. Check the digits.' } },
     })
     expect((await send('PUT', old.id, { rating: 6 })).status).toBe(400)
-    expect((await get('')).body).toEqual([old])
+    expect((await get('')).body.books).toEqual([old])
   })
 })
 
@@ -354,7 +354,7 @@ describe('deleting a book', () => {
   it('only takes this one off the shelf', async () => {
     const [one, two] = [(await add()).body, (await add()).body]
     expect((await send('DELETE', one.id)).status).toBe(204)
-    expect((await get('')).body).toEqual([two])
+    expect((await get('')).body.books).toEqual([two])
     expect((await send('DELETE', one.id)).status).toBe(404)
   })
 })
@@ -366,7 +366,7 @@ describe.each(['PUT', 'DELETE'])('%s', (method) => {
     for (const id of [other.id, 2 ** 31 - 1, 2 ** 31, 0, -1, 'x', '1.5', '1e3']) {
       expect((await send(method, id, { title: 'Mine' })).status).toBe(404)
     }
-    expect((await get('', jonas.cookie)).body).toEqual([other])
+    expect((await get('', jonas.cookie)).body.books).toEqual([other])
     expect((await send(method, other.id, {}, '')).status).toBe(401)
   })
 })

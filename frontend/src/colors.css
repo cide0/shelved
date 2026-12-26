@@ -18,6 +18,9 @@
   --color-oak-light: #EBD3AB;
   --color-oak: #D9B682;
   --color-oak-dark: #BD945A;
+  /* Laid over the oak, it makes dark wood. */
+  --color-dark-stain: hsl(2 96% 10% / 48%);
+  --color-dark-oak-light: #8F735C;
   --color-cardboard: #C89B66;
   --color-cardboard-dark: #8D663B;
   --color-paper: #F7F0DF;
@@ -39,6 +42,8 @@
   --color-blue: #4B69FF;
   --color-violet: #A63DFF;
   --color-pink: #D32CE6;
+  /* Any strong color. All others at the edge of the color wheel are turned from it. */
+  --color-hue: #FF0000;
   /* The background without any light, for shadows. */
   --color-shadow: hsl(from var(--color-background) h s 0%);
 }

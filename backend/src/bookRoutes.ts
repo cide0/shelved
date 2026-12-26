@@ -14,15 +14,17 @@ import {
   type DetailsForm,
   type MovedBook,
   type Opinion,
+  type OwnBooks,
   type OwnDetails,
 } from '../../shared/books.ts'
-import { shelf } from '../../shared/shelf.ts'
+import { bayAt, bayWith, countBays, type Pose } from '../../shared/shelf.ts'
 import { cleanLines, isVisible } from '../../shared/text.ts'
 import {
   addBook,
   changeBook,
   changeCover,
   changeOpinion,
+  countSections,
   deleteBook,
   findBook,
   findReadable,
@@ -32,6 +34,7 @@ import {
 import { findCover, findCovers } from './covers.ts'
 import type { Database } from './database.ts'
 import { findAtGoogle } from './editions.ts'
+import { findOwnShelf } from './furnishing.ts'
 import { isGoogleId } from './google.ts'
 import { cleanText } from './library.ts'
 import { searchBooks } from './search.ts'
@@ -52,7 +55,8 @@ export function bookRoutes(db: Database): Router {
 
   router.get('/', async (_request, response) => {
     const { id } = response.locals.user!
-    response.json(await listBooks(db, id, id))
+    const [books, shelf] = await Promise.all([listBooks(db, id, id), findOwnShelf(db, id)])
+    response.json({ books, shelf } satisfies OwnBooks)
   })
 
   router.post('/', async (request, response) => {
@@ -68,9 +72,10 @@ export function bookRoutes(db: Database): Router {
 
   // One moved book can move many others, so their places arrive together.
   router.put('/poses', async (request, response) => {
-    const moved = readMovedBooks(request.body)
+    const { id } = response.locals.user!
+    const moved = readMovedBooks(request.body, await countSections(db, id))
     if (!moved) return void response.status(400).json({ errors: { form: notValid } })
-    await moveBooks(db, response.locals.user!.id, moved)
+    await moveBooks(db, id, moved)
     response.sendStatus(204)
   })
 
@@ -173,8 +178,13 @@ export type Unknown<Fields> = { [Field in keyof Fields]?: unknown }
 const isBetween = (value: unknown, min: number, max: number): value is number =>
   Number.isFinite(value) && (value as number) >= min && (value as number) <= max
 
-const isInBay = (y: unknown): y is number =>
-  shelf.bays.some(({ ceiling, board }) => isBetween(y, ceiling, board))
+/** Whether it is in a compartment of a shelf with this many sections, and not in a post or a board. */
+function isInBay({ x, y }: Unknown<Pose>, sections: number): boolean {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false
+  const bay = bayAt({ x: x as number, y: y as number })
+  const { left, right, ceiling, board } = bayWith(bay)
+  return bay < countBays(sections) && isBetween(x, left, right) && isBetween(y, ceiling, board)
+}
 
 // The largest number that an id can have in the database.
 export const isId = (id: unknown): id is number => Number.isInteger(id) && isBetween(id, 1, 2 ** 31 - 1)
@@ -187,14 +197,13 @@ export const readId = (text: string): number | undefined => {
 }
 
 /** Returns nothing if anything is wrong with one of them. */
-function readMovedBooks(list: unknown): MovedBook[] | undefined {
+function readMovedBooks(list: unknown, sections: number): MovedBook[] | undefined {
   if (!Array.isArray(list)) return
   const moved: MovedBook[] = []
   for (const entry of list) {
     const { id, x, y, angle }: Unknown<MovedBook> = entry ?? {}
-    if (!isId(id)) return
-    if (!isBetween(x, shelf.left, shelf.right) || !isInBay(y) || !isBetween(angle, -180, 180)) return
-    moved.push({ id, x, y, angle })
+    if (!isId(id) || !isInBay({ x, y }, sections) || !isBetween(angle, -180, 180)) return
+    moved.push({ id, x: x as number, y: y as number, angle })
   }
   return moved
 }

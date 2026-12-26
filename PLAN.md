@@ -1088,9 +1088,9 @@ Four choices are still open and are made during this step:
 
 ### Step 26: Shelf space and shelf types
 
-- [ ] Add buying sections for 25 more books each
-- [ ] Add the dark wooden shelf and the plastic shelf with the color panel
-- [ ] Add switching between the owned shelves, and show everything to visitors
+- [x] Add buying sections for 25 more books each
+- [x] Add the dark wooden shelf and the plastic shelf with the color panel
+- [x] Add switching between the owned shelves, and show everything to visitors
 
 **Gets:** from Shop, the table and the points about shelf space, shelf types and visitors; from Design, the points about switching shelves, new sections and the view on phones; `design/screens/shop`
 

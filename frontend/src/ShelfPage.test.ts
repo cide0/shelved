@@ -2,6 +2,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MovedBook } from '../../shared/books.ts'
 import type { Borrowing } from '../../shared/friends.ts'
+import type { OwnShelf } from '../../shared/shelf.ts'
 import AddBookOverlay from './components/AddBookOverlay.vue'
 import ShelfBooks from './components/ShelfBooks.vue'
 import { letTimePass } from './components/testClock.ts'
@@ -25,7 +26,10 @@ const wish = { id: 3, title: 'Emma', author: 'Jane Austen', pages: 9, coverUrl: 
 
 /** What the backend has. */
 let stored: typeof books
+let look: OwnShelf
 let resize: () => void
+/** The size of the part of the page with the shelf. */
+let room: number[]
 /** The places that were sent to the backend, and what it answers. */
 let saved: MovedBook[][]
 let answer: () => Promise<Response>
@@ -41,8 +45,10 @@ beforeEach(() => {
   addDialogs()
   saved = []
   stored = books
+  look = { type: 'oak', color: '#4FA3FF', sections: 0, owned: [] }
   answer = async () => new Response(null, { status: 204 })
   isPhone = false
+  room = [582, 348]
   slow = undefined
   borrowing = { available: [1, 2], asked: [], isShelfFull: false }
   requests = []
@@ -56,9 +62,9 @@ beforeEach(() => {
     }
     if (path === '/api/wishlist/3/shelf') return Response.json({ ...stored[0], id: 98 }, { status: 201 })
     if (path.endsWith('/wishlist')) return Response.json([wish])
-    if (path === '/api/shelves/8') return Response.json({ owner: { id: 8, username: 'Anna', picture: null }, books: stored, borrowing })
+    if (path === '/api/shelves/8') return Response.json({ owner: { id: 8, username: 'Anna', picture: null }, books: stored, shelf: look, borrowing })
     if (path === '/api/books' && options?.method === 'POST') return Response.json({ ...stored[0], id: 99 }, { status: 201 })
-    if (path !== '/api/books/poses') return Response.json(stored)
+    if (path !== '/api/books/poses') return Response.json(path === '/api/books' ? { books: stored, shelf: look } : stored)
     saved.push(JSON.parse(options.body as string))
     return answer()
   })
@@ -78,7 +84,7 @@ beforeEach(() => {
     },
   )
   // jsdom has no layout. With these sizes, the shelf is drawn at half its size, 10 to the right and 100 down.
-  const sizeOf = (element: HTMLElement) => (element.classList.contains('area') ? [582, 348] : [1100, 664])
+  const sizeOf = (element: HTMLElement) => (element.classList.contains('area') ? room : [1100, 664])
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
     return sizeOf(this)[0]!
   })
@@ -173,7 +179,10 @@ describe('the mouse over a book', () => {
 
   it.each([
     ['zooming', () => document.querySelector('.view')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }))],
-    ['a new window size', () => resize()],
+    ['a new window size', () => {
+      room = [500, 348]
+      resize()
+    }],
   ])('is forgotten after %s, as the book is somewhere else then', async (_name, change) => {
     const { mouse, lit, info } = await open()
     await mouse(1, 'pointermove')
