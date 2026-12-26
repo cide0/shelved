@@ -295,6 +295,7 @@ The [clickable preview](design/arranging-preview/index.html) for arranging books
 - The app creates both links by itself when a book is added to the wishlist.
 - Users can replace the Amazon and the Thalia link of a book with their own links.
 - Each book on the user’s own wishlist has a round button that puts it on their shelf and removes it from the wishlist.
+- Users can also remove a book from their wishlist without putting it on their shelf.
 - Users open their wishlist from the dropdown of the profile button. It opens as an overlay, like Settings, Friends and Notifications.
 - Friends can see each other’s wishlists. On a friend’s shelf, a round button next to the name, for example “Anna’s shelf”, opens their wishlist in the same overlay.
 
@@ -535,7 +536,7 @@ The interface follows the design of Spotify: a similar font, rounded borders, th
 - “Wishlist” is the first entry in the profile dropdown, with a gift icon. The round button that opens a friend’s wishlist from their shelf has the same icon.
 - The wishlist overlay shows the cover, title, author and page count of each book. Below them are the links “Amazon” and “Thalia” in the app’s purple, each with a small link icon.
 - On the user’s own wishlist, each book also has two round buttons: a pencil that opens “Edit links”, and a shelf icon that puts the book on the shelf. Friends do not see these two buttons.
-- “Edit links” has one field for the Amazon link and one for the Thalia link. Clearing a field brings the automatic link back.
+- “Edit links” has one field for the Amazon link and one for the Thalia link. Clearing a field brings the automatic link back. Below them, the button “Remove from wishlist” takes the book off the wishlist after asking first. It is not in the pictures, as Elias decided on it later.
 - “Add this book” has a switch between “Shelf” and “Wishlist”. For the wishlist, the fields for owning, times read, rating and comment are hidden and the button says “Add to wishlist”. Afterwards the wishlist opens.
 - Hovering over the profile button shows a dropdown with Wishlist, Settings, Friends and Notifications. Each of them opens as an overlay with its content, not as a new page. The admin account also has the entry “Admin”. The friends list is therefore not on the main page.
 - On phones, a tap on the profile button opens the dropdown. “Log out” is at the bottom of it.
@@ -1011,7 +1012,7 @@ Four choices are still open and are made during this step:
 ### Step 19: Wishlist
 
 - [ ] Add the switch between “Shelf” and “Wishlist” when adding a book
-- [ ] Add the wishlist overlay with both shop links, “Edit links” and the button that puts a book on the shelf
+- [ ] Add the wishlist overlay with both shop links, “Edit links” with “Remove from wishlist”, and the button that puts a book on the shelf
 - [ ] Add the entry in the dropdown and the button on friends’ shelves
 
 **Gets:** Wishlist; from Design, the points about the wishlist and the full shelf; `design/screens/wishlist`
