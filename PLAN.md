@@ -424,7 +424,7 @@ Users design a cover for a book themselves, on a separate page. Making one costs
 - The button that creates the cover plays an animation: the three parts are made first, then the full book. It should feel like the book is really being made.
 - A finished cover works like a mystery cover: it stays in the user’s collection, is on one book at a time, and can be moved to another book for free. The title, author and summary on it then change to those of the new book.
 - A finished cover cannot be changed. A new design is a new cover for 2,500 coins.
-- “Change cover” on a book taken off the shelf also shows the user’s own covers.
+- “Change cover” on a book taken off the shelf also shows the user’s own covers, and has a button “Create a cover” next to “Unbox a new cover”.
 
 **The page “Create a cover”**
 
@@ -1121,7 +1121,7 @@ Four choices are still open and are made during this step:
 - [ ] Add the page “Create a cover” with shapes, colors, fonts, the label and undo
 - [ ] Save finished covers as JSON, checked and paid for in the backend
 - [ ] Show own covers in “Change cover”, on the shelf and on the book
-- [ ] Add the button “Create a cover” to the form for typing in a book
+- [ ] Add the button “Create a cover” to the form for typing in a book and to “Change cover”
 
 **Gets:** Own covers, without the points about the animation; from Books, “Covers and books without one”; `design/cover-maker`
 
