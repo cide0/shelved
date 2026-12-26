@@ -1,31 +1,37 @@
 import { onUnmounted, ref } from 'vue'
-import { saveMoves } from './books.ts'
-import type { Poses } from './standing.ts'
+import type { FormErrors } from '../../shared/accounts.ts'
 
 const pause = 5000
 
-/** Saves where the books are. One request follows the other, so that an older place never replaces a newer one. */
-export function useSavingMoves() {
-  let waiting: Poses = new Map()
+/**
+ * Saves where things are, by their ids. One request follows the other, so that an older place never replaces a newer
+ * one. If one fails, it is repeated until it works, or with the places that `undo` returns instead.
+ */
+export function useSavingMoves<Place>(
+  send: (places: Map<number, Place>) => Promise<FormErrors | undefined>,
+  undo = (places: Map<number, Place>) => places,
+) {
+  let waiting = new Map<number, Place>()
   let saving = false
   let closed = false
   onUnmounted(() => (closed = true))
 
-  /** Whether the last try did not work. It is repeated until it does. */
+  /** Whether the last try did not work. */
   const failed = ref(false)
 
-  async function save(poses: Poses) {
-    waiting = new Map([...waiting, ...poses])
+  async function save(places: Map<number, Place>) {
+    waiting = new Map([...waiting, ...places])
     if (saving) return
     saving = true
     while (waiting.size) {
       const sent = waiting
       waiting = new Map()
-      failed.value = Boolean(await saveMoves([...sent].map(([id, pose]) => ({ id, ...pose }))))
+      failed.value = Boolean(await send(sent))
       if (!failed.value) continue
       if (closed) break
       // What has moved again since then is newer.
-      waiting = new Map([...sent, ...waiting])
+      const older = new Map([...sent].filter(([id]) => !waiting.has(id)))
+      waiting = new Map([...undo(older), ...waiting])
       await new Promise((resolve) => setTimeout(resolve, pause))
       if (closed) break
     }

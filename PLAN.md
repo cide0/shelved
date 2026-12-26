@@ -1098,9 +1098,9 @@ Four choices are still open and are made during this step:
 
 ### Step 27: Plant pots and cacti
 
-- [ ] Add buying, dragging, putting away and placing decorations again
-- [ ] Place them only where there is enough space, and never over books
-- [ ] Show “Put away a decoration to make room.” when a new book finds no space
+- [x] Add buying, dragging, putting away and placing decorations again
+- [x] Place them only where there is enough space, and never over books
+- [x] Show “Put away a decoration to make room.” when a new book finds no space
 
 **Gets:** from Shop, the table and the points about decorations; from Books, “Arranging books”; from Design, the points about plant pots and cacti; `design/shelf-decorations`, `design/screens/shop/`, `arrange.js` from `design/arranging-preview/`
 

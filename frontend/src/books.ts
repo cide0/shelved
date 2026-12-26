@@ -1,6 +1,7 @@
 import { shallowRef } from 'vue'
 import { earning } from './coins.ts'
 import { json, call } from './session.ts'
+import type { Pose } from '../../shared/shelf.ts'
 import type { AtGoogle, Book, BookForm, Cover, MovedBook, Opinion, OwnBooks, SearchResult } from '../../shared/books.ts'
 
 /** A book that was added while the user visited a friend. The own shelf shows it as new. */
@@ -36,7 +37,10 @@ export const addBook = (form: BookForm, use: (book: Book) => void) =>
   earning(call('/books', { ...json('POST', form), signal: patient() }, use))
 
 /** Saves all of them or none. It also arrives if the page is closed or reloaded right after a move. */
-export const saveMoves = (moved: MovedBook[]) => call('/books/poses', { ...json('PUT', moved), keepalive: true })
+export const saveMoves = (poses: Map<number, Pose>) => {
+  const moved: MovedBook[] = [...poses].map(([id, pose]) => ({ id, ...pose }))
+  return call('/books/poses', { ...json('PUT', moved), keepalive: true })
+}
 
 export const editBook = (id: number, form: BookForm, use: (book: Book) => void) =>
   earning(call(`/books/${id}`, { ...json('PUT', form), signal: patient() }, use))

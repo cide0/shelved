@@ -1,9 +1,19 @@
 import { Router, type Response } from 'express'
 import type { FormErrors } from '../../shared/accounts.ts'
+import { decorationKinds, type DecorationKind, type DecorationPlace, type MovedDecoration } from '../../shared/decorations.ts'
 import { soldTypes, type ShelfType, type SoldType } from '../../shared/shelf.ts'
 import { tooFewCoins } from '../../shared/shop.ts'
+import { isId, type Unknown } from './bookRoutes.ts'
 import type { Database } from './database.ts'
-import { buySection, buyType, changeColor, changeType, findOwnShelf } from './furnishing.ts'
+import {
+  buyDecoration,
+  buySection,
+  buyType,
+  changeColor,
+  changeType,
+  findOwnShelf,
+  moveDecorations,
+} from './furnishing.ts'
 
 // The app never sends this.
 const notValid = 'This request is not valid.'
@@ -12,6 +22,22 @@ const notOwned = 'You don’t have this shelf yet.'
 const isSold = (type: unknown): type is SoldType => soldTypes.includes(type as SoldType)
 const isType = (type: unknown): type is ShelfType => type === 'oak' || isSold(type)
 const isColor = (color: unknown): color is string => typeof color === 'string' && /^#[\dA-F]{6}$/i.test(color)
+
+const isDecoration = (kind: unknown): kind is DecorationKind => decorationKinds.includes(kind as DecorationKind)
+
+/** Returns nothing if anything is wrong with one of them. Whether they are on the shelf is checked later. */
+function readMoved(list: unknown): MovedDecoration[] | undefined {
+  if (!Array.isArray(list)) return
+  const moved: MovedDecoration[] = []
+  for (const entry of list) {
+    const { id, place }: Unknown<MovedDecoration> = entry ?? {}
+    if (!isId(id) || place === undefined) return
+    const { bay, x }: Unknown<DecorationPlace> = place ?? { bay: 0, x: 0 }
+    if (!Number.isSafeInteger(bay) || (bay as number) < 0 || !Number.isFinite(x)) return
+    moved.push({ id, place: place && { bay: bay as number, x: x as number } })
+  }
+  return moved
+}
 
 /** Everything below /api/shelf, the look of the user's own one. shelfRoutes.ts has those of friends. */
 export function furnishingRoutes(db: Database): Router {
@@ -48,6 +74,19 @@ export function furnishingRoutes(db: Database): Router {
     const color: unknown = request.body?.color
     if (!isColor(color)) return refuse(response)
     send(response, await changeColor(db, response.locals.user!.id, color.toUpperCase()), notOwned)
+  })
+
+  router.post('/decorations', async (request, response) => {
+    const kind: unknown = request.body?.kind
+    if (!isDecoration(kind)) return refuse(response)
+    send(response, await buyDecoration(db, response.locals.user!.id, kind), tooFewCoins)
+  })
+
+  // Several can have moved since the last request, so their places arrive together, like those of the books.
+  router.put('/decorations', async (request, response) => {
+    const moved = readMoved(request.body)
+    if (!moved || !(await moveDecorations(db, response.locals.user!.id, moved))) return refuse(response)
+    response.sendStatus(204)
   })
 
   return router

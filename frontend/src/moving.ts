@@ -1,24 +1,30 @@
-// Moving and tilting a book with the mouse or a finger, until it is let go.
+// Moving a book or a decoration with the mouse or a finger, or tilting a book, until it is let go.
 import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import type { Pose } from '../../shared/shelf.ts'
 import { normalAngle } from './arrange/geometry.ts'
-import { closest, place, turn } from './arrange/place.ts'
+import { turn } from './arrange/place.ts'
 import { settle } from './arrange/settle.ts'
-import type { Moves } from './arrange/space.ts'
+import type { Moves, Space } from './arrange/space.ts'
 import type ZoomArea from './components/ZoomArea.vue'
+import type { StandingDecoration } from './decorating.ts'
 import type { OnScreen } from './shelf.ts'
 import type { Standing } from './standing.ts'
 
 type Zoom = InstanceType<typeof ZoomArea>
 
+/** Everything that can be moved on the shelf. */
+export type Thing = Standing | StandingDecoration
+
 export interface Held {
-  item: Standing
+  item: Thing
   /** Tilted with the handle, and not carried around. */
   turning: boolean
   /** Where it is in the user's hand. */
   pose: Pose
   /** What would move if it was let go now. Nothing yet if the user has not moved it. */
-  moves?: Moves<Standing>
+  moves?: Moves<Thing>
+  /** There is no place for it here. If it was let go now, it would go back. */
+  blocked?: boolean
 }
 
 /** This close to the edge of the shelf's part of the screen, the view moves along. */
@@ -32,15 +38,18 @@ export function onScreen(area: Zoom): OnScreen {
 
 export function useMoving(
   area: () => Zoom | null,
-  items: () => Standing[],
-  /** How many sections the shelf has. */
-  sections: () => number,
-  /** The user has let a book go. */
-  done: (moves: Moves<Standing>) => void,
+  books: () => Standing[],
+  space: () => Space,
+  /** The user has let something go. */
+  done: (item: Thing, moves: Moves<Thing>) => void,
+  /** The same where there is no place for it. */
+  refused: () => void,
 ) {
   const held = shallowRef<Held>()
   let pointer: PointerEvent
   let update: () => void
+
+  const hasMoved = () => Boolean(held.value?.moves || held.value?.blocked)
 
   function start(event: PointerEvent, state: Held, onMove: () => void) {
     held.value = state
@@ -48,7 +57,8 @@ export function useMoving(
     update = onMove
   }
 
-  function carry(item: Standing, event: PointerEvent) {
+  /** `land` finds out what moves if it is let go at a pose. It returns nothing if there is no place for it. */
+  function carry(item: Thing, event: PointerEvent, land: (pose: Pose) => Moves<Thing> | undefined) {
     const toShelf = (event: PointerEvent) => {
       const { left, top, scale } = onScreen(area()!)
       return { x: (event.clientX - left) / scale, y: (event.clientY - top) / scale }
@@ -57,19 +67,13 @@ export function useMoving(
     const from = toShelf(event)
     const isStill = () => Math.hypot(pointer.clientX - event.clientX, pointer.clientY - event.clientY) <= 4
     start(event, { item, turning: false, pose }, () => {
-      if (!held.value!.moves && isStill()) return
+      if (!hasMoved() && isStill()) return
       const to = toShelf(pointer)
       const next = { ...pose, x: pose.x + to.x - from.x, y: pose.y + to.y - from.y }
       // Back where it was, nothing changes.
       const isBack = Math.hypot(next.x - pose.x, next.y - pose.y) < 14
-      const moves = isBack
-        ? new Map()
-        : settle(
-            items(),
-            sections(),
-            place(item, next, items(), sections()) ?? closest(item, next, items(), sections(), 6),
-          )
-      held.value = { item, turning: false, pose: next, moves }
+      const moves = isBack ? new Map() : land(next)
+      held.value = { item, turning: false, pose: next, moves, blocked: !moves }
     })
     if (event.pointerType !== 'mouse') area()!.comeCloser(event)
     requestAnimationFrame(followEdge)
@@ -83,10 +87,10 @@ export function useMoving(
     start(event, { item, turning: true, pose }, () => {
       const angle = normalAngle(pose.angle + angleOf(pointer) - angleOf(event))
       const straight = [0, 90, -90, 180, -180].find((other) => Math.abs(angle - other) < 4)
-      const turned = turn(item, straight ?? angle, items(), sections())
+      const turned = turn(item, straight ?? angle, books(), space())
       if (!turned) return
       // It only falls after it is let go.
-      const moves = settle(items(), sections(), turned, item)
+      const moves = settle(books(), space(), turned, item)
       held.value = { item, turning: true, pose: moves.get(item) ?? pose, moves }
     })
   }
@@ -96,7 +100,7 @@ export function useMoving(
     if (!held.value || held.value.turning) return
     const time = Math.min(40, now - last)
     last = now
-    if (held.value.moves) {
+    if (hasMoved()) {
       const { left, top, width, height } = area()!.edges()
       const speed = (at: number, size: number) =>
         Math.min(1, Math.max(0, edge - at) / edge) - Math.min(1, Math.max(0, at - size + edge) / edge)
@@ -109,9 +113,11 @@ export function useMoving(
   }
 
   function letGo() {
-    const { turning, moves } = held.value!
+    const { item, turning, moves, blocked } = held.value!
     held.value = undefined
-    if (moves) done(turning ? settle(items(), sections(), moves) : moves)
+    if (blocked) return refused()
+    // Only books can be tilted.
+    if (moves) done(item, turning ? settle(books(), space(), moves as Moves<Standing>) : moves)
   }
 
   const isPointer = (event: PointerEvent) => held.value && event.pointerId === pointer.pointerId
@@ -153,7 +159,7 @@ export function useMoving(
 
   return {
     held,
-    /** Lets the pointer carry a book, starting where it is now. */
+    /** Lets the pointer carry something, starting where it is now. */
     carry,
     /** Lets the pointer tilt a book with the handle. */
     tilt,
@@ -162,10 +168,10 @@ export function useMoving(
       update()
     },
     cancel,
-    /** Where a book is drawn: also what is not decided yet. */
-    poseOf: (item: Standing): Pose =>
+    /** Where something is drawn: also what is not decided yet. */
+    poseOf: (item: Thing): Pose =>
       held.value?.item === item ? held.value.pose : (held.value?.moves?.get(item) ?? item.pose),
-    /** Where the book in the user's hand would land. */
+    /** Where the thing in the user's hand would land. */
     landing: computed(() => {
       const { item, turning, moves } = held.value ?? {}
       return item && moves && !turning ? { item, pose: moves.get(item) ?? item.pose } : undefined

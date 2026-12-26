@@ -1,20 +1,30 @@
-// The shelf itself: its sections, its type and its color.
-import { eq, sql } from 'drizzle-orm'
-import type { OwnShelf, ShelfLook, ShelfType, SoldType } from '../../shared/shelf.ts'
+// The shelf itself: its sections, its type and its color, and the decorations on it.
+import { and, asc, eq, getTableColumns, isNotNull, sql, type SQL } from 'drizzle-orm'
+import { decorationSizes, type DecorationKind, type MovedDecoration } from '../../shared/decorations.ts'
+import { bayWith, countBays, type FurnishedShelf, type OwnShelf, type ShelfType, type SoldType } from '../../shared/shelf.ts'
 import { prices, type Bought } from '../../shared/shop.ts'
-import { lockUser } from './books.ts'
+import { countSections, lockUser } from './books.ts'
 import { countCoins, takeCoins } from './coins.ts'
 import type { Database } from './database.ts'
-import { users } from './schema.ts'
+import { decorations, users } from './schema.ts'
 
 const lookFields = { type: users.shelfType, color: users.shelfColor, sections: users.sections }
 
-/** What a visitor sees. It says nothing about what else the owner has. */
-export const findLook = async (db: Database, owner: number): Promise<ShelfLook> =>
-  (await db.select(lookFields).from(users).where(eq(users.id, owner)))[0]!
+const { ownerId, ...decorationFields } = getTableColumns(decorations)
+const isOwn = (owner: number) => eq(ownerId, owner)
+const listDecorations = (db: Database, where: SQL | undefined) =>
+  db.select(decorationFields).from(decorations).where(where).orderBy(asc(decorations.id))
 
-export const findOwnShelf = async (db: Database, owner: number): Promise<OwnShelf> =>
-  (await db.select({ ...lookFields, owned: users.ownedShelves }).from(users).where(eq(users.id, owner)))[0]!
+/** What a visitor sees. It says nothing about what else the owner has. */
+export async function findLook(db: Database, owner: number): Promise<FurnishedShelf> {
+  const [look] = await db.select(lookFields).from(users).where(eq(users.id, owner))
+  return { ...look!, decorations: await listDecorations(db, and(isOwn(owner), isNotNull(decorations.place))) }
+}
+
+export async function findOwnShelf(db: Database, owner: number): Promise<OwnShelf> {
+  const [shelf] = await db.select({ ...lookFields, owned: users.ownedShelves }).from(users).where(eq(users.id, owner))
+  return { ...shelf!, decorations: await listDecorations(db, isOwn(owner)) }
+}
 
 const change = (db: Database, owner: number, fields: Partial<typeof users.$inferInsert>) =>
   db.update(users).set(fields).where(eq(users.id, owner))
@@ -62,4 +72,36 @@ export const changeColor = (db: Database, owner: number, color: string): Promise
     if (!(await findOwnShelf(tx, owner)).owned.includes('plastic')) return
     await change(tx, owner, { shelfColor: color })
     return findOwnShelf(tx, owner)
+  })
+
+/** It is put away at first, as only the browser knows where there is space. Returns nothing if there are too few coins. */
+export const buyDecoration = (db: Database, owner: number, kind: DecorationKind): Promise<BoughtShelf | undefined> =>
+  db.transaction(async (tx) => {
+    await lockUser(tx, owner)
+    if (!(await takeCoins(tx, owner, prices[kind]))) return
+    await tx.insert(decorations).values({ ownerId: owner, kind })
+    return showBought(tx, owner)
+  })
+
+/** Whether all of it is in one compartment of a shelf with this many sections. */
+function fits({ bay, x }: NonNullable<MovedDecoration['place']>, kind: DecorationKind, sections: number): boolean {
+  const { left, right } = bayWith(bay)
+  const half = decorationSizes[kind].width / 2
+  return bay < countBays(sections) && x >= left + half && x <= right - half
+}
+
+/**
+ * Saves the new places of decorations, all of them or none. Like for the books, the browser looks after what else is
+ * there, and what the user doesn't have is left out. Returns false if one of the places is not on the shelf.
+ */
+export const moveDecorations = (db: Database, owner: number, moved: MovedDecoration[]): Promise<boolean> =>
+  db.transaction(async (tx) => {
+    // Two requests never wait for each other.
+    await lockUser(tx, owner)
+    const sections = await countSections(tx, owner)
+    const kinds = new Map((await listDecorations(tx, isOwn(owner))).map(({ id, kind }) => [id, kind]))
+    const known = moved.filter(({ id }) => kinds.has(id))
+    if (known.some(({ id, place }) => place && !fits(place, kinds.get(id)!, sections))) return false
+    for (const { id, place } of known) await tx.update(decorations).set({ place }).where(eq(decorations.id, id))
+    return true
   })

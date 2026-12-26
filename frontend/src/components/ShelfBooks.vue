@@ -1,33 +1,42 @@
 <script setup lang="ts">
-// The books of a shelf, and everything the user does with them there. This goes into ShelfFrame.
+// The books and decorations of a shelf, and everything the user does with them there. This goes into ShelfFrame.
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { Book } from '../../../shared/books.ts'
-import { bayAt, bayWith, rowOf, shelf, shelfWidth } from '../../../shared/shelf.ts'
+import type { Decoration } from '../../../shared/decorations.ts'
+import { bayAt, bayWith, rowOf, shelf, shelfWidth, type Pose } from '../../../shared/shelf.ts'
 import { bounds, corners } from '../arrange/geometry.ts'
 import { closest, place, turn } from '../arrange/place.ts'
 import { settle } from '../arrange/settle.ts'
-import { gap, type Moves } from '../arrange/space.ts'
+import { gap, type Moves, type Space } from '../arrange/space.ts'
 import type { BorrowingHere } from '../borrowing.ts'
-import { onScreen, useMoving } from '../moving.ts'
+import { gapsAround, nextPlace, placeIn, poseAt, standingDecorations, type DecorationPlaces, type StandingDecoration } from '../decorating.ts'
+import { onScreen, useMoving, type Thing } from '../moving.ts'
 import { bookNear, headsFor, infoPlace, loanHeight, requestHeight } from '../shelf.ts'
 import { posesOf, standingBooks, type Poses, type Standing } from '../standing.ts'
 import BookControls from './BookControls.vue'
 import BookInfo from './BookInfo.vue'
+import DecorationBox from './DecorationBox.vue'
 import OpenBook from './OpenBook.vue'
 import ShelfBook from './ShelfBook.vue'
+import ShelfDecoration from './ShelfDecoration.vue'
 import type ZoomArea from './ZoomArea.vue'
 import type { Point } from '../zoom.ts'
 
-const { books, sections, area, found, readOnly, borrowing } = defineProps<{
+const { books, decorations, sections, space, area, found, readOnly, borrowing } = defineProps<{
   books: Book[]
+  decorations: Decoration[]
   /** How many sections the shelf has. */
   sections: number
+  /** What the shelf with its decorations is for the books. */
+  space: Space
   /** The shelf of a friend: nothing can be moved or changed. */
   readOnly: boolean
   /** What can be borrowed here, which is nothing on the own shelf. */
   borrowing: BorrowingHere
   /** The id of the book that was just added. */
   added?: number
+  /** The id of the decoration that was just placed from the shop. */
+  arrived?: number
   /** The ids of the books that a search has found, during a search. */
   found?: Set<number>
   /** What shows the shelf. */
@@ -37,23 +46,50 @@ const { books, sections, area, found, readOnly, borrowing } = defineProps<{
 const emit = defineEmits<{
   /** Books have a new place. */
   move: [Poses]
+  /** The same for decorations. */
+  place: [DecorationPlaces]
+  putAway: [decoration: number]
   /** There is no room to turn a book. */
   full: []
+  /** There is no gap for a decoration. */
+  crowded: []
   edited: [book: Book]
   deleted: [id: number]
 }>()
 
 const list = useTemplateRef('list')
+const decorationList = useTemplateRef('decorationList')
 const items = computed(() => standingBooks(books))
 const itemWith = (id: number | undefined) => items.value.find(({ book }) => book.id === id)
 
+const placed = computed(() => standingDecorations(decorations))
+const isDecoration = (item: Thing): item is StandingDecoration => 'decoration' in item
+
 const move = (moves: Moves<Standing>) => emit('move', posesOf(moves))
+const moveDecoration = ({ decoration: { id } }: StandingDecoration, { x, y }: Pose) =>
+  emit('place', new Map([[id, { bay: bayAt({ x, y }), x }]]))
+
 const { held, carry, tilt, follow, cancel, poseOf, landing } = useMoving(
   () => area,
   () => items.value,
-  () => sections,
-  move,
+  () => space,
+  (item, moves) => {
+    if (!isDecoration(item)) return move(moves as Moves<Standing>)
+    if (moves.has(item)) moveDecoration(item, moves.get(item)!)
+  },
+  () => emit('crowded'),
 )
+/** Where a book ends up that is let go somewhere, together with all others that move. */
+const landBook = (item: Standing) => (pose: Pose) =>
+  settle(items.value, space, place(item, pose, items.value, space) ?? closest(item, pose, items.value, space, 6))
+/** A decoration moves nothing else, so it needs a gap. */
+function landDecoration(item: StandingDecoration) {
+  const gaps = gapsAround(item.decoration, decorations, items.value, sections)
+  return (pose: Pose) => {
+    const place = placeIn(gaps, pose, sections)
+    return place && new Map([[item, poseAt(item.decoration.kind, place)]])
+  }
+}
 
 const screen = computed(() => area?.view && onScreen(area))
 
@@ -118,14 +154,53 @@ const focused = ref<number>()
 const scaleFor = ({ book: { id } }: Standing) =>
   id === picked.value || id === focused.value ? { '--scale': screen.value?.scale } : undefined
 
+// The decoration that was clicked, with the box that puts it away.
+const asked = shallowRef<{ id: number; byKeyboard: boolean }>()
+const askedItem = computed(() => placed.value.find(({ decoration }) => decoration.id === asked.value?.id))
+
+function ask({ decoration: { id } }: StandingDecoration, byKeyboard = false) {
+  unlight()
+  picked.value = undefined
+  asked.value = { id, byKeyboard }
+}
+
+const decorationButtons = () => decorationList.value?.querySelectorAll<HTMLElement>('button') ?? []
+
+/** Closes the box. The focus goes back to the decoration. */
+function closeBox() {
+  const index = placed.value.indexOf(askedItem.value!)
+  asked.value = undefined
+  decorationButtons()[index]?.focus({ preventScroll: true })
+}
+
+/** From there, the browser goes on to the next one by itself. */
+function leaveBox(event: KeyboardEvent) {
+  if (event.shiftKey) event.preventDefault()
+  closeBox()
+}
+
+/** On a keyboard, the focus goes on to the next decoration, or to the last thing on the shelf. */
+async function putAway() {
+  const { id, byKeyboard } = asked.value!
+  const index = placed.value.indexOf(askedItem.value!)
+  asked.value = undefined
+  emit('putAway', id)
+  if (!byKeyboard) return
+  await nextTick()
+  const next = decorationButtons()[Math.min(index, placed.value.length - 1)] ?? list.value!.querySelector('li:last-child button')
+  next?.focus({ preventScroll: true })
+}
+
 function pick({ book }: Standing) {
   unlight()
+  asked.value = undefined
   picked.value = book.id
 }
 
 function letGo() {
   unlight()
   cancel()
+  asked.value = undefined
   picked.value = undefined
   area?.goBack()
 }
@@ -136,16 +211,26 @@ function itemAt({ clientX, clientY, pointerType }: PointerEvent) {
   if (!screen.value) return
   const { left, top, scale } = screen.value
   const point = { x: (clientX - left) / scale, y: (clientY - top) / scale }
-  return bookNear(items.value, point, pointerType === 'mouse' ? gap / 2 : 12 / scale)
+  // Visitors can do nothing with a decoration.
+  const things: Thing[] = readOnly ? items.value : [...items.value, ...placed.value]
+  return bookNear(things, point, pointerType === 'mouse' ? gap / 2 : 12 / scale)
 }
 
-/** The mouse carries a book at once. A finger has to hold it first, so that a swipe can start on a book. */
+/** The mouse carries something at once. A finger has to hold it first, so that a swipe can start on a book. */
 function grab(start: PointerEvent, now: PointerEvent, isHeld: boolean) {
   if (readOnly) return false
   const item = itemAt(start)
-  if (!item || (!isHeld && start.pointerType !== 'mouse' && item.book.id !== picked.value)) return false
-  pick(item)
-  carry(item, isHeld ? now : start)
+  const isPicked = item && !isDecoration(item) && item.book.id === picked.value
+  if (!item || (!isHeld && start.pointerType !== 'mouse' && !isPicked)) return false
+  const from = isHeld ? now : start
+  if (isDecoration(item)) {
+    unlight()
+    asked.value = picked.value = undefined
+    carry(item, from, landDecoration(item))
+  } else {
+    pick(item)
+    carry(item, from, landBook(item))
+  }
   follow(now)
   return true
 }
@@ -153,6 +238,8 @@ function grab(start: PointerEvent, now: PointerEvent, isHeld: boolean) {
 /** A finger first highlights a book, and only the second tap opens it. */
 function tap(event: PointerEvent) {
   const item = itemAt(event)
+  if (item && isDecoration(item)) return ask(item)
+  asked.value = undefined
   const before = picked.value
   const highlighted = lit.value
   if (!item || before !== undefined) letGo()
@@ -218,7 +305,7 @@ function removeTaken(id: number) {
 
 /** Only for the mouse. While its button is pressed, it moves something. */
 function hover(event: PointerEvent, item: Standing) {
-  if (event.pointerType !== 'mouse' || event.buttons || item.book.id === picked.value) return
+  if (event.pointerType !== 'mouse' || event.buttons || item.book.id === picked.value || asked.value) return
   const point = { x: event.clientX, y: event.clientY }
   if (item.book.id !== lit.value) {
     // On the way to the button, the mouse may cross other books, for example in a pile.
@@ -243,6 +330,13 @@ function focus(event: FocusEvent, item: Standing) {
   focused.value = item.book.id
   area?.reveal(item.pose)
   if (item.book.id !== picked.value) light(item)
+}
+
+const focusedDecoration = ref<number>()
+function focusDecoration(event: FocusEvent, { decoration, pose, width }: StandingDecoration) {
+  if (!(event.target as Element).matches(':focus-visible')) return
+  focusedDecoration.value = decoration.id
+  area?.reveal({ ...pose, width })
 }
 
 function blur(event: FocusEvent, { book }: Standing) {
@@ -283,31 +377,50 @@ function moveWithKey(event: KeyboardEvent, item: Standing) {
     const bay = bayAt(pose)
     if (!shelf.bays[rowOf(bay) + way.down]) return
     const y = bayWith(bay + way.down).board - item.height / 2
-    return finish(closest(item, { ...pose, y }, items.value, sections))
+    return finish(closest(item, { ...pose, y }, items.value, space))
   }
   for (let distance = 12; distance < shelfWidth(sections); distance += 12) {
-    const moves = place(item, { ...pose, x: pose.x + way.right * distance }, items.value, sections)
+    const moves = place(item, { ...pose, x: pose.x + way.right * distance }, items.value, space)
     const x = moves?.get(item)?.x ?? pose.x
     if ((x - pose.x) * way.right > 1) return finish(moves)
   }
 
   function finish(moves: Moves<Standing> | undefined) {
     if (!moves) return
-    const settled = settle(items.value, sections, moves)
+    const settled = settle(items.value, space, moves)
     move(settled)
     area?.reveal(settled.get(item) ?? pose)
   }
 }
 
+/** The arrow keys move a decoration through the gaps. */
+async function moveDecorationWithKey(event: KeyboardEvent, item: StandingDecoration) {
+  const way = ways[event.key]
+  if (!way || held.value) return
+  event.preventDefault()
+  asked.value = undefined
+  const { decoration } = item
+  const place = nextPlace(gapsAround(decoration, decorations, items.value, sections), decoration.place, way)
+  if (!place) return
+  const button = event.currentTarget as HTMLElement
+  const pose = poseAt(decoration.kind, place)
+  moveDecoration(item, pose)
+  area?.reveal({ ...pose, width: item.width })
+  await nextTick()
+  // It has lost the focus if it has another place in the list now.
+  button.querySelector('button')?.focus({ preventScroll: true })
+}
+
 function turnTo(item: Standing, angle: number) {
-  const moves = turn(item, angle, items.value, sections)
-  if (moves) move(settle(items.value, sections, moves))
+  const moves = turn(item, angle, items.value, space)
+  if (moves) move(settle(items.value, space, moves))
   else emit('full')
 }
 
 function pressEsc(event: KeyboardEvent) {
   if (event.key !== 'Escape') return
   if (held.value) return cancel()
+  if (document.activeElement?.closest('.decoration')) return closeBox()
   // The focus does not get lost together with the handle and the button.
   const isOnControls = document.activeElement?.closest('.handle, .lay, .info')
   const book = isOnControls && list.value!.querySelector<HTMLElement>('.picked button, .lit button')
@@ -318,7 +431,13 @@ function pressEsc(event: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', pressEsc))
 onUnmounted(() => window.removeEventListener('keydown', pressEsc))
 
-defineExpose({ grab, tap, unlight, letGo, held })
+/** The view is another one now. */
+function changeView() {
+  unlight()
+  asked.value = undefined
+}
+
+defineExpose({ grab, tap, changeView, letGo, held })
 </script>
 
 <template>
@@ -351,9 +470,31 @@ defineExpose({ grab, tap, unlight, letGo, held })
       @click="!$event.detail && takeOut(item, true)"
     />
   </ul>
+  <ul v-if="placed.length" ref="decorationList" aria-label="Decorations">
+    <ShelfDecoration
+      v-for="item in placed"
+      :key="item.decoration.id"
+      :item="item"
+      :pose="poseOf(item)"
+      :read-only="readOnly"
+      :style="item.decoration.id === focusedDecoration ? { '--scale': screen?.scale } : undefined"
+      :class="{
+        held: item === held?.item,
+        blocked: item === held?.item && held.blocked,
+        missed: found,
+        arrived: item.decoration.id === arrived,
+      }"
+      @pointerdown="$event.pointerType === 'mouse' && $event.preventDefault()"
+      @focusin="focusDecoration($event, item)"
+      @focusout="focusedDecoration = undefined"
+      @keydown="!readOnly && moveDecorationWithKey($event, item)"
+      @click="!$event.detail && !readOnly && ask(item, true)"
+    />
+  </ul>
   <div
     v-if="landing"
     class="landing"
+    :class="{ round: isDecoration(landing.item) }"
     :style="{
       width: `${landing.item.width}px`,
       height: `${landing.item.height}px`,
@@ -368,6 +509,15 @@ defineExpose({ grab, tap, unlight, letGo, held })
     @grab="tilt(itemWith(picked)!, $event)"
     @tilt="turnTo(itemWith(picked)!, controls.pose.angle + $event)"
     @turn-to="turnTo(itemWith(picked)!, $event)"
+  />
+  <DecorationBox
+    v-if="askedItem && asked && screen && !held"
+    :key="asked.id"
+    :item="askedItem"
+    :screen="screen"
+    :by-keyboard="asked.byKeyboard"
+    @put-away="putAway"
+    @leave="leaveBox"
   />
   <BookInfo
     v-if="info"
@@ -400,7 +550,7 @@ defineExpose({ grab, tap, unlight, letGo, held })
 </template>
 
 <style scoped>
-/* The middle of each book is measured from the upper left corner of the shelf. */
+/* The middle of everything is measured from the upper left corner of the shelf. */
 ul {
   position: absolute;
   top: 0;
@@ -410,7 +560,7 @@ ul {
   list-style: none;
 }
 
-/* Where the carried book will land. */
+/* Where the carried book or decoration will land. */
 .landing {
   position: absolute;
   z-index: 4;
@@ -419,5 +569,9 @@ ul {
   border: calc(2px / var(--scale, 1)) dashed var(--color-accent);
   background: color-mix(in srgb, var(--color-accent) 24%, transparent);
   pointer-events: none;
+}
+
+.round {
+  border-radius: 6px;
 }
 </style>

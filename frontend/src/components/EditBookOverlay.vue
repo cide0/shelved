@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // The form for a book on the shelf: the same fields as for adding one, and a button that deletes it. For a
 // borrowed book, it only has what the borrower says about it.
-import { computed, nextTick, reactive, ref, useId, useTemplateRef } from 'vue'
+import { computed, inject, nextTick, reactive, ref, useId, useTemplateRef } from 'vue'
 import { lentText, readIsbn, type Book, type OwnDetails } from '../../../shared/books.ts'
 import { deleteBook, editBook, saveOpinion } from '../books.ts'
+import { roomCheck } from '../room.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
@@ -31,11 +32,14 @@ const googleId = computed(() => {
 })
 
 const formId = useId()
+const room = inject(roomCheck, undefined)
 const saving = reactive(
-  useSending(() => {
+  useSending(async () => {
     const show = (saved: Book) => emit('saved', saved)
     const { timesRead, rating, comment } = own.value
     if (isBorrowed) return saveOpinion(book.id, { timesRead, rating, comment }, show)
+    const noRoom = room?.forEdited(book, Number(details.value.pages) || null)
+    if (noRoom) return noRoom
     return editBook(book.id, { ...details.value, ...own.value, googleId: googleId.value }, show)
   }),
 )

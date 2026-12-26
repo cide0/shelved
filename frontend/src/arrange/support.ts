@@ -1,5 +1,5 @@
 // Whether a book has enough below it, and what happens to a lying book that sticks out too far.
-import { bayWith, type Pose } from '../../../shared/shelf.ts'
+import type { Bay, Pose } from '../../../shared/shelf.ts'
 import { bounds, corners, overlaps, slice, tolerance, type Shape, type Size } from './geometry.ts'
 import { lastFree } from './tilted.ts'
 
@@ -9,8 +9,7 @@ export interface Support {
   right: number
 }
 
-export function supportOf(shape: Shape, bay: number, others: readonly Shape[], close = 1.5): Support | undefined {
-  const { board } = bayWith(bay)
+export function supportOf(shape: Shape, { board }: Bay, others: readonly Shape[], close = 1.5): Support | undefined {
   const xs = shape.filter(([, y]) => y > board - close).map(([x]) => x)
   const own = bounds(shape)
   for (const other of others) {
@@ -35,8 +34,8 @@ export const edgeOf = ({ x }: Pose, { left, right }: Support) =>
   right < x ? { side: 1, edge: right } : { side: -1, edge: left }
 
 /** Tips a lying book over the edge below it until its end lies on the board or on another book. */
-export function tipOver(size: Size, start: Pose, bay: number, others: readonly Shape[]): Pose | undefined {
-  const { ceiling, board, ...walls } = bayWith(bay)
+export function tipOver(size: Size, start: Pose, bay: Bay, others: readonly Shape[]): Pose | undefined {
+  const { ceiling, board, ...walls } = bay
   const { top, bottom } = bounds(corners(size, start))
   // What lies on the book does not count, as it falls too.
   const shapes = others.filter((other) => bounds(other).bottom > top + 2)

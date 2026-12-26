@@ -1,7 +1,7 @@
 // Making room in a row: the other books slide aside and keep their order.
-import { bayWith, type Pose } from '../../../shared/shelf.ts'
+import type { Pose } from '../../../shared/shelf.ts'
 import { bounds, corners, isNear, reach, shift, tolerance, type Item, type Shape } from './geometry.ts'
-import { gap, inside, type Moves, type Neighbor } from './space.ts'
+import { gap, inside, type Moves, type Neighbor, type Stretch } from './space.ts'
 
 /**
  * Puts a book at this pose and pushes the others aside. Returns nothing if there is no room. The books
@@ -10,12 +10,11 @@ import { gap, inside, type Moves, type Neighbor } from './space.ts'
 export function push<T extends Item>(
   item: T,
   start: Pose,
-  bay: number,
+  walls: Stretch,
   others: Neighbor<T>[],
   wantedX: number,
 ): Moves<T> | undefined {
   const sideOf = rememberSides<T>()
-  const walls = bayWith(bay)
   let pose = start
   for (let round = 0; round < 10; round++) {
     const shape = corners(item, pose)
@@ -45,7 +44,7 @@ export function push<T extends Item>(
     if (left > 0.1 && right > 0.1) return
 
     // One side is full, so the book itself has to give way too.
-    const next = inside(item, { ...pose, x: pose.x + left - right }, bay)
+    const next = inside(item, { ...pose, x: pose.x + left - right }, walls)
     if (Math.abs(next.x - pose.x) < 0.1) return
     pose = next
   }

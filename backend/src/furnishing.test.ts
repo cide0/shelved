@@ -6,7 +6,7 @@ import { maxBooks } from '../../shared/books.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
 import type { Database } from './database.ts'
-import { books, friendships, users } from './schema.ts'
+import { books, decorations, friendships, users } from './schema.ts'
 import { createSession } from './sessions.ts'
 import { createTestDatabase } from './testDatabase.ts'
 
@@ -51,7 +51,7 @@ async function send(who: typeof mira, method: string, path: string, fields?: unk
   })
   return { status: response.status, body: response.status === 204 ? null : ((await response.json()) as any) }
 }
-const plain = { type: 'oak', color: '#4FA3FF', sections: 0, owned: [] }
+const plain = { type: 'oak', color: '#4FA3FF', sections: 0, decorations: [], owned: [] }
 const shelfOf = async (who: typeof mira) => (await send(who, 'GET', 'shelf')).body
 const coinsOf = async (who: typeof mira) => (await db.select().from(users).where(eq(users.id, who.id)))[0]!.coins
 const poor = { status: 409, body: { errors: { form: 'You don’t have enough coins.' } } }
@@ -165,6 +165,99 @@ it('shows a visitor how the shelf looks, but not what else its owner has', async
   await send(mira, 'POST', 'shelf/types', { type: 'plastic' })
   await send(mira, 'POST', 'shelf/sections')
   const { body } = await send(jonas, 'GET', `shelves/${mira.id}`)
-  expect(body.shelf).toEqual({ type: 'plastic', color: '#4FA3FF', sections: 1 })
+  expect(body.shelf).toEqual({ type: 'plastic', color: '#4FA3FF', sections: 1, decorations: [] })
   expect(body.owner).toEqual({ id: mira.id, username: 'Mira', picture: null })
+})
+
+describe('decorations', () => {
+  const buy = async (kind: string, who = mira) => (await send(who, 'POST', 'shelf/decorations', { kind })).body.shelf.decorations.at(-1).id as number
+  const move = async (moved: unknown, who = mira) => (await send(who, 'PUT', 'shelf/decorations', moved)).status
+  const placesOf = async (who: typeof mira) => (await shelfOf(who)).decorations.map(({ place }: any) => place)
+
+  it('can be bought again and again, as long as there are enough coins', async () => {
+    const list: unknown[] = []
+    for (const kind of ['plant', 'cactus', 'plant', 'plant', 'cactus']) {
+      const { status, body } = await send(mira, 'POST', 'shelf/decorations', { kind })
+      list.push({ id: expect.any(Number), kind, place: null })
+      expect([status, body]).toEqual([200, { coins: 10_000 - 2000 * list.length, shelf: { ...plain, decorations: list } }])
+    }
+    expect(await send(mira, 'POST', 'shelf/decorations', { kind: 'cactus' })).toEqual(poor)
+    expect(await db.$count(decorations)).toBe(5)
+    expect((await send(mira, 'GET', 'books')).body).toEqual({ books: [], shelf: { ...plain, decorations: list } })
+  })
+
+  it('are paid in full and put away, whatever else is sent', async () => {
+    const extra = { price: 0, coins: 999_999, id: 7777, ownerId: 1, place: { bay: 0, x: 500 } }
+    const { status, body } = await send(mira, 'POST', 'shelf/decorations', { kind: 'plant', ...extra })
+    expect([status, body.coins]).toEqual([200, 8000])
+    expect(body.shelf.decorations).toEqual([{ id: expect.any(Number), kind: 'plant', place: null }])
+    expect(body.shelf.decorations[0].id).not.toBe(7777)
+    expect(await db.$count(decorations)).toBe(1)
+  })
+
+  it.each([undefined, {}, { kind: 'dog' }, { kind: ['plant'] }, { kind: null }, { kind: 'toString' }])('can’t be bought with %o', async (fields) => {
+    expect((await send(mira, 'POST', 'shelf/decorations', fields)).status).toBe(400)
+    expect(await coinsOf(mira)).toBe(10_000)
+  })
+
+  it('can be placed, moved and put away', async () => {
+    const [plant, cactus] = [await buy('plant'), await buy('cactus')]
+    expect(await move([{ id: plant, place: { bay: 0, x: 500.25 } }, { id: cactus, place: { bay: 2, x: 100 } }])).toBe(204)
+    expect(await placesOf(mira)).toEqual([{ bay: 0, x: 500.25 }, { bay: 2, x: 100 }])
+    expect(await move([{ id: plant, place: null }])).toBe(204)
+    expect(await placesOf(mira)).toEqual([null, { bay: 2, x: 100 }])
+    expect(await move([])).toBe(204)
+    expect(await coinsOf(mira)).toBe(6000)
+  })
+
+  it('only stand where all of them is inside a compartment that is there', async () => {
+    const [plant, cactus] = [await buy('plant'), await buy('cactus')]
+    const at = (id: number, bay: number, x: number) => move([{ id, place: { bay, x } }])
+    for (const x of [44 + 57, 1056 - 57]) expect(await at(plant, 0, x)).toBe(204)
+    for (const x of [44 + 56, 1056 - 56, -500, 1e300]) expect(await at(plant, 0, x)).toBe(400)
+    expect(await at(cactus, 1, 44 + 39)).toBe(204)
+    expect(await at(cactus, 1, 44 + 38)).toBe(400)
+    expect(await at(plant, 3, 1300)).toBe(400)
+    await send(mira, 'POST', 'shelf/sections')
+    for (const x of [1104 + 57, 1606 - 57]) expect(await at(plant, 3, x)).toBe(204)
+    for (const x of [1104 + 56, 1606 - 56, 500]) expect(await at(plant, 3, x)).toBe(400)
+    expect(await at(plant, 6, 1800)).toBe(400)
+    expect(await placesOf(mira)).toEqual([{ bay: 3, x: 1606 - 57 }, { bay: 1, x: 83 }])
+  })
+
+  it.each<[string, (id: number) => unknown]>([
+    ['nothing', () => undefined],
+    ['no list', () => ({})],
+    ['no id', () => [{ place: null }]],
+    ['no place', (id) => [{ id }]],
+    ['a text as place', (id) => [{ id, place: 'top' }]],
+    ['a wrong compartment', (id) => [{ id, place: { bay: 0.5, x: 500 } }]],
+    ['a compartment above the shelf', (id) => [{ id, place: { bay: -1, x: 500 } }]],
+    ['a text as x', (id) => [{ id, place: { bay: 0, x: '500' } }]],
+    ['a good and a bad one', (id) => [{ id, place: { bay: 0, x: 500 } }, { id, place: { bay: 0, x: 5 } }]],
+  ])('refuses %s', async (_name, moved) => {
+    expect(await move(moved(await buy('plant')))).toBe(400)
+    expect(await placesOf(mira)).toEqual([null])
+  })
+
+  it('stay where they are when somebody else wants to move them, and keep nothing else that is sent', async () => {
+    const plant = await buy('plant')
+    await move([{ id: plant, place: { bay: 0, x: 500, y: 3 }, kind: 'cactus' }])
+    expect(await move([{ id: plant, place: null }], jonas)).toBe(204)
+    expect((await shelfOf(mira)).decorations).toEqual([{ id: plant, kind: 'plant', place: { bay: 0, x: 500 } }])
+  })
+
+  it('are shown to visitors, but not those that are put away', async () => {
+    await buy('plant')
+    const cactus = await buy('cactus')
+    await move([{ id: cactus, place: { bay: 1, x: 500 } }])
+    const { body } = await send(jonas, 'GET', `shelves/${mira.id}`)
+    expect(body.shelf.decorations).toEqual([{ id: cactus, kind: 'cactus', place: { bay: 1, x: 500 } }])
+  })
+
+  it('are deleted together with the account', async () => {
+    await buy('plant')
+    await db.delete(users).where(eq(users.id, mira.id))
+    expect(await db.$count(decorations)).toBe(0)
+  })
 })

@@ -174,7 +174,7 @@ describe('the shop', () => {
     expect(title()).toBe('Shop')
     expect(balances()).toEqual(['12,500 coins', '12,500 coins'])
     expect(all('dialog h3').map(textOf)).toEqual([
-      'Random cover', 'Wheel spin', 'More shelf space', 'Dark wooden shelf', 'Plastic shelf',
+      'Random cover', 'Wheel spin', 'More shelf space', 'Plant pot', 'Cactus', 'Dark wooden shelf', 'Plastic shelf',
     ])
     expect(textOf(one('dialog .covers p'))).toBe('1 of 6,048 unboxed')
     expect(button('Random cover, 1,000 coins')!.disabled).toBe(false)
@@ -565,7 +565,7 @@ describe('the color of the plastic shelf', () => {
     await settle()
   }
   beforeEach(() => {
-    state.shelf = { type: 'plastic', color: '#4FA3FF', sections: 0, owned: ['plastic'] }
+    state.shelf = { type: 'plastic', color: '#4FA3FF', sections: 0, decorations: [], owned: ['plastic'] }
   })
   const openPanel = async () => {
     await open()

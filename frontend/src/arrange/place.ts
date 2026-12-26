@@ -1,19 +1,39 @@
 // Where a book ends up when it is let go somewhere, and where a new one goes.
-import { allBays, bayAt, bayOnShelf, bayWith, type Pose } from '../../../shared/shelf.ts'
+import type { Pose } from '../../../shared/shelf.ts'
 import { bounds, corners, isLying, isNear, isStraight, normalAngle, reach, type Item } from './geometry.ts'
 import { push } from './push.ts'
-import { gap, inside, neighbors, nudge, spaceBelow, type Moves, type Neighbor } from './space.ts'
+import {
+  fitsInto,
+  gap,
+  inside,
+  neighbors,
+  nudge,
+  spaceBelow,
+  stretchAt,
+  stretchesOf,
+  stretchOnShelf,
+  type Moves,
+  type Neighbor,
+  type Space,
+  type Stretch,
+} from './space.ts'
 import { placeTilted, snap } from './tilted.ts'
 
 /** Lets a book go at this pose. Returns nothing if there is no room for it. */
-export function place<T extends Item>(item: T, pose: Pose, items: readonly T[], sections: number): Moves<T> | undefined {
-  const bay = bayOnShelf(pose, sections)
-  const others = neighbors(items, item, bay)
+export function place<T extends Item>(
+  item: T,
+  pose: Pose,
+  items: readonly T[],
+  space: Space,
+  bay = stretchOnShelf(space, pose),
+): Moves<T> | undefined {
+  if (!fitsInto(item, pose, bay)) return
+  const others = neighbors(items, item, bay, space)
   const start = inside(item, pose, bay)
   return isStraight(start.angle) ? placeStraight(item, start, bay, others, pose.x) : placeTilted(item, start, bay, others, pose.x)
 }
 
-function placeStraight<T extends Item>(item: T, start: Pose, bay: number, others: Neighbor<T>[], wantedX: number) {
+function placeStraight<T extends Item>(item: T, start: Pose, bay: Stretch, others: Neighbor<T>[], wantedX: number) {
   const shapes = others.map(({ shape }) => shape)
   const isFree = (pose: Pose) => {
     const shape = corners(item, pose)
@@ -62,10 +82,10 @@ function placeStraight<T extends Item>(item: T, start: Pose, bay: number, others
   return push(item, pose, bay, others, wantedX)
 }
 
-/** The places in these compartments where a book could go, the closest one to a pose first. */
-function spotsFor(item: Item, pose: Pose, bays: number[]): Pose[] {
-  const spots = bays.flatMap((bay) => {
-    const { left, right, board } = bayWith(bay)
+/** The places in these stretches where a book could go, the closest one to a pose first. */
+function spotsFor(item: Item, pose: Pose, bays: Stretch[]): Pose[] {
+  const spots = bays.filter((bay) => fitsInto(item, pose, bay)).flatMap((bay) => {
+    const { left, right, board } = bay
     const row = []
     for (let x = left; x <= right; x += 8) {
       const spot = inside(item, { x, y: board, angle: pose.angle }, bay)
@@ -76,19 +96,19 @@ function spotsFor(item: Item, pose: Pose, bays: number[]): Pose[] {
   return spots.sort((a, b) => a.distance - b.distance).map(({ spot }) => spot)
 }
 
-/** The closest place where a book fits without moving others, on the whole shelf or only in some compartments. */
+/** The closest place where a book fits without moving others, on the whole shelf or only in some stretches. */
 export function closestFree<T extends Item>(
   item: T,
   pose: Pose,
   items: readonly T[],
-  sections: number,
-  bays = allBays(sections),
+  space: Space,
+  bays = stretchesOf(space),
 ): Moves<T> | undefined {
-  const others = new Map(bays.map((bay) => [bay, neighbors(items, item, bay)]))
+  const others = new Map(bays.map((bay) => [bay, neighbors(items, item, bay, space)]))
   for (const spot of spotsFor(item, pose, bays)) {
     const shape = corners(item, spot)
-    const isFree = !others.get(bayAt(spot))!.some((other) => isNear(shape, other.shape, gap))
-    if (isFree) return place(item, spot, items, sections)
+    const isFree = !others.get(stretchAt(space, spot))!.some((other) => isNear(shape, other.shape, gap))
+    if (isFree) return place(item, spot, items, space)
   }
 }
 
@@ -100,23 +120,25 @@ export function closest<T extends Item>(
   item: T,
   pose: Pose,
   items: readonly T[],
-  sections: number,
+  space: Space,
   tries = 60,
 ): Moves<T> | undefined {
-  const free = closestFree(item, pose, items, sections)
+  const free = closestFree(item, pose, items, space)
   if (free) return free
-  const spots = spotsFor(item, pose, allBays(sections))
+  const spots = spotsFor(item, pose, stretchesOf(space))
   for (const spot of spots.filter((_, i) => i % 6 === 0).slice(0, tries)) {
-    const moves = place(item, spot, items, sections)
+    const moves = place(item, spot, items, space)
     if (moves) return moves
   }
 }
 
 /** Turns a book where it is, so that it rests at the same height again. */
-export function turn<T extends Item>(item: T, angle: number, items: readonly T[], sections: number): Moves<T> | undefined {
+export function turn<T extends Item>(item: T, angle: number, items: readonly T[], space: Space): Moves<T> | undefined {
   const { pose } = item
   const turned = { ...pose, angle: normalAngle(angle) }
+  const bay = stretchAt(space, pose)
+  if (!fitsInto(item, turned, bay)) return
   const bottom = (pose: Pose) => bounds(corners(item, pose)).bottom
   const y = pose.y + bottom(pose) - bottom(turned)
-  return place(item, inside(item, { ...turned, y }, bayAt(pose)), items, sections)
+  return place(item, inside(item, { ...turned, y }, bay), items, space)
 }

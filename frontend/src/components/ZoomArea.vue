@@ -209,14 +209,22 @@ defineExpose({
   goBack: () => {
     if (before) fly(before, () => (before = undefined))
   },
-  /** Moves the first of these points of the content into the middle if none of them is visible. */
-  reveal: (...points: Point[]) => {
+  /**
+   * Moves the first of these points of the content into the middle if none of them is visible. With a `width`, all of
+   * it around the point has to be visible.
+   */
+  reveal: (...points: (Point & { width?: number })[]) => {
     const from = target ?? view.value
     if (!from) return
     const { room } = sizes
-    const isInside = (at: number, size: number) => at > 40 && at < size - 40
-    const [first, ...others] = points.map(({ x, y }) => ({ x: from.x + x * from.scale, y: from.y + y * from.scale }))
-    if (!first || [first, ...others].some(({ x, y }) => isInside(x, room.width) && isInside(y, room.height))) return
+    const isInside = (at: number, size: number, edge: number) => at > edge && at < size - edge
+    const spots = points.map(({ x, y, width = 0 }) => ({
+      x: from.x + x * from.scale,
+      y: from.y + y * from.scale,
+      edge: Math.max(40, (width / 2) * from.scale + 8),
+    }))
+    const [first] = spots
+    if (!first || spots.some(({ x, y, edge }) => isInside(x, room.width, edge) && isInside(y, room.height, 40))) return
     fly(changeView(from, sizes, first, { x: room.width / 2, y: room.height / 2 }))
   },
 })

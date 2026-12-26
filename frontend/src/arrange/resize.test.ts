@@ -47,6 +47,18 @@ describe('a book with another thickness', () => {
     expect(thinner.map(({ pose }) => pose.y)).toEqual([board - 10, board - 40, board - 80])
   })
 
+  it('never pushes a book that leans on it below the board', () => {
+    for (const angle of [-75, -65, -55, 55, 65, 75]) {
+      const start: Item[] = [lying(500, board), { ...standing(500, 24), pose: { x: 500 + Math.sign(angle) * 90, y: 110, angle } }]
+      const moves = settle(start, 0)
+      const items = start.map((item) => ({ ...item, pose: moves.get(item) ?? item.pose }))
+      expect(countProblems(items)).toBe(0)
+      const after = resize(items, 0, 20)
+      expect(countProblems(after)).toBe(0)
+      expect(settle(after, 0).size).toBe(0)
+    }
+  })
+
   it('finds another place if the pile gets too high', () => {
     const pile = [0, 1, 2, 3].map((level) => lying(300, board - 40 * level))
     expect(countProblems(resize(pile, 1, 56))).toBe(0)

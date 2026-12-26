@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, reactive, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import { computed, inject, nextTick, onUnmounted, reactive, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import {
   noOwnDetails,
   readIsbn,
@@ -10,8 +10,10 @@ import {
   type OwnDetails,
 } from '../../../shared/books.ts'
 import type { UnboxedCover } from '../../../shared/shop.ts'
+import { isVisible } from '../../../shared/text.ts'
 import type { Wish } from '../../../shared/wishes.ts'
 import { addBook, isbnText, loadCover } from '../books.ts'
+import { roomCheck } from '../room.ts'
 import { useSending } from '../sending.ts'
 import { addWish } from '../wishes.ts'
 import AppButton from './AppButton.vue'
@@ -141,11 +143,17 @@ async function typeIsbn() {
   search.value!.$el.querySelector('input').focus()
 }
 
+const room = inject(roomCheck, undefined)
 const adding = reactive(
   useSending(async () => {
     const isTyped = step.value === 'type'
     const book = { ...details.value, googleId: isTyped ? null : googleId.value }
     const cover = isTyped ? unboxed.value?.id : undefined
+    // What is missing in the form comes first. The backend says it.
+    if (list.value === 'shelf' && isVisible(book.title) && isVisible(book.author)) {
+      const noRoom = await room?.forNew(Number(book.pages) || null)
+      if (noRoom) return noRoom
+    }
     const errors =
       list.value === 'shelf'
         ? await addBook({ ...book, ...own.value, cover }, (added) => (isClosed ? addLate?.(added) : emit('added', added)))

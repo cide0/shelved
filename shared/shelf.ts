@@ -1,4 +1,5 @@
 // The size of the shelf and where books can be on it, in its own pixels, and what it looks like. y grows downwards.
+import type { Decoration } from './decorations.ts'
 
 export const shelf = {
   /** The first part. Every section that the user buys makes the shelf longer at its right end. */
@@ -99,11 +100,17 @@ export interface ShelfLook {
   sections: number
 }
 
-/** The same for the owner. */
-export interface OwnShelf extends ShelfLook {
+/** The same with everything that stands on it apart from the books. */
+export interface FurnishedShelf extends ShelfLook {
+  /** In the order in which they were bought. */
+  decorations: Decoration[]
+}
+
+/** The same for the owner, also with the decorations that are put away. */
+export interface OwnShelf extends FurnishedShelf {
   /** The bought types. */
   owned: SoldType[]
 }
 
 /** How a new shelf looks, and every shelf until the backend has said how it looks. */
-export const plainShelf: ShelfLook = { type: 'oak', color: firstColor, sections: 0 }
+export const plainShelf: FurnishedShelf = { type: 'oak', color: firstColor, sections: 0, decorations: [] }

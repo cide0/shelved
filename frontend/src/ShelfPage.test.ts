@@ -45,7 +45,7 @@ beforeEach(() => {
   addDialogs()
   saved = []
   stored = books
-  look = { type: 'oak', color: '#4FA3FF', sections: 0, owned: [] }
+  look = { type: 'oak', color: '#4FA3FF', sections: 0, decorations: [], owned: [] }
   answer = async () => new Response(null, { status: 204 })
   isPhone = false
   room = [582, 348]

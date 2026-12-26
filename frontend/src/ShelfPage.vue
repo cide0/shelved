@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onUnmounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import type { FormErrors } from '../../shared/accounts.ts'
 import { maxBooks, type Book } from '../../shared/books.ts'
+import { decorationSizes } from '../../shared/decorations.ts'
 import type { Person } from '../../shared/friends.ts'
 import { plainShelf, shelf, shelfWidth, type ShelfLook } from '../../shared/shelf.ts'
 import type { Wish } from '../../shared/wishes.ts'
-import { addedOnVisit, loadBooks } from './books.ts'
+import { addedOnVisit, loadBooks, saveMoves } from './books.ts'
 import { loanNews, useBorrowing } from './borrowing.ts'
 import AddBookOverlay from './components/AddBookOverlay.vue'
 import ColorPanel from './components/ColorPanel.vue'
@@ -20,13 +22,26 @@ import UserPicture from './components/UserPicture.vue'
 import WishlistOverlay from './components/WishlistOverlay.vue'
 import ZoomArea from './components/ZoomArea.vue'
 import { freeCoverOf } from './covers.ts'
+import { gapsAround, shelfCrowded, spaceWith, widestPlace } from './decorating.ts'
 import { isCalm, isPhone } from './device.ts'
 import { visitShelf } from './friends.ts'
 import { matches, wordsOf } from './matching.ts'
-import { changeColor, expectShelf, ownShelf, shelfNews } from './ownShelf.ts'
+import { changeColor, expectShelf, holdPlaces, ownShelf, shelfNews } from './ownShelf.ts'
+import { roomCheck } from './room.ts'
 import { useSavingMoves } from './savingMoves.ts'
 import { user } from './session.ts'
-import { applyPoses, findPlaces, placesAfterEdit, placesWithout, type Poses } from './standing.ts'
+import {
+  applyPoses,
+  crowdedOut,
+  findPlaces,
+  isCrowdedAfterEdit,
+  isCrowdedFor,
+  placesAfterEdit,
+  placesWithout,
+  standingBooks,
+  type Poses,
+} from './standing.ts'
+import { useDecorations } from './useDecorations.ts'
 
 const { id } = defineProps<{
   /** From the address: whose shelf it is. */
@@ -47,9 +62,15 @@ const failed = ref(false)
 const owner = shallowRef<Person>()
 const borrowing = useBorrowing()
 
-const friendShelf = shallowRef<ShelfLook>()
-/** Nothing until the backend has said how the shelf looks. */
-const knownLook = computed(() => (isVisit ? friendShelf.value : ownShelf.value))
+const {
+  friendShelf,
+  shelf: knownLook,
+  decorations,
+  space,
+  failed: placingFailed,
+  move: moveDecorations,
+  repair,
+} = useDecorations(isVisit, () => standingBooks(books.value))
 /** The color that the user is trying out, as long as the panel for it is open. */
 const tried = ref<string>()
 const look = computed<ShelfLook>(() => {
@@ -80,6 +101,7 @@ async function load() {
       })
     : await loadBooks(({ books, shelf }) => {
         takeOver(shelf)
+        holdPlaces(true)
         if (isOld()) return
         showBooks(keepPlaces(books))
         added.value = addedOnVisit.value ?? added.value
@@ -121,20 +143,49 @@ watch(loanNews, () => {
   void load()
 })
 
-const { failed: savingFailed, save } = useSavingMoves()
+const { failed: savingFailed, save } = useSavingMoves(saveMoves)
 
 /** Books without a place get one. */
 function showBooks(list: Book[]) {
   books.value = list
   loaded.value = true
-  move(findPlaces(list, look.value.sections))
+  repair()
+  move(findPlaces(list, space.value))
 }
 
-// More room, also for borrowed books that had no place until now.
-watch(
-  () => look.value.sections,
-  (sections) => move(findPlaces(books.value, sections)),
+// There may be more room now, also for borrowed books that had no place until now.
+watch([() => look.value.sections, decorations], () => {
+  if (!loaded.value) return
+  repair()
+  if (books.value.some(({ pose }) => !pose)) move(findPlaces(books.value, space.value))
+})
+
+const isFull = computed(() => books.value.length >= maxBooks(look.value.sections))
+/** Books that came by themselves may have no place, only because of the decorations. */
+const isCrowded = computed(
+  () =>
+    !isVisit &&
+    books.value.length <= maxBooks(look.value.sections) &&
+    crowdedOut(books.value, space.value).size > 0,
 )
+
+provide(roomCheck, {
+  async forNew(pages) {
+    if (!isVisit) {
+      const isCrowded = loaded.value && !isFull.value && isCrowdedFor(pages, books.value, space.value)
+      return isCrowded ? { form: shelfCrowded } : undefined
+    }
+    // The own shelf is not here, so it is loaded only for this. A full one is refused by the backend.
+    let errors: FormErrors | undefined
+    await loadBooks(({ books, shelf: { sections, decorations } }) => {
+      const isFull = books.length >= maxBooks(sections)
+      if (!isFull && isCrowdedFor(pages, books, spaceWith(sections, decorations))) errors = { form: shelfCrowded }
+    })
+    return errors
+  },
+  forEdited: (book, pages) =>
+    isCrowdedAfterEdit(books.value, { ...book, pages }, space.value) ? { form: shelfCrowded } : undefined,
+})
 
 function move(poses: Poses) {
   if (!poses.size) return
@@ -180,9 +231,10 @@ function say(text: string, time = 2600) {
 
 /** A short message on top of the shelf. */
 const note = computed(() => {
-  if (savingFailed.value) return 'Your last changes aren’t saved yet. The app keeps trying.'
+  if (savingFailed.value || placingFailed.value) return 'Your last changes aren’t saved yet. The app keeps trying.'
   if (message.value) return message.value
-  return found.value?.size === 0 ? 'No matching books' : ''
+  if (found.value?.size === 0) return 'No matching books'
+  return isCrowded.value ? shelfCrowded : ''
 })
 
 function showStart() {
@@ -191,6 +243,28 @@ function showStart() {
 }
 
 const isExtended = ref(false)
+
+/** The decoration that was just placed from the shop. */
+const arrived = ref<number>()
+/** It first stands in the widest gap, and the user drags it from there. */
+async function placeDecoration(id: number) {
+  const decoration = decorations.value.find((other) => other.id === id)
+  if (!decoration) return
+  const { kind } = decoration
+  const place = widestPlace(gapsAround(decoration, decorations.value, standingBooks(books.value), look.value.sections))
+  if (!place) return say('There is not enough space on your shelf right now. You can place it later in the shop.', 4200)
+  arrived.value = id
+  moveDecorations(new Map([[id, place]]))
+  say('Drag it to where you want it.', 4200)
+  await nextTick()
+  const half = decorationSizes[kind].width / 2
+  area.value?.show(place.x - half, place.x + half)
+}
+
+function putAway(id: number) {
+  moveDecorations(new Map([[id, null]]))
+  say('You can place it again in the shop.', 4200)
+}
 
 /** Something was bought or changed in the shop, which always shows it on the own shelf. */
 watch([shelfNews, loaded], async () => {
@@ -201,6 +275,7 @@ watch([shelfNews, loaded], async () => {
   shelfNews.value = undefined
   shelfBooks.value?.letGo()
   tried.value = undefined
+  if (typeof news === 'object') return placeDecoration(news.decoration)
   const { sections, type, color } = ownShelf.value
   if (news === 'section') {
     isExtended.value = true
@@ -271,7 +346,7 @@ function showEdited(edited: Book) {
     return showBooks(keepPlaces(books.value.map((other) => (other === old ? edited : other))))
   }
   const book = { ...edited, pose: old.pose }
-  const poses = placesAfterEdit(books.value, book, look.value.sections)
+  const poses = placesAfterEdit(books.value, book, space.value)
   changes++
   // Its cover may have been on another one until now.
   books.value = freeCoverOf(book, books.value.map((other) => (other === old ? book : other)))
@@ -282,7 +357,7 @@ function remove(id: number) {
   changes++
   books.value = books.value.filter((book) => book.id !== id)
   if (added.value?.id === id) added.value = undefined
-  move(placesWithout(books.value, look.value.sections))
+  move(placesWithout(books.value, space.value))
 }
 
 /** Anywhere but on the shelf, it takes the highlight of a book away. */
@@ -352,21 +427,27 @@ function press(event: PointerEvent) {
         :start-width="shelf.width"
         :grab="(...press) => Boolean(shelfBooks?.grab(...press))"
         :locked="Boolean(shelfBooks?.held)"
-        @change="shelfBooks?.unlight()"
+        @change="shelfBooks?.changeView()"
         @tap="shelfBooks?.tap($event)"
       >
         <ShelfFrame ref="frame" v-bind="look" :is-extended="isExtended" :class="{ unknown: !knownLook && !failed }">
           <ShelfBooks
             ref="shelfBooks"
             :books="books"
+            :decorations="decorations"
             :sections="look.sections"
+            :space="space"
             :read-only="isVisit"
             :borrowing="borrowing"
             :added="added?.id"
+            :arrived="arrived"
             :found="found"
             :area="area"
             @move="move"
+            @place="moveDecorations"
+            @put-away="putAway"
             @full="say('Not enough room here.')"
+            @crowded="say('There is not enough space for it here.')"
             @edited="showEdited"
             @deleted="remove"
           />
@@ -377,7 +458,7 @@ function press(event: PointerEvent) {
     </main>
     <AddBookOverlay
       v-if="adding"
-      :is-shelf-full="!isVisit && books.length >= maxBooks(look.sections)"
+      :is-shelf-full="!isVisit && isFull"
       :add-late="addLate"
       @close="adding = false"
       @added="showNew"

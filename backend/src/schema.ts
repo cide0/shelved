@@ -14,6 +14,7 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
+import type { DecorationKind, DecorationPlace } from '../../shared/decorations.ts'
 import type { NotificationKind } from '../../shared/friends.ts'
 import { firstColor, type Pose, type ShelfType, type SoldType } from '../../shared/shelf.ts'
 import { createFriendCode } from './tokens.ts'
@@ -131,6 +132,21 @@ export const covers = pgTable(
       .references(() => books.id, { onDelete: 'set null' }),
   },
   (table) => [uniqueIndex('covers_unique').on(table.ownerId, table.pattern)],
+)
+
+// The plant pots and cacti that the users have bought. Without a place, they are put away.
+export const decorations = pgTable(
+  'decorations',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    ownerId: integer('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<DecorationKind>().notNull(),
+    // On the shelf. The browser works it out, like the places of the books.
+    place: jsonb('place').$type<DecorationPlace>(),
+  },
+  (table) => [index('decorations_owner_id_index').on(table.ownerId)],
 )
 
 // The books on the wishlists.

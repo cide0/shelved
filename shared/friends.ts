@@ -1,7 +1,7 @@
 // What the backend and the browser tell each other about friends and notifications.
 import type { User } from './accounts.ts'
 import type { Book } from './books.ts'
-import type { ShelfLook } from './shelf.ts'
+import type { FurnishedShelf } from './shelf.ts'
 
 /** What users see of each other. */
 export type Person = Pick<User, 'id' | 'username' | 'picture'>
@@ -21,7 +21,7 @@ export interface Rating {
 export interface VisitedShelf {
   owner: Person
   books: Book[]
-  shelf: ShelfLook
+  shelf: FurnishedShelf
   borrowing: Borrowing
 }
 

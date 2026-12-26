@@ -1,24 +1,24 @@
 // Tilted books: they stand on something with their lowest corner and lean against something.
-import { bayWith, type Pose } from '../../../shared/shelf.ts'
+import type { Bay, Pose } from '../../../shared/shelf.ts'
 import { bounds, corners, isApart, isNear, isStraight, lowestCorner, reach, type Item, type Shape } from './geometry.ts'
 import { push } from './push.ts'
-import { gap, inside, nudge, spaceBelow, type Moves, type Neighbor } from './space.ts'
+import { gap, inside, nudge, spaceBelow, type Moves, type Neighbor, type Stretch } from './space.ts'
 
 /** A book that is held this much too low on others is still put on top of them. */
 export const snap = 18
 
 /** The heights that a corner at this place could stand on, highest first: flat tops of books, and the board. */
-export function levelsBelow(x: number, y: number, bay: number, others: Neighbor<Item>[], tooLow: number): number[] {
+export function levelsBelow(x: number, y: number, { board }: Bay, others: Neighbor<Item>[], tooLow: number): number[] {
   const tops = others
     .filter(({ item }) => isStraight(item.pose.angle))
     .map(({ shape }) => bounds(shape))
     .filter(({ left, right, top }) => left <= x && right >= x && top >= y - tooLow)
     .map(({ top }) => top)
-  return [...tops.sort((a, b) => a - b), bayWith(bay).board]
+  return [...tops.sort((a, b) => a - b), board]
 }
 
 /** Puts a tilted book down close to this pose, or pushes others aside for it. */
-export function placeTilted<T extends Item>(item: T, pose: Pose, bay: number, others: Neighbor<T>[], wantedX: number) {
+export function placeTilted<T extends Item>(item: T, pose: Pose, bay: Stretch, others: Neighbor<T>[], wantedX: number) {
   const [x, y] = lowestCorner(corners(item, pose))
   const levels = levelsBelow(x, y, bay, others, snap)
   for (const level of levels) {
@@ -39,7 +39,7 @@ export function placeTilted<T extends Item>(item: T, pose: Pose, bay: number, ot
 }
 
 /** Lets a tilted book fall to its side until it leans against a book or the side of the shelf, or lies flat. */
-export function fall<T extends Item>(item: T, pose: Pose, bay: number, others: Neighbor<T>[]): Pose {
+export function fall<T extends Item>(item: T, pose: Pose, walls: Stretch, others: Neighbor<T>[]): Pose {
   const flat = pose.angle > 0 ? 90 : -90
   const way = Math.sign(flat - pose.angle)
   if (!way) return pose
@@ -55,7 +55,6 @@ export function fall<T extends Item>(item: T, pose: Pose, bay: number, others: N
 
   const spaceTo = (shape: Shape, other: Shape) => Math.max(-reach(shape, other), -reach(other, shape))
   const spaces = others.map(({ shape }) => spaceTo(start, shape))
-  const walls = bayWith(bay)
   const isStopped = (angle: number) => {
     const shape = corners(item, turned(angle))
     const { left, right } = bounds(shape)
@@ -76,8 +75,16 @@ export function fall<T extends Item>(item: T, pose: Pose, bay: number, others: N
     }
     free = next
   }
-  const lying = inside(item, turned(flat), bay)
-  return { ...lying, y: lying.y + spaceBelow(item, lying, bay, others.map(({ shape }) => shape)) }
+  const lying = inside(item, turned(flat), walls)
+  return { ...lying, y: lying.y + spaceBelow(item, lying, walls, others.map(({ shape }) => shape)) }
+}
+
+/** Whether only a decoration keeps a tilted book from falling on. */
+export function needsDecoration(item: Item, pose: Pose, walls: Stretch, others: Neighbor<Item>[]): boolean {
+  const { isLeftSoft, isRightSoft } = walls
+  if (!isLeftSoft && !isRightSoft) return false
+  const open = { ...walls, ...(isLeftSoft && { left: -Infinity }), ...(isRightSoft && { right: Infinity }) }
+  return Math.abs(fall(item, pose, open, others).angle - pose.angle) > 0.5
 }
 
 /** The last value on the way from a free one to a blocked one that is still free. */

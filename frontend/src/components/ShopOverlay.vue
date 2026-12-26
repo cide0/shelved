@@ -1,16 +1,27 @@
 <script setup lang="ts">
 // Everything that can be bought. The price is the button. Below the wide card, the order is the one of the design.
 import { computed, onMounted, reactive, ref } from 'vue'
+import { decorationKinds, decorationNames, type DecorationKind } from '../../../shared/decorations.ts'
 import { plainShelf, type ShelfType, type SoldType } from '../../../shared/shelf.ts'
 import { prices } from '../../../shared/shop.ts'
 import { formatCoins } from '../coins.ts'
 import { collection, drawingOf, loadCollection, loadPatterns, patternCount } from '../covers.ts'
-import { buySection, buyType, changeType, loadOwnShelf, ownShelf, shelfNews, type ShelfNews } from '../ownShelf.ts'
+import {
+  buyDecoration,
+  buySection,
+  buyType,
+  changeType,
+  loadOwnShelf,
+  ownShelf,
+  shelfNews,
+  type ShelfNews,
+} from '../ownShelf.ts'
 import { useSending } from '../sending.ts'
 import { buySpin } from '../spins.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
 import CoinBalance from './CoinBalance.vue'
+import DecorationPicture from './DecorationPicture.vue'
 import PriceButton from './PriceButton.vue'
 import ShelfPicture from './ShelfPicture.vue'
 import WheelPicture from './WheelPicture.vue'
@@ -46,11 +57,13 @@ const spin = reactive(
 )
 
 /** Something about the own shelf, which then shows it. One of them at a time, as each closes the shop. */
-type Task = ShelfType | 'section'
+type Task = ShelfType | 'section' | DecorationKind
+const isDecoration = (task: Task): task is DecorationKind => decorationKinds.some((kind) => kind === task)
 const task = ref<Task>()
 const changing = reactive(
   useSending(async () => {
     const chosen = task.value!
+    if (isDecoration(chosen)) return buyDecoration(chosen, (decoration) => show({ decoration }))
     const isOwned = chosen === 'oak' || ownShelf.value?.owned.some((type) => type === chosen)
     const errors = await (chosen === 'section' ? buySection() : isOwned ? changeType(chosen) : buyType(chosen as SoldType))
     if (!errors) show(chosen === 'section' ? 'section' : 'type')
@@ -67,6 +80,14 @@ function show(news: ShelfNews) {
   shelfNews.value = news
   emit('close')
 }
+
+/** The ids of those that are put away, and can be placed again for free. */
+const stored = computed(() =>
+  decorationKinds.map((kind) => {
+    const own = ownShelf.value?.decorations ?? []
+    return { kind, name: decorationNames[kind], away: own.flatMap((one) => (one.kind === kind && !one.place ? [one.id] : [])) }
+  }),
+)
 
 const color = computed(() => (ownShelf.value ?? plainShelf).color)
 /** The oak one is only here to switch back to it. */
@@ -124,6 +145,22 @@ const types = computed(() => {
           <span class="hidden">More shelf space, </span>
         </PriceButton>
         <p v-if="task === 'section' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
+      </section>
+      <section v-for="{ kind, name, away } in stored" :key="kind" class="item">
+        <div class="picture" aria-hidden="true"><DecorationPicture class="decoration" :kind="kind" /></div>
+        <div>
+          <h3>{{ name }}</h3>
+          <p v-if="away.length">{{ away.length }} put away</p>
+        </div>
+        <div class="pair" :class="{ both: away.length }">
+          <AppButton v-if="away.length" variant="outlined" @click="show({ decoration: away[0]! })">
+            Place it<span class="hidden">, {{ name }}</span>
+          </AppButton>
+          <PriceButton :price="prices[kind]" :disabled="changing.sending" @click="start(kind)">
+            <span class="hidden">{{ name }}, </span>
+          </PriceButton>
+        </div>
+        <p v-if="task === kind && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
       </section>
       <section v-for="{ type, name, isOwned, isUsed } in types" :key="type" class="item">
         <div class="picture" :class="type" aria-hidden="true"><ShelfPicture :type="type" :color="color" /></div>
@@ -297,6 +334,29 @@ p {
   place-items: center;
 }
 
+.decoration {
+  width: 104px;
+  height: 108px;
+}
+
+/* The buttons stand next to each other on every screen. */
+.pair {
+  display: flex;
+  margin-top: auto;
+  gap: 8px;
+}
+
+.pair button {
+  min-width: 0;
+  flex: 1 1 auto;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.both button {
+  padding-inline: 12px;
+}
+
 .picture.dark {
   background: color-mix(in srgb, var(--color-surface-hover), var(--color-border) 12%);
 }
@@ -317,6 +377,21 @@ p {
     padding-inline: 6px;
   }
 
+  /* Two buttons have the room of one. */
+  .pair {
+    gap: 6px;
+  }
+
+  .both button {
+    font-size: 0.875rem;
+    gap: 5px;
+  }
+
+  .both :deep(.coin) {
+    width: 18px;
+    height: 18px;
+  }
+
   .covers {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -332,6 +407,23 @@ p {
 
   .picture {
     height: 120px;
+  }
+}
+
+@container (max-width: 320px) {
+  .pair {
+    gap: 4px;
+  }
+
+  .both button {
+    padding-inline: 3px;
+    font-size: 0.75rem;
+    gap: 3px;
+  }
+
+  .both :deep(.coin) {
+    width: 14px;
+    height: 14px;
   }
 }
 </style>

@@ -197,3 +197,22 @@ it('gives everybody an oak shelf without more sections, and keeps their books, p
   expect((await db.execute(all[0]!)).rows).toEqual(accounts!.map((row) => ({ ...(row as object), ...look })))
   for (const [i, rows] of others.entries()) expect((await db.execute(all[i + 1]!)).rows).toEqual(rows)
 }, 20_000)
+
+it('keeps everything on the shelves when decorations are added', async () => {
+  const all = [sql`select * from users order by id`, sql`select * from books order by id`, sql`select * from covers`]
+  const old: unknown[][] = []
+  const db = await migrateFrom(16, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code, coins, sections, owned_shelves, shelf_type)
+      values ('mira', 'x', 'ABCDEFGH', 4200, 2, '{dark}', 'dark')`)
+    await db.execute(sql`
+      insert into books (owner_id, title, author, spine_color, text_color, height, owned, times_read, comment, pose)
+      select 1, 'Momo', 'Michael Ende', '#7A5BD0', '#FFFFFF', 140, true, 0, '', '{"x": 100.25, "y": 121, "angle": 0}'
+      from generate_series(1, 2)`)
+    await db.execute(sql`insert into covers (owner_id, pattern, book_id) values (1, 'mushrooms-forest-3', 1)`)
+    for (const table of all) old.push((await db.execute(table)).rows)
+  })
+  expect(old.map(({ length }) => length)).toEqual([1, 2, 1])
+  for (const [i, rows] of old.entries()) expect((await db.execute(all[i]!)).rows).toEqual(rows)
+  expect((await db.execute(sql`select * from decorations`)).rows).toEqual([])
+}, 20_000)

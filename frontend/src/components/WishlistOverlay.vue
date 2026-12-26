@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, reactive, ref, shallowRef, useId, useTemplateRef } from 'vue'
+import { computed, inject, nextTick, onUnmounted, reactive, ref, shallowRef, useId, useTemplateRef } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import type { Person } from '../../../shared/friends.ts'
 import type { LinksForm, Wish } from '../../../shared/wishes.ts'
+import { roomCheck } from '../room.ts'
 import { useSending } from '../sending.ts'
 import { loadWishes, saveLinks, shelveWish } from '../wishes.ts'
 import AppButton from './AppButton.vue'
@@ -75,8 +76,13 @@ function showWithout(wish: Wish) {
 
 /** The last book that the user wanted to put on the shelf. */
 const shelved = shallowRef<Wish>()
+const room = inject(roomCheck, undefined)
 const shelving = reactive(
-  useSending(() => shelveWish(shelved.value!.id, (book) => (isClosed ? addLate?.(book) : emit('shelved', book)))),
+  useSending(async () => {
+    const { id, pages } = shelved.value!
+    const noRoom = await room?.forNew(pages)
+    return noRoom ?? shelveWish(id, (book) => (isClosed ? addLate?.(book) : emit('shelved', book)))
+  }),
 )
 function shelve(wish: Wish) {
   // One after the other, as the overlay closes after the first one.
