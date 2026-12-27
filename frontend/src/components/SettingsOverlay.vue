@@ -60,7 +60,7 @@ async function cancel() {
       <section>
         <h3>Profile picture</h3>
         <div class="row">
-          <UserPicture v-if="user" :user="user" :size="72" />
+          <UserPicture v-if="user" :user="user" :size="112" />
           <div>
             <!-- With these types, iPhones convert their photos to JPEG. -->
             <input
@@ -195,7 +195,7 @@ section .row {
 /* The text uses the space before the next part, so that the overlay does not grow and move. */
 section .row > div {
   margin-bottom: -20px;
-  padding-top: 12px;
+  padding-top: 32px;
 }
 
 section .row p:not(:empty) {
@@ -206,21 +206,34 @@ section .row p:not(:empty) {
   color: var(--color-danger);
 }
 
-/* The errors have two lines here, and stay clearly apart from the next label. */
+/* The errors have up to three lines here, and stay clearly apart from the next label. */
 @media (max-width: 600px) {
   section .row {
-    min-height: 98px;
+    min-height: 128px;
   }
 
   section .row > div {
-    margin-bottom: -4px;
+    margin-bottom: -12px;
   }
 }
 
 /* The button next to the picture still fits into one line. */
-@media (max-width: 340px) {
+@media (max-width: 374px) {
   section .row {
     gap: 8px;
+  }
+}
+
+/* Here it does not fit anymore, so it is below the picture. */
+@media (max-width: 359px) {
+  section .row {
+    min-height: 204px;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  section .row > div {
+    padding-top: 0;
   }
 }
 </style>

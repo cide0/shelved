@@ -64,7 +64,7 @@ const fill = (who: typeof mira, count: number) =>
 
 it('is an oak shelf without more sections at the start', async () => {
   expect(await shelfOf(mira)).toEqual(plain)
-  expect((await send(mira, 'GET', 'books')).body).toEqual({ books: [], shelf: plain })
+  expect((await send(mira, 'GET', 'books')).body).toEqual({ books: [], topBooks: [], shelf: plain })
 })
 
 describe('more shelf space', () => {
@@ -183,7 +183,7 @@ describe('decorations', () => {
     }
     expect(await send(mira, 'POST', 'shelf/decorations', { kind: 'cactus' })).toEqual(poor)
     expect(await db.$count(decorations)).toBe(5)
-    expect((await send(mira, 'GET', 'books')).body).toEqual({ books: [], shelf: { ...plain, decorations: list } })
+    expect((await send(mira, 'GET', 'books')).body).toEqual({ books: [], topBooks: [], shelf: { ...plain, decorations: list } })
   })
 
   it('are paid in full and put away, whatever else is sent', async () => {
@@ -271,7 +271,7 @@ describe('the dog', () => {
   it('is bought once, and comes with its bed in front of the shelf', async () => {
     const shelf = { ...plain, dog: { x: 850, away: false } }
     expect(await buy()).toEqual({ status: 200, body: { coins: 0, shelf } })
-    expect((await send(mira, 'GET', 'books')).body).toEqual({ books: [], shelf })
+    expect((await send(mira, 'GET', 'books')).body).toEqual({ books: [], topBooks: [], shelf })
   })
 
   it('costs and changes nothing the second time', async () => {

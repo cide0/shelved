@@ -17,6 +17,8 @@ import MenuBar from './components/MenuBar.vue'
 import SearchIcon from './components/SearchIcon.vue'
 import ShelfBooks from './components/ShelfBooks.vue'
 import ShelfFrame from './components/ShelfFrame.vue'
+import TopBooksOverlay from './components/TopBooksOverlay.vue'
+import TrophyIcon from './components/TrophyIcon.vue'
 import UserPicture from './components/UserPicture.vue'
 import WishlistOverlay from './components/WishlistOverlay.vue'
 import ZoomArea from './components/ZoomArea.vue'
@@ -41,6 +43,7 @@ import {
   standingBooks,
   type Poses,
 } from './standing.ts'
+import { useTopBooks } from './topBooks.ts'
 import { useDecorations } from './useDecorations.ts'
 import { useDog } from './useDog.ts'
 
@@ -88,6 +91,8 @@ const added = shallowRef<Book>()
 let changes = 0
 let loads = 0
 
+const { ids: topIds, saving: savingTop, show: showTop, change: changeTop } = useTopBooks(() => changes++)
+
 async function load() {
   const before = changes
   const own = ++loads
@@ -99,12 +104,14 @@ async function load() {
         owner.value = shelf.owner
         borrowing.set(shelf.borrowing)
         friendShelf.value = shelf.shelf
+        showTop(shelf.topBooks)
         showBooks(shelf.books)
       })
-    : await loadBooks(({ books, shelf }) => {
+    : await loadBooks(({ books, shelf, topBooks }) => {
         takeOver(shelf)
         holdPlaces({ moveDecorations, moveDog })
         if (isOld()) return
+        showTop(topBooks)
         showBooks(keepPlaces(books))
         added.value = addedOnVisit.value ?? added.value
         addedOnVisit.value = undefined
@@ -328,6 +335,13 @@ function openAdding() {
   adding.value = true
 }
 
+const isTopOpen = ref(false)
+function openTop() {
+  shelfBooks.value?.letGo()
+  savingTop.errors = {}
+  isTopOpen.value = true
+}
+
 /** The wishlist that is open: the one of a friend, or the own one, maybe with a book that was just added. */
 const wishlist = shallowRef<{ friend?: Person; added?: Wish }>()
 function openWishlist(what: typeof wishlist.value = {}) {
@@ -410,7 +424,7 @@ function press(event: PointerEvent) {
       <div class="row">
         <div v-if="isVisit" class="title friend">
           <template v-if="owner">
-            <UserPicture class="picture" :user="owner" :size="36" />
+            <UserPicture class="picture" :user="owner" :size="56" />
             <h1>{{ owner.username }}’s shelf</h1>
             <IconButton class="gift" :label="`${owner.username}’s wishlist`" @click="openWishlist({ friend: owner })">
               <GiftIcon />
@@ -424,23 +438,32 @@ function press(event: PointerEvent) {
             <span class="hidden">{{ books.length }} of {{ maxBooks(look.sections) }} books</span>
           </p>
         </div>
-        <form class="search" role="search" @submit.prevent="submitSearch">
-          <InputField
-            v-model="search"
-            label="Search title or author"
-            label-hidden
-            clearable
-            placeholder="Search title or author"
-            name="search"
-            autocomplete="off"
-            spellcheck="false"
-            enterkeyhint="search"
-            maxlength="200"
-            @keydown.esc="endSearch"
+        <div class="find">
+          <IconButton
+            :class="{ unknown: !loaded }"
+            :label="owner ? `${owner.username}’s top 5 books` : 'Your top 5 books'"
+            @click="openTop"
           >
-            <template #icon><SearchIcon /></template>
-          </InputField>
-        </form>
+            <TrophyIcon />
+          </IconButton>
+          <form class="search" role="search" @submit.prevent="submitSearch">
+            <InputField
+              v-model="search"
+              label="Search title or author"
+              label-hidden
+              clearable
+              placeholder="Search title or author"
+              name="search"
+              autocomplete="off"
+              spellcheck="false"
+              enterkeyhint="search"
+              maxlength="200"
+              @keydown.esc="endSearch"
+            >
+              <template #icon><SearchIcon /></template>
+            </InputField>
+          </form>
+        </div>
       </div>
       <p v-if="failed" class="error" role="alert">
         {{ isVisit ? 'This shelf' : 'Your books' }} can’t be loaded. Reload the page to try again.
@@ -490,6 +513,15 @@ function press(event: PointerEvent) {
       @close="adding = false"
       @added="showNew"
       @wished="(wish) => openWishlist({ added: wish })"
+    />
+    <TopBooksOverlay
+      v-if="isTopOpen"
+      :friend="owner"
+      :books="books"
+      :ids="topIds"
+      :error="savingTop.errors.form"
+      @close="isTopOpen = false"
+      @change="changeTop"
     />
     <WishlistOverlay
       v-if="wishlist"
@@ -550,11 +582,12 @@ h1 {
 /* Very long names take a second line instead of pushing the search away. */
 .friend {
   min-width: 0;
-  min-height: 36px;
+  /* As high as the picture, so that nothing moves when it arrives. */
+  min-height: 56px;
   flex: 0 1 auto;
 }
 
-.friend + .search {
+.friend + .find {
   flex-shrink: 0;
 }
 
@@ -617,8 +650,15 @@ h1 {
   white-space: nowrap;
 }
 
+.find {
+  display: flex;
+  flex: 0 1 376px;
+  gap: 8px;
+}
+
 .search {
-  flex: 0 1 320px;
+  min-width: 0;
+  flex: 1;
 }
 
 .error {
@@ -630,7 +670,7 @@ h1 {
   flex: 1;
 }
 
-/* Not even for a moment, a shelf looks like another one. */
+/* Not even for a moment, a shelf looks like another one, or a list is empty that is not. */
 .unknown {
   visibility: hidden;
 }
@@ -714,8 +754,18 @@ h1 {
     margin-block: 10px 6px;
   }
 
-  .search {
-    flex-basis: 280px;
+  .find {
+    flex-basis: 336px;
+  }
+
+  /* The shelf needs the height more. */
+  .friend {
+    min-height: 44px;
+  }
+
+  .picture {
+    /* The size in the template is an inline style. */
+    --size: 44px !important;
   }
 }
 
@@ -731,8 +781,15 @@ h1 {
     justify-content: center;
   }
 
-  .search {
+  .find {
     flex: none;
+  }
+}
+
+/* So that the whole placeholder fits next to the button. */
+@media (max-width: 359px) {
+  .search :deep(input)::placeholder {
+    font-size: 0.75rem;
   }
 }
 </style>

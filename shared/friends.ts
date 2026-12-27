@@ -22,6 +22,8 @@ export interface VisitedShelf {
   owner: Person
   books: Book[]
   shelf: FurnishedShelf
+  /** The ids of the owner's favorite books, the best one first. */
+  topBooks: number[]
   borrowing: Borrowing
 }
 

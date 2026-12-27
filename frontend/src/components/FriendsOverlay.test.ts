@@ -43,7 +43,7 @@ async function open() {
   return {
     page,
     button,
-    names: () => page.findAll('li .name').map((name) => name.text()),
+    names: () => page.findAll('li .name').filter((name) => name.isVisible()).map((name) => name.text()),
     errors: () => texts('alert'),
     messages: () => texts('status'),
     code: () => page.findAll('input')[1]!.element,
@@ -152,6 +152,63 @@ describe('list of friends', () => {
     expect(errors()).toEqual(['Something went wrong. Try again in a moment.'])
     await click('Cancel')
     expect(names()).toEqual(['jonas', 'leni', 'mira'])
+  })
+
+  it('can be searched by name', async () => {
+    answers['GET /api/friends'] = json(200, { code: 'K7M4-2QXP', friends: [person(1, 'Jörg'), person(2, 'leni'), person(3, 'Lena')] })
+    const { page, names, messages, click } = await open()
+    const search = page.get('[role="search"] input')
+    await search.setValue('LEN')
+    expect(names()).toEqual(['leni', 'Lena'])
+    await search.setValue('jorg')
+    expect(names()).toEqual(['Jörg'])
+    await search.setValue('x')
+    expect(names()).toEqual([])
+    expect(messages()).toEqual(['No matching friends'])
+    await click('Clear')
+    expect(names()).toEqual(['Jörg', 'leni', 'Lena'])
+    expect(messages()).toEqual([])
+  })
+
+  it('ends the search with Esc, before Esc closes the overlay', async () => {
+    const { page, names } = await open()
+    const search = page.get<HTMLInputElement>('[role="search"] input')
+    // The browser only closes a dialog when the key was not used for something else.
+    const press = () => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      search.element.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    await search.setValue('leni')
+    expect(press()).toBe(true)
+    await flushPromises()
+    expect(search.element.value).toBe('')
+    expect(names()).toEqual(['jonas', 'leni', 'mira'])
+    expect(press()).toBe(false)
+  })
+
+  it('moves the focus on among those that a search shows', async () => {
+    answers['DELETE /api/friends/1'] = done
+    answers['DELETE /api/friends/3'] = done
+    const { page, names, messages, click } = await open()
+    // In "jonas" and "mira", but not in "leni".
+    await page.get('[role="search"] input').setValue('a')
+    await click('Remove jonas')
+    await click('Remove')
+    expect(names()).toEqual(['mira'])
+    expect(document.activeElement!.textContent).toContain('mira')
+    await click('Remove mira')
+    await click('Remove')
+    expect(messages()).toEqual(['No matching friends'])
+    expect(document.activeElement!.textContent).toBe('No matching friends')
+    await click('Clear')
+    expect(names()).toEqual(['leni'])
+  })
+
+  it('has no search without friends', async () => {
+    answers['GET /api/friends'] = json(200, { code: 'K7M4-2QXP', friends: [] })
+    const { page } = await open()
+    expect(page.find('[role="search"]').exists()).toBe(false)
   })
 
   it('leads to their shelves and closes then, but not when a shelf opens in another tab', async () => {

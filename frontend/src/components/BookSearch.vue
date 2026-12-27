@@ -127,7 +127,7 @@ const facts = ({ year, pages }: FoundBook) =>
 <template>
   <div>
     <form class="search" role="search" @submit.prevent="search()">
-      <div class="field">
+      <div class="search-field">
         <InputField
           v-model="text"
           label="Title, author or ISBN"
@@ -202,65 +202,92 @@ const facts = ({ year, pages }: FoundBook) =>
   gap: 8px;
 }
 
-/* The button is the end of the field, which leaves the most space for the text on small phones. */
-.field {
+/* The button is the end of the field, which leaves the most space for the text on small phones. One border
+   goes around both. The class is not just "field", as the root of the InputField has that one. */
+.search-field {
   display: flex;
   min-width: 0;
+  height: 48px;
   flex: 1;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-raised);
+  transition: border-color 0.15s;
 }
 
-.field > :first-child {
+@media (hover: hover) {
+  .search-field:hover {
+    border-color: var(--color-text);
+  }
+}
+
+.search-field:has(:deep(input:focus-visible)) {
+  border-color: var(--color-accent);
+  outline: 2px solid var(--color-accent);
+  outline-offset: -1px;
+}
+
+.search-field > :first-child {
   min-width: 0;
   flex: 1;
 }
 
-.field :deep(input) {
-  border-right: 0;
-  border-radius: 8px 0 0 8px;
+/* The corners fit into those of the border. */
+.search-field :deep(input) {
+  height: 46px;
+  border: 0;
+  border-radius: 7px 0 0 7px;
+  outline: none;
 }
 
 /* So that the whole placeholder fits next to both buttons. */
 @media (max-width: 359px) {
-  .field :deep(input) {
+  .search-field :deep(input) {
     padding-inline: 10px;
   }
 
-  .field :deep(input)::placeholder {
+  .search-field :deep(input)::placeholder {
     font-size: 0.75rem;
   }
 }
 
-.field > button {
+.search-field > button {
   display: grid;
-  width: 48px;
-  height: 48px;
+  width: 47px;
+  height: 46px;
   flex: none;
   padding: 0;
-  border: 1px solid var(--color-accent);
-  border-radius: 0 8px 8px 0;
+  border: 0;
+  border-radius: 0 7px 7px 0;
   background: var(--color-accent);
   color: var(--color-on-accent);
   cursor: pointer;
   place-items: center;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
+  transition: background-color 0.15s;
 }
 
 @media (hover: hover) {
-  .field > button:enabled:hover {
-    border-color: color-mix(in srgb, var(--color-accent), var(--color-text) 20%);
+  .search-field > button:enabled:hover {
     background: color-mix(in srgb, var(--color-accent), var(--color-text) 20%);
   }
 }
 
-.field > button:enabled:active {
-  border-color: color-mix(in srgb, var(--color-accent), var(--color-background) 15%);
+.search-field > button:enabled:active {
   background: color-mix(in srgb, var(--color-accent), var(--color-background) 15%);
 }
 
-.field > button:disabled {
-  border-color: var(--color-border);
+/* Reaches a little below the frame, which has the same color, so that no thin line shows between them. */
+.search-field:has(:deep(input:focus-visible)) > button {
+  border-radius: 0 6px 6px 0;
+}
+
+/* Inside of the button, as the frame around the whole field is for the text. */
+.search-field > button:focus-visible {
+  outline-color: var(--color-on-accent);
+  outline-offset: -5px;
+}
+
+.search-field > button:disabled {
   background: var(--color-surface-hover);
   color: var(--color-text-muted);
   cursor: not-allowed;

@@ -17,7 +17,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const all = ['Wishlist', 'Settings', 'Friends', 'Notifications', 'Log out']
+const all = ['Wishlist', 'Friends', 'Notifications', 'Settings', 'Log out']
 
 function show() {
   const menu = mount(ProfileMenu, { attachTo: document.body })
@@ -174,12 +174,12 @@ describe('profile menu', () => {
     expect(document.activeElement).toBe(button.element)
   })
 
-  it('has the admin page only for the admin, right above "Log out"', async () => {
+  it('has the admin page only for the admin, right above the settings', async () => {
     vi.stubGlobal('fetch', async (path: string) => Response.json(path.includes('count') ? { count: 0 } : []))
     user.value!.isAdmin = true
     const { menu, button, entries, entry } = show()
     await button.trigger('click')
-    expect(entries()).toEqual(['Wishlist', 'Settings', 'Friends', 'Notifications', 'Admin', 'Log out'])
+    expect(entries()).toEqual(['Wishlist', 'Friends', 'Notifications', 'Admin', 'Settings', 'Log out'])
     entry('Admin').element.focus()
     await entry('Admin').trigger('click')
     await flushPromises()

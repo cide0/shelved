@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, reactive, ref, useTemplateRef } from 'vue'
+import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
 import type { Asked, Person } from '../../../shared/friends.ts'
 import { copyFrom } from '../copying.ts'
+import { isPhone } from '../device.ts'
 import { askFriend, loadFriends, renewCode } from '../friends.ts'
+import { textMatches, wordsOf } from '../matching.ts'
 import { refresh } from '../notifications.ts'
 import { useRemoving } from '../removing.ts'
 import { useSending } from '../sending.ts'
@@ -10,6 +12,7 @@ import AppOverlay from './AppOverlay.vue'
 import FriendRow from './FriendRow.vue'
 import IconButton from './IconButton.vue'
 import InputField from './InputField.vue'
+import SearchIcon from './SearchIcon.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -32,8 +35,11 @@ const asking = reactive(
     const errors = await askFriend(entered.value, (answer) => (asked.value = answer))
     if (errors) return errors
     entered.value = ''
+    if (!asked.value!.areFriends) return
+    // The new friend can be seen in the list.
+    search.value = ''
     // The other one had asked too, and that request is gone now.
-    if (asked.value!.areFriends) await Promise.all([loading.send(), refresh()])
+    await Promise.all([loading.send(), refresh()])
   }),
 )
 const answer = computed(() => {
@@ -63,7 +69,38 @@ const note = computed(() => {
   return renewing.done ? 'This is your new code. The old one no longer works.' : ''
 })
 
-const { list, end, remove, skipDoubleClick } = useRemoving(friends)
+const search = ref('')
+const found = computed(() => {
+  const words = wordsOf(search.value)
+  return friends.value.filter(({ username }) => textMatches(username, words))
+})
+const listNote = computed(() => {
+  if (!loading.done || found.value.length) return ''
+  if (friends.value.length) return 'No matching friends'
+  return 'No friends here yet. Send someone your code, or enter theirs.'
+})
+
+/** During a search, the list keeps its height, so that the search field does not move while typing. */
+const below = useTemplateRef('below')
+const height = ref<string>()
+watch(search, (now, before) => {
+  if (!now) height.value = undefined
+  else if (!before) height.value = `${below.value!.offsetHeight}px`
+})
+
+/** Esc first ends the search, and closes the overlay after that. */
+function endSearch(event: KeyboardEvent) {
+  if (!search.value) return
+  event.preventDefault()
+  search.value = ''
+}
+
+/** Enter closes the keyboard of a phone, which covers a part of the list. */
+function submitSearch() {
+  if (isPhone()) (document.activeElement as HTMLElement | null)?.blur()
+}
+
+const { list, end, remove, skipDoubleClick } = useRemoving(friends, found)
 function showRemoved(friend: Person) {
   // It may say that both are friends now.
   asking.done = false
@@ -121,12 +158,39 @@ function showRemoved(friend: Person) {
       </div>
 
       <p v-if="loading.errors.form" class="error" role="alert">{{ loading.errors.form }}</p>
-      <p ref="end" class="empty" role="status" tabindex="-1">
-        {{ loading.done && friends.length === 0 ? 'No friends here yet. Send someone your code, or enter theirs.' : '' }}
-      </p>
-      <ul v-if="friends.length" ref="list" @click.capture="skipDoubleClick">
-        <FriendRow v-for="friend in friends" :key="friend.id" :friend="friend" @visit="emit('close')" @removed="showRemoved(friend)" />
-      </ul>
+      <form v-if="friends.length" class="search" role="search" @submit.prevent="submitSearch">
+        <InputField
+          v-model="search"
+          label="Search your friends"
+          label-hidden
+          clearable
+          placeholder="Search your friends"
+          name="search-friends"
+          autocomplete="off"
+          autocapitalize="none"
+          autocorrect="off"
+          spellcheck="false"
+          enterkeyhint="search"
+          maxlength="200"
+          @keydown.esc="endSearch"
+        >
+          <template #icon><SearchIcon /></template>
+        </InputField>
+      </form>
+      <div ref="below" class="below" :style="{ minHeight: height }">
+        <p ref="end" class="empty" role="status" tabindex="-1">{{ listNote }}</p>
+        <!-- The others are only hidden, as one of them may just be on its way out. -->
+        <ul v-if="friends.length" v-show="found.length" ref="list" @click.capture="skipDoubleClick">
+          <FriendRow
+            v-for="friend in friends"
+            v-show="found.includes(friend)"
+            :key="friend.id"
+            :friend="friend"
+            @visit="emit('close')"
+            @removed="showRemoved(friend)"
+          />
+        </ul>
+      </div>
     </div>
   </AppOverlay>
 </template>
@@ -199,6 +263,15 @@ p {
   line-height: 1.4;
 }
 
+.search ~ .below > .empty:not(:empty) {
+  margin-top: 16px;
+}
+
+/* The margins inside belong to its height. */
+.below {
+  display: flow-root;
+}
+
 .error {
   color: var(--color-danger);
 }
@@ -208,7 +281,7 @@ ul {
   grid-template-columns: minmax(0, 1fr);
   margin: 12px 0 0;
   padding: 0;
-  gap: 20px;
+  gap: 8px;
   list-style: none;
 }
 </style>

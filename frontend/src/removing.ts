@@ -16,10 +16,13 @@ export function useDoubleClicks() {
   }
 }
 
-/** For a list whose rows can go away one by one: the focus goes on in the row that takes the place. */
-export function useRemoving<Row>(rows: Ref<Row[]>) {
+/**
+ * For a list whose rows can go away one by one: the focus goes on in the row that takes the place. All rows are in the
+ * list, also those that a search hides, which are not in `shown`.
+ */
+export function useRemoving<Row>(rows: Ref<Row[]>, shown: Readonly<Ref<Row[]>> = rows) {
   const list = shallowRef<HTMLElement | null>(null)
-  /** Gets the focus when no row is left. */
+  /** Gets the focus when no row is left to see. */
   const end = shallowRef<HTMLElement | null>(null)
 
   // The next row moves to the place of the one that is gone.
@@ -28,12 +31,13 @@ export function useRemoving<Row>(rows: Ref<Row[]>) {
   async function remove(row: Row) {
     justChanged()
     const hadFocus = list.value?.contains(document.activeElement)
-    const index = rows.value.indexOf(row)
+    const index = shown.value.indexOf(row)
     rows.value = rows.value.filter((other) => other !== row)
     if (!hadFocus) return
     await nextTick()
-    const next = list.value?.children[Math.min(index, rows.value.length - 1)]
-    ;((next as HTMLElement | undefined) ?? end.value)?.focus()
+    const next = shown.value[Math.min(index, shown.value.length - 1)]
+    const element = next && list.value?.children[rows.value.indexOf(next)]
+    ;((element as HTMLElement | undefined) ?? end.value)?.focus()
   }
 
   return { list, end, remove, skipDoubleClick }

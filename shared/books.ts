@@ -131,6 +131,8 @@ export interface Book extends BookDetails, OwnDetails {
 export interface OwnBooks {
   books: Book[]
   shelf: OwnShelf
+  /** The ids of the user's favorite books, the best one first. */
+  topBooks: number[]
 }
 
 /** The new place of a book. */
@@ -143,6 +145,7 @@ export const maxText = 300
 export const maxPages = 9999
 export const maxTimesRead = 99
 export const maxComment = 500
+export const maxTopBooks = 5
 
 /** How many books fit on a shelf with this many bought sections. */
 export const maxBooks = (sections: number): number => 50 + 25 * sections

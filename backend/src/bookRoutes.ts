@@ -7,6 +7,7 @@ import {
   maxPages,
   maxText,
   maxTimesRead,
+  maxTopBooks,
   readIsbn,
   shelfFull,
   type BookDetails,
@@ -38,6 +39,7 @@ import { findOwnShelf } from './furnishing.ts'
 import { isGoogleId } from './google.ts'
 import { cleanText } from './library.ts'
 import { searchBooks } from './search.ts'
+import { listTopBooks, saveTopBooks } from './topBooks.ts'
 
 export const notFound: { errors: FormErrors } = { errors: { form: 'This book is no longer on your shelf.' } }
 /** The same for books that don't exist and for those that the user may not see. */
@@ -55,8 +57,8 @@ export function bookRoutes(db: Database): Router {
 
   router.get('/', async (_request, response) => {
     const { id } = response.locals.user!
-    const [books, shelf] = await Promise.all([listBooks(db, id, id), findOwnShelf(db, id)])
-    response.json({ books, shelf } satisfies OwnBooks)
+    const [books, shelf, topBooks] = await Promise.all([listBooks(db, id, id), findOwnShelf(db, id), listTopBooks(db, id)])
+    response.json({ books, shelf, topBooks } satisfies OwnBooks)
   })
 
   router.post('/', async (request, response) => {
@@ -77,6 +79,16 @@ export function bookRoutes(db: Database): Router {
     if (!moved) return void response.status(400).json({ errors: { form: notValid } })
     await moveBooks(db, id, moved)
     response.sendStatus(204)
+  })
+
+  // All of the favorite books in their order, whatever has changed.
+  router.put('/top', async (request, response) => {
+    const ids: unknown = request.body
+    const isList = Array.isArray(ids) && ids.length <= maxTopBooks && ids.every(isId) && new Set(ids).size === ids.length
+    if (!isList) return void response.status(400).json({ errors: { form: notValid } })
+    if (await saveTopBooks(db, response.locals.user!.id, ids)) return void response.sendStatus(204)
+    const form = 'One of these books is no longer on your shelf. Reload the page to see what is there.'
+    response.status(409).json({ errors: { form } satisfies FormErrors })
   })
 
   // Only for the owner. To everybody else, also to the borrower, it is as if there was no such book.

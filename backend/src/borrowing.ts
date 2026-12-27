@@ -6,7 +6,7 @@ import { earn, keepEarnings } from './coins.ts'
 import type { Database } from './database.ts'
 import { lockPair } from './friends.ts'
 import { notify } from './notifications.ts'
-import { books, borrowRequests, loans, notes, quotes, users } from './schema.ts'
+import { books, borrowRequests, loans, notes, quotes, topBooks, users } from './schema.ts'
 
 const isRequest = (book: number, user: number) =>
   and(eq(borrowRequests.bookId, book), eq(borrowRequests.userId, user))
@@ -141,6 +141,8 @@ async function endLoan(tx: Database, user: number, id: number, borrower: number)
   // Only if it is still this borrower. The owner may have lent it to the next one in another window.
   const [loan] = await tx.delete(loans).where(isBorrowed(borrower, id)).returning()
   if (!book || !loan) return
+  // The copy is another book, which may not even stay.
+  await tx.delete(topBooks).where(and(eq(topBooks.userId, borrower), eq(topBooks.bookId, id)))
   const { id: _id, addedAt, ...details } = book
   const { bookId, borrowerId, ...own } = loan
   const [copy] = await tx

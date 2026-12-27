@@ -323,6 +323,25 @@ export const earnings = pgTable(
   (table) => [index('earnings_user_id_index').on(table.userId), index('earnings_friend_id_index').on(table.friendId)],
 )
 
+// The favorite books of the users, at most five for each. They come from their own shelf, where borrowed books are too.
+export const topBooks = pgTable(
+  'top_books',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    bookId: integer('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    // Only for the order. A book that is gone leaves a gap, which nobody gets to see.
+    position: integer('position').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.bookId] }),
+    index('top_books_book_id_index').on(table.bookId),
+  ],
+)
+
 export const notifications = pgTable(
   'notifications',
   {

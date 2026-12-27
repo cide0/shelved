@@ -46,7 +46,7 @@ async function cancel() {
     </template>
     <div v-else class="row">
       <RouterLink :to="`/shelf/${friend.id}`" draggable="false" @click="visit">
-        <UserPicture :user="friend" :size="44" />
+        <UserPicture class="picture" :user="friend" :size="44" />
         <span class="name">{{ friend.username }}</span>
       </RouterLink>
       <button ref="removeButton" type="button" :aria-label="`Remove ${friend.username}`" @click="asking = true">
@@ -59,20 +59,24 @@ async function cancel() {
 </template>
 
 <style scoped>
+/* A card like in the shop. All of it is the link, except for the X. */
 li {
-  border-radius: 8px;
+  position: relative;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--color-surface-raised);
+  transition: background-color 0.15s;
 }
 
-/* The question is a little higher than a row. */
-li:has(.question) {
-  margin-block: -12px;
+li:has(a:active) {
+  background: var(--color-surface-hover);
 }
 
 .row {
   display: flex;
   min-height: 44px;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
 }
 
 a {
@@ -80,10 +84,31 @@ a {
   min-width: 0;
   flex: 1;
   align-items: center;
-  border-radius: 22px;
   color: inherit;
   gap: 14px;
   text-decoration: none;
+}
+
+/* Stretches the link over the whole card. */
+a::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  content: '';
+}
+
+a:focus-visible {
+  outline: none;
+}
+
+a:focus-visible::after {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Can be seen on the card, also while the mouse is over it. */
+a > .picture {
+  background: var(--color-surface);
 }
 
 .name {
@@ -94,13 +119,13 @@ a {
   line-height: 1.25;
 }
 
-/* Easy to hit, although only the small X can be seen, which ends where the fields above end. */
-button {
+/* On top of the link, and easy to hit, although only the small X can be seen. */
+.row > button {
+  position: relative;
   display: grid;
   width: 44px;
   height: 44px;
   flex: none;
-  margin-right: -10px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -113,35 +138,54 @@ button {
     color 0.15s;
 }
 
-button:active,
-button:focus-visible {
+.row > button:active,
+.row > button:focus-visible {
   color: var(--color-text);
 }
 
-button:active {
+.row > button:active {
   background: var(--color-surface-hover);
 }
 
 @media (hover: hover) {
-  a:hover .name {
-    text-decoration: underline;
+  li:has(a:hover) {
+    background: var(--color-surface-hover);
   }
 
-  button:hover {
-    background: var(--color-surface-raised);
+  .row > button:hover {
+    background: var(--color-surface-hover);
     color: var(--color-text);
   }
 }
 
+/* The card is already around the question, which is as high as the row if there is enough room. */
+li > .question {
+  margin: 0;
+  padding: 0 0 0 6px;
+}
+
+/* Next to the buttons, also on phones, unless a word of it is too long for that. */
+li > .question :deep(.text) {
+  width: min-content;
+  flex: 1 1 auto;
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+li > .question :deep(button) {
+  padding-inline: 14px;
+}
+
 p {
-  margin: 8px 0 12px;
+  margin: 8px 6px 2px;
   color: var(--color-danger);
   font-size: 0.875rem;
   line-height: 1.2;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  button {
+  li,
+  .row > button {
     transition: none;
   }
 }

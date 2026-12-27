@@ -1,4 +1,4 @@
-// Finds books on the shelf by their title and author.
+// Finds books on the shelf by their title and author, and friends by their name.
 import type { Book } from '../../shared/books.ts'
 
 /** Without accents, and with something else for punctuation, so that nobody has to type them. */
@@ -25,9 +25,11 @@ export const wordsOf = (text: string): Word[] =>
     .map((word) => ({ joined: joined(word), split: split(word) }))
     .filter((word) => word.joined)
 
-/** Whether each word is somewhere in the title or the author. "Müller" is also found as "Mueller". */
-export function matches({ title, author }: Book, words: Word[]): boolean {
-  const text = `${title} ${author}`
+/** Whether each word is somewhere in the title or the author. */
+export const matches = ({ title, author }: Book, words: Word[]) => textMatches(`${title} ${author}`, words)
+
+/** Whether each word is somewhere in the text. "Müller" is also found as "Mueller". */
+export function textMatches(text: string, words: Word[]): boolean {
   const spelledOut = text.normalize('NFD').replace(/([aou])\u0308/gi, '$1e')
   const spellings = [text, spelledOut].map((one) => ({ joined: joined(one), split: split(one) }))
   return words.every((word) =>
