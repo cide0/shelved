@@ -175,7 +175,7 @@ const position = ref(0)
 const textSize = ref<number>()
 
 // Usually they are there long before the book is open. If not, they wait until the first page can't be seen,
-// as its texts would move while somebody reads them. Without an answer, they are just missing.
+// as its texts would move while somebody reads them. Until then, and without an answer, it shows the book's own stars.
 const loadedRatings = shallowRef<Rating[]>([])
 const ratings = shallowRef<Rating[]>([])
 const findRatings = lastOnly(loadRatings, (loaded) => (loadedRatings.value = loaded))

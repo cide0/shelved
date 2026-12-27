@@ -253,13 +253,13 @@ Notes: There is no message with a request and no date for giving a book back. An
   - If your edition has no preview, the one of another edition with the same title and author opens. Its pages can look different from your book.
   - Without the button, Google Books has no preview that the app may show.
 - **Open it:** Click or tap the closed book, or press Enter. If you have turned it or zoomed in, it first goes back to its whole cover.
-- **First page:** It shows the title, the author, your rating and your comment, or those of your friend in one of their books. Below them, you see if you have read the book and how many times, "Not owned" if it isn't yours, and whether it is lent or borrowed. The ISBN is at the bottom. What you haven't filled in is left out.
+- **First page:** It shows the title, the author, the rating and your comment, or your friend's comment in one of their books. Below them, you see if you have read the book and how many times, "Not owned" if it isn't yours, and whether it is lent or borrowed. The ISBN is at the bottom. What you haven't filled in is left out.
   - Long texts get a little smaller so that everything fits. If that is not enough, for example on a phone held sideways, you can scroll the page.
-- **Ratings of your friends:** Below the stars on the first page, smaller ones show the average of all ratings, with the numbers next to them, for example "4.2 from 6 ratings". With 4.2, four of them are full and the fifth is filled to 20%. Click the line to see who gave how many stars.
+- **Ratings of your friends:** As soon as somebody else has rated the book too, the first page shows the average of all ratings instead of your own stars, with the numbers next to it, for example "4.2 from 6 ratings". With 4.2, four stars are full and the fifth is filled to 20%. Click the line to see who gave how many stars.
   - Only your own rating and those of your friends count, also in the books of a friend. So two people can see different numbers for the same book.
   - All editions with the same title and author count as the same book, whatever their ISBN is and also without one. Upper and lower case, accents and an ending such as ": A Novel" don't matter.
   - Everybody counts once. If somebody has rated several editions, the one you have opened counts if it is on their shelf, and otherwise the one they added last. Their own books come before those they have borrowed.
-  - The line is missing if neither you nor a friend has rated the book.
+  - If yours is the only rating, you just see your own stars, and in a friend's book those of your friend. Without any rating, there are no stars.
 - **Favorite quotes:** They follow the first page. **Add a quote** opens a small window for the text and the page number it comes from. This also works for books you don't own or have borrowed.
   - Each quote shows who added it and its page number. They are sorted by page number, and quotes from the same page are in the order they were added.
   - The pencil changes a quote, and the trash can deletes it after the app has asked you once more. In your own books, you can also delete the quotes of somebody who has borrowed them. If the account of a writer is deleted, their quotes in the books of others stay without a name, and their likes disappear.

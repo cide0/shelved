@@ -678,6 +678,7 @@ describe('likes', () => {
 
 describe('the ratings of friends', () => {
   const line = () => document.querySelector<HTMLElement>('.half .average')
+  const ownStars = () => document.querySelector('.half .first > .stars')?.getAttribute('aria-label')
   const give = (...stars: number[]) =>
     stars.map((stars, i): Rating => ({ person: [mira, jonas][i] ?? { ...jonas, id: 10 + i }, stars }))
 
@@ -694,6 +695,27 @@ describe('the ratings of friends', () => {
     expect(line()?.textContent.trim()).toBe(text)
     // The stars show the same number as the text.
     expect(line()?.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe(text && `${Number(text.slice(0, 3))} of 5 stars`)
+  })
+
+  it.each([
+    ['only the own one', 3, [3], '3 of 5 stars', undefined],
+    ['the own one and others', 3, [3, 5], undefined, '4.0 from 2 ratings'],
+    ['only one of somebody else', null, [5], undefined, '5.0 from 1 rating'],
+    ['none', null, [], undefined, undefined],
+  ])('replace the stars of the book as soon as there are others: %s', async (_, rating, stars, own, total) => {
+    ratings = give(...stars)
+    await takeOut({ rating })
+    await press('Enter')
+    expect(ownStars()).toBe(own)
+    expect(line()?.textContent.trim()).toBe(total)
+  })
+
+  it('count in the book of a friend too, also the one of the user', async () => {
+    ratings = give(2, 5)
+    await takeOut({ rating: 5 }, '8')
+    await press('Enter')
+    expect(ownStars()).toBeUndefined()
+    expect(line()!.textContent.trim()).toBe('3.5 from 2 ratings')
   })
 
   it('are shown in a window, which does not turn the page', async () => {
@@ -722,32 +744,35 @@ describe('the ratings of friends', () => {
     await takeOut({ rating: 3 })
     await press('Enter')
     expect(line()).toBeNull()
-    expect(document.querySelector('.half .stars')).not.toBeNull()
+    expect(ownStars()).toBe('3 of 5 stars')
   })
 
   it('never move the first page while it is read', async () => {
     let arrive!: (ratings: Rating[]) => void
     ratings = new Promise((resolve) => (arrive = resolve))
-    await takeOut()
+    await takeOut({ rating: 3 })
     await press('Enter')
-    arrive(give(4))
+    arrive(give(3, 5))
     await flushPromises()
     expect(line()).toBeNull()
+    expect(ownStars()).toBe('3 of 5 stars')
     await press('ArrowRight')
     await press('ArrowLeft')
-    expect(line()!.textContent.trim()).toBe('4.0 from 1 rating')
+    expect(line()!.textContent.trim()).toBe('4.0 from 2 ratings')
+    expect(ownStars()).toBeUndefined()
   })
 
   it('are loaded anew after the book was edited', async () => {
-    ratings = give(2)
+    ratings = give(2, 4)
     await takeOut({ rating: 2 })
     answer = () => Response.json(book(1, { rating: 5 }))
     await click(button('Edit'))
-    ratings = give(5)
+    ratings = give(5, 4)
     await click(button('Save'))
     named('Open Book 1')!.focus()
     await press('Enter')
-    expect(line()!.textContent.trim()).toBe('5.0 from 1 rating')
+    expect(line()!.textContent.trim()).toBe('4.5 from 2 ratings')
+    expect(ownStars()).toBeUndefined()
   })
 })
 

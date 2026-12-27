@@ -10,9 +10,9 @@ import GoogleNote from './GoogleNote.vue'
 import LoanNote from './LoanNote.vue'
 import ShownStars from './ShownStars.vue'
 
-const { ratings } = defineProps<{
+const { book, ratings } = defineProps<{
   book: Book
-  /** Those of the user and their friends. */
+  /** Those of the user and their friends. Empty as long as they are not known. */
   ratings: Rating[]
 }>()
 const emit = defineEmits<{ raters: [] }>()
@@ -34,6 +34,8 @@ function fit() {
 }
 onMounted(fit)
 
+/** Whether somebody else has rated the book too. The one whose stars it has is always one of the ratings. */
+const hasOthers = computed(() => ratings.length > (book.rating ? 1 : 0))
 /** For example "4.2". */
 const average = computed(() => {
   const sum = ratings.reduce((sum, { stars }) => sum + stars, 0)
@@ -46,12 +48,12 @@ watch(size, fit, { flush: 'post' })
   <div ref="page" class="first" :style="{ '--size': size ?? 1 }">
     <h2>{{ book.title }}</h2>
     <p class="author">{{ book.author }}</p>
-    <ShownStars v-if="book.rating" class="stars" :stars="book.rating" />
-    <button v-if="ratings.length" type="button" class="average" @click="emit('raters')">
-      <ShownStars class="averageStars" :stars="Number(average)" />
+    <button v-if="hasOthers" type="button" class="average" @click="emit('raters')">
+      <ShownStars class="stars" :stars="Number(average)" />
       <!-- The stars already say the number to screen readers. -->
       <span><b aria-hidden="true">{{ average }}</b> from {{ ratings.length }} {{ ratings.length === 1 ? 'rating' : 'ratings' }}</span>
     </button>
+    <ShownStars v-else-if="book.rating" class="stars" :stars="book.rating" />
     <p v-if="book.comment" class="comment">{{ book.comment }}</p>
     <div v-if="book.timesRead || !book.owned || book.loan" class="marks">
       <span v-if="book.timesRead" class="mark">
@@ -118,8 +120,12 @@ h2 {
   color: var(--color-ink-accent);
 }
 
+/* On a narrow page, the text goes below the stars. */
 .average {
   position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   align-self: flex-start;
   margin-top: calc(26px * var(--size));
   padding: 0;
@@ -129,6 +135,7 @@ h2 {
   color: var(--color-ink-muted);
   cursor: pointer;
   font-size: calc(1rem * var(--text));
+  gap: 2px 10px;
   line-height: 1.4;
   text-align: left;
 }
@@ -139,25 +146,18 @@ h2 {
   text-underline-offset: 4px;
 }
 
-.stars + .average {
-  margin-top: calc(8px * var(--size));
+/* A little smaller, so that the line fits on a phone. */
+.average > .stars {
+  --star: calc(22px * var(--text));
+
+  margin-top: 0;
 }
 
-/* Smaller than the user's own stars, so that both can be told apart. The line is not higher than its text. */
-.average > .averageStars {
-  --star: 1.2em;
-
-  display: inline-flex;
-  margin: 0 0.5em 0 0;
-  gap: 2px;
-  vertical-align: -0.22em;
-}
-
-/* Easier to hit with a finger than the text alone. */
+/* Easier to hit with a finger than the text alone. Any wider, a page could be scrolled sideways. */
 .average::before {
   position: absolute;
   content: '';
-  inset: -11px -8px;
+  inset: -11px -4px;
 }
 
 b {
