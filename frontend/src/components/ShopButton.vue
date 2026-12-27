@@ -55,7 +55,8 @@ button {
   align-items: center;
   padding: 0 16px 0 11px;
   border: 0;
-  background: var(--color-surface-raised);
+  /* As light as the other gray buttons in MenuBar.vue. */
+  background: var(--color-surface-hover);
   border-radius: 24px;
   color: inherit;
   cursor: pointer;
@@ -70,13 +71,13 @@ button {
 
 /* While coins arrive, only the coin in it moves. */
 button:active:not(.still) {
-  background: var(--color-surface-hover);
+  background: color-mix(in srgb, var(--color-surface-hover), var(--color-text) 10%);
   scale: 0.98;
 }
 
 @media (hover: hover) {
   button:hover:not(.still) {
-    background: var(--color-surface-hover);
+    background: color-mix(in srgb, var(--color-surface-hover), var(--color-text) 10%);
   }
 
   button:hover:not(:active, .still) {

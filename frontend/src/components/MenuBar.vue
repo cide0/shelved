@@ -45,6 +45,30 @@ header {
   }
 }
 
+/* All are equally large, but gray that hardly stands out from the dark page looks smaller than the purple button.
+   So here the gray ones are lighter than elsewhere. ShopButton.vue does the same. */
+header > :deep(.neutral),
+header :deep(.menu > button) {
+  background: var(--color-surface-hover);
+}
+
+/* The button behind it has the color, also with the mouse over it. */
+header :deep(.menu > button > :first-child) {
+  background: none;
+}
+
+header > :deep(.neutral:active),
+header :deep(.menu > button:active) {
+  background: color-mix(in srgb, var(--color-surface-hover), var(--color-text) 10%);
+}
+
+@media (hover: hover) {
+  header > :deep(.neutral:hover),
+  header :deep(.menu > button:hover) {
+    background: color-mix(in srgb, var(--color-surface-hover), var(--color-text) 10%);
+  }
+}
+
 /* The logo and all buttons get smaller together, but not those in the overlays that belong to them. ShopButton.vue does the same. */
 @media (max-width: 379px) {
   header {
