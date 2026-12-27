@@ -69,6 +69,8 @@ export function useDesigning(start: Design, book: () => CoveredBook) {
   /** The number of the picked shape on this part, or the label with the title on the front. */
   const picked = ref<number | 'label'>()
   const past = shallowRef<Design[]>([])
+  /** What was taken back, the latest at the end. */
+  const future = shallowRef<Design[]>([])
 
   const items = computed(() => design.value[part.value].items)
   const item = computed<PlacedShape | undefined>(() =>
@@ -79,8 +81,11 @@ export function useDesigning(start: Design, book: () => CoveredBook) {
   /** What is added to the saved x of the shapes on this part to get their place on this book. */
   const shift = computed(() => (part.value === 'spine' ? spineShift(book().spine) : 0))
 
-  /** Remembers the design as it was, for the undo button. */
-  const remember = (was = copy(design.value)) => (past.value = [...past.value, was].slice(-maxSteps))
+  /** Remembers the design as it was, for the undo button. After a new change, there is nothing to redo. */
+  function remember(was = copy(design.value)) {
+    past.value = [...past.value, was].slice(-maxSteps)
+    future.value = []
+  }
   function change(action: () => void) {
     end()
     remember()
@@ -92,7 +97,19 @@ export function useDesigning(start: Design, book: () => CoveredBook) {
     const last = past.value.at(-1)
     if (!last) return
     past.value = past.value.slice(0, -1)
+    future.value = [...future.value, copy(design.value)]
     design.value = last
+    picked.value = undefined
+  }
+  /** Brings back what was taken back last. */
+  function redo() {
+    // A change that still goes on is a new one, and then nothing is left here.
+    end()
+    const next = future.value.at(-1)
+    if (!next) return
+    future.value = future.value.slice(0, -1)
+    past.value = [...past.value, copy(design.value)]
+    design.value = next
     picked.value = undefined
   }
 
@@ -111,6 +128,7 @@ export function useDesigning(start: Design, book: () => CoveredBook) {
     before.value = undefined
   }
   const canUndo = computed(() => past.value.length > 0 || hasChanged())
+  const canRedo = computed(() => future.value.length > 0 && !hasChanged())
 
   function show(next: CoverPart, pick?: number | 'label') {
     part.value = next
@@ -206,8 +224,8 @@ export function useDesigning(start: Design, book: () => CoveredBook) {
   }
 
   return {
-    design, part, picked, canUndo, items, item, isFull, width, shift, label, labelBox,
-    change, undo, begin, end, show, add, remove, bringToFront, clear,
+    design, part, picked, canUndo, canRedo, items, item, isFull, width, shift, label, labelBox,
+    change, undo, redo, begin, end, show, add, remove, bringToFront, clear,
     moveShape, resizeShape, turnShape, moveLabel, resizeLabel, nudge, pickNext,
   }
 }

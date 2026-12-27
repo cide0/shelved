@@ -157,7 +157,13 @@ const use = computed(() => {
           <IconButton class="undo" label="Undo" title="Undo" :disabled="!designing.canUndo" @click="designing.undo">
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 4 4 9l5 5M4 9h10a6 6 0 0 1 0 12" /></svg>
           </IconButton>
-          <AppButton class="empty" variant="raised" @click="designing.clear">Start empty</AppButton>
+          <IconButton class="redo" label="Redo" title="Redo" :disabled="!designing.canRedo" @click="designing.redo">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m15 4 5 5-5 5m5-5H10a6 6 0 0 0 0 12" /></svg>
+          </IconButton>
+          <AppButton class="empty" variant="raised" title="Start empty" @click="designing.clear">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" /></svg>
+            <span>Start empty</span>
+          </AppButton>
         </div>
         <div class="tabs" role="group" aria-label="Part of the cover">
           <button
@@ -270,7 +276,8 @@ h1 {
 }
 
 .back,
-.undo {
+.undo,
+.redo {
   width: 44px;
 }
 
@@ -282,11 +289,13 @@ h1 {
   stroke-width: 2;
 }
 
-.undo path {
+.undo path,
+.redo path {
   translate: 0 -0.5px;
 }
 
-.undo:disabled {
+.undo:disabled,
+.redo:disabled {
   opacity: 0.4;
   pointer-events: none;
 }
@@ -294,6 +303,10 @@ h1 {
 .empty {
   padding-inline: 18px;
   white-space: nowrap;
+}
+
+.empty svg {
+  display: none;
 }
 
 .tabs {
@@ -463,9 +476,15 @@ h1 {
   h1 {
     margin-left: 2px;
   }
+}
 
-  .empty {
-    padding-inline: 12px;
+@media (max-width: 349px) {
+  .head {
+    gap: 3px;
+  }
+
+  h1 {
+    font-size: 1rem;
   }
 }
 
@@ -529,9 +548,8 @@ h1 {
 
 /* The smallest ones have no room for the number of shapes, which is in the panel too. */
 @media (max-height: 500px) and (max-width: 860px) {
-  .empty {
-    padding-inline: 12px;
-    font-size: 0.875rem;
+  .head {
+    gap: 2px;
   }
 
   .tabs button {
@@ -541,6 +559,49 @@ h1 {
 
   .tabs small {
     display: none;
+  }
+}
+
+/* Here, the parts of the cover don't fit next to the other buttons. */
+@media (max-height: 500px) and (max-width: 660px) {
+  .stage {
+    grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+
+  .stage > .flat,
+  .stage > .problem {
+    grid-column: 1;
+  }
+
+  .tabs button {
+    flex: 1;
+  }
+
+  .tabs {
+    align-self: stretch;
+  }
+}
+
+/* Next to all the other buttons, there is only room for an icon. */
+@media (max-width: 479px), (max-height: 500px) and (max-width: 860px) {
+  .empty {
+    display: grid;
+    width: 44px;
+    flex: none;
+    padding: 0;
+    place-items: center;
+  }
+
+  .empty svg {
+    display: block;
+  }
+
+  .empty span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
   }
 }
 </style>

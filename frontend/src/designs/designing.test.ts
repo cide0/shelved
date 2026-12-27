@@ -22,6 +22,25 @@ function fill(part: CoverPart, on: CoveredBook) {
   return designing.design.value
 }
 
+describe('redo', () => {
+  it('leaves out what was taken back when a change that still goes on comes first', () => {
+    const { design, add, undo, redo, begin, canUndo, canRedo } = useDesigning(emptyDesign(), () => book)
+    add('dot')
+    undo()
+    begin('color')
+    design.value.back.base = '#112233'
+    expect(canRedo.value).toBe(false)
+    redo()
+    expect(design.value.back).toEqual({ base: '#112233', items: [] })
+    // The change that went on is one step, and can come back.
+    undo()
+    expect(design.value).toEqual(emptyDesign())
+    expect(canUndo.value).toBe(false)
+    redo()
+    expect(design.value.back.base).toBe('#112233')
+  })
+})
+
 describe('new shapes', () => {
   it.each(['front', 'spine', 'back'] as const)('each get their own place on the %s', (part) => {
     for (const on of [book, { ...book, title: 'Dune', summary: undefined }]) {

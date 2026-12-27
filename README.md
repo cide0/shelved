@@ -299,7 +299,7 @@ You can make a cover yourself, on computers and phones. "Create cover" is in the
 - **Title:** The title and the author are on a label on the front. Drag it to another place, or make it larger or smaller. It always stays completely on the cover. The title on the spine and the summary on the back get their places by themselves. Both are right on the design, without a label. The color of the title on the spine changes with the colors and shapes behind it, so that you can always read it.
   - A long title gets smaller letters. If the summary is still too long then, it ends with "…".
 - **Font:** One of 14 fonts for all texts on the cover.
-- **Undo:** The round arrow takes back your last changes, one after the other. "Start empty" removes everything, which you can also take back.
+- **Undo and redo:** The round arrow to the left takes back your last changes, one after the other. The one next to it brings them back, until you change something else. "Start empty", a trash can on phones, removes everything, which you can also take back.
 - **Keyboard:** Go to the cover with Tab. Enter picks the next shape or the title, the arrow keys move it, faster with Shift, Delete removes a shape, and Esc lets go.
 - **Make this cover:** The button is gray while you don't have enough coins. Then you watch your book being made.
 - **The animation:** It takes about 8 seconds and has sounds. The three boards are cut, rolled with color and stamped with your design. Then cloth joins them, the pages are glued in, and the cover closes. "Skip" or Esc shows the finished book at once.
