@@ -1,12 +1,12 @@
 // The books with their places on the shelf, and where those go that have none yet.
 import { bookHeights, type Book } from '../../shared/books.ts'
-import { bayAt, bayWith, withHeight, type Pose } from '../../shared/shelf.ts'
+import { bayAt, baysByPart, bayWith, withHeight, type Pose } from '../../shared/shelf.ts'
 import { corners, isSamePose, overlaps, type Item } from './arrange/geometry.ts'
 import { makeRoom } from './arrange/newBooks.ts'
 import { closest, closestFree, place } from './arrange/place.ts'
 import { makeRoomFor } from './arrange/resize.ts'
 import { settle } from './arrange/settle.ts'
-import { gap, inside, isBlocked, sectionsOf, stretchAt, stretchesOf, type Moves, type Space, type Stretch } from './arrange/space.ts'
+import { gap, inside, isBlocked, stretchAt, stretchesOf, type Moves, type Space, type Stretch } from './arrange/space.ts'
 import { bookWidth } from './shelf.ts'
 
 /** A book that has a place on the shelf. */
@@ -36,7 +36,7 @@ export const posesOf = (moves: Moves<Standing>): Poses =>
 
 /**
  * Finds a place for every book that has none, as far as there is room. The free places of the first part come first,
- * then those of the sections. Only if there are none, other books move for it.
+ * then those of the sections and of the small shelves on top. Only if there are none, other books move for it.
  */
 export function findPlaces(books: Book[], space: Space): Poses {
   let items: Standing[] = []
@@ -61,7 +61,7 @@ export function findPlaces(books: Book[], space: Space): Poses {
   const topLeft = ({ left, ceiling }: Stretch): Pose => ({ x: left, y: ceiling, angle: 0 })
   /** Without moving other books. */
   function freePlace(item: Standing) {
-    for (let part = 0; part <= sectionsOf(space); part++) {
+    for (const part of baysByPart(space)) {
       const bays = stretchesOf(space, part)
       const moves = closestFree(item, topLeft(bays[0]!), items, space, bays)
       if (moves) return moves
@@ -112,12 +112,14 @@ export function findPlaces(books: Book[], space: Space): Poses {
   return poses
 }
 
+const withoutDecorations = ({ sections, tops }: Space): Space => ({ sections, tops })
+
 /** The ids of the books without a place that only the decorations leave no room for. */
 export function crowdedOut(books: Book[], space: Space): Set<number> {
-  if (typeof space === 'number' || books.every(({ pose }) => pose)) return new Set()
+  if (!space.split || books.every(({ pose }) => pose)) return new Set()
   const poses = findPlaces(books, space)
   const missing = books.filter(({ id, pose }) => !pose && !poses.has(id))
-  const without = missing.length ? findPlaces(books, space.sections) : poses
+  const without = missing.length ? findPlaces(books, withoutDecorations(space)) : poses
   return new Set(missing.flatMap(({ id }) => (without.has(id) ? [id] : [])))
 }
 
@@ -156,9 +158,9 @@ export function placesAfterEdit(books: Book[], edited: Book, space: Space): Pose
 
 /** Whether only the decorations leave no room for the edited book. */
 export const isCrowdedAfterEdit = (books: Book[], edited: Book, space: Space): boolean =>
-  typeof space !== 'number' &&
+  space.split !== undefined &&
   !movesAfterEdit(books, edited, space) &&
-  movesAfterEdit(books, edited, space.sections) !== undefined
+  movesAfterEdit(books, edited, withoutDecorations(space)) !== undefined
 
 /** The new places after a book is gone: what lay or leaned on it falls. */
 export const placesWithout = (books: Book[], space: Space): Poses =>

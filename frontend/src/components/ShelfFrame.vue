@@ -1,27 +1,37 @@
 <script setup lang="ts">
-// The shelf without its books: the first part, and at its right end the sections that the user has bought. The
-// compartments between the boards are open at the back. What stands on it comes from outside.
+// The shelf without its books: the first part, at its right end the sections that the user has bought, and on top the
+// rows of small shelves. The compartments between the boards are open at the back. What stands on it comes from outside.
 // Everybody sees it from the left and from above. So the left sides of all posts are visible, which is the outside of the
 // shelf at its left end, and the tops of all boards.
-import { shelf, shelfWidth, type ShelfLook } from '../../../shared/shelf.ts'
+import { computed } from 'vue'
+import { shelf, shelfWidth, topBay, topPost, type ShelfLook } from '../../../shared/shelf.ts'
 import { lidClip, lidEndMask, lidEndWidth, lidHeight } from '../lid.ts'
 import { shelfDepth } from '../shelf.ts'
 
-defineProps<ShelfLook & {
+const { sections, tops, isExtended, newTop } = defineProps<ShelfLook & {
   /** The last section was just bought. */
   isExtended?: boolean
+  /** The compartment of the small shelf that was just bought. */
+  newTop?: number
   /** There is a dog bed in front of it, which needs some of the floor. */
   hasDog?: boolean
 }>()
 
-const lid = '0 0, 0 0, -130px -330px'
 /** How round the corners of the lid are. */
 const lidRadius = (type: ShelfLook['type']) => (type === 'plastic' ? 6 : 2)
-const compartments = [
+
+interface Compartment {
+  /** Which part of its picture the top of the board below shows. */
+  top: readonly [number, number]
+  /** The same for the board. The small shelves have none, as they stand on a lid. */
+  board?: readonly [number, number]
+}
+const compartments: Compartment[] = [
   { board: [60, 20], top: [80, 100] },
   { board: [420, 140], top: [440, 220] },
   { board: [350, 260], top: [370, 340] },
-] as const
+]
+const small: Compartment[] = [{ top: [210, 40] }]
 
 /**
  * Each board and post shows another part of its picture, so that no two look the same. The shade and the stain, which
@@ -30,8 +40,36 @@ const compartments = [
 const cut = ([x, y]: readonly [number, number], part: number) => ({
   backgroundPosition: `0 0, 0 0, ${-x - (part && 1050 + 263 * part)}px ${-y}px`,
 })
-/** Between the posts, which are 24 wide. The upper board sticks out by 8 on both sides. */
-const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.width - 2 * (8 + 24)}px`
+const postWidth = 24
+/** The lid sticks out this far on both sides. */
+const over = 8
+
+/** The shelf itself, and then each row on top, which stands on the one before. */
+const rows = computed(() => [
+  {
+    up: 0,
+    compartments,
+    /** Between the posts. */
+    widths: Array.from({ length: sections + 1 }, (_, part) => (part ? shelf.sectionWidth - postWidth : shelf.width - 2 * (over + postWidth))),
+    lid: shelfWidth(sections),
+    seed: 0,
+    arriving: isExtended ? sections : undefined,
+    isNew: false,
+  },
+  ...tops.map((length, row) => {
+    const column = Array.from({ length }, (_, column) => column).find((column) => topBay(row, column) === newTop)
+    return {
+      up: shelf.topHeight * (row + 1),
+      compartments: small,
+      widths: Array.from({ length }, (_, column) => topPost(column + 1) - topPost(column) - postWidth),
+      lid: topPost(length) + postWidth / 2 + over,
+      seed: 5 * (row + 1),
+      arriving: column,
+      /** Then its lid arrives too. */
+      isNew: column === 0,
+    }
+  }),
+])
 </script>
 
 <template>
@@ -47,31 +85,40 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
       '--round': `${lidRadius(type)}px`,
     }"
   >
-    <div class="lid-back" :style="{ clipPath: lidClip(lidRadius(type)) }">
-      <div class="lid-top" />
-      <div class="lid-end" :style="{ width: `${lidEndWidth}px`, maskImage: lidEndMask(lidRadius(type)) }" />
-    </div>
-    <div class="board lid" :style="{ backgroundPosition: lid }" />
-    <div class="frame">
-      <div class="outside" />
-      <div class="post" />
-      <template v-for="(_, part) in sections + 1" :key="part">
-        <div
-          class="compartments"
-          :class="{ arriving: isExtended && part === sections }"
-          :style="{ width: partWidth(part) }"
-        >
-          <div class="side" :style="cut([100, 60], part)" />
-          <template v-for="{ board, top } in compartments" :key="board[0]">
-            <div class="compartment">
-              <div class="top" :style="cut(top, part)" />
-            </div>
-            <div class="board" :style="cut(board, part)" />
-          </template>
-        </div>
-        <div class="post" :class="{ arriving: isExtended && part === sections }" :style="cut([260, 420], part)" />
-      </template>
-    </div>
+    <template v-for="(row, i) in rows" :key="i">
+      <div class="frame" :class="{ small: i, dropping: row.isNew }" :style="i ? { top: `${lidHeight - row.up}px` } : undefined">
+        <div class="outside" />
+        <div class="post" />
+        <template v-for="(width, part) in row.widths" :key="part">
+          <div
+            class="compartments"
+            :class="{ arriving: part === row.arriving && !row.isNew }"
+            :style="{ width: `${width}px` }"
+          >
+            <div class="side" :style="cut([100, 60], part + row.seed)" />
+            <template v-for="{ board, top } in row.compartments" :key="top[0]">
+              <div class="compartment">
+                <div class="top" :style="cut(top, part + row.seed)" />
+              </div>
+              <div v-if="board" class="board" :style="cut(board, part)" />
+            </template>
+          </div>
+          <div class="post" :class="{ arriving: part === row.arriving && !row.isNew }" :style="cut([260, 420], part + row.seed)" />
+        </template>
+      </div>
+      <!-- What stands on the lid is in front of its top, but behind its front. -->
+      <div
+        class="lid-back"
+        :class="{ dropping: row.isNew }"
+        :style="{ top: `${-row.up - shelfDepth.top}px`, width: `${row.lid + shelfDepth.left}px`, clipPath: lidClip(lidRadius(type)) }"
+      >
+        <div class="lid-top" :style="cut([60, 120], row.seed)" />
+        <div class="lid-end" :style="{ width: `${lidEndWidth}px`, maskImage: lidEndMask(lidRadius(type)) }" />
+      </div>
+      <div class="lid" :class="{ dropping: row.isNew }" :style="{ top: `${-row.up}px`, width: `${row.lid}px` }">
+        <div class="board" :style="cut([130, 330], row.seed)" />
+      </div>
+    </template>
     <div class="floor" />
     <slot />
   </div>
@@ -87,7 +134,7 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
   --deep-shade: hsl(from var(--color-oak-dark) h 85% 6%);
 
   position: relative;
-  padding: 0 8px 28px;
+  padding: var(--lid) 8px 28px;
 }
 
 .floored {
@@ -148,29 +195,22 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
     var(--thrown, 0 10px 14px -4px color-mix(in srgb, var(--dark) 60%, transparent));
 }
 
-.shelf .lid {
-  --thrown: 0 0 transparent;
-
-  z-index: 1;
-  height: var(--lid);
-  border-radius: var(--round);
-}
-
 /* The lid throws its shadow from behind, or its front would seem to float in front of its left end. */
-.lid-back,
-.shelf::before {
+.lid {
   position: absolute;
   z-index: 1;
-  right: 0;
-}
-
-.shelf::before {
-  top: 0;
   left: 0;
   height: var(--lid);
   border-radius: var(--round);
   box-shadow: 0 10px 14px -4px color-mix(in srgb, var(--color-shadow) 60%, transparent);
-  content: '';
+}
+
+.shelf .lid .board {
+  --thrown: 0 0 transparent;
+
+  height: 100%;
+  margin: 0;
+  border-radius: inherit;
 }
 
 .frame {
@@ -178,6 +218,22 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
   display: flex;
   /* The posts are in front of the boards, but not in front of what stands on them. */
   isolation: isolate;
+}
+
+/* It stands on the lid below, where the front of its posts ends at the edge. */
+.small {
+  position: absolute;
+  left: 8px;
+
+  &.frame .post {
+    margin-bottom: 0;
+    border-radius: 0;
+  }
+
+  .side,
+  .outside {
+    bottom: 0;
+  }
 }
 
 .post {
@@ -245,7 +301,7 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
 
 /* The lid from above and from the left. Its outline is as round as its front. */
 .lid-back {
-  top: calc(-1 * var(--up));
+  position: absolute;
   left: calc(-1 * var(--left));
   height: calc(var(--up) + var(--lid));
 }
@@ -266,7 +322,6 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
   );
 
   right: 0;
-  background-position: 0 0, 0 0, -60px -120px;
 }
 
 .lid-end {
@@ -294,7 +349,9 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
 /* Plastic lets some light through. */
 .plastic .side {
   --dim: color-mix(in srgb, var(--color-shadow) 32%, transparent);
+}
 
+.plastic .frame:not(.small) .side {
   bottom: -20px;
 }
 
@@ -302,7 +359,7 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
   --dim: color-mix(in srgb, var(--color-shadow) 22%, transparent);
 }
 
-.plastic .outside {
+.plastic .frame:not(.small) .outside {
   bottom: -20px;
 }
 
@@ -324,12 +381,27 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
   .arriving {
     animation: arrive 0.7s cubic-bezier(0.2, 0.8, 0.3, 1);
   }
+
+  .small .arriving {
+    animation-name: land;
+  }
+
+  .dropping {
+    animation: land 0.7s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
 }
 
 @keyframes arrive {
   from {
     opacity: 0;
     translate: 90px;
+  }
+}
+
+@keyframes land {
+  from {
+    opacity: 0;
+    translate: 0 -70px;
   }
 }
 

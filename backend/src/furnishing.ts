@@ -1,15 +1,30 @@
-// The shelf itself: its sections, its type and its color, the decorations on it and the dog in front of it.
+// The shelf itself: its size, its type and its color, the decorations on it and the dog in front of it.
 import { and, asc, eq, getTableColumns, isNotNull, sql, type SQL } from 'drizzle-orm'
 import { decorationSizes, type DecorationKind, type MovedDecoration } from '../../shared/decorations.ts'
 import { bedPlace, firstDog, type DogPlace } from '../../shared/dog.ts'
-import { bayWith, countBays, type FurnishedShelf, type OwnShelf, type ShelfType, type SoldType } from '../../shared/shelf.ts'
+import {
+  bayWith,
+  isOnShelf,
+  withTop,
+  type FurnishedShelf,
+  type OwnShelf,
+  type ShelfSize,
+  type ShelfType,
+  type SoldType,
+} from '../../shared/shelf.ts'
 import { prices, type Bought } from '../../shared/shop.ts'
-import { countSections, lockUser } from './books.ts'
+import { findSize, lockUser } from './books.ts'
 import { countCoins, takeCoins } from './coins.ts'
 import type { Database } from './database.ts'
 import { decorations, users } from './schema.ts'
 
-const lookFields = { type: users.shelfType, color: users.shelfColor, sections: users.sections, dog: users.dog }
+const lookFields = {
+  type: users.shelfType,
+  color: users.shelfColor,
+  sections: users.sections,
+  tops: users.tops,
+  dog: users.dog,
+}
 
 const { ownerId, ...decorationFields } = getTableColumns(decorations)
 const isOwn = (owner: number) => eq(ownerId, owner)
@@ -43,6 +58,15 @@ export const buySection = (db: Database, owner: number): Promise<BoughtShelf | u
     await lockUser(tx, owner)
     if (!(await takeCoins(tx, owner, prices.section))) return
     await tx.update(users).set({ sections: sql`${users.sections} + 1` }).where(eq(users.id, owner))
+    return showBought(tx, owner)
+  })
+
+/** A small shelf on top. Returns nothing if there are too few coins. */
+export const buyTop = (db: Database, owner: number): Promise<BoughtShelf | undefined> =>
+  db.transaction(async (tx) => {
+    await lockUser(tx, owner)
+    if (!(await takeCoins(tx, owner, prices.top))) return
+    await change(tx, owner, { tops: withTop(await findSize(tx, owner)) })
     return showBought(tx, owner)
   })
 
@@ -119,11 +143,11 @@ export const nameDog = (db: Database, owner: number, name: string): Promise<OwnS
     return findOwnShelf(tx, owner)
   })
 
-/** Whether all of it is in one compartment of a shelf with this many sections. */
-function fits({ bay, x }: NonNullable<MovedDecoration['place']>, kind: DecorationKind, sections: number): boolean {
+/** Whether all of it is in one compartment of a shelf of this size. */
+function fits({ bay, x }: NonNullable<MovedDecoration['place']>, kind: DecorationKind, size: ShelfSize): boolean {
   const { left, right } = bayWith(bay)
   const half = decorationSizes[kind].width / 2
-  return bay < countBays(sections) && x >= left + half && x <= right - half
+  return isOnShelf(bay, size) && x >= left + half && x <= right - half
 }
 
 /**
@@ -134,10 +158,10 @@ export const moveDecorations = (db: Database, owner: number, moved: MovedDecorat
   db.transaction(async (tx) => {
     // Two requests never wait for each other.
     await lockUser(tx, owner)
-    const sections = await countSections(tx, owner)
+    const size = await findSize(tx, owner)
     const kinds = new Map((await listDecorations(tx, isOwn(owner))).map(({ id, kind }) => [id, kind]))
     const known = moved.filter(({ id }) => kinds.has(id))
-    if (known.some(({ id, place }) => place && !fits(place, kinds.get(id)!, sections))) return false
+    if (known.some(({ id, place }) => place && !fits(place, kinds.get(id)!, size))) return false
     for (const { id, place } of known) await tx.update(decorations).set({ place }).where(eq(decorations.id, id))
     return true
   })

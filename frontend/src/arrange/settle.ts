@@ -3,7 +3,7 @@
 import { bayOnShelf, type Pose } from '../../../shared/shelf.ts'
 import { bounds, corners, isLying, isNear, isStraight, lowestCorner, overlaps, type Item } from './geometry.ts'
 import { closest, place } from './place.ts'
-import { gap, neighbors, sectionsOf, spaceBelow, stretchAt, type Moves, type Space, type Stretch } from './space.ts'
+import { gap, neighbors, spaceBelow, stretchAt, type Moves, type Space, type Stretch } from './space.ts'
 import { edgeOf, isBalanced, supportOf, tipOver } from './support.ts'
 import { fall, levelsBelow, needsDecoration, placeTilted } from './tilted.ts'
 
@@ -102,7 +102,7 @@ function settleStraight<T>(piece: Piece<T>, pieces: Piece<T>[], space: Space, he
 
   /** What falls does not get past a decoration in its compartment. */
   function placeNear(pose: Pose) {
-    const isHere = bayOnShelf(pose, sectionsOf(space)) === bay.bay
+    const isHere = bayOnShelf(pose, space) === bay.bay
     return steady(place(piece, pose, pieces, space, isHere ? bay : undefined))
   }
 

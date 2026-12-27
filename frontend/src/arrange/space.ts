@@ -1,5 +1,5 @@
 // What is where in the compartments of the shelf.
-import { allBays, bayAt, bayOnShelf, baysOf, bayWith, type Bay, type Pose } from '../../../shared/shelf.ts'
+import { allBays, bayAt, bayOnShelf, bayWith, type Bay, type Pose, type ShelfSize } from '../../../shared/shelf.ts'
 import { bounds, corners, reach, tolerance, type Item, type Shape, type Size } from './geometry.ts'
 
 /** Between two books side by side. */
@@ -27,19 +27,23 @@ export interface Stretch extends Bay {
   from: number
 }
 
-/** The shelf around the books: only the number of its sections if there are no decorations on it. */
-export type Space = number | { sections: number; split: Map<number, Stretch[]> }
+/** The shelf around the books. */
+export interface Space extends ShelfSize {
+  /** The compartments with decorations in them, if there are any. */
+  split?: Map<number, Stretch[]>
+}
 
-export const sectionsOf = (space: Space) => (typeof space === 'number' ? space : space.sections)
-
-const whole: Stretch[] = []
+const whole = new Map<number, Stretch>()
 /** Always the same object for a compartment, so that two of them can be compared. */
-const wholeBay = (bay: number): Stretch =>
-  (whole[bay] ??= { bay, ...bayWith(bay), isLeftSoft: false, isRightSoft: false, from: -Infinity })
+function wholeBay(bay: number): Stretch {
+  const known = whole.get(bay) ?? { bay, ...bayWith(bay), isLeftSoft: false, isRightSoft: false, from: -Infinity }
+  whole.set(bay, known)
+  return known
+}
 
 /** The shelf with decorations. What is left between them can be too narrow for a book, or for anything at all. */
-export function furnish(sections: number, obstacles: readonly Obstacle[]): Space {
-  if (!obstacles.length) return sections
+export function furnish({ sections, tops }: ShelfSize, obstacles: readonly Obstacle[]): Space {
+  if (!obstacles.length) return { sections, tops }
   const split = new Map<number, Stretch[]>()
   for (const { bay, x, width } of [...obstacles].sort((a, b) => a.x - b.x)) {
     const stretches = split.get(bay) ?? [wholeBay(bay)]
@@ -48,25 +52,22 @@ export function furnish(sections: number, obstacles: readonly Obstacle[]): Space
     const before = { ...last, right: x - half, isRightSoft: true }
     split.set(bay, [...stretches.slice(0, -1), before, { ...last, left: x + half, isLeftSoft: true, from: x }])
   }
-  return { sections, split }
+  return { sections, tops, split }
 }
 
 const stretchIn = (space: Space, bay: number, x: number): Stretch => {
-  const stretches = typeof space === 'number' ? undefined : space.split.get(bay)
-  return stretches?.filter(({ from }) => from <= x).at(-1) ?? wholeBay(bay)
+  return space.split?.get(bay)?.filter(({ from }) => from <= x).at(-1) ?? wholeBay(bay)
 }
 
 /** Where a book is. */
 export const stretchAt = (space: Space, pose: Pose): Stretch => stretchIn(space, bayAt(pose), pose.x)
 /** The same, but only what is on the shelf. */
 export const stretchOnShelf = (space: Space, pose: Pose): Stretch =>
-  stretchIn(space, bayOnShelf(pose, sectionsOf(space)), pose.x)
+  stretchIn(space, bayOnShelf(pose, space), pose.x)
 
-/** All of them, or only those of one part of the shelf. */
-export const stretchesOf = (space: Space, part?: number): Stretch[] =>
-  (part === undefined ? allBays(sectionsOf(space)) : baysOf(part)).flatMap(
-    (bay) => (typeof space === 'number' ? undefined : space.split.get(bay)) ?? [wholeBay(bay)],
-  )
+/** All of them, or only those in some compartments. */
+export const stretchesOf = (space: Space, bays = allBays(space)): Stretch[] =>
+  bays.flatMap((bay) => space.split?.get(bay) ?? [wholeBay(bay)])
 
 /** The new poses of all books that move. */
 export type Moves<T> = Map<T, Pose>
@@ -90,7 +91,7 @@ export function fitsInto(size: Size, pose: Pose, walls: Stretch): boolean {
 
 /** Whether a decoration is in the same place as a book, or in between. */
 export function isBlocked(space: Space, item: Item): boolean {
-  if (typeof space === 'number') return false
+  if (!space.split) return false
   const walls = stretchAt(space, item.pose)
   const { left, right } = bounds(corners(item, item.pose))
   return (walls.isLeftSoft && left < walls.left - gap) || (walls.isRightSoft && right > walls.right + gap)

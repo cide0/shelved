@@ -7,6 +7,7 @@ export const prices = {
   design: 2500,
   spin: 3000,
   section: 2000,
+  top: 1000,
   dark: 2000,
   plastic: 3000,
   candle: 1000,

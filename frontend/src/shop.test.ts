@@ -3,7 +3,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '../../shared/books.ts'
-import { plainShelf, type OwnShelf, type ShelfLook } from '../../shared/shelf.ts'
+import { plainShelf, type OwnShelf, type ShelfLook, withTop } from '../../shared/shelf.ts'
 import type { OwnCover } from '../../shared/shop.ts'
 import { coins, holdBalance, landCoins, loadCoins, releaseBalance } from './coins.ts'
 import BoxedBook from './components/BoxedBook.vue'
@@ -66,6 +66,9 @@ function answer(method: string, path: string, body: any): Response {
     if (path.endsWith('/sections')) {
       state.coins -= 2000
       state.shelf = { ...state.shelf, sections: state.shelf.sections + 1 }
+    } else if (path.endsWith('/tops')) {
+      state.coins -= 1000
+      state.shelf = { ...state.shelf, tops: withTop(state.shelf) }
     } else if (method === 'POST') {
       state.coins -= body.type === 'dark' ? 2000 : 3000
       state.shelf = { ...state.shelf, type: body.type, owned: [...state.shelf.owned, body.type] }
@@ -196,7 +199,7 @@ describe('the shop', () => {
     await openShop()
     expect(all('dialog h3').map(textOf)).toEqual(['Random cover', 'Extras', 'Shelves', 'Decorations'])
     expect(categories()).toEqual({
-      Extras: ['Wheel spin', 'More shelf space'],
+      Extras: ['Wheel spin', 'Shelf side extension', 'Shelf top extension'],
       Shelves: ['Dark wooden shelf', 'Plastic shelf'],
       Decorations: [
         'Candle', 'Hourglass', 'Plant pot', 'Cactus', 'Table clock', 'Lava lamp', 'Globe', 'Gramophone', 'Wiener dog',
@@ -475,7 +478,7 @@ describe('more shelf space', () => {
     await open()
     expect([count(), shown()[2], view()]).toEqual(['2 / 50', 1, [30, 26, 1]])
     await openShop()
-    await click('More shelf space, 2,000 coins')
+    await click('Shelf side extension, 2,000 coins')
     expect(one('dialog')).toBeNull()
     expect(sent).toEqual([['POST', '/api/shelf/sections', {}]])
     expect([count(), shown()[2]]).toEqual(['2 / 75', 2])
@@ -496,7 +499,7 @@ describe('more shelf space', () => {
     await open()
     expect(all('[aria-label="Books"] li')).toHaveLength(63)
     await openShop()
-    await click('More shelf space, 2,000 coins')
+    await click('Shelf side extension, 2,000 coins')
     expect(all('[aria-label="Books"] li')).toHaveLength(65)
   })
 
@@ -515,11 +518,11 @@ describe('more shelf space', () => {
   })
 
   it('leads from the shelf of a friend to the own one, which shows it', async () => {
-    state.friendShelf = { type: 'plastic', color: '#112233', sections: 2 }
+    state.friendShelf = { type: 'plastic', color: '#112233', sections: 2, tops: [] }
     const page = await open('8')
     expect(shown()).toEqual(['plastic', '#112233', 3])
     await openShop()
-    await click('More shelf space, 2,000 coins')
+    await click('Shelf side extension, 2,000 coins')
     expect(one('dialog')).toBeNull()
     expect(page.vm.$router.currentRoute.value.path).toBe('/')
     page.unmount()
@@ -527,6 +530,39 @@ describe('more shelf space', () => {
     expect(shown()).toEqual(['oak', '#4FA3FF', 2])
     expect(note()).toBe('Your shelf now has room for 75 books.')
     await expectWhole(1650)
+  })
+})
+
+describe('a small shelf on top', () => {
+  it('is added above the shelf, which stays where it is in its box, and all of it is shown', async () => {
+    state.books = [book(1), book(2)]
+    await open()
+    const places = () => all('[aria-label="Books"] li').map((element) => element.style.cssText)
+    const before = places()
+    await openShop()
+    expect(card('Shelf top extension')).toContain('Room for 10 more books')
+    await click('Shelf top extension, 1,000 coins')
+    expect(one('dialog')).toBeNull()
+    expect(sent).toEqual([['POST', '/api/shelf/tops', {}]])
+    expect([count(), shown()[2], note()]).toEqual(['2 / 60', 2, 'Your shelf now has room for 60 books.'])
+    expect(places()).toEqual(before)
+    await vi.waitFor(() => {
+      const [x, y, scale] = view()
+      expect(scale).toBeCloseTo(682 / (682 + 198))
+      expect(y).toBeCloseTo(8 + (18 + 198) * scale!)
+      expect(x).toBeCloseTo((1146 - 1114 * scale!) / 2 + 14 * scale!)
+    })
+  })
+
+  it('goes next to the last one, and then on top of the first one', async () => {
+    await open()
+    const boxes = () => all('.view .small').map((row) => [row.style.top, row.querySelectorAll('.compartments').length])
+    for (const rows of [[['-172px', 1]], [['-172px', 2]], [['-172px', 2], ['-370px', 1]]]) {
+      await openShop()
+      await click('Shelf top extension, 1,000 coins')
+      expect(boxes()).toEqual(rows)
+    }
+    expect(balances()).toEqual(['9,500 coins'])
   })
 })
 
@@ -565,7 +601,7 @@ describe('the types of the shelf', () => {
     state.shelf = { ...state.shelf, owned: ['dark'] }
     await open()
     await openShop()
-    expect(button('More shelf space, 2,000 coins')!.disabled).toBe(true)
+    expect(button('Shelf side extension, 2,000 coins')!.disabled).toBe(true)
     expect(button('Plastic shelf, 3,000 coins')!.disabled).toBe(true)
     expect(button('Use, Dark wooden shelf')!.disabled).toBe(false)
   })
@@ -584,7 +620,7 @@ describe('the color of the plastic shelf', () => {
     await settle()
   }
   beforeEach(() => {
-    state.shelf = { type: 'plastic', color: '#4FA3FF', sections: 0, decorations: [], dog: null, owned: ['plastic'] }
+    state.shelf = { type: 'plastic', color: '#4FA3FF', sections: 0, tops: [], decorations: [], dog: null, owned: ['plastic'] }
   })
   const openPanel = async () => {
     await open()

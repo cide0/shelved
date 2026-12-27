@@ -1,7 +1,7 @@
 // The decorations on the shelf, and where they go. The backend only knows the size of the shelf, so all of this is
 // worked out here.
 import { decorationSizes, type Decoration, type DecorationKind, type DecorationPlace } from '../../shared/decorations.ts'
-import { bayOnShelf, bayWith, rowOf, shelf, type Pose } from '../../shared/shelf.ts'
+import { bayOnShelf, bayWith, rowOf, type Pose, type ShelfSize } from '../../shared/shelf.ts'
 import { closestIn, gapsFor, type Gap } from './arrange/gaps.ts'
 import type { Item } from './arrange/geometry.ts'
 import { furnish, type Obstacle, type Space } from './arrange/space.ts'
@@ -24,6 +24,9 @@ export const poseAt = (kind: DecorationKind, { bay, x }: DecorationPlace): Pose 
   angle: 0,
 })
 
+/** The small shelves on top have negative numbers, and come after the shelf itself. */
+const orderOf = (bay: number) => (bay < 0 ? 1e9 - bay : bay)
+
 /** In the order of the shelf. */
 export const standingDecorations = (decorations: Decoration[]): StandingDecoration[] =>
   decorations
@@ -31,23 +34,23 @@ export const standingDecorations = (decorations: Decoration[]): StandingDecorati
       const { kind, place } = decoration
       return place ? [{ decoration: { ...decoration, place }, ...decorationSizes[kind], pose: poseAt(kind, place) }] : []
     })
-    .sort(({ decoration: { place: a } }, { decoration: { place: b } }) => a.bay - b.bay || a.x - b.x)
+    .sort(({ decoration: { place: a } }, { decoration: { place: b } }) => orderOf(a.bay) - orderOf(b.bay) || a.x - b.x)
 
 const obstacleOf = ({ width, decoration: { place } }: StandingDecoration): Obstacle => ({ ...place, width })
 
 /** What the shelf is for the books. */
-export const spaceWith = (sections: number, decorations: Decoration[]): Space =>
-  furnish(sections, standingDecorations(decorations).map(obstacleOf))
+export const spaceWith = (size: ShelfSize, decorations: Decoration[]): Space =>
+  furnish(size, standingDecorations(decorations).map(obstacleOf))
 
 /** The gaps between everything else that are wide enough for a decoration, which may also be put away. */
-export function gapsAround({ id, kind }: Decoration, decorations: Decoration[], books: Item[], sections: number): Gap[] {
+export function gapsAround({ id, kind }: Decoration, decorations: Decoration[], books: Item[], size: ShelfSize): Gap[] {
   const others = standingDecorations(decorations.filter((other) => other.id !== id))
-  return gapsFor(decorationSizes[kind].width, sections, books, others.map(obstacleOf))
+  return gapsFor(decorationSizes[kind].width, size, books, others.map(obstacleOf))
 }
 
 /** Where a decoration stands when it is let go here: on the closest board, but only if there is a gap. */
-export function placeIn(gaps: Gap[], pose: Pose, sections: number): DecorationPlace | undefined {
-  const bay = bayOnShelf(pose, sections)
+export function placeIn(gaps: Gap[], pose: Pose, size: ShelfSize): DecorationPlace | undefined {
+  const bay = bayOnShelf(pose, size)
   return closestIn(gaps.filter((gap) => gap.bay === bay), pose.x)
 }
 
@@ -65,7 +68,7 @@ export function nextPlace(
 ): DecorationPlace | undefined {
   if (way.down) {
     const row = rowOf(bay) + way.down
-    return shelf.bays[row] && closestIn(gaps.filter((gap) => rowOf(gap.bay) === row), x)
+    return closestIn(gaps.filter((gap) => rowOf(gap.bay) === row), x)
   }
   return gaps
     .filter((gap) => rowOf(gap.bay) === rowOf(bay))
@@ -78,15 +81,15 @@ export function nextPlace(
  * Two windows may have put a decoration and a book into the same place. The book stays there, and the decoration goes
  * to the closest gap. Without one, it is put away.
  */
-export function repairDecorations(decorations: Decoration[], books: Item[], sections: number): DecorationPlaces {
+export function repairDecorations(decorations: Decoration[], books: Item[], size: ShelfSize): DecorationPlaces {
   const places: DecorationPlaces = new Map()
   const known: Decoration[] = []
   for (const decoration of decorations) {
     const { id, kind, place } = decoration
     if (!place) continue
-    const gaps = gapsAround(decoration, known, books, sections)
+    const gaps = gapsAround(decoration, known, books, size)
     const isFree = gaps.some(({ bay, from, to }) => bay === place.bay && place.x > from - 1 && place.x < to + 1)
-    const next = isFree ? place : (placeIn(gaps, poseAt(kind, place), sections) ?? widestPlace(gaps) ?? null)
+    const next = isFree ? place : (placeIn(gaps, poseAt(kind, place), size) ?? widestPlace(gaps) ?? null)
     if (next !== place) places.set(id, next)
     known.push({ ...decoration, place: next })
   }

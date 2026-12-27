@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { maxBooks, type Book, type SearchResult } from '../../shared/books.ts'
+import { plainShelf } from '../../shared/shelf.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
 import { findCover, findCovers } from './covers.ts'
@@ -208,19 +209,19 @@ describe('a full shelf', () => {
   it('takes no more books, but the shelves of others do', async () => {
     const jonas = await createUser('Jonas')
     await add()
-    await fill(maxBooks(0) - 1)
+    await fill(maxBooks(plainShelf) - 1)
     expect((await add()).status).toBe(201)
     expect(await add()).toEqual({ status: 409, body: { errors: { form: 'Your shelf is full.' } } })
-    expect((await get('')).body.books).toHaveLength(maxBooks(0))
+    expect((await get('')).body.books).toHaveLength(maxBooks(plainShelf))
     expect((await add({}, jonas.cookie)).status).toBe(201)
   })
 
   it('takes only one of two books for the last place', async () => {
     await add()
-    await fill(maxBooks(0) - 1)
+    await fill(maxBooks(plainShelf) - 1)
     const added = await Promise.all([add(), add(), add()])
     expect(added.map(({ status }) => status).sort()).toEqual([201, 409, 409])
-    expect(await db.$count(books)).toBe(maxBooks(0))
+    expect(await db.$count(books)).toBe(maxBooks(plainShelf))
   })
 })
 

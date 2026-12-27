@@ -11,6 +11,7 @@ import {
   buyDecoration,
   buyDog,
   buySection,
+  buyTop,
   buyType,
   changeColor,
   changeType,
@@ -40,7 +41,7 @@ function readMoved(list: unknown): MovedDecoration[] | undefined {
     const { id, place }: Unknown<MovedDecoration> = entry ?? {}
     if (!isId(id) || place === undefined) return
     const { bay, x }: Unknown<DecorationPlace> = place ?? { bay: 0, x: 0 }
-    if (!Number.isSafeInteger(bay) || (bay as number) < 0 || !Number.isFinite(x)) return
+    if (!Number.isSafeInteger(bay) || !Number.isFinite(x)) return
     moved.push({ id, place: place && { bay: bay as number, x: x as number } })
   }
   return moved
@@ -69,6 +70,10 @@ export function furnishingRoutes(db: Database): Router {
 
   router.post('/sections', async (_request, response) => {
     send(response, await buySection(db, response.locals.user!.id), tooFewCoins)
+  })
+
+  router.post('/tops', async (_request, response) => {
+    send(response, await buyTop(db, response.locals.user!.id), tooFewCoins)
   })
 
   router.post('/types', async (request, response) => {

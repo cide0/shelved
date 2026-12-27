@@ -1,6 +1,6 @@
 // The decorations of the shelf that is open, and saving where they are.
 import { computed, onUnmounted, shallowRef } from 'vue'
-import type { FurnishedShelf } from '../../shared/shelf.ts'
+import { plainShelf, type FurnishedShelf } from '../../shared/shelf.ts'
 import { applyPlaces, repairDecorations, spaceWith, type DecorationPlaces } from './decorating.ts'
 import { holdPlaces, ownShelf, saveDecorations } from './ownShelf.ts'
 import { useSavingMoves } from './savingMoves.ts'
@@ -12,9 +12,9 @@ export function useDecorations(isVisit: boolean, items: () => Standing[]) {
   /** Nothing until the backend has said how the shelf looks. */
   const shelf = computed<FurnishedShelf | undefined>(() => (isVisit ? friendShelf.value : ownShelf.value))
   const decorations = computed(() => shelf.value?.decorations ?? [])
-  const sections = computed(() => shelf.value?.sections ?? 0)
+  const size = computed(() => shelf.value ?? plainShelf)
   /** What the shelf is for the books. */
-  const space = computed(() => spaceWith(sections.value, decorations.value))
+  const space = computed(() => spaceWith(size.value, decorations.value))
 
   if (!isVisit) onUnmounted(() => holdPlaces(undefined))
 
@@ -39,7 +39,7 @@ export function useDecorations(isVisit: boolean, items: () => Standing[]) {
       const back: DecorationPlaces = new Map([...places].map(([id]) => [id, saved.get(id) ?? null]))
       const others = decorations.value.filter(({ id }) => !back.has(id))
       const returning = applyPlaces(decorations.value.filter(({ id }) => back.has(id)), back)
-      const free = new Map([...back, ...repairDecorations([...others, ...returning], items(), sections.value)])
+      const free = new Map([...back, ...repairDecorations([...others, ...returning], items(), size.value)])
       show(free)
       return free
     },
@@ -58,11 +58,10 @@ export function useDecorations(isVisit: boolean, items: () => Standing[]) {
     friendShelf,
     shelf,
     decorations,
-    sections,
     space,
     failed,
     move,
     /** None of them stands where a book is. */
-    repair: () => move(repairDecorations(decorations.value, items(), sections.value)),
+    repair: () => move(repairDecorations(decorations.value, items(), size.value)),
   }
 }

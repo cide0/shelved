@@ -2,6 +2,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { maxBooks } from '../../shared/books.ts'
+import { plainShelf } from '../../shared/shelf.ts'
 import { maxWishes, type Wish } from '../../shared/wishes.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
@@ -119,7 +120,7 @@ describe('adding a wish', () => {
   })
 
   it('works up to the limit, also with several at once, and with a full shelf', async () => {
-    await fillShelf(maxBooks(0))
+    await fillShelf(maxBooks(plainShelf))
     await add()
     const { id: _id, ...wish } = (await db.select().from(wishes))[0]!
     await db.insert(wishes).values(Array.from({ length: maxWishes - 2 }, () => wish))
@@ -279,19 +280,19 @@ describe('putting a wish on the shelf', () => {
   })
 
   it('changes nothing with a full shelf', async () => {
-    await fillShelf(maxBooks(0))
+    await fillShelf(maxBooks(plainShelf))
     const id = await addId()
     expect(await shelve(id)).toEqual({ status: 409, body: { errors: { form: 'Your shelf is full.' } } })
-    expect(await db.$count(books)).toBe(maxBooks(0))
+    expect(await db.$count(books)).toBe(maxBooks(plainShelf))
     expect(await list()).toMatchObject([{ id }])
   })
 
   it('takes only one of two wishes for the last place', async () => {
-    await fillShelf(maxBooks(0) - 1)
+    await fillShelf(maxBooks(plainShelf) - 1)
     const ids = [await addId(), await addId()]
     const answers = await Promise.all(ids.map(shelve))
     expect(answers.map(({ status }) => status).sort()).toEqual([201, 409])
-    expect([await db.$count(books), await db.$count(wishes)]).toEqual([maxBooks(0), 1])
+    expect([await db.$count(books), await db.$count(wishes)]).toEqual([maxBooks(plainShelf), 1])
   })
 })
 

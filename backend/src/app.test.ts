@@ -100,6 +100,7 @@ describe('without a login', () => {
     ['POST', '/api/books'],
     ['GET', '/api/shelf'],
     ['POST', '/api/shelf/sections'],
+    ['POST', '/api/shelf/tops'],
     ['GET', '/api/books/search'],
     ['GET', '/api/books/covers'],
     ['GET', '/api/books/cover'],

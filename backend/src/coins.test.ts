@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { maxBooks } from '../../shared/books.ts'
+import { plainShelf } from '../../shared/shelf.ts'
 import { maxEntries } from '../../shared/entries.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
@@ -123,7 +124,7 @@ describe('adding a book', () => {
   it('pays nothing for a book that can’t be added', async () => {
     expect((await send(mira, 'POST', 'books', { ...form, title: '' })).status).toBe(400)
     const row = { ownerId: mira.id, title: 'x', author: 'x', spineColor: '#7A5BD0', textColor: '#FFFFFF', height: 140, owned: true, timesRead: 0, comment: '' }
-    await db.insert(books).values(Array.from({ length: maxBooks(0) }, () => row))
+    await db.insert(books).values(Array.from({ length: maxBooks(plainShelf) }, () => row))
     expect((await send(mira, 'POST', 'books', { ...form, rating: 5 })).status).toBe(409)
     expect(await earned()).toBe(0)
     expect(await db.$count(earnings)).toBe(0)

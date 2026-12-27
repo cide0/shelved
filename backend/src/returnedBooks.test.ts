@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { maxBooks } from '../../shared/books.ts'
+import { plainShelf } from '../../shared/shelf.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
 import type { Database } from './database.ts'
@@ -249,7 +250,7 @@ describe('until the borrower has decided', () => {
   })
 
   it('it counts for the limit, and friends only see that it isn’t owned', async () => {
-    await db.insert(books).values(Array.from({ length: maxBooks(0) - 1 }, () => ({ ownerId: jonas.id, ...details, ...look, ...owners })))
+    await db.insert(books).values(Array.from({ length: maxBooks(plainShelf) - 1 }, () => ({ ownerId: jonas.id, ...details, ...look, ...owners })))
     const form = { ...details, pages: '300', timesRead: 0, rating: null, comment: '', owned: true }
     expect((await send(jonas, 'POST', 'books', form)).status).toBe(409)
     for (const who of [anna, mira]) {

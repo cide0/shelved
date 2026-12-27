@@ -12,6 +12,7 @@ import {
   type OwnDetails,
 } from '../../shared/books.ts'
 import type { Person } from '../../shared/friends.ts'
+import { plainShelf, type ShelfSize } from '../../shared/shelf.ts'
 import type { BoughtCover } from '../../shared/shop.ts'
 import { personFields } from './accounts.ts'
 import { earn, earnOpinion, keepEarnings, remember } from './coins.ts'
@@ -119,13 +120,13 @@ async function putOn(tx: Database, owner: number, book: number, id: number): Pro
   return worn && showCover(worn)
 }
 
-export const countSections = async (db: Database, owner: number): Promise<number> =>
-  (await db.select({ sections: users.sections }).from(users).where(eq(users.id, owner)))[0]?.sections ?? 0
+export const findSize = async (db: Database, owner: number): Promise<ShelfSize> =>
+  (await db.select({ sections: users.sections, tops: users.tops }).from(users).where(eq(users.id, owner)))[0] ?? plainShelf
 
 /** Borrowed books count too, and so do those that are lent to others. */
 export const isShelfFull = async (db: Database, owner: number): Promise<boolean> =>
   (await db.$count(books, eq(ownerId, owner))) + (await db.$count(loans, eq(borrowerId, owner))) >=
-  maxBooks(await countSections(db, owner))
+  maxBooks(await findSize(db, owner))
 
 const randomHeight = () => randomInt(bookHeights.min, bookHeights.max + 1)
 

@@ -1,5 +1,5 @@
 // Where decorations can stand. They never move a book: there has to be enough space for them already.
-import { allBays, bayAt, bayWith } from '../../../shared/shelf.ts'
+import { allBays, bayAt, bayWith, type ShelfSize } from '../../../shared/shelf.ts'
 import { bounds, corners, tolerance, type Item } from './geometry.ts'
 import { gap, type Obstacle } from './space.ts'
 
@@ -12,12 +12,12 @@ export interface Gap {
 }
 
 /** The gaps that are wide enough, by compartment and from left to right. What is above a board counts as taken too. */
-export function gapsFor(width: number, sections: number, items: readonly Item[], obstacles: readonly Obstacle[]): Gap[] {
+export function gapsFor(width: number, size: ShelfSize, items: readonly Item[], obstacles: readonly Obstacle[]): Gap[] {
   const taken = [
     ...items.map((item) => ({ bay: bayAt(item.pose), ...bounds(corners(item, item.pose)) })),
     ...obstacles.map(({ bay, x, width }) => ({ bay, left: x - width / 2, right: x + width / 2 })),
   ].sort((a, b) => a.left - b.left)
-  return allBays(sections).flatMap((bay) => {
+  return allBays(size).flatMap((bay) => {
     const { left, right } = bayWith(bay)
     const gaps: Gap[] = []
     let start = left

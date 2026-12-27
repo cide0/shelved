@@ -1,6 +1,6 @@
 // What the backend and the browser tell each other about books.
 import type { Person } from './friends.ts'
-import type { OwnShelf, Pose } from './shelf.ts'
+import type { OwnShelf, Pose, ShelfSize } from './shelf.ts'
 import type { BoughtCover } from './shop.ts'
 
 /** What a book is, no matter who has it. */
@@ -147,8 +147,9 @@ export const maxTimesRead = 99
 export const maxComment = 500
 export const maxTopBooks = 5
 
-/** How many books fit on a shelf with this many bought sections. */
-export const maxBooks = (sections: number): number => 50 + 25 * sections
+/** How many books fit on a shelf of this size. */
+export const maxBooks = ({ sections, tops }: ShelfSize): number =>
+  50 + 25 * sections + 10 * tops.reduce((sum, length) => sum + length, 0)
 export const shelfFull = 'Your shelf is full.'
 
 /** Why the owner of a book can't do this right now, for example "delete it". */

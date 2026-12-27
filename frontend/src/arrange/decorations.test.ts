@@ -1,7 +1,7 @@
 // Books next to decorations, which are as solid as the posts of the shelf.
 import { describe, expect, it } from 'vitest'
 import type { Decoration } from '../../../shared/decorations.ts'
-import { bayAt, bayWith, type Pose } from '../../../shared/shelf.ts'
+import { bayAt, bayWith, type Pose, plainShelf } from '../../../shared/shelf.ts'
 import { applyPlaces, gapsAround, nextPlace, placeIn, repairDecorations, spaceWith, standingDecorations, widestPlace } from '../decorating.ts'
 import { bounds, corners, overlaps, type Item } from './geometry.ts'
 import { closest, place, turn } from './place.ts'
@@ -25,10 +25,10 @@ const sides = (item: Named) => bounds(corners(item, item.pose))
 
 /** A plant is 114 wide, so this one takes the space from 543 to 657. */
 const middle = [plant(1, 600)]
-const space = spaceWith(0, middle)
+const space = spaceWith(plainShelf, middle)
 
 function letGo(items: Named[], item: Named, pose: Partial<Pose>, decorations = middle) {
-  const space = spaceWith(0, decorations)
+  const space = spaceWith(plainShelf, decorations)
   const to = { ...item.pose, ...pose }
   const moves = place(item, to, items, space) ?? closest(item, to, items, space, 6)
   return apply(items, settle(items, space, moves))
@@ -97,7 +97,7 @@ describe('a book next to a decoration', () => {
   it('only lies down if there is room', () => {
     // 100 are free between the side of the shelf and the plant, and the book is 140 high.
     const items = [standing('a', 90)]
-    const tight = spaceWith(0, [plant(1, 34 + 100 + 57)])
+    const tight = spaceWith(plainShelf, [plant(1, 34 + 100 + 57)])
     expect(turn(items[0]!, 90, items, tight)).toBeUndefined()
     expect(turn(items[0]!, 90, items, space)).toBeDefined()
   })
@@ -114,20 +114,20 @@ describe('a book next to a decoration', () => {
 
 describe('a decoration', () => {
   const cactus: Decoration = { id: 9, kind: 'cactus', place: null }
-  const gaps = (books: Item[], decorations = middle) => gapsAround(cactus, [...decorations, cactus], books, 0)
+  const gaps = (books: Item[], decorations = middle) => gapsAround(cactus, [...decorations, cactus], books, plainShelf)
   const at = (x: number, y = 121) => ({ x, y, angle: 0 })
 
   it('needs a gap on the board where it is let go, also above lying books', () => {
     const row = Array.from({ length: 11 }, (_, i) => standing(`${i}`, 64 + 42 * i))
     const pile = [lying('a', 740), lying('b', 740, 1)]
     // Left of the plant is a full row, and right of it lies a pile up to 810.
-    expect(placeIn(gaps([...row, ...pile]), at(300), 0)).toEqual({ bay: 0, x: 812 + 39 })
-    expect(placeIn(gaps([...row, ...pile]), at(740), 0)).toEqual({ bay: 0, x: 812 + 39 })
-    expect(placeIn(gaps([...row, lying('a', 740), lying('b', 900), standing('c', 1010)]), at(300), 0)).toBeUndefined()
+    expect(placeIn(gaps([...row, ...pile]), at(300), plainShelf)).toEqual({ bay: 0, x: 812 + 39 })
+    expect(placeIn(gaps([...row, ...pile]), at(740), plainShelf)).toEqual({ bay: 0, x: 812 + 39 })
+    expect(placeIn(gaps([...row, lying('a', 740), lying('b', 900), standing('c', 1010)]), at(300), plainShelf)).toBeUndefined()
   })
 
   it('may stand right next to another one, but not in it', () => {
-    const { x } = placeIn(gaps([]), at(610), 0)!
+    const { x } = placeIn(gaps([]), at(610), plainShelf)!
     expect(x).toBeGreaterThanOrEqual(657 + 39)
     expect(x).toBeLessThanOrEqual(657 + 39 + 2)
   })
@@ -149,29 +149,34 @@ describe('a decoration', () => {
   })
 
   it('gives way to a book that another window has put there, or is put away', () => {
-    const moved = repairDecorations(middle, [standing('a', 600)], 0).get(1)!
+    const moved = repairDecorations(middle, [standing('a', 600)], plainShelf).get(1)!
     expect(moved.bay).toBe(0)
     expect(Math.abs(moved.x - 600)).toBeGreaterThan(57 + 20)
     const full = [0, 1, 2].flatMap((bay) => Array.from({ length: 24 }, (_, i) => book('', 64 + 42 * i, bayWith(bay).board - 70)))
-    expect(repairDecorations(middle, full, 0)).toEqual(new Map([[1, null]]))
-    expect(repairDecorations(middle, [standing('a', 200)], 0).size).toBe(0)
+    expect(repairDecorations(middle, full, plainShelf)).toEqual(new Map([[1, null]]))
+    expect(repairDecorations(middle, [standing('a', 200)], plainShelf).size).toBe(0)
   })
 })
 
-it.each([0, 2])('nothing floats, overlaps or gets lost, whatever the user does (%i more sections)', (sections) => {
+it.each([
+  { sections: 0, tops: [] },
+  { sections: 2, tops: [] },
+  { sections: 1, tops: [3, 1] },
+])('nothing floats, overlaps or gets lost, whatever the user does ($sections more sections, $tops on top)', (size) => {
+  const { sections, tops } = size
   let seed = 11
   const random = (max: number) => (seed = (seed * 16807) % 2147483647) % max
-  const anywhere = () => ({ x: 34 + random(1022 + 550 * sections), y: 28 + random(551) })
+  const anywhere = () => ({ x: 34 + random(1022 + 550 * sections), y: 28 - 198 * tops.length + random(551 + 198 * tops.length) })
   let decorations: Decoration[] = Array.from({ length: 5 + 3 * sections }, (_, id) => ({ id, kind: id % 2 ? 'plant' : 'cactus', place: null }))
   let items: Named[] = []
   const moveDecoration = (id: number) => {
-    const to = placeIn(gapsAround(decorations[id]!, decorations, items, sections), { ...anywhere(), angle: 0 }, sections)
+    const to = placeIn(gapsAround(decorations[id]!, decorations, items, size), { ...anywhere(), angle: 0 }, size)
     if (to) decorations = applyPlaces(decorations, new Map([[id, to]]))
   }
   decorations.forEach(({ id }) => moveDecoration(id))
   for (let i = 0; i < 22; i++) {
     const item = book(`${i}`, 34, 28, 0, 20 + random(37), 110 + random(43))
-    const space = spaceWith(sections, decorations)
+    const space = spaceWith(size, decorations)
     const moves = closest(item, item.pose, [...items, item], space)
     if (moves) items = apply([...items, item], settle([...items, item], space, moves))
   }
@@ -184,14 +189,14 @@ it.each([0, 2])('nothing floats, overlaps or gets lost, whatever the user does (
     }
     expect(items).toHaveLength(count)
     expectApart(items, decorations)
-    expect(repairDecorations(decorations, items, sections).size).toBe(0)
-    for (const [moved, pose] of settle(items, spaceWith(sections, decorations))) {
+    expect(repairDecorations(decorations, items, size).size).toBe(0)
+    for (const [moved, pose] of settle(items, spaceWith(size, decorations))) {
       expect(Math.hypot(pose.x - moved.pose.x, pose.y - moved.pose.y)).toBeLessThan(0.5)
     }
   }
 
   function letGoOn(item: Named, pose: Pose) {
-    const space = spaceWith(sections, decorations)
+    const space = spaceWith(size, decorations)
     const moves = place(item, pose, items, space) ?? closest(item, pose, items, space, 6)
     return apply(items, settle(items, space, moves))
   }

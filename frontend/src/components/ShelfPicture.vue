@@ -6,13 +6,13 @@ defineProps<{
   type: ShelfType
   /** The color of the plastic shelf. */
   color?: string
-  /** With the outline of one more section beside it. */
-  more?: boolean
+  /** With the outline of one more section beside it, or of a small shelf on top of it. */
+  more?: 'side' | 'top'
 }>()
 </script>
 
 <template>
-  <div class="scene" :class="[type, { more }]" :style="{ '--plastic': color }">
+  <div class="scene" :class="[type, more]" :style="{ '--plastic': color }">
     <div class="shelf"><i v-for="part in 5" :key="part" /></div>
     <svg v-if="more" class="section" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" />
@@ -46,8 +46,18 @@ defineProps<{
   isolation: isolate;
 }
 
-.more .shelf {
+.side .shelf {
   width: 84px;
+}
+
+/* The outline comes after the shelf in the page, but is above it. */
+.top {
+  flex-direction: column-reverse;
+}
+
+.top .shelf {
+  width: 116px;
+  height: 72px;
 }
 
 /* First the two posts, then the three boards. The round ends of the lower two are behind the posts. */
@@ -112,6 +122,20 @@ i:nth-child(5) {
   border-left: 0;
   border-radius: 0 4px 4px 0;
   color: var(--color-accent);
+}
+
+.top .section {
+  width: 58px;
+  height: 30px;
+  padding: 3px 0;
+  border: 2px dashed currentColor;
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+  margin-right: 58px;
+}
+
+.top i:nth-child(4) {
+  top: 32px;
 }
 
 /* The cards are narrow on small phones. */

@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "tops" integer[] DEFAULT '{}' NOT NULL;

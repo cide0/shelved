@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { maxBooks } from '../../shared/books.ts'
+import { plainShelf } from '../../shared/shelf.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
 import type { Database } from './database.ts'
@@ -244,10 +245,10 @@ describe('the limit of a shelf', () => {
   const add = (who: typeof mira) => send(who, 'POST', 'books', form)
 
   it('counts borrowed books for the borrower, and lent ones still for the owner', async () => {
-    await createBooks(jonas, maxBooks(0) - 1)
-    await createBooks(mira, maxBooks(0) - 1)
+    await createBooks(jonas, maxBooks(plainShelf) - 1)
+    await createBooks(mira, maxBooks(plainShelf) - 1)
     for (const who of [mira, jonas]) {
-      expect(await shelfOf(who)).toHaveLength(maxBooks(0))
+      expect(await shelfOf(who)).toHaveLength(maxBooks(plainShelf))
       expect(await add(who)).toMatchObject({ status: 409, body: { errors: { form: 'Your shelf is full.' } } })
     }
     const other = await createBook(mira)
@@ -258,7 +259,7 @@ describe('the limit of a shelf', () => {
     // Requested before the shelf was full.
     const [request] = await db.insert(borrowRequests).values({ bookId: other, userId: jonas.id }).returning()
     expect((await send(mira, 'POST', `borrowing/requests/${request!.id}/accept`)).status).toBe(204)
-    expect(await shelfOf(jonas)).toHaveLength(maxBooks(0) + 1)
+    expect(await shelfOf(jonas)).toHaveLength(maxBooks(plainShelf) + 1)
   })
 })
 

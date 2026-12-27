@@ -1,10 +1,16 @@
 // How the books are drawn on the shelf, and where the things around them go on the screen.
-import { bayAt, bayWith, type Pose } from '../../shared/shelf.ts'
+import { bayAt, bayWith, shelf, type Pose, type ShelfSize } from '../../shared/shelf.ts'
 import { bounds, corners, type Item } from './arrange/geometry.ts'
 import type { Overhang, Point } from './zoom.ts'
 
 /** Everybody sees the shelf from the left and from above: on its way to the back, everything runs this far to there. */
 export const shelfDepth: Overhang = { left: 14, top: 18 }
+
+/** How far the shelf is drawn beyond its box, to which the small shelves on top don't belong. */
+export const overhangOf = ({ tops }: ShelfSize): Overhang => ({
+  left: shelfDepth.left,
+  top: shelfDepth.top + shelf.topHeight * tops.length,
+})
 
 /** Books without a page count are as wide as those with 200 pages. */
 export const bookWidth = (pages: number | null): number =>

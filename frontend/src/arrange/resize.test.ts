@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bayAt, shelf } from '../../../shared/shelf.ts'
+import { bayAt, shelf, plainShelf } from '../../../shared/shelf.ts'
 import { bounds, corners, overlaps, type Item } from './geometry.ts'
 import { makeRoomFor } from './resize.ts'
 import { settle } from './settle.ts'
@@ -11,7 +11,7 @@ const lying = (x: number, bottom: number, width = 40): Item => ({ width, height:
 /** Gives one of the books another thickness, and returns all of them afterwards. */
 function resize(items: Item[], index: number, width: number): Item[] {
   const changed = items.map((item, i) => (i === index ? { ...item, width } : item))
-  const moves = makeRoomFor(changed[index]!, items[index]!, changed, 0)
+  const moves = makeRoomFor(changed[index]!, items[index]!, changed, plainShelf)
   expect(moves).toBeDefined()
   return changed.map((item) => ({ ...item, pose: moves!.get(item) ?? item.pose }))
 }
@@ -50,12 +50,12 @@ describe('a book with another thickness', () => {
   it('never pushes a book that leans on it below the board', () => {
     for (const angle of [-75, -65, -55, 55, 65, 75]) {
       const start: Item[] = [lying(500, board), { ...standing(500, 24), pose: { x: 500 + Math.sign(angle) * 90, y: 110, angle } }]
-      const moves = settle(start, 0)
+      const moves = settle(start, plainShelf)
       const items = start.map((item) => ({ ...item, pose: moves.get(item) ?? item.pose }))
       expect(countProblems(items)).toBe(0)
       const after = resize(items, 0, 20)
       expect(countProblems(after)).toBe(0)
-      expect(settle(after, 0).size).toBe(0)
+      expect(settle(after, plainShelf).size).toBe(0)
     }
   })
 
@@ -83,7 +83,7 @@ describe('a book with another thickness', () => {
         const width = Math.round(random(20, 56))
         const angle = [0, 0, 0, 90, -90, 15][Math.floor(random(0, 6))]!
         const item = { width, height: Math.round(random(110, 152)), pose: { x: random(70, 1000), y: [100, 300, 500][i % 3]!, angle } }
-        const moves = makeRoomFor(item, item, [...items, item], 0)
+        const moves = makeRoomFor(item, item, [...items, item], plainShelf)
         if (moves) items = [...items, item].map((other) => ({ ...other, pose: moves.get(other) ?? other.pose }))
       }
       if (countProblems(items)) continue
@@ -91,7 +91,7 @@ describe('a book with another thickness', () => {
       const index = Math.floor(random(0, items.length))
       const after = resize(items, index, Math.round(random(20, 56)))
       expect(countProblems(after)).toBe(0)
-      expect(settle(after, 0).size).toBe(0)
+      expect(settle(after, plainShelf).size).toBe(0)
     }
     expect(checked).toBeGreaterThan(20)
   })

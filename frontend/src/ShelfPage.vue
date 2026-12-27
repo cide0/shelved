@@ -43,7 +43,7 @@ import {
   standingBooks,
   type Poses,
 } from './standing.ts'
-import { shelfDepth } from './shelf.ts'
+import { overhangOf } from './shelf.ts'
 import { useTopBooks } from './topBooks.ts'
 import { useDecorations } from './useDecorations.ts'
 import { useDog } from './useDog.ts'
@@ -80,9 +80,10 @@ const { dog, failed: dogFailed, move: moveDog } = useDog(knownLook)
 /** The color that the user is trying out, as long as the panel for it is open. */
 const tried = ref<string>()
 const look = computed<ShelfLook>(() => {
-  const { type, color, sections } = knownLook.value ?? plainShelf
-  return { type, color: tried.value ?? color, sections }
+  const { type, color, sections, tops } = knownLook.value ?? plainShelf
+  return { type, color: tried.value ?? color, sections, tops }
 })
+const overhang = computed(() => overhangOf(look.value))
 /** Says that there is no shelf here that the user may see. */
 const missing = ref<string>()
 /** The new book stays highlighted until the next one is added. */
@@ -164,18 +165,18 @@ function showBooks(list: Book[]) {
 }
 
 // There may be more room now, also for borrowed books that had no place until now.
-watch([() => look.value.sections, decorations], () => {
+watch([() => look.value.sections, () => look.value.tops, decorations], () => {
   if (!loaded.value) return
   repair()
   if (books.value.some(({ pose }) => !pose)) move(findPlaces(books.value, space.value))
 })
 
-const isFull = computed(() => books.value.length >= maxBooks(look.value.sections))
+const isFull = computed(() => books.value.length >= maxBooks(look.value))
 /** Books that came by themselves may have no place, only because of the decorations. */
 const isCrowded = computed(
   () =>
     !isVisit &&
-    books.value.length <= maxBooks(look.value.sections) &&
+    books.value.length <= maxBooks(look.value) &&
     crowdedOut(books.value, space.value).size > 0,
 )
 
@@ -187,9 +188,9 @@ provide(roomCheck, {
     }
     // The own shelf is not here, so it is loaded only for this. A full one is refused by the backend.
     let errors: FormErrors | undefined
-    await loadBooks(({ books, shelf: { sections, decorations } }) => {
-      const isFull = books.length >= maxBooks(sections)
-      if (!isFull && isCrowdedFor(pages, books, spaceWith(sections, decorations))) errors = { form: shelfCrowded }
+    await loadBooks(({ books, shelf }) => {
+      const isFull = books.length >= maxBooks(shelf)
+      if (!isFull && isCrowdedFor(pages, books, spaceWith(shelf, shelf.decorations))) errors = { form: shelfCrowded }
     })
     return errors
   },
@@ -263,6 +264,8 @@ function showStart() {
 }
 
 const isExtended = ref(false)
+/** The compartment of the small shelf that was just bought. */
+const newTop = ref<number>()
 
 /** What was just placed from the shop: the id of a decoration, or the dog. */
 const arrived = ref<number | 'dog'>()
@@ -270,7 +273,7 @@ const arrived = ref<number | 'dog'>()
 async function placeDecoration(id: number) {
   const decoration = decorations.value.find((other) => other.id === id)
   if (!decoration) return
-  const place = widestPlace(gapsAround(decoration, decorations.value, standingBooks(books.value), look.value.sections))
+  const place = widestPlace(gapsAround(decoration, decorations.value, standingBooks(books.value), look.value))
   if (!place) return say('There is not enough space on your shelf right now. You can place it later in the shop.', 4200)
   arrived.value = id
   moveDecorations(new Map([[id, place]]))
@@ -309,12 +312,13 @@ watch([shelfNews, loaded], async () => {
   shelfNews.value = undefined
   shelfBooks.value?.letGo()
   tried.value = undefined
-  if (typeof news === 'object') return placeDecoration(news.decoration)
+  if (typeof news === 'object' && 'decoration' in news) return placeDecoration(news.decoration)
   if (news === 'dog') return placeDog()
-  const { sections, type, color } = ownShelf.value
-  if (news === 'section') {
-    isExtended.value = true
-    say(`Your shelf now has room for ${maxBooks(sections)} books.`, 4200)
+  const { type, color } = ownShelf.value
+  if (news === 'section' || typeof news === 'object') {
+    if (news === 'section') isExtended.value = true
+    else newTop.value = news.top
+    say(`Your shelf now has room for ${maxBooks(ownShelf.value)} books.`, 4200)
     await nextTick()
     return area.value?.flyToStart()
   }
@@ -445,8 +449,8 @@ function press(event: PointerEvent) {
         <div v-else class="title">
           <h1>Your shelf</h1>
           <p v-if="loaded" class="count">
-            <span aria-hidden="true">{{ books.length }} / {{ maxBooks(look.sections) }}</span>
-            <span class="hidden">{{ books.length }} of {{ maxBooks(look.sections) }} books</span>
+            <span aria-hidden="true">{{ books.length }} / {{ maxBooks(look) }}</span>
+            <span class="hidden">{{ books.length }} of {{ maxBooks(look) }} books</span>
           </p>
         </div>
         <div class="find">
@@ -485,17 +489,16 @@ function press(event: PointerEvent) {
         class="view"
         :grab="(...press) => Boolean(shelfBooks?.grab(...press))"
         :locked="Boolean(shelfBooks?.held)"
-        :overhang="shelfDepth"
+        :overhang="overhang"
         @change="shelfBooks?.changeView()"
         @tap="shelfBooks?.tap($event)"
       >
-        <ShelfFrame ref="frame" v-bind="look" :is-extended="isExtended" :has-dog="Boolean(dog)" :class="{ unknown: !knownLook && !failed }">
+        <ShelfFrame ref="frame" v-bind="look" :is-extended="isExtended" :new-top="newTop" :has-dog="Boolean(dog)" :class="{ unknown: !knownLook && !failed }">
           <ShelfBooks
             ref="shelfBooks"
             :books="books"
             :decorations="decorations"
             :dog="dog"
-            :sections="look.sections"
             :space="space"
             :read-only="isVisit"
             :borrowing="borrowing"

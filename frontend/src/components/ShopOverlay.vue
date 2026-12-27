@@ -12,6 +12,7 @@ import {
   buyDecoration,
   buyDog,
   buySection,
+  buyTop,
   buyType,
   changeType,
   loadOwnShelf,
@@ -65,7 +66,7 @@ const spin = reactive(
 )
 
 /** Something about the own shelf, which then shows it. One of them at a time, as most of them close the shop. */
-type Task = ShelfType | 'section' | 'dog' | DecorationKind
+type Task = ShelfType | 'section' | 'top' | 'dog' | DecorationKind
 const isDecoration = (task: Task): task is DecorationKind => decorationKinds.some((kind) => kind === task)
 const task = ref<Task>()
 /** Puts it away instead of buying it. The shop stays open, so that it can be placed again. */
@@ -77,6 +78,7 @@ const changing = reactive(
       return isDecoration(chosen) ? putDecorationAway(ownOf(chosen, true).at(-1)!) : putDogAway()
     }
     if (isDecoration(chosen)) return buyDecoration(chosen, (decoration) => show({ decoration }))
+    if (chosen === 'top') return buyTop((top) => show({ top }))
     if (chosen === 'dog') {
       const errors = await buyDog()
       if (!errors) show('dog')
@@ -172,15 +174,26 @@ const types = computed(() => {
             <p v-if="spin.errors.form" class="error" role="alert">{{ spin.errors.form }}</p>
           </section>
           <section class="item">
-            <div class="picture" aria-hidden="true"><ShelfPicture type="oak" more /></div>
+            <div class="picture" aria-hidden="true"><ShelfPicture type="oak" more="side" /></div>
             <div>
-              <h4>More shelf space</h4>
+              <h4>Shelf side extension</h4>
               <p>Room for 25 more books</p>
             </div>
             <PriceButton :price="prices.section" :disabled="changing.sending" @click="start('section')">
-              <span class="hidden">More shelf space, </span>
+              <span class="hidden">Shelf side extension, </span>
             </PriceButton>
             <p v-if="task === 'section' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
+          </section>
+          <section class="item">
+            <div class="picture" aria-hidden="true"><ShelfPicture type="oak" more="top" /></div>
+            <div>
+              <h4>Shelf top extension</h4>
+              <p>Room for 10 more books</p>
+            </div>
+            <PriceButton :price="prices.top" :disabled="changing.sending" @click="start('top')">
+              <span class="hidden">Shelf top extension, </span>
+            </PriceButton>
+            <p v-if="task === 'top' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
           </section>
         </div>
       </section>

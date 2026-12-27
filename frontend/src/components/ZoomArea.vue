@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Shows its content as a whole at the start, and lets the user zoom and move it with the mouse or the fingers.
-import { onMounted, onUnmounted, shallowRef, useTemplateRef } from 'vue'
+import { onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { isCalm, isPhone } from '../device.ts'
 import {
   changeView,
@@ -23,7 +23,7 @@ const { grab, locked, overhang } = defineProps<{
   grab?: (start: PointerEvent, now: PointerEvent, held: boolean) => boolean
   /** While something else uses the mouse or the fingers. */
   locked?: boolean
-  /** How far the content is drawn beyond its box. It never changes. */
+  /** How far the content is drawn beyond its box. */
   overhang?: Overhang
 }>()
 
@@ -164,6 +164,12 @@ function release(event: PointerEvent) {
 // These also count beside the shelf, as long as the movement started on it.
 const listeners = { pointermove: move, pointerup: release, pointercancel: release }
 let observer: ResizeObserver
+
+// No box has another size then, so the observer does not notice it. This is as late as it would be.
+watch(
+  [() => overhang?.left, () => overhang?.top],
+  () => requestAnimationFrame(() => area.value && measure()),
+)
 
 onMounted(() => {
   observer = new ResizeObserver(measure)

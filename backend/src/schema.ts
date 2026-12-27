@@ -42,9 +42,10 @@ export const users = pgTable(
     // The wheel of fortune: the day of the last free spin in the user's own time zone, and the won spins that are left.
     lastSpin: date('last_spin'),
     respins: integer('respins').notNull().default(0),
-    // The shelf: how many sections were bought for it, the bought types, the type in use, and the color of the plastic
+    // The shelf: how many sections were bought for it, how many small shelves are in each row on top, the bought types, the type in use, and the color of the plastic
     // one, like #4FA3FF. Everybody has the oak one.
     sections: integer('sections').notNull().default(0),
+    tops: integer('tops').array().notNull().default([]),
     ownedShelves: text('owned_shelves').array().$type<SoldType[]>().notNull().default([]),
     shelfType: text('shelf_type').$type<ShelfType>().notNull().default('oak'),
     shelfColor: text('shelf_color').notNull().default(firstColor),

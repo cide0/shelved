@@ -4,7 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplat
 import type { Book } from '../../../shared/books.ts'
 import { decorationNames, type Decoration } from '../../../shared/decorations.ts'
 import type { Dog } from '../../../shared/dog.ts'
-import { bayAt, bayWith, rowOf, shelf, shelfWidth, type Pose } from '../../../shared/shelf.ts'
+import { bayAt, bayInRow, bayOnShelf, bayWith, rowOf, shelfWidth, type Pose } from '../../../shared/shelf.ts'
 import { bounds, corners } from '../arrange/geometry.ts'
 import { closest, place, turn } from '../arrange/place.ts'
 import { settle } from '../arrange/settle.ts'
@@ -24,14 +24,12 @@ import ShelfDog from './ShelfDog.vue'
 import type ZoomArea from './ZoomArea.vue'
 import type { Point } from '../zoom.ts'
 
-const { books, decorations, sections, space, area, found, added, readOnly, borrowing } = defineProps<{
+const { books, decorations, space, area, found, added, readOnly, borrowing } = defineProps<{
   books: Book[]
   decorations: Decoration[]
   /** The dog in front of the shelf, if there is one. */
   dog?: Dog
-  /** How many sections the shelf has. */
-  sections: number
-  /** What the shelf with its decorations is for the books. */
+  /** What the shelf with its decorations is for the books, and how big it is. */
   space: Space
   /** The shelf of a friend: nothing can be moved or changed. */
   readOnly: boolean
@@ -90,9 +88,9 @@ const landBook = (item: Standing) => (pose: Pose) =>
   settle(items.value, space, place(item, pose, items.value, space) ?? closest(item, pose, items.value, space, 6))
 /** A decoration moves nothing else, so it needs a gap. */
 function landDecoration(item: StandingDecoration) {
-  const gaps = gapsAround(item.decoration, decorations, items.value, sections)
+  const gaps = gapsAround(item.decoration, decorations, items.value, space)
   return (pose: Pose) => {
-    const place = placeIn(gaps, pose, sections)
+    const place = placeIn(gaps, pose, space)
     return place && new Map([[item, poseAt(item.decoration.kind, place)]])
   }
 }
@@ -420,14 +418,19 @@ function moveWithKey(event: KeyboardEvent, item: Standing) {
   event.preventDefault()
   pick(item)
   const { pose } = item
+  const row = rowOf(bayAt(pose))
   if (way.down) {
-    const bay = bayAt(pose)
-    if (!shelf.bays[rowOf(bay) + way.down]) return
-    const y = bayWith(bay + way.down).board - item.height / 2
-    return finish(closest(item, { ...pose, y }, items.value, space))
+    const bay = bayInRow(row + way.down, pose.x, space)
+    if (bay === undefined) return
+    const { left, right, board } = bayWith(bay)
+    const x = Math.min(right, Math.max(left, pose.x))
+    return finish(closest(item, { ...pose, x, y: board - item.height / 2 }, items.value, space))
   }
-  for (let distance = 12; distance < shelfWidth(sections); distance += 12) {
-    const moves = place(item, { ...pose, x: pose.x + way.right * distance }, items.value, space)
+  for (let distance = 12; distance < shelfWidth(space.sections); distance += 12) {
+    const next = { ...pose, x: pose.x + way.right * distance }
+    // A row on top can end before the shelf below it does.
+    if (rowOf(bayOnShelf(next, space)) !== row) return
+    const moves = place(item, next, items.value, space)
     const x = moves?.get(item)?.x ?? pose.x
     if ((x - pose.x) * way.right > 1) return finish(moves)
   }
@@ -447,7 +450,7 @@ async function moveDecorationWithKey(event: KeyboardEvent, item: StandingDecorat
   event.preventDefault()
   asked.value = undefined
   const { decoration } = item
-  const place = nextPlace(gapsAround(decoration, decorations, items.value, sections), decoration.place, way)
+  const place = nextPlace(gapsAround(decoration, decorations, items.value, space), decoration.place, way)
   if (!place) return
   const button = event.currentTarget as HTMLElement
   const pose = poseAt(decoration.kind, place)
@@ -562,7 +565,7 @@ defineExpose({
     v-if="dog"
     ref="bed"
     :bed="dog"
-    :sections="sections"
+    :sections="space.sections"
     :read-only="readOnly"
     :is-resting="Boolean(taken)"
     :arrived="arrived === 'dog'"

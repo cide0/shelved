@@ -18,6 +18,20 @@ export const shelf = {
     { ceiling: 222, board: 385 },
     { ceiling: 416, board: 579 },
   ],
+  /** From one row of small shelves on top to the next. The first one stands on the shelf itself. */
+  topHeight: 198,
+}
+
+/** What the user has bought to make the shelf bigger. */
+export interface ShelfSize {
+  /** How many sections there are at the right end of the first part. */
+  sections: number
+  /**
+   * How many small shelves are in each row on top, from bottom to top. Each one is as long as half of the first part, or
+   * as a section. A row starts at the left, and the next one only when there is no more space in it. So none of them ever
+   * moves, also when a new section makes space in a lower row.
+   */
+  tops: number[]
 }
 
 /** From the end of a compartment to the middle of the post there. Two parts next to each other share the post between them. */
@@ -29,14 +43,41 @@ const rows = shelf.bays.length
 
 export const shelfWidth = (sections: number): number => shelf.width + shelf.sectionWidth * sections
 
-/** All compartments are numbered, first those of the first part from top to bottom, then those of the first section. */
-export const countBays = (sections: number): number => rows * (sections + 1)
-export const allBays = (sections: number): number[] => Array.from({ length: countBays(sections) }, (_, bay) => bay)
-/** Those of one part. 0 is the first part of the shelf, and 1 the first section. */
-export const baysOf = (part: number): number[] => allBays(0).map((bay) => part * rows + bay)
+const count = (length: number): number[] => Array.from({ length }, (_, i) => i)
 
-/** The row of a compartment, 0 is at the top. */
-export const rowOf = (bay: number): number => bay % rows
+/** The first part has space for two small shelves in a row, and each section for one. */
+const columns = ({ sections }: ShelfSize): number => 2 + sections
+
+/** After buying one more small shelf. It goes to the lowest row with space for it. */
+export function withTop(size: ShelfSize): number[] {
+  const row = size.tops.findIndex((length) => length < columns(size))
+  return row < 0 ? [...size.tops, 1] : size.tops.map((length, i) => (i === row ? length + 1 : length))
+}
+
+/** Nobody has this many rows on top. */
+const maxTopRows = 1000
+
+/**
+ * All compartments are numbered, first those of the first part from top to bottom, then those of the first section. The
+ * small shelves on top have negative numbers, which stay the same however many of them and of the sections there are.
+ */
+export const topBay = (row: number, column: number): number => -1 - row - maxTopRows * column
+
+/** The place of a small shelf. Its row counts from bottom to top. */
+const topOf = (bay: number) => ({ row: (-1 - bay) % maxTopRows, column: Math.floor((-1 - bay) / maxTopRows) })
+
+/** The compartments of each part of the shelf, and then of each row on top, in the order in which books fill them. */
+export const baysByPart = ({ sections, tops }: ShelfSize): number[][] => [
+  ...count(sections + 1).map((part) => count(rows).map((row) => part * rows + row)),
+  ...tops.map((length, row) => count(length).map((column) => topBay(row, column))),
+]
+export const allBays = (size: ShelfSize): number[] => baysByPart(size).flat()
+
+export const isOnShelf = (bay: number, { sections, tops }: ShelfSize): boolean =>
+  bay < 0 ? topOf(bay).column < (tops[topOf(bay).row] ?? 0) : bay < rows * (sections + 1)
+
+/** The row of a compartment. 0 is the upper one of the shelf itself, and those of the small shelves are -1, -2 and so on. */
+export const rowOf = (bay: number): number => (bay < 0 ? -1 - topOf(bay).row : bay % rows)
 
 /** Where a book is after it got another height. Its lower end stays where it is, however the book is turned. */
 export function withHeight({ x, y, angle }: Pose, growth: number): Pose {
@@ -55,7 +96,19 @@ export interface Bay {
   board: number
 }
 
+/** The middle of the post at the left end of a small shelf. The posts are above those of the shelf, and one is in between. */
+export function topPost(column: number): number {
+  const start = shelf.left - fromPost
+  return column < 2 ? start + (column * (firstPost - start)) / 2 : firstPost + shelf.sectionWidth * (column - 2)
+}
+
 export function bayWith(bay: number): Bay {
+  if (bay < 0) {
+    const { row, column } = topOf(bay)
+    const { ceiling, board } = shelf.bays[0]!
+    const up = shelf.topHeight * (row + 1)
+    return { left: topPost(column) + fromPost, right: topPost(column + 1) - toPost, ceiling: ceiling - up, board: board - up }
+  }
   const part = Math.floor(bay / rows)
   const post = firstPost + shelf.sectionWidth * part
   const left = part ? post - shelf.sectionWidth + fromPost : shelf.left
@@ -64,17 +117,39 @@ export function bayWith(bay: number): Bay {
 
 const middles = shelf.bays.map(({ ceiling, board }) => (ceiling + board) / 2)
 
-/** The compartment at this place, or the closest one. Also counts sections that a shelf does not have, see `bayOnShelf`. */
+/** The small shelf that is above or below this place, also if there is none. */
+const columnAt = (x: number): number =>
+  x > firstPost ? 1 + Math.ceil((x - firstPost) / shelf.sectionWidth) : x > topPost(1) ? 1 : 0
+
+/**
+ * The compartment at this place, or the closest one. Also counts sections and small shelves that a shelf does not have,
+ * see `bayOnShelf`.
+ */
 export function bayAt({ x, y }: Pick<Pose, 'x' | 'y'>): number {
+  const up = Math.ceil((middles[0]! - shelf.topHeight / 2 - y) / shelf.topHeight)
+  if (up > 0) return topBay(Math.min(up, maxTopRows) - 1, columnAt(x))
   let row = 0
   while (row < rows - 1 && y > (middles[row]! + middles[row + 1]!) / 2) row++
   return rows * Math.max(0, Math.ceil((x - firstPost) / shelf.sectionWidth)) + row
 }
 
-/** The same, but only the compartments that are there. */
-export const bayOnShelf = (place: Pick<Pose, 'x' | 'y'>, sections: number): number => {
-  const bay = bayAt(place)
-  return bay < countBays(sections) ? bay : rows * sections + rowOf(bay)
+/** The same, but only the compartments that are there. In the air above them, it is the highest one below. */
+export function bayOnShelf({ x, y }: Pick<Pose, 'x' | 'y'>, size: ShelfSize): number {
+  const bay = bayAt({ x, y })
+  if (bay < 0) {
+    const column = Math.min(columnAt(x), columns(size) - 1)
+    const height = size.tops.filter((length) => length > column).length
+    if (height) return topBay(Math.min(topOf(bay).row, height - 1), column)
+    return bayOnShelf({ x, y: middles[0]! }, size)
+  }
+  return isOnShelf(bay, size) ? bay : rows * size.sections + rowOf(bay)
+}
+
+/** The closest compartment to this side in a row, see `rowOf`. Nothing if there is no such row. */
+export function bayInRow(row: number, x: number, size: ShelfSize): number | undefined {
+  if (row >= 0) return shelf.bays[row] && bayOnShelf({ x, y: middles[row]! }, size)
+  const length = size.tops[-1 - row]
+  return length && topBay(-1 - row, Math.min(columnAt(x), length - 1))
 }
 
 /**
@@ -107,12 +182,10 @@ export const readyColors = [
 export const firstColor = '#4FA3FF'
 
 /** What everybody sees who sees a shelf. */
-export interface ShelfLook {
+export interface ShelfLook extends ShelfSize {
   type: ShelfType
   /** The color of the plastic shelf. */
   color: string
-  /** How many more sections the user has bought. */
-  sections: number
 }
 
 /** The same with everything that stands on it apart from the books. */
@@ -130,4 +203,4 @@ export interface OwnShelf extends FurnishedShelf {
 }
 
 /** How a new shelf looks, and every shelf until the backend has said how it looks. */
-export const plainShelf: FurnishedShelf = { type: 'oak', color: firstColor, sections: 0, decorations: [], dog: null }
+export const plainShelf: FurnishedShelf = { type: 'oak', color: firstColor, sections: 0, tops: [], decorations: [], dog: null }

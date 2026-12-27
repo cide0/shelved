@@ -3,7 +3,7 @@ import { shallowRef, watch } from 'vue'
 import type { FormErrors } from '../../shared/accounts.ts'
 import type { DecorationKind, DecorationPlace, MovedDecoration } from '../../shared/decorations.ts'
 import type { Dog, DogPlace } from '../../shared/dog.ts'
-import type { OwnShelf, ShelfType, SoldType } from '../../shared/shelf.ts'
+import { topBay, type OwnShelf, type ShelfType, type SoldType } from '../../shared/shelf.ts'
 import { buying } from './coins.ts'
 import { movesSaved } from './savingMoves.ts'
 import { call, json, user } from './session.ts'
@@ -12,10 +12,10 @@ import { call, json, user } from './session.ts'
 export const ownShelf = shallowRef<OwnShelf>()
 
 /**
- * What was just chosen in the shop, or the id of a decoration to place. The dog is placed again if it was put away. The
+ * What was just chosen in the shop, the compartment of a new small shelf, or the id of a decoration to place. The dog is placed again if it was put away. The
  * own shelf shows it as soon as it is open.
  */
-export type ShelfNews = 'section' | 'type' | 'color' | 'dog' | { decoration: number }
+export type ShelfNews = 'section' | 'type' | 'color' | 'dog' | { top: number } | { decoration: number }
 export const shelfNews = shallowRef<ShelfNews>()
 
 // Somebody else may log in next.
@@ -76,6 +76,17 @@ const buy = (path: string, fields: object) =>
 
 /** Makes the shelf longer at its right end. */
 export const buySection = () => buy('/shelf/sections', {})
+
+/** Puts a small shelf on top, and hands over the number of its compartment. */
+export const buyTop = (use: (bay: number) => void) =>
+  change(
+    buying<{ shelf: OwnShelf }>('/shelf/tops', json('POST', {}), ({ shelf }) => {
+      const before = ownShelf.value?.tops ?? []
+      show(shelf)
+      const row = shelf.tops.findIndex((length, row) => length !== before[row])
+      if (row >= 0) use(topBay(row, shelf.tops[row]! - 1))
+    }),
+  )
 
 /** The dog and its bed are on the shelf right away. */
 export const buyDog = () => buy('/shelf/dog', {})
