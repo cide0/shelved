@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Everything that can be bought. The price is the button. Below the wide card, the order is the one of the design.
-import { computed, onMounted, reactive, ref } from 'vue'
+// Everything that can be bought. The price is the button. The wide card with the random cover is at the top. Below it are
+// the categories: the extras, the shelves, and the decorations by their prices, with the dog as the last one.
+import { computed, onMounted, reactive, ref, useId } from 'vue'
 import { decorationKinds, decorationNames, type DecorationKind } from '../../../shared/decorations.ts'
 import { plainShelf, type ShelfType, type SoldType } from '../../../shared/shelf.ts'
 import { prices } from '../../../shared/shop.ts'
@@ -38,6 +39,8 @@ const emit = defineEmits<{
   /** A spin is bought. */
   spin: []
 }>()
+
+const headingId = useId()
 
 /** A few of the patterns, only to look at. */
 const examples = ['zigzag-mint-1', 'cutouts-coral-1', 'mountains-sunset-1'].map((pattern, id) => ({
@@ -157,106 +160,121 @@ const types = computed(() => {
           </PriceButton>
         </div>
       </section>
-      <section class="item">
-        <div class="picture" aria-hidden="true"><WheelPicture /></div>
-        <h3>Wheel spin</h3>
-        <PriceButton :price="prices.spin" :disabled="spin.sending" @click="spin.send()">
-          <span class="hidden">Wheel spin, </span>
-        </PriceButton>
-        <p v-if="spin.errors.form" class="error" role="alert">{{ spin.errors.form }}</p>
+      <section class="category" :aria-labelledby="`${headingId}-extras`">
+        <h3 :id="`${headingId}-extras`">Extras</h3>
+        <div class="items">
+          <section class="item">
+            <div class="picture" aria-hidden="true"><WheelPicture /></div>
+            <h4>Wheel spin</h4>
+            <PriceButton :price="prices.spin" :disabled="spin.sending" @click="spin.send()">
+              <span class="hidden">Wheel spin, </span>
+            </PriceButton>
+            <p v-if="spin.errors.form" class="error" role="alert">{{ spin.errors.form }}</p>
+          </section>
+          <section class="item">
+            <div class="picture" aria-hidden="true"><ShelfPicture type="oak" more /></div>
+            <div>
+              <h4>More shelf space</h4>
+              <p>Room for 25 more books</p>
+            </div>
+            <PriceButton :price="prices.section" :disabled="changing.sending" @click="start('section')">
+              <span class="hidden">More shelf space, </span>
+            </PriceButton>
+            <p v-if="task === 'section' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
+          </section>
+        </div>
       </section>
-      <section class="item">
-        <div class="picture" aria-hidden="true"><ShelfPicture type="oak" more /></div>
-        <div>
-          <h3>More shelf space</h3>
-          <p>Room for 25 more books</p>
+      <section class="category" :aria-labelledby="`${headingId}-shelves`">
+        <h3 :id="`${headingId}-shelves`">Shelves</h3>
+        <div class="items">
+          <section v-for="{ type, name, isOwned, isUsed } in types" :key="type" class="item">
+            <div class="picture" aria-hidden="true"><ShelfPicture :type="type" :color="color" /></div>
+            <div>
+              <h4>{{ name }}</h4>
+              <p v-if="type === 'plastic' && !isOwned">In any color you like</p>
+              <p v-else-if="type === 'plastic' && isUsed">In use</p>
+            </div>
+            <!-- Gray until it is known what the user already has. -->
+            <PriceButton
+              v-if="type !== 'oak' && !isOwned"
+              :price="prices[type]"
+              :disabled="changing.sending || !ownShelf"
+              @click="start(type)"
+            >
+              <span class="hidden">{{ name }}, </span>
+            </PriceButton>
+            <AppButton v-else-if="type === 'plastic' && isUsed" variant="outlined" @click="show('color')">
+              Change color<span class="hidden">, {{ name }}</span>
+            </AppButton>
+            <InUse v-else-if="isUsed" />
+            <AppButton v-else variant="outlined" :disabled="changing.sending" @click="start(type)">
+              Use<span class="hidden">, {{ name }}</span>
+            </AppButton>
+            <p v-if="task === type && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
+          </section>
         </div>
-        <PriceButton :price="prices.section" :disabled="changing.sending" @click="start('section')">
-          <span class="hidden">More shelf space, </span>
-        </PriceButton>
-        <p v-if="task === 'section' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
       </section>
-      <section v-for="{ kind, name, placed, away, state } in stored" :key="kind" class="item">
-        <div class="picture" aria-hidden="true"><DecorationPicture class="decoration" :kind="kind" /></div>
-        <div>
-          <h3>{{ name }}</h3>
-          <p v-if="state" aria-live="polite">{{ state }}</p>
+      <section class="category" :aria-labelledby="`${headingId}-decorations`">
+        <h3 :id="`${headingId}-decorations`">Decorations</h3>
+        <div class="items">
+          <section v-for="{ kind, name, placed, away, state } in stored" :key="kind" class="item">
+            <div class="picture" aria-hidden="true"><DecorationPicture class="decoration" :kind="kind" /></div>
+            <div>
+              <h4>{{ name }}</h4>
+              <p v-if="state" aria-live="polite">{{ state }}</p>
+            </div>
+            <div class="pair">
+              <AppButton
+                v-if="away.length"
+                variant="outlined"
+                :disabled="changing.sending"
+                @click="show({ decoration: away[0]! })"
+              >
+                Place it<span class="hidden">, {{ name }}</span>
+              </AppButton>
+              <AppButton
+                v-if="placed.length"
+                variant="outlined"
+                :disabled="changing.sending"
+                @click="putAway(kind, $event)"
+              >
+                Put away<span class="hidden">, {{ name }}</span>
+              </AppButton>
+              <PriceButton :price="prices[kind]" :disabled="changing.sending" @click="start(kind)">
+                <span class="hidden">{{ name }}, </span>
+              </PriceButton>
+            </div>
+            <p v-if="task === kind && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
+          </section>
+          <section class="item">
+            <div class="picture" aria-hidden="true"><img class="dog" :src="dogCard" alt="" draggable="false" /></div>
+            <div>
+              <h4>Wiener dog</h4>
+              <p aria-live="polite">{{ !ownShelf?.dog ? 'With its own bed' : ownShelf.dog.away ? 'Put away' : 'Placed' }}</p>
+            </div>
+            <!-- Gray until it is known whether the user already has it. -->
+            <PriceButton
+              v-if="!ownShelf?.dog"
+              :price="prices.dog"
+              :disabled="changing.sending || !ownShelf"
+              @click="start('dog')"
+            >
+              <span class="hidden">Wiener dog, </span>
+            </PriceButton>
+            <AppButton
+              v-else-if="ownShelf.dog.away"
+              variant="outlined"
+              :disabled="changing.sending"
+              @click="show('dog')"
+            >
+              Place it<span class="hidden">, Wiener dog</span>
+            </AppButton>
+            <AppButton v-else variant="outlined" :disabled="changing.sending" @click="putAway('dog', $event)">
+              Put away<span class="hidden">, Wiener dog</span>
+            </AppButton>
+            <p v-if="task === 'dog' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
+          </section>
         </div>
-        <div class="pair">
-          <AppButton
-            v-if="away.length"
-            variant="outlined"
-            :disabled="changing.sending"
-            @click="show({ decoration: away[0]! })"
-          >
-            Place it<span class="hidden">, {{ name }}</span>
-          </AppButton>
-          <AppButton
-            v-if="placed.length"
-            variant="outlined"
-            :disabled="changing.sending"
-            @click="putAway(kind, $event)"
-          >
-            Put away<span class="hidden">, {{ name }}</span>
-          </AppButton>
-          <PriceButton :price="prices[kind]" :disabled="changing.sending" @click="start(kind)">
-            <span class="hidden">{{ name }}, </span>
-          </PriceButton>
-        </div>
-        <p v-if="task === kind && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
-      </section>
-      <section class="item">
-        <div class="picture" aria-hidden="true"><img class="dog" :src="dogCard" alt="" draggable="false" /></div>
-        <div>
-          <h3>Wiener dog</h3>
-          <p aria-live="polite">{{ !ownShelf?.dog ? 'With its own bed' : ownShelf.dog.away ? 'Put away' : 'Placed' }}</p>
-        </div>
-        <!-- Gray until it is known whether the user already has it. -->
-        <PriceButton
-          v-if="!ownShelf?.dog"
-          :price="prices.dog"
-          :disabled="changing.sending || !ownShelf"
-          @click="start('dog')"
-        >
-          <span class="hidden">Wiener dog, </span>
-        </PriceButton>
-        <AppButton
-          v-else-if="ownShelf.dog.away"
-          variant="outlined"
-          :disabled="changing.sending"
-          @click="show('dog')"
-        >
-          Place it<span class="hidden">, Wiener dog</span>
-        </AppButton>
-        <AppButton v-else variant="outlined" :disabled="changing.sending" @click="putAway('dog', $event)">
-          Put away<span class="hidden">, Wiener dog</span>
-        </AppButton>
-        <p v-if="task === 'dog' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
-      </section>
-      <section v-for="{ type, name, isOwned, isUsed } in types" :key="type" class="item">
-        <div class="picture" aria-hidden="true"><ShelfPicture :type="type" :color="color" /></div>
-        <div>
-          <h3>{{ name }}</h3>
-          <p v-if="type === 'plastic' && !isOwned">In any color you like</p>
-          <p v-else-if="type === 'plastic' && isUsed">In use</p>
-        </div>
-        <!-- Gray until it is known what the user already has. -->
-        <PriceButton
-          v-if="type !== 'oak' && !isOwned"
-          :price="prices[type]"
-          :disabled="changing.sending || !ownShelf"
-          @click="start(type)"
-        >
-          <span class="hidden">{{ name }}, </span>
-        </PriceButton>
-        <AppButton v-else-if="type === 'plastic' && isUsed" variant="outlined" @click="show('color')">
-          Change color<span class="hidden">, {{ name }}</span>
-        </AppButton>
-        <InUse v-else-if="isUsed" />
-        <AppButton v-else variant="outlined" :disabled="changing.sending" @click="start(type)">
-          Use<span class="hidden">, {{ name }}</span>
-        </AppButton>
-        <p v-if="task === type && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
       </section>
     </div>
   </AppOverlay>
@@ -269,16 +287,37 @@ const types = computed(() => {
 
 .shop {
   display: grid;
+  gap: 32px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.category {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Three cards in a row. With six columns, two cards can also share a row. */
+.items {
+  display: grid;
   gap: 16px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 h3,
+h4,
 p {
   margin: 0;
 }
 
 h3 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+h4 {
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.3;
@@ -300,7 +339,6 @@ p {
   overflow: hidden;
   border-radius: 12px;
   background: var(--color-surface-raised);
-  grid-column: 1 / -1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
@@ -311,12 +349,6 @@ p {
   justify-content: center;
   padding: 20px 24px 20px 8px;
   gap: 4px;
-}
-
-.covers h3 {
-  font-size: 1.25rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
 }
 
 .covers button {
@@ -375,6 +407,7 @@ p {
   border-radius: 12px;
   background: var(--color-surface-raised);
   gap: 10px;
+  grid-column: span 2;
 }
 
 /* All buttons of a row are at the same height. */
@@ -383,9 +416,12 @@ p {
   padding-inline: 10px;
 }
 
+/* Not wider in a wide card, as the sign for the colors is at its edge. */
 .picture {
   display: grid;
+  width: min(200px, 100%);
   height: 132px;
+  align-self: center;
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
 }
@@ -419,9 +455,15 @@ p {
   color: var(--color-danger);
 }
 
-/* A card that is alone in the last row takes all of it, and looks like the one at the top. */
 @container (min-width: 560px) {
+  /* Two cards in the last row share all of it. */
+  .item:nth-last-child(2):nth-child(3n + 1),
   .item:last-child:nth-child(3n + 2) {
+    grid-column: span 3;
+  }
+
+  /* A card that is alone in the last row takes all of it, and looks like the one at the top. */
+  .item:last-child:nth-child(3n + 1) {
     display: grid;
     grid-column: 1 / -1;
     grid-template: 1fr 1fr / repeat(2, minmax(0, 1fr));
@@ -449,25 +491,33 @@ p {
 }
 
 @container (max-width: 559px) {
-  .item:last-child:nth-child(2n) {
-    grid-column: 1 / -1;
-    text-align: center;
-
-    > .picture {
-      width: 150px;
-      align-self: center;
-    }
-  }
-
   /* A little wider than in other overlays, so that most texts fit into one line. */
   .shop {
     margin-inline: -8px;
+    gap: 28px;
+  }
+
+  .category {
+    gap: 12px;
+  }
+
+  .items {
     gap: 10px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .item {
     padding: 6px 10px 10px;
+    grid-column: span 1;
+  }
+
+  .item:last-child:nth-child(2n + 1) {
+    grid-column: 1 / -1;
+    text-align: center;
+
+    > .picture {
+      width: 150px;
+    }
   }
 
   .item button {

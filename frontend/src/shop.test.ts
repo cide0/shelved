@@ -162,6 +162,14 @@ const click = async (text: string) => {
 }
 const title = () => textOf(all('dialog h2').at(-1))
 const balances = () => all('[data-balance], dialog .coins').map((element) => textOf(element)!.replace('Shop, you have ', ''))
+/** The titles of the cards in each category of the shop, by the name that is read out for the category. */
+const categories = () =>
+  Object.fromEntries(
+    all('dialog section[aria-labelledby]').map((category) => [
+      textOf(document.getElementById(category.getAttribute('aria-labelledby')!)),
+      [...category.querySelectorAll('section h4')].map(textOf),
+    ]),
+  )
 const openShop = () => click(textOf(one('[data-balance]'))!)
 const takeOut = async (index: number) => {
   all('[aria-label="Books"] li button')[index]!.click()
@@ -178,14 +186,22 @@ describe('the shop', () => {
     await openShop()
     expect(title()).toBe('Shop')
     expect(balances()).toEqual(['12,500 coins', '12,500 coins'])
-    expect(all('dialog h3').map(textOf)).toEqual([
-      'Random cover', 'Wheel spin', 'More shelf space', 'Candle', 'Hourglass', 'Plant pot', 'Cactus', 'Table clock',
-      'Lava lamp', 'Globe', 'Gramophone', 'Wiener dog',
-      'Dark wooden shelf', 'Plastic shelf',
-    ])
     expect(textOf(one('dialog .covers p'))).toBe('1 of 6,048 unboxed')
     expect(button('Random cover, 1,000 coins')!.disabled).toBe(false)
     expect(button('Wheel spin, 3,000 coins')!.disabled).toBe(false)
+  })
+
+  it('has categories below the random cover, which is at the very top', async () => {
+    await open()
+    await openShop()
+    expect(all('dialog h3').map(textOf)).toEqual(['Random cover', 'Extras', 'Shelves', 'Decorations'])
+    expect(categories()).toEqual({
+      Extras: ['Wheel spin', 'More shelf space'],
+      Shelves: ['Dark wooden shelf', 'Plastic shelf'],
+      Decorations: [
+        'Candle', 'Hourglass', 'Plant pot', 'Cactus', 'Table clock', 'Lava lamp', 'Globe', 'Gramophone', 'Wiener dog',
+      ],
+    })
   })
 
   it.each([
@@ -439,7 +455,7 @@ const shown = () => {
   const type = ['oak', 'dark', 'plastic'].find((type) => classList.contains(type))
   return [type, style.getPropertyValue('--plastic'), all('.view .compartments').length]
 }
-const card = (name: string) => textOf(all('dialog h3').find((heading) => textOf(heading) === name)!.closest('section'))
+const card = (name: string) => textOf(all('dialog h4').find((heading) => textOf(heading) === name)!.closest('section'))
 const count = () => textOf(one('.count [aria-hidden]'))
 const note = () => textOf(one('.note'))
 /** Where the shelf is in its area, and how big it is. */
@@ -521,7 +537,7 @@ describe('the types of the shelf', () => {
     expect(one('dialog')).toBeNull()
     expect(shown()[0]).toBe('dark')
     await openShop()
-    expect(all('dialog h3').map(textOf).at(-1)).toBe('Oak shelf')
+    expect(categories().Shelves).toEqual(['Dark wooden shelf', 'Plastic shelf', 'Oak shelf'])
     expect(card('Dark wooden shelf')).toBe('Dark wooden shelf In use')
     await click('Use, Oak shelf')
     expect(shown()[0]).toBe('oak')

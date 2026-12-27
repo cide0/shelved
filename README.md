@@ -342,6 +342,8 @@ Click your coins at the top right to open the shop. It is there on every shelf y
 | Random cover | 1,000 |
 | Wheel spin | 3,000 |
 | More shelf space | 2,000 |
+| Dark wooden shelf | 2,000 |
+| Plastic shelf | 3,000 |
 | Candle | 1,000 |
 | Hourglass | 1,500 |
 | Plant pot | 2,000 |
@@ -351,9 +353,8 @@ Click your coins at the top right to open the shop. It is there on every shelf y
 | Globe | 3,500 |
 | Gramophone | 5,000 |
 | Wiener dog | 10,000 |
-| Dark wooden shelf | 2,000 |
-| Plastic shelf | 3,000 |
 
+- **Categories:** The random cover is at the top. The extras follow, which are the wheel spin and more shelf space, then the shelves, and then the decorations with the Wiener dog.
 - **Buy something:** The price is the button. It is gray while you don't have enough coins. The app doesn't ask once more.
 - **Random cover:** A box drops in. Click or tap it to open it, and drag the book with your new cover out of it. On a keyboard, press Enter for both.
   - You only pay when you open the box. If you close the window before, you keep your coins. If you spend them somewhere else in the meantime, the box is gray until you have enough again.
@@ -363,12 +364,6 @@ Click your coins at the top right to open the shop. It is there on every shelf y
 - **Wheel spin:** The wheel of fortune opens right away with one more spin. You keep it until you use it, like a respin.
 - **More shelf space:** Your shelf gets one more section on the right, with room for 25 more books, and the view shows the whole shelf with it. You can buy as many as you like. All books stay where they are.
   - Books that had no place on a full shelf, for example borrowed ones, get one now.
-- **Decorations:** These are the candle, the hourglass, the plant pot, the cactus, the table clock, the lava lamp, the globe and the gramophone. You can buy as many as you like of each. The new one stands in the widest gap on your shelf, the view shows the whole shelf, and you drag it to where you want it. See "Your shelf".
-  - If there is no gap that is wide enough, it is yours, but put away at first.
-  - The card shows how many are on your shelf and how many you have put away, for example "1 placed, 1 put away". **Place it** puts one of them back on your shelf for free. **Put away** takes the one you bought last off your shelf, and the shop stays open.
-  - The flame of the candle flickers, and the wax in the lava lamp slowly rises and sinks. If your device is set to reduce motion, they stand still. The table clock always shows ten past ten.
-- **Wiener dog:** It comes with its own bed, which stands on the floor in front of your shelf right away. How you pet the dog, name it and move its bed is described under "Your shelf".
-  - Each shelf can have one dog. The card says "Placed" while it is there, and **Put away** takes the dog and its bed off your shelf. **Place it** brings them back for free, to the same place as before.
 - **Dark wooden shelf and Plastic shelf:** You buy each of them once, and your shelf changes right away. Your books and sections stay as they are.
   - **Use** below a shelf you own changes to it for free, as often as you like. "In use" marks the current one. The oak shelf is there too once you own another one.
 - **Shelf color:** The plastic shelf can have any color. You choose it right after buying the shelf, and later with **Change color** in the shop.
@@ -376,6 +371,12 @@ Click your coins at the top right to open the shop. It is there on every shelf y
   - "Done" saves the color. The X or the Esc key brings the old one back.
   - On phones, the panel is below the shelf, or next to it when you hold the phone sideways.
   - On a keyboard, press Tab to get to the field and the slider, and change them with the arrow keys.
+- **Decorations:** These are the candle, the hourglass, the plant pot, the cactus, the table clock, the lava lamp, the globe and the gramophone. You can buy as many as you like of each. The new one stands in the widest gap on your shelf, the view shows the whole shelf, and you drag it to where you want it. See "Your shelf".
+  - If there is no gap that is wide enough, it is yours, but put away at first.
+  - The card shows how many are on your shelf and how many you have put away, for example "1 placed, 1 put away". **Place it** puts one of them back on your shelf for free. **Put away** takes the one you bought last off your shelf, and the shop stays open.
+  - The flame of the candle flickers, and the wax in the lava lamp slowly rises and sinks. If your device is set to reduce motion, they stand still. The table clock always shows ten past ten.
+- **Wiener dog:** It comes with its own bed, which stands on the floor in front of your shelf right away. How you pet the dog, name it and move its bed is described under "Your shelf".
+  - Each shelf can have one dog. The card says "Placed" while it is there, and **Put away** takes the dog and its bed off your shelf. **Place it** brings them back for free, to the same place as before.
 
 Notes: You can't give anything you bought back or give it to somebody else. If the connection breaks while you open a box, look at **Change cover** before you try again: if the coins are gone, the new cover is there. The same goes for a new section: look at your coins and the number next to "Your shelf" first. A decoration is put away then, and you find it in the shop. You never pay twice for the dog or for a kind of shelf. The box has sounds. If your device is set to reduce motion, you see the new cover at once.
 

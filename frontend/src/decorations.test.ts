@@ -192,7 +192,7 @@ describe('a plant pot from the shop', () => {
 })
 
 describe('putting away in the shop', () => {
-  const card = () => textOf(all('dialog h3').find((name) => textOf(name) === 'Plant pot')!.closest('section'))
+  const card = () => textOf(all('dialog h4').find((name) => textOf(name) === 'Plant pot')!.closest('section'))
   const two = [plant(1, { bay: 0, x: 300 }), cactus(2, { bay: 0, x: 700 }), plant(3, { bay: 1, x: 300 })]
   beforeEach(() => void (state.shelf = { ...state.shelf, decorations: two }))
 

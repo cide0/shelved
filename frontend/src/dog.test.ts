@@ -117,7 +117,7 @@ const click = async (text: string) => {
   await settle()
 }
 const openShop = () => click(`Shop, you have ${state.coins.toLocaleString('en-US')} coins`)
-const card = () => textOf([...document.querySelectorAll('dialog h3')].find((name) => textOf(name) === 'Wiener dog')?.closest('section'))
+const card = () => textOf([...document.querySelectorAll('dialog h4')].find((name) => textOf(name) === 'Wiener dog')?.closest('section'))
 const note = () => textOf(find('.note'))
 const box = () => find('[role="group"].decoration')
 /** The middle of the bed. */
