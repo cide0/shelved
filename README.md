@@ -280,8 +280,8 @@ Notes: There is no message with a request and no date for giving a book back. An
 - **Change cover:** On your own shelf, this button below the closed book shows the original cover of the book and all covers you have unboxed or made that are on no book right now. The original one has a purple frame while the book wears it. Click a cover to put it on the book, which then turns around once to show it. This is free and works as often as you like.
   - The title and the author are on a label on the front. On the spine, the title is right on the design.
   - Each cover is on one book at a time. To use it for another book, first give the book it is on its original cover back, or a different one. Then it is in the list again.
-  - **Unbox a new cover** gets you a random one, see "Shop". Then you choose between "Put it on the book" and "Keep for later".
-  - **Create a cover** lets you make one yourself, see "Creating a cover".
+  - **Unbox cover** gets you a random one, see "Shop". Then you choose between "Put it on the book" and "Keep for later".
+  - **Create cover** lets you make one yourself, see "Creating a cover".
   - The button is missing for books you have borrowed, and until you have answered whether you keep a book you gave back.
 - **Delete a book:** "Delete book" is at the bottom of the same fields. The app asks you once more before the book is gone for good. What lay or leaned on it falls down. While a book is lent, you can't delete it. An unboxed or own cover on it stays among your covers.
 - **Google Books:** If something about the book comes from Google Books, the link to it is below the closed book and on the first page.
@@ -290,7 +290,7 @@ Notes: A quote or a note has up to 500 characters and needs a page number from 1
 
 ### Creating a cover
 
-You can make a cover yourself, on computers and phones. "Create a cover" is in the window "Change cover" of each of your books. It costs 2,500 coins, which you only pay at the end. The button is gray while you don't have enough coins.
+You can make a cover yourself, on computers and phones. "Create cover" is in the window "Change cover" of each of your books. It costs 2,500 coins, which you only pay at the end. The button is gray while you don't have enough coins.
 
 - **The page:** The cover lies flat in front of you: back, spine and front, as thick as your book. The buttons above it switch between the three parts, or just click a part. Phones show one part at a time.
 - **Colors:** Each part has its own color. Choose one of 24, or mix any other with the round button at the end.

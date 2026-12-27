@@ -65,10 +65,10 @@ const problem = computed(() => creating.errors.form ?? wearing.errors.form ?? lo
       <div class="footer">
         <p v-if="problem" role="alert">{{ problem }}</p>
         <div class="buttons">
-          <PriceButton :price="prices.cover" :disabled="isAllUnboxed" @click="emit('unbox')">Unbox a new cover</PriceButton>
+          <PriceButton :price="prices.cover" :disabled="isAllUnboxed" @click="emit('unbox')">Unbox cover</PriceButton>
           <!-- It is only paid for on the page that this opens, but nobody shall make a cover that they can't have. -->
           <PriceButton variant="outlined" :price="prices.design" :disabled="creating.sending" @click="creating.send()">
-            Create a cover
+            Create cover
           </PriceButton>
         </div>
       </div>

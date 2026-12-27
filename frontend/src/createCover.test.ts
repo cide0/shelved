@@ -174,7 +174,7 @@ const click = async (text: string) => {
   await settle()
 }
 const makeIt = 'Make this cover 2,500 coins'
-const createIt = 'Create a cover 2,500 coins'
+const createIt = 'Create cover 2,500 coins'
 const press = async (key: string, more: KeyboardEventInit = {}) => {
   one('.flat')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more }))
   await flushPromises()
@@ -651,6 +651,6 @@ describe('own covers on the books', () => {
     all('[data-balance]')[0]!.click()
     await settle()
     expect(textOf(one('dialog .covers p'))).toBe('0 of 6,048 unboxed')
-    expect(textOf(one('dialog'))).not.toContain('Create a cover')
+    expect(textOf(one('dialog'))).not.toContain('Create cover')
   })
 })
