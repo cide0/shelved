@@ -1,13 +1,37 @@
 // The decorations from the shop, which stand between the books.
 
-export const decorationKinds = ['plant', 'cactus', 'fireplace'] as const
+/** In the order of the shop, by their prices. */
+export const decorationKinds = [
+  'candle',
+  'hourglass',
+  'plant',
+  'cactus',
+  'clock',
+  'lavaLamp',
+  'globe',
+  'fireplace',
+] as const
 export type DecorationKind = (typeof decorationKinds)[number]
 
-export const decorationNames: Record<DecorationKind, string> = { plant: 'Plant pot', cactus: 'Cactus', fireplace: 'Fireplace' }
+export const decorationNames: Record<DecorationKind, string> = {
+  candle: 'Candle',
+  hourglass: 'Hourglass',
+  plant: 'Plant pot',
+  cactus: 'Cactus',
+  clock: 'Table clock',
+  lavaLamp: 'Lava lamp',
+  globe: 'Globe',
+  fireplace: 'Fireplace',
+}
 /** In the pixels of the shelf. */
 export const decorationSizes: Record<DecorationKind, { width: number; height: number }> = {
+  candle: { width: 57, height: 81 },
+  hourglass: { width: 57, height: 110 },
   plant: { width: 114, height: 124 },
   cactus: { width: 78, height: 131 },
+  clock: { width: 95, height: 107 },
+  lavaLamp: { width: 45, height: 137 },
+  globe: { width: 86, height: 129 },
   fireplace: { width: 154, height: 127 },
 }
 

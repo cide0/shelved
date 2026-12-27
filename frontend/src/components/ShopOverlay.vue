@@ -419,7 +419,46 @@ p {
   color: var(--color-danger);
 }
 
+/* A card that is alone in the last row takes all of it, and looks like the one at the top. */
+@container (min-width: 560px) {
+  .item:last-child:nth-child(3n + 2) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template: 1fr 1fr / repeat(2, minmax(0, 1fr));
+    padding: 6px 24px 6px 0;
+
+    > * {
+      grid-column: 2;
+    }
+
+    > .picture {
+      width: 150px;
+      grid-area: 1 / 1 / 3;
+      justify-self: center;
+    }
+
+    > .picture + div {
+      align-self: end;
+    }
+
+    > button {
+      margin: 0;
+      align-self: start;
+    }
+  }
+}
+
 @container (max-width: 559px) {
+  .item:last-child:nth-child(2n) {
+    grid-column: 1 / -1;
+    text-align: center;
+
+    > .picture {
+      width: 150px;
+      align-self: center;
+    }
+  }
+
   /* A little wider than in other overlays, so that most texts fit into one line. */
   .shop {
     margin-inline: -8px;

@@ -9,8 +9,13 @@ export const prices = {
   section: 2000,
   dark: 2000,
   plastic: 3000,
+  candle: 1000,
+  hourglass: 1500,
   plant: 2000,
   cactus: 2000,
+  clock: 2500,
+  lavaLamp: 3000,
+  globe: 3500,
   fireplace: 5000,
   dog: 10_000,
 }

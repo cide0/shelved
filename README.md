@@ -124,7 +124,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
 - **Lay a book down:** The button "Lay down" below a book you moved or held lays it on its back, so that you can read the title from left to right. "Stand up" stands it up again.
   - You can stack lying books. If more than half of a lying book hangs over the one below it, it tips down, unless it lies on two books.
   - If there is no room, a short message tells you so.
-- **Decorations:** You can put plant pots, cacti and fireplaces from the shop between your books. Drag them like books, with the mouse or after holding them for a moment on phones. A dashed outline shows the closest gap on that board that is wide enough.
+- **Decorations:** You can put decorations from the shop between your books, for example a plant pot, a lava lamp or a globe. Drag them like books, with the mouse or after holding them for a moment on phones. A dashed outline shows the closest gap on that board that is wide enough.
   - They always stand on a board and never move a book. If there is no gap, they turn gray, and go back to their place when you let go.
   - Books stop in front of them, as at the side of the shelf. No book slides through them, lies on them or leans on them: a book you tilt towards one lies flat next to it.
   - Click or tap one to see its name and the button **Put away**. You can place it again for free in the shop.
@@ -342,8 +342,13 @@ Click your coins at the top right to open the shop. It is there on every shelf y
 | Random cover | 1,000 |
 | Wheel spin | 3,000 |
 | More shelf space | 2,000 |
+| Candle | 1,000 |
+| Hourglass | 1,500 |
 | Plant pot | 2,000 |
 | Cactus | 2,000 |
+| Table clock | 2,500 |
+| Lava lamp | 3,000 |
+| Globe | 3,500 |
 | Fireplace | 5,000 |
 | Wiener dog | 10,000 |
 | Dark wooden shelf | 2,000 |
@@ -358,10 +363,10 @@ Click your coins at the top right to open the shop. It is there on every shelf y
 - **Wheel spin:** The wheel of fortune opens right away with one more spin. You keep it until you use it, like a respin.
 - **More shelf space:** Your shelf gets one more section on the right, with room for 25 more books, and the view shows the whole shelf with it. You can buy as many as you like. All books stay where they are.
   - Books that had no place on a full shelf, for example borrowed ones, get one now.
-- **Plant pot, Cactus and Fireplace:** You can buy as many as you like. The new one stands in the widest gap on your shelf, the view shows the whole shelf, and you drag it to where you want it. See "Your shelf".
+- **Decorations:** These are the candle, the hourglass, the plant pot, the cactus, the table clock, the lava lamp, the globe and the fireplace. You can buy as many as you like of each. The new one stands in the widest gap on your shelf, the view shows the whole shelf, and you drag it to where you want it. See "Your shelf".
   - If there is no gap that is wide enough, it is yours, but put away at first.
   - The card shows how many are on your shelf and how many you have put away, for example "1 placed, 1 put away". **Place it** puts one of them back on your shelf for free. **Put away** takes the one you bought last off your shelf, and the shop stays open.
-  - The fire in the fireplace flickers. If your device is set to reduce motion, it stands still.
+  - The fire in the fireplace and the flame of the candle flicker, and the wax in the lava lamp slowly rises and sinks. If your device is set to reduce motion, they stand still. The table clock always shows ten past ten.
 - **Wiener dog:** It comes with its own bed, which stands on the floor in front of your shelf right away. How you pet the dog, name it and move its bed is described under "Your shelf".
   - Each shelf can have one dog. The card says "Placed" while it is there, and **Put away** takes the dog and its bed off your shelf. **Place it** brings them back for free, to the same place as before.
 - **Dark wooden shelf and Plastic shelf:** You buy each of them once, and your shelf changes right away. Your books and sections stay as they are.
