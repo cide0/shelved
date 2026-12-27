@@ -1,72 +1,94 @@
 <script setup lang="ts">
-// The spine of a book as it is seen on the shelf: rounded, with the title from bottom to top. On an unboxed or own
-// cover, the title is on a small plain label.
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+// The spine of a book as it is seen on the shelf: rounded, with the title from bottom to top. Nothing is between the
+// title and the design of the spine, so its color depends on what is behind it.
+import { computed } from 'vue'
 import type { Book } from '../../../shared/books.ts'
-import { colorsOf, drawingOf, letteringOf, type Covered } from '../covers.ts'
-import { titleSize } from '../shelf.ts'
+import { colorsOf, drawingOf, letteringOf, titleColorsOf, type Covered } from '../covers.ts'
+import { outlineWidth } from '../spineColors.ts'
+import { widthOf } from '../textWidth.ts'
+import { rowHeight, spineEdge, titleRows } from '../titleRows.ts'
 import CoverLettering from './CoverLettering.vue'
 
-const {
-  book,
-  scale = 1,
-  titleSize: knownSize,
-} = defineProps<{
+const { book, width, scale = 1 } = defineProps<{
   book: Covered & Pick<Book, 'title' | 'spineColor' | 'textColor' | 'loan'>
   width: number
   /** Bigger than on the shelf, with everything on it. */
   scale?: number
-  /** The size of the title on the shelf. Without it, it is worked out here. */
-  titleSize?: number
 }>()
-
-const title = useTemplateRef('title')
-const fittingSize = ref(14)
-const size = computed(() => knownSize ?? fittingSize.value)
 
 const drawing = computed(() => drawingOf(book, 'spine'))
 const colors = computed(() => colorsOf(book, 'spine'))
 /** Only on an own cover, which has its own font and size for the title. */
 const lettering = computed(() => letteringOf(book, 'spine'))
-/** Of the label, above and below the title together. */
-const labelPadding = computed(() => (drawing.value ? 10 : 0))
+const isBorrowed = computed(() => book.loan?.kind === 'borrowed')
 
-function fitTitle() {
-  if (knownSize) return
-  // Also counts what is cut off.
-  const length = (title.value?.scrollHeight ?? 0) - labelPadding.value
-  fittingSize.value = titleSize((length * 14) / size.value, book.height - labelPadding.value)
-}
-
-onMounted(() => {
-  fitTitle()
-  // Until the font is loaded, the titles have the width of another one.
-  void document.fonts?.ready.then(fitTitle)
+/** The one of the app, as in the style below. */
+const font = { id: 'figtree', family: "'Figtree Variable', system-ui, sans-serif" }
+/** The free space below the title, and the one above and below it together. */
+const [end, margin] = [8, 17]
+/** Always worked out for the size on the shelf, so that nothing changes when the book gets bigger. */
+const title = computed(() => {
+  const along = book.height - margin
+  const across = width - 2 * spineEdge(width, isBorrowed.value)
+  const room = { largest: 14, readable: 7, along, across, line: rowHeight }
+  return titleRows(book.title, room, (text) => widthOf(text, 700, font))
 })
-watch([() => book.title, labelPadding], fitTitle, { flush: 'post' })
+/** How far the rows are apart. A single one is as high as its letters. */
+const line = computed(() => (title.value.rows.length > 1 ? rowHeight : 1))
+/** From the middle of a row to the lower end of its letters. Several rows also leave room for a "g" in the last one. */
+const below = computed(() => (title.value.rows.length > 1 ? 0.3 : 0.35))
+
+const titleColors = computed(() => {
+  const { size, rows, longest } = title.value
+  const [across, along] = [(rows.length * line.value * size) / width, (longest * size) / book.height]
+  return titleColorsOf(book, { x: (1 - across) / 2, y: 1 - end / book.height - along, width: across, height: along })
+})
+/** All outlines are below all letters, so that no row covers a part of the one next to it. */
+const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'] : ['letters']))
 </script>
 
 <template>
   <span
     class="spine"
-    :class="{ borrowed: book.loan?.kind === 'borrowed', thin: width < 32, unboxed: drawing && !lettering, own: lettering }"
+    :class="{ borrowed: isBorrowed, thin: width < 32, own: lettering }"
     :style="{
       '--enlarged': scale,
       '--width': `${width * scale}px`,
       height: `${book.height * scale}px`,
-      padding: `${8 * scale}px 0`,
+      padding: `${end * scale}px 0`,
       backgroundColor: colors.ground,
-      color: colors.ink,
-      '--ground': colors.ground,
       '--drawing': drawing,
     }"
   >
     <template v-if="lettering">
       <CoverLettering :lettering="lettering" />
-      <i class="shade"></i>
       <span class="hidden">{{ book.title }}</span>
     </template>
-    <span v-else-if="book.title" ref="title" class="title" :style="{ fontSize: `${size * scale}px` }">{{ book.title }}</span>
+    <template v-else-if="book.title">
+      <!-- A drawing, as a browser moves the rows of a normal text to whole pixels, which can be seen on small ones. -->
+      <svg
+        class="title"
+        :style="{
+          fontSize: `${title.size * scale}px`,
+          width: `${title.rows.length * line}em`,
+          height: `${title.longest}em`,
+          color: titleColors.ink,
+          '--outline': titleColors.outline,
+        }"
+        aria-hidden="true"
+      >
+        <g v-for="layer in layers" :key="layer" :class="layer" :stroke-width="`${outlineWidth}em`">
+          <text
+            v-for="(row, i) in title.rows"
+            :key="i"
+            transform="rotate(-90)"
+            :x="`${-title.longest}em`"
+            :y="`${(i + 0.5) * line + below}em`"
+          >{{ row }}</text>
+        </g>
+      </svg>
+      <span class="hidden">{{ book.title }}</span>
+    </template>
   </span>
 </template>
 
@@ -104,9 +126,6 @@ watch([() => book.title, labelPadding], fitTitle, { flush: 'post' })
     calc(var(--down-x, 0) * var(--depth, 3px)) calc(var(--down-y, 1) * var(--depth, 3px)) var(--blur, 4px)
       color-mix(in srgb, var(--color-shadow) 55%, transparent);
   font-weight: 700;
-  line-height: 1.25;
-  text-orientation: sideways;
-  white-space: nowrap;
   writing-mode: vertical-rl;
 }
 
@@ -125,44 +144,24 @@ watch([() => book.title, labelPadding], fitTitle, { flush: 'post' })
     inset 0 0 0 calc(4 * var(--line)) var(--color-surface);
 }
 
-/* From bottom to top. */
+/* Each row runs from bottom to top. */
 .title {
-  overflow: hidden;
-  max-height: 100%;
-  rotate: 180deg;
-  text-overflow: ellipsis;
-  /* Otherwise a browser may round the width of each letter, and a smaller title is not shorter. */
+  overflow: visible;
+  flex: none;
+  fill: currentcolor;
+  pointer-events: none;
+  /* Otherwise a browser may round the width of each letter, and the title is longer than it was measured. */
   text-rendering: geometricPrecision;
+  writing-mode: horizontal-tb;
 }
 
-/* An own cover looks the same as where it was made: its label is as round as the rest of the spine. The border of a
-   borrowed book is above it. */
+.outline {
+  stroke: var(--outline);
+  stroke-linejoin: round;
+}
+
+/* The title on it fills the whole spine. */
 .own {
   position: relative;
-  background-image: var(--drawing);
-}
-
-.shade {
-  position: absolute;
-  border-radius: inherit;
-  background: var(--shading);
-  box-shadow: var(--frame, none);
-  inset: 0;
-}
-
-/* The label. It never covers the border of a borrowed book. */
-.unboxed .title {
-  padding: calc(5px * var(--enlarged)) calc(2px * var(--enlarged));
-  border-radius: calc(3px * var(--enlarged));
-  background: linear-gradient(var(--ground) 0 0) center / min(100%, var(--room, 100%)) 100% no-repeat;
-  line-height: 1;
-}
-
-.unboxed.borrowed {
-  --room: calc(var(--width) - 14 * var(--line));
-}
-
-.unboxed.borrowed.thin {
-  --room: calc(var(--width) - 10 * var(--line));
 }
 </style>

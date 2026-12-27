@@ -473,7 +473,10 @@ describe('own shelf', () => {
     answers['/api/me'] = json(200, mira)
     answers['/api/books'] = json(200, ownBooks([momo, { ...momo, id: 2, title: 'Jim Knopf' }]))
     await open('/')
-    expect(found().map((book) => book.text())).toEqual(['Momo by Michael Ende', 'Jim Knopf by Michael Ende'])
+    // The drawn title is not read out.
+    const read = found().map((book) => book.findAll('.hidden').map((text) => text.text()).join(' '))
+    expect(read).toEqual(['Momo by Michael Ende', 'Jim Knopf by Michael Ende'])
+    expect(found().map((book) => book.get('.title').text())).toEqual(['Momo', 'Jim Knopf'])
     expect(found()[0]!.get('.spine').attributes('style')).toMatch(/height: 130px/)
   })
 

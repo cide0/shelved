@@ -35,15 +35,29 @@ describe('the label on the front', () => {
 })
 
 describe('the title on the spine', () => {
-  it.each([['Dune'], [long], [word]])('fits on thin and thick books', (title) => {
-    for (const spine of [34, 51, 112]) {
+  it.each([['Dune'], [long], [word], [`${long} `.repeat(3).slice(0, 300)]])('is completely on thin and thick books', (title) => {
+    for (const spine of [31.6, 51, 122]) {
       const { box, lines } = spineLettering(emptyDesign(), title, spine)
+      expect(box.x).toBeGreaterThanOrEqual(0)
       expect(box.y).toBeGreaterThan(0)
       expect(box.width).toBeLessThanOrEqual(spine)
-      expect(widthOf(lines[0]!)).toBeLessThanOrEqual(192.1)
+      for (const line of lines) {
+        expect(widthOf(line)).toBeLessThanOrEqual(192.5)
+        // `y` is the lower end of the letters, seen from the middle of the spine.
+        expect(line.y).toBeLessThan(spine / 2)
+        expect(line.y - line.size * 0.7).toBeGreaterThan(-spine / 2)
+      }
+      const all = lines.map(({ text }) => text).join('')
+      expect(all.replace(/[\s-]/g, '')).toBe(title.replace(/[\s-]/g, ''))
     }
-    const { text } = spineLettering(emptyDesign(), title, 40).lines[0]!
-    expect(text.endsWith('…')).toBe(title !== 'Dune')
+  })
+
+  it('has no label, but the front has one', () => {
+    const design = { ...emptyDesign(), spine: { base: '#12344D', items: [] } }
+    const lettering = spineLettering(design, 'Dune', 40)
+    expect(lettering.ground).toBeUndefined()
+    expect(lettering.ink).toBe('#FFFFFF')
+    expect(frontLettering(design, { title: 'Dune', author: '' }).ground).toBe('#FFFFFF')
   })
 })
 

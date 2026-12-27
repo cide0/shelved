@@ -7,13 +7,6 @@ import type { Point } from './zoom.ts'
 export const bookWidth = (pages: number | null): number =>
   Math.round(Math.min(56, Math.max(20, 16 + 0.07 * (pages ?? 200))))
 
-/** The free space above and below a title together. */
-const titleMargin = 16
-
-/** Long titles get a little smaller, so that more of them is visible. `length` is the one at 14 pixels. */
-export const titleSize = (length: number, height: number): number =>
-  Math.min(14, Math.max(11, (14 * (height - titleMargin - 1)) / length))
-
 /** The book at a point or, as fingers are not exact, the closest one that is not further away than `reach`. */
 export function bookNear<T extends Item>(items: readonly T[], { x, y }: Point, reach: number): T | undefined {
   let nearest: T | undefined

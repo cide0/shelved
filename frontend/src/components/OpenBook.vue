@@ -60,12 +60,10 @@ import RatingsOverlay from './RatingsOverlay.vue'
 import RequestButton from './RequestButton.vue'
 import WriteEntryOverlay from './WriteEntryOverlay.vue'
 
-const { item, screen, titleSize, highlighted, byKeyboard, brightness, opacity, readOnly } = defineProps<{
+const { item, screen, highlighted, byKeyboard, brightness, opacity, readOnly } = defineProps<{
   item: Standing
   /** Where the shelf is right now. The user may turn the phone while the book is open. */
   screen: OnScreen
-  /** Of the title on the spine, as it is on the shelf. */
-  titleSize: number
   /** Whether the book was highlighted when it was clicked. */
   highlighted: boolean
   /** Whether the book was opened with the keyboard. */
@@ -601,7 +599,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
       v-if="isSpread"
       v-model:text-size="textSize"
       :book="item.book"
-      v-bind="{ pages, ratings, picture, loading, titleSize, scale, cover, position }"
+      v-bind="{ pages, ratings, picture, loading, scale, cover, position }"
       :layout="openLayout"
       :width="item.width"
       @turn="turn"
@@ -616,7 +614,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
       v-else
       ref="closedBook"
       :book="item.book"
-      v-bind="{ picture, loading, atGoogle, titleSize, scale, placing, out }"
+      v-bind="{ picture, loading, atGoogle, scale, placing, out }"
       :layout="closedLayout"
       :width="item.width"
       :brightness="shelfBrightness"

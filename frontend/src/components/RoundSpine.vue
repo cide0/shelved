@@ -7,9 +7,8 @@ import BookSpine from './BookSpine.vue'
 
 const { width, scale } = defineProps<{
   book: InstanceType<typeof BookSpine>['book']
-  /** The first three are those on the shelf, and `scale` is how much bigger it is here. */
+  /** The first two are those on the shelf, and `scale` is how much bigger it is here. */
   width: number
-  titleSize: number
   scale: number
   /** As on the shelf. Seen straight from the front, both look the same, so nothing jumps when this changes. */
   flat?: boolean
@@ -30,7 +29,7 @@ const strips = computed(() =>
 <template>
   <div class="round" :style="{ width: `${thickness}px` }" aria-hidden="true">
     <div v-show="flat" class="whole" :style="{ transform: `translateZ(${bulgeOf(thickness)}px)` }">
-      <BookSpine v-bind="{ book, width, scale, titleSize }" style="height: 100%" />
+      <BookSpine v-bind="{ book, width, scale }" style="height: 100%" />
     </div>
     <div v-show="!flat" class="bent">
       <template v-for="strip in strips" :key="strip.x">
@@ -42,7 +41,7 @@ const strips = computed(() =>
           }"
         >
           <BookSpine
-            v-bind="{ book, width, scale, titleSize }"
+            v-bind="{ book, width, scale }"
             class="part"
             :style="{ left: `${-strip.x}px`, height: '100%' }"
           />

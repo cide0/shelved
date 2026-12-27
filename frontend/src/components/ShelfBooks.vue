@@ -303,7 +303,7 @@ function tap(event: PointerEvent) {
 }
 
 // The book that is taken off the shelf. It is invisible here until it is back.
-const taken = shallowRef<{ id: number; key: number; titleSize: number; highlighted: boolean; byKeyboard: boolean }>()
+const taken = shallowRef<{ id: number; key: number; highlighted: boolean; byKeyboard: boolean }>()
 const takenItem = computed(() => itemWith(taken.value?.id))
 
 // When a borrowed book is given back, it gets another id, but stays open as it is.
@@ -317,17 +317,12 @@ watch(
 )
 
 const elementOf = (id: number) => list.value!.children[items.value.findIndex(({ book }) => book.id === id)]!
-/** Own covers have no such title, as the one on them always has the same size compared to the book. */
-function titleSizeOf(id: number): number {
-  const title = elementOf(id).querySelector('.title')
-  return title ? parseFloat(getComputedStyle(title).fontSize) : 14
-}
 
 function takeOut({ book: { id } }: Standing, byKeyboard = false) {
   if (!screen.value) return
   const highlighted = lit.value === id
   letGo()
-  taken.value = { id, key: id, titleSize: titleSizeOf(id), highlighted, byKeyboard }
+  taken.value = { id, key: id, highlighted, byKeyboard }
 }
 
 /** How bright a book is during a search, see ShelfBook. */
@@ -348,12 +343,6 @@ async function putBack(id: number) {
   await nextTick()
   const element = list.value?.children[Math.min(index, items.value.length - 1)]
   element?.querySelector('button')!.focus({ preventScroll: true })
-}
-
-async function showEdited(book: Book) {
-  emit('edited', book)
-  await nextTick()
-  if (taken.value) taken.value = { ...taken.value, titleSize: titleSizeOf(book.id) }
 }
 
 function removeTaken(id: number) {
@@ -493,7 +482,8 @@ onUnmounted(() => window.removeEventListener('keydown', pressEsc))
 /** The view is another one now. */
 function changeView() {
   unlight()
-  hideBox()
+  asked.value = undefined
+  bed.value?.changeView()
 }
 
 defineExpose({
@@ -619,7 +609,6 @@ defineExpose({
       :key="taken.key"
       :item="takenItem"
       :screen="screen"
-      :title-size="taken.titleSize"
       :highlighted="taken.highlighted"
       :by-keyboard="taken.byKeyboard"
       :brightness="brightnessOf(taken.id)"
@@ -627,7 +616,7 @@ defineExpose({
       :read-only="readOnly"
       :borrowing="borrowing"
       @close="putBack(taken.id)"
-      @edited="showEdited"
+      @edited="emit('edited', $event)"
       @deleted="removeTaken(taken.id)"
     />
   </Teleport>

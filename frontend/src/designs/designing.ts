@@ -116,7 +116,7 @@ export function useDesigning(start: Design, book: () => CoveredBook) {
     picked.value = pick
   }
 
-  /** A place for a new shape that no other one has, and where no text hides it if possible. */
+  /** A place for a new shape that no other one has, and where it is not behind a text if possible. */
   function newPlace(isWide: boolean): [x: number, y: number] {
     const box = {
       front: () => labelBox.value,

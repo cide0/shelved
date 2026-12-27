@@ -1,8 +1,12 @@
 // Where the title, the author and the summary go on an own cover, in drawing units. Whatever a book is called, all of it
-// stays on the cover: long texts first get smaller letters, and what still doesn't fit ends with "…".
-import { fontById, coverFonts, inkFor, type CoverFont, type Design } from '../../../shared/designs.ts'
+// stays on the cover: long texts first get smaller letters, and what still doesn't fit ends with "…". Only the spine
+// always shows the whole title.
+import { fontById, coverFonts, designSvg, inkFor, type CoverFont, type Design } from '../../../shared/designs.ts'
 import { coverHeight, coverWidth } from '../../../shared/patterns.ts'
-import { widthOf } from './fonts.ts'
+import { titleColors } from '../spineColors.ts'
+import { widthOf } from '../textWidth.ts'
+import { titleRows } from '../titleRows.ts'
+import './fonts.ts'
 
 export interface Titled {
   title: string
@@ -24,13 +28,16 @@ export interface Line {
   y: number
 }
 
-/** Everything that is needed to draw a text with its label. */
+/** Everything that is needed to draw a text, with its label if it has one. */
 export interface Lettering {
   viewBox: string
-  /** The plain label. */
+  /** The place of the text with some room around it. */
   box: Box
-  ground: string
+  /** The color of the label, which is as large as the box. The title on the spine has none. */
+  ground?: string
   ink: string
+  /** The color of a thin line around the letters. */
+  outline?: string
   family: string
   lines: Line[]
   /** The line around the label on the front. */
@@ -167,24 +174,46 @@ export function frontLettering(design: Design, book: Titled): Lettering {
   }
 }
 
-/** `spine` is how thick the book is in drawing units. */
-export function spineLettering(design: Design, title: string, spine: number): Lettering {
+/** The title has a color that can be read on the shapes behind it. */
+function titleColorsOn(design: Design, spine: number, { x, y, width, height }: Box) {
+  const { base, items } = design.spine
+  const place = { x: x / spine, y: y / coverHeight, width: width / spine, height: height / coverHeight }
+  return titleColors(
+    {
+      id: `${JSON.stringify(design.spine)} ${spine}`,
+      svg: () => designSvg(design, 'spine', spine),
+      colors: [base, ...items.flatMap(({ a, b }) => [a, b])],
+    },
+    place,
+  )
+}
+
+/** `spine` is how thick the book is in drawing units, and `edge` is how much of it stays free on each side. */
+export function spineLettering(design: Design, title: string, spine: number, edge = 4): Lettering {
   const font = fontOf(design)
   const max = coverHeight * 0.8
   const bottom = coverHeight * 0.93
   const width = (text: string) => widthOf(text, font.bold, font)
   const largest = Math.min(18, spine * 0.5) * font.size
-  const size = Math.min(largest, Math.max(11 * font.size, max / width(title)))
-  const text = width(title) * size > max + 0.01 ? cut(title, max, (part) => width(part) * size) : title
-  const length = width(text) * size + 14
-  const across = Math.min(spine, size + 8)
+  const room = { largest, readable: 12 * font.size, along: max, across: spine - 2 * edge, line: font.line }
+  const { size, rows, longest } = titleRows(title, room, width)
+  const row = size * font.line
+  const length = longest * size + 14
+  const across = Math.min(spine, size + (rows.length - 1) * row + 8)
+  const box = { x: (spine - across) / 2, y: bottom - length, width: across, height: length }
   return {
     viewBox: `0 0 ${spine} ${coverHeight}`,
-    box: { x: (spine - across) / 2, y: bottom - length, width: across, height: length },
-    ...colors(design.spine.base),
+    box,
+    ...titleColorsOn(design, spine, box),
     family: font.family,
     start: { x: round(spine / 2), y: round(bottom - 7) },
-    lines: [{ text, size: round(size), weight: font.bold, x: 0, y: round(size * 0.35) }],
+    lines: rows.map((text, i) => ({
+      text,
+      size: round(size),
+      weight: font.bold,
+      x: 0,
+      y: round(size * 0.35 + (i - (rows.length - 1) / 2) * row),
+    })),
   }
 }
 

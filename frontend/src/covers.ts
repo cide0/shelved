@@ -8,6 +8,8 @@ import { buying } from './coins.ts'
 import type { Lettering } from './designs/text.ts'
 import { call, json, user } from './session.ts'
 import { bookWidth } from './shelf.ts'
+import { titleColors, type Place, type TitleColors } from './spineColors.ts'
+import { spineEdge } from './titleRows.ts'
 
 /** The code that draws the patterns. It is only loaded when a book has one, or when they are in a window. */
 const code = shallowRef<typeof import('../../shared/patterns.ts')>()
@@ -98,14 +100,17 @@ export function drawingOf({ cover, ...size }: Covered, part: CoverPart, shape = 
 
 /** The title and the author on an own cover. Other covers have none. */
 export function letteringOf(
-  book: Covered & Pick<Book, 'title'> & Partial<Pick<Book, 'author'>>,
+  book: Covered & Pick<Book, 'title'> & Partial<Pick<Book, 'author' | 'loan'>>,
   part: 'front' | 'spine',
 ): Lettering | undefined {
   const design = designOf(book.cover)
   if (!design || !book.title) return
   const { frontLettering, spineLettering } = designCode.value!
-  const { title, author = '' } = book
-  return part === 'front' ? frontLettering(design, { title, author }) : spineLettering(design, title, spineOf(book))
+  const { title, author = '', loan } = book
+  if (part === 'front') return frontLettering(design, { title, author })
+  // The border of a borrowed book is not part of the cover.
+  const edge = loan?.kind === 'borrowed' ? (spineEdge(bookWidth(book.pages), true) / book.height) * coverHeight : undefined
+  return spineLettering(design, title, spineOf(book), edge)
 }
 
 /** The font of an own cover, which the summary on the back has too. */
@@ -123,6 +128,15 @@ export function colorsOf(
   if (design) return { ground: design[part].base, ink: designCode.value!.inkFor(design[part].base) }
   const pattern = patternOf(book.cover)
   return pattern ? { ground: pattern.label, ink: pattern.ink } : { ground: book.spineColor, ink: book.textColor }
+}
+
+/** The colors of the title at a place on the spine. An own cover has them in `letteringOf`. */
+export function titleColorsOf(book: Covered & Pick<Book, 'spineColor' | 'textColor'>, place: Place): TitleColors {
+  const pattern = patternOf(book.cover)
+  if (!pattern) return { ink: book.textColor }
+  const spine = spineOf(book)
+  const svg = () => code.value!.coverSvg(pattern, 'spine', spine)
+  return titleColors({ id: `${pattern.id} ${spine}`, svg, colors: pattern.colorway.colors }, place)
 }
 
 /** The strongest color of a pattern, for the light behind a new cover. */

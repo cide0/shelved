@@ -8,6 +8,7 @@ import { flatPlaces, type CoveredBook, type Designing } from '../designs/designi
 import { reachOf } from '../designs/reach.ts'
 import { backLettering, fontOf, frontLettering, googleHeight, spineLettering, type Box } from '../designs/text.ts'
 import { isCalm } from '../device.ts'
+import { shading } from '../spineColors.ts'
 import CoverText from './CoverText.vue'
 
 const { designing, book } = defineProps<{ designing: Designing; book: CoveredBook }>()
@@ -44,11 +45,6 @@ const roundEnds = computed(() => {
   const [top, bottom] = [spine * 0.11, spine * 0.05]
   return `M0 ${top}A${spine / 2} ${top} 0 0 1 ${spine} ${top}V${coverHeight - bottom}A${spine / 2} ${bottom} 0 0 1 0 ${coverHeight - bottom}Z`
 })
-/** The same shading as in BookSpine. */
-const shading = [
-  [0, 'dark', 0.52], [9, 'dark', 0.2], [15, 'dark', 0], [15, 'light', 0], [22, 'light', 0.1], [36, 'light', 0.3],
-  [50, 'light', 0.1], [62, 'light', 0], [62, 'dark', 0], [66, 'dark', 0.06], [88, 'dark', 0.3], [100, 'dark', 0.58],
-] as const
 
 /* What is seen */
 type View = [x: number, y: number, width: number, height: number]
@@ -302,6 +298,13 @@ defineExpose({ focus: () => flat.value?.focus({ preventScroll: true }) })
           <!-- Only made of the known shapes and checked colors, see shared/designs.ts. -->
           <g v-html="item.svg" />
         </g>
+        <rect
+          v-if="part === 'spine'"
+          class="fixed"
+          :width="width"
+          :height="coverHeight"
+          :fill="`url(#${id}-round)`"
+        />
         <g v-if="lettering" :class="part === 'front' ? 'item' : 'fixed'" :data-item="part === 'front' ? 'label' : undefined">
           <CoverText :lettering="lettering" />
           <!-- What Google asks for next to its summaries. On the book, it is in the same place. -->
@@ -322,13 +325,6 @@ defineExpose({ focus: () => flat.value?.focus({ preventScroll: true }) })
             </a>
           </g>
         </g>
-        <rect
-          v-if="part === 'spine'"
-          class="fixed"
-          :width="width"
-          :height="coverHeight"
-          :fill="`url(#${id}-round)`"
-        />
       </g>
     </g>
     <g v-if="frameBox" :transform="frameBox.transform">

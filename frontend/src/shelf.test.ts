@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookNear, bookWidth, headsFor, infoPlace, requestHeight, titleSize } from './shelf.ts'
+import { bookNear, bookWidth, headsFor, infoPlace, requestHeight } from './shelf.ts'
 
 it.each([
   [80, 22],
@@ -10,15 +10,6 @@ it.each([
   [9999, 56],
 ])('a book with %s pages is %s pixels wide', (pages, width) => {
   expect(bookWidth(pages)).toBe(width)
-})
-
-it.each([
-  ['short', 60, 14],
-  ['a little too long', 105, 12],
-  ['much too long', 2000, 11],
-  ['not measured', 0, 14],
-])('a title that is %s has a readable size and fits if possible', (_name, length, size) => {
-  expect(titleSize(length, 107)).toBe(size)
 })
 
 describe('the book at a point', () => {

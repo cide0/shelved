@@ -3,6 +3,7 @@ import { placeOf, shapeSvg, spineShift, type Design } from '../../../shared/desi
 import { coverHeight, coverWidth, type CoverPart } from '../../../shared/patterns.ts'
 import type { CoveredBook } from '../designs/designing.ts'
 import { backLettering, fontOf, frontLettering, googleHeight, spineLettering, type Lettering } from '../designs/text.ts'
+import { outlineWidth } from '../spineColors.ts'
 import { paint } from '../wheel/coinPicture.ts'
 
 /** Pixels for each drawing unit. */
@@ -52,14 +53,17 @@ export const drawPages = () =>
   })
 
 /** The same as CoverText on the page. */
-function drawLettering(context: CanvasRenderingContext2D, { box, ground, ink, family, lines, frame, centered, start }: Lettering) {
+function drawLettering(context: CanvasRenderingContext2D, lettering: Lettering) {
+  const { box, ground, ink, outline, family, lines, frame, centered, start } = lettering
   context.save()
   // As on the page, where a browser would round the width of each letter otherwise.
   context.textRendering = 'geometricPrecision'
-  context.fillStyle = ground
-  context.beginPath()
-  context.roundRect(box.x, box.y, box.width, box.height, 3)
-  context.fill()
+  if (ground) {
+    context.fillStyle = ground
+    context.beginPath()
+    context.roundRect(box.x, box.y, box.width, box.height, 3)
+    context.fill()
+  }
   context.fillStyle = context.strokeStyle = ink
   if (frame) {
     context.lineWidth = frame.stroke
@@ -72,6 +76,15 @@ function drawLettering(context: CanvasRenderingContext2D, { box, ground, ink, fa
     context.rotate(-Math.PI / 2)
   }
   if (centered) context.textAlign = 'center'
+  if (outline) {
+    context.strokeStyle = outline
+    context.lineJoin = 'round'
+    for (const { text, size, weight, x, y } of lines) {
+      context.font = `${weight} ${size}px ${family}`
+      context.lineWidth = size * outlineWidth
+      context.strokeText(text, x, y)
+    }
+  }
   for (const { text, size, weight, x, y } of lines) {
     context.font = `${weight} ${size}px ${family}`
     context.fillText(text, x, y)

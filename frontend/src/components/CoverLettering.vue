@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The title on an own cover, on its small plain label. It fills its element, whatever size that has. It is part of the
+// The title on an own cover. It fills its element, whatever size that has. It is part of the
 // page and not of the drawing below it, as browsers don't let pictures use the fonts.
 import type { Lettering } from '../designs/text.ts'
 import CoverText from './CoverText.vue'

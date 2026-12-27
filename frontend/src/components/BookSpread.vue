@@ -20,7 +20,6 @@ const { pages, layout, cover, position, width, scale } = defineProps<{
   /** Whether the picture is still on its way. */
   loading?: boolean
   width: number
-  titleSize: number
   scale: number
   layout: Layout
   /** How far the cover is open, from 0 to 1. */
@@ -71,7 +70,7 @@ const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, 
   <!-- It is always behind the cover and the pages, and disappears under them. -->
   <div v-if="cover < 1" class="under" :style="{ '--thickness': `${width * scale}px`, transform: `translateX(${moved}px)` }">
     <div :style="{ transform: `rotateY(${spineAngle}deg)` }">
-      <RoundSpine class="spine" v-bind="{ book, width, scale, titleSize }" />
+      <RoundSpine class="spine" v-bind="{ book, width, scale }" />
     </div>
   </div>
   <div class="spread" :style="{ transform: `translateX(${moved}px)` }">

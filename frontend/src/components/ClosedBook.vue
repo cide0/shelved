@@ -19,7 +19,6 @@ const { book, layout, width, scale, out } = defineProps<{
   atGoogle?: AtGoogle
   layout: Layout
   width: number
-  titleSize: number
   scale: number
   placing: Placing
   /** How far it is pulled out of the shelf, from 0 to 1. Until then, only its spine is there. */
@@ -76,7 +75,7 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
       @keydown.enter.prevent="!$event.repeat && emit('open')"
       @keydown.space.prevent="!$event.repeat && emit('open')"
     />
-    <RoundSpine class="spine" v-bind="{ book, width, scale, titleSize }" :flat="out < 1" />
+    <RoundSpine class="spine" v-bind="{ book, width, scale }" :flat="out < 1" />
     <div class="side back" :style="{ '--drawing': drawing, '--book': colors.ground, '--on-book': colors.ink }">
       <BookBack
         v-if="atGoogle?.summary && atGoogle.summaryId"
