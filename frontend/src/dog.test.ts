@@ -128,7 +128,7 @@ const bed = () => {
 const hearts = () => document.querySelectorAll('.heart').length
 const isAwake = () => !find('.dog')!.classList.contains('sleeping')
 /** Out of its bed. */
-const isUp = () => Boolean(find('.dog .picture'))
+const isUp = () => !find('.dog')!.matches('.sleeping, .awake')
 
 async function send(type: string, target: Element | null | undefined, x: number, more: PointerEventInit = {}) {
   const init = { bubbles: true, isPrimary: true, pointerId: 1, pointerType: 'mouse', buttons: type === 'pointerup' ? 0 : 1, clientX: 16 + x, clientY: 700 }
@@ -306,7 +306,7 @@ describe('the dog', () => {
     await vi.advanceTimersByTimeAsync(8000)
     expect([isAwake(), hearts() > 5]).toEqual([true, true])
     await send('pointerup', outline(), 900)
-    await vi.advanceTimersByTimeAsync(2000)
+    await vi.advanceTimersByTimeAsync(3500)
     expect(isUp()).toBe(true)
     await vi.advanceTimersByTimeAsync(80_000)
     expect(isAwake()).toBe(false)
@@ -323,7 +323,9 @@ describe('the dog', () => {
     await press('Escape')
     button('Pet the dog')!.click()
     await vi.advanceTimersByTimeAsync(2000)
-    expect([isUp(), hearts()]).toEqual([true, 1])
+    expect([isAwake(), isUp()]).toEqual([true, false])
+    await vi.advanceTimersByTimeAsync(2800)
+    expect([isUp(), hearts() > 5]).toEqual([true, true])
   })
 
   it('takes a heart away again when it has come up', async () => {

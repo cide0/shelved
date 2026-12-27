@@ -5,12 +5,13 @@ import { bedPlace, type Dog } from '../../../shared/dog.ts'
 import { shelfWidth } from '../../../shared/shelf.ts'
 import bedPicture from '../assets/dog-bed.webp'
 import dogPicture from '../assets/dog.webp'
+import inBedPicture from '../assets/dog-in-bed.webp'
 import turnPicture from '../assets/dog-turn.webp'
 import { isCalm, isPhone } from '../device.ts'
 import { openWindows } from '../dialog.ts'
 import { createClock } from '../dog/clock.ts'
 import { besideBed, createDog } from '../dog/life.ts'
-import { bedPoses, floorPoses, hopFits, positionOf, sheets, turnEnd, type Sheet } from '../dog/pictures.ts'
+import { bedPoses, bedSize, floorPoses, hopFits, positionOf, sheets, turnEnd, type Sheet } from '../dog/pictures.ts'
 import { followEdge, onScreen } from '../moving.ts'
 import DecorationBox from './DecorationBox.vue'
 import DogName from './DogName.vue'
@@ -49,7 +50,7 @@ watch(() => bed.x, life.moveBed)
 /** It appears when all pictures are there. */
 const isLoaded = ref(false)
 const load = (address: string) => Object.assign(new Image(), { src: address }).decode()
-Promise.all([bedPicture, dogPicture, turnPicture].map(load)).then(() => (isLoaded.value = true), () => {})
+Promise.all([bedPicture, inBedPicture, dogPicture, turnPicture].map(load)).then(() => (isLoaded.value = true), () => {})
 
 const isHidden = ref(document.hidden)
 const checkHidden = () => (isHidden.value = document.hidden)
@@ -83,12 +84,18 @@ const isTurning = computed(() => dog.doing === 'turning')
 /** The picture before this one, if a part of it can still be seen. */
 const before = computed(() => (dog.fade ? dog.before : undefined))
 const unseen = 0.001
-/** First this picture appears on the one before, and then that one goes. The dog is never transparent in between. */
-const appearing = () => (before.value ? Math.max(unseen, Math.min(1, 2 - 2 * dog.fade)) : 1)
-const going = (sheet: 'floor' | 'turn') => (before.value?.sheet === sheet ? Math.min(1, 2 * dog.fade) : unseen)
+/**
+ * At a turn, this picture appears as much as the one before goes, and they are added up, so that its shadow stays the same.
+ * In a jump, they are too different for that. This one first appears on the one before, and then that one goes, so that the
+ * dog is never transparent.
+ */
+const isAdded = computed(() => isTurning.value || before.value?.sheet === 'turn')
+const pace = computed(() => (isAdded.value ? 1 : 2))
+const appearing = () => (before.value ? Math.max(unseen, Math.min(1, pace.value * (1 - dog.fade))) : 1)
+const going = (sheet: 'floor' | 'turn') => (before.value?.sheet === sheet ? Math.min(1, pace.value * dog.fade) : unseen)
 /** In the middle of the body, which stays where it is when the dog leans to the side. */
 const leanHeight = 60
-const size = ({ width, height }: Sheet) => ({ width: `${width}px`, height: `${height}px` })
+const size = ({ width, height }: Pick<Sheet, 'width' | 'height'>) => ({ width: `${width}px`, height: `${height}px` })
 const picture = (sheet: Sheet, number: number) => ({
   backgroundSize: `${sheet.columns * 100}% ${sheet.rows * 100}%`,
   backgroundPosition: positionOf(sheet, number),
@@ -103,26 +110,49 @@ function floorPicture(number: number) {
       `translate(${fit.x}px, ${fit.y}px) rotate(${fit.turn}deg) matrix(1, 0, ${fit.lean / leanHeight}, 1, ${fit.lean}, 0)`,
   }
 }
+/**
+ * Browsers forget big pictures after a while and need a moment to get them back. A change makes them do it, so there is one
+ * while the dog looks around before its turn, and not in the middle of it.
+ */
+const isLookingAround = computed(() => !dog.inBed && dog.picture >= floorPoses.idle && dog.picture < floorPoses.pet)
+function turnPose() {
+  if (isTurning.value) return dog.picture
+  if (before.value?.sheet === 'turn') return before.value.picture
+  return isLookingAround.value ? 1 : 0
+}
 const turnLayer = computed(() => ({
-  ...picture(sheets.turn, isTurning.value ? dog.picture : before.value?.sheet === 'turn' ? before.value.picture : 0),
-  opacity: isTurning.value ? 1 : going('turn'),
+  ...picture(sheets.turn, turnPose()),
+  opacity: isTurning.value ? appearing() : going('turn'),
 }))
 const beforeLayer = computed(() => ({
   ...floorPicture(before.value?.sheet === 'floor' ? before.value.picture : floorPoses.stand),
   opacity: going('floor'),
 }))
-const nowLayer = computed(() => ({
-  ...floorPicture(isTurning.value ? floorPoses.stand : dog.picture),
-  opacity: isTurning.value ? unseen : appearing(),
-}))
+const nowLayer = computed(() => {
+  const isElsewhere = isTurning.value || dog.inBed
+  // The same here: this changes when the dog has just been petted in its bed, and not in the middle of its jump.
+  const waiting = dog.inBed && dog.doing !== 'awake' ? floorPoses.hop : floorPoses.stand
+  return {
+    ...floorPicture(isElsewhere ? waiting : dog.picture),
+    opacity: isElsewhere ? unseen : appearing(),
+  }
+})
 // All of them are moved in 3D, so that browsers don't draw the shelf again with every step.
 const bedStyle = computed(() => ({
-  ...size(sheets.bed),
-  bottom: `${bedLane - sheets.bed.base}px`,
-  transform: `translate3d(${dog.bed - sheets.bed.width / 2}px, 0, 0)`,
+  ...size(bedSize),
+  bottom: `${bedLane - bedSize.base}px`,
+  transform: `translate3d(${dog.bed - bedSize.width / 2}px, 0, 0)`,
+}))
+/** Also drawn while the dog is out of its bed, so that the browser has it ready when it comes back. */
+const inBedLayer = computed(() => ({
+  ...size(sheets.inBed),
+  ...picture(sheets.inBed, dog.inBed ? dog.picture : bedPoses.stand),
+  bottom: `${bedLane - sheets.inBed.base}px`,
+  transform: `translate3d(${dog.bed - sheets.inBed.width / 2}px, 0, 0)`,
+  opacity: dog.inBed ? 1 : unseen,
 }))
 const dogStyle = computed(() => {
-  const sheet = dog.inBed ? sheets.bed : sheets.floor
+  const sheet = dog.inBed ? bedSize : sheets.floor
   return {
     ...size(sheet),
     bottom: `${(dog.inBed ? bedLane : lane) - sheet.base}px`,
@@ -250,7 +280,7 @@ function moveWithKey(event: KeyboardEvent) {
 /** What has the focus of the keyboard has a frame, which is equally thick at every zoom. */
 const focused = ref<'bed' | 'dog'>()
 const scale = computed(() => (focused.value && area?.view ? area.view.scale : undefined))
-const reveal = (x: number) => area?.reveal({ x, y: layer.value!.offsetTop - 70, width: sheets.bed.width })
+const reveal = (x: number) => area?.reveal({ x, y: layer.value!.offsetTop - 70, width: bedSize.width })
 function focus(event: FocusEvent, what: 'bed' | 'dog') {
   if (!(event.target as Element).matches(':focus-visible')) return
   focused.value = what
@@ -270,24 +300,27 @@ function showName() {
 }
 onUnmounted(() => clearTimeout(hiding))
 
+/** How much of its turn is over, up to where it only straightens. */
+const turnPart = () => Math.min(1, dog.picture / turnEnd)
 /** How far it is above the dog, in the pixels of the screen. */
 const tagGap = 9
 /** How far the top of the dog is above the lower edge of the layer. */
 function topOfDog() {
-  if (dog.doing === 'sleeping') return 125
   if (dog.inBed) {
-    // Step by step while it wakes up and stands up.
-    if (dog.picture < bedPoses.rise) return 125 + 9 * (dog.picture - bedPoses.wake)
-    return dog.picture < bedPoses.sleep ? 161 + 6.8 * (dog.picture - bedPoses.rise) : 161
+    // It moves along while the dog wakes up and stands up.
+    const { sleep, look, stand } = bedPoses
+    const awake = Math.min(1, Math.max(0, (dog.picture - sleep) / (look - sleep)))
+    const up = dog.picture > look && dog.picture <= stand ? (dog.picture - look) / (stand - look) : 0
+    return 125 + 36 * awake + 34 * up
   }
   // Its head or its tail is higher in a jump, and its tail in the middle of a turn.
   if (dog.doing === 'hopping') return 145 + dog.y + 125 * Math.sin((Math.PI * Math.abs(dog.pitch)) / 180)
-  return dog.doing === 'turning' ? 145 + 30 * Math.sin((Math.PI * dog.picture) / turnEnd) : 145
+  return dog.doing === 'turning' ? 145 + 30 * Math.sin(Math.PI * turnPart()) : 145
 }
 /** On the floor, the name is closer to the head, as there is only the low back in the middle. */
 function towardsHead() {
   if (dog.inBed) return 0
-  const turned = dog.doing === 'turning' ? Math.cos((Math.PI * dog.picture) / turnEnd) : 1
+  const turned = dog.doing === 'turning' ? Math.cos(Math.PI * turnPart()) : 1
   // It gets there while the dog jumps away from its bed.
   const away = dog.doing === 'hopping' ? Math.min(1, Math.abs(dog.x - dog.bed) / besideBed) : 1
   return 80 * dog.facing * turned * away
@@ -341,17 +374,12 @@ defineExpose({
     <template v-if="isLoaded">
       <span
         class="bed"
-        :style="[bedStyle, picture(sheets.bed, dog.inBed ? dog.picture : bedPoses.empty)]"
+        :style="bedStyle"
         role="img"
         :aria-label="readOnly ? 'Dog bed' : undefined"
         :aria-hidden="!readOnly"
       />
-      <!-- It goes and uncovers the picture that comes after it. -->
-      <span
-        v-if="before?.sheet === 'bed'"
-        class="bed going"
-        :style="[bedStyle, picture(sheets.bed, before.picture), { opacity: dog.fade }]"
-      />
+      <span class="bed lying" :style="inBedLayer" />
       <button
         v-if="!readOnly"
         ref="holder"
@@ -370,7 +398,7 @@ defineExpose({
       <button
         type="button"
         class="dog"
-        :class="shape"
+        :class="[shape, { added: isAdded }]"
         :style="dogStyle"
         :aria-label="`Pet ${bed.name ?? 'the dog'}`"
         @pointerdown="$event.pointerType === 'mouse' && $event.preventDefault()"
@@ -378,15 +406,14 @@ defineExpose({
         @blur="focused = undefined"
         @click="!$event.detail && life.pet()"
       >
-        <template v-if="!dog.inBed">
-          <!-- All three are always drawn, so that the browser has them ready and the dog never blinks. -->
-          <span class="picture turn" :class="{ turned: !isTurning }" :style="turnLayer" />
-          <span class="picture" :style="beforeLayer" />
-          <span class="picture" :style="nowLayer" />
-        </template>
+        <!-- All three are always drawn, also in the bed and in the same size, so that the browser has them ready and the dog
+          never blinks. -->
+        <span class="picture turn" :class="{ turned: !isTurning }" :style="[size(sheets.turn), turnLayer]" />
+        <span class="picture" :style="[size(sheets.floor), beforeLayer]" />
+        <span class="picture" :style="[size(sheets.floor), nowLayer]" />
         <span class="outline" @pointerdown="pet" @pointerenter="hover" @pointermove="hover" @pointerleave="isHovered = false" />
       </button>
-      <span v-if="dog.behindRim" class="bed rim" :style="[bedStyle, picture(sheets.bed, bedPoses.empty)]" />
+      <span v-if="dog.behindRim" class="bed rim" :style="bedStyle" />
       <svg
         v-for="heart in hearts"
         :key="heart.id"
@@ -447,7 +474,12 @@ button {
 
 .bed {
   background-image: url('../assets/dog-bed.webp');
+  background-size: 100% 100%;
   pointer-events: none;
+}
+
+.lying {
+  background-image: url('../assets/dog-in-bed.webp');
 }
 
 /* The front of the bed, which hides the paws of the dog when it gets in and out. Without its shadow, which is there already. */
@@ -457,13 +489,6 @@ button {
     42.8% 68.8%, 46.4% 69%, 53.6% 69%, 57.2% 68.8%, 60.8% 68.5%, 64.4% 68%, 68% 67.2%, 71.6% 66.2%, 75.2% 64.9%,
     78.8% 63.3%, 82.4% 61.3%, 86% 59%, 87% 52%, 91% 51%, 91% 62%, 87% 69%, 79% 76%, 68% 81%,
     50% 84%, 32% 81%, 21% 76%, 13% 69%, 9% 62%
-  );
-}
-
-/* Everything but the shadow of the bed, which would be darker with two of them. */
-.going {
-  clip-path: polygon(
-    0% 0%, 100% 0%, 100% 45%, 91% 62%, 87% 69%, 79% 76%, 68% 81%, 50% 84%, 32% 81%, 21% 76%, 13% 69%, 9% 62%, 0% 45%
   );
 }
 
@@ -493,6 +518,11 @@ button {
   background-image: url('../assets/dog.webp');
   /* The place between the paws. */
   transform-origin: 50% 171px;
+}
+
+/* Not drawn on top of each other, so that two shadows are not darker than one. */
+.added .picture {
+  mix-blend-mode: plus-lighter;
 }
 
 .turn {

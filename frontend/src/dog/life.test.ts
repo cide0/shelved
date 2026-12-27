@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { shelfWidth } from '../../../shared/shelf.ts'
 import { createClock } from './clock.ts'
 import { createDog, type DogNow } from './life.ts'
-import { bedPoses, floorPoses, turnEnd } from './pictures.ts'
+import { bedPoses, floorPoses, purrPictures, turnEnd, turnPictures } from './pictures.ts'
 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => {
@@ -121,14 +121,85 @@ describe('the dog', () => {
     await until(({ inBed }) => inBed, look)
     await until(({ doing }) => doing === 'sleeping', look)
     const way = ['turning', 'walking']
-    expect(seen).toEqual(['sleeping', 'awake', 'hopping', ...way, ...way, ...way, 'turning', 'hopping', 'awake', 'sleeping'])
+    expect(seen).toEqual([
+      'sleeping', 'petted', 'awake', 'hopping', ...way, ...way, ...way, 'turning', 'hopping', 'awake', 'sleeping',
+    ])
     expect(Math.min(...places)).toBeLessThan(500)
     expect(dog).toMatchObject({ inBed: true, x: 850, y: 0, facing: 1, behindRim: false })
     await pass(600_000)
     expect(dog.doing).toBe('sleeping')
     life.pet()
-    await pass(2000)
+    await pass(4800)
     expect(dog.inBed).toBe(false)
+  })
+
+  it('is petted in its bed after one click, and then jumps out', async () => {
+    const { life, dog, until, onHeart } = start()
+    await pass(5900)
+    life.pet()
+    expect(onHeart).toHaveBeenCalledTimes(1)
+    const seen: string[] = []
+    let time = 0
+    let petted = 0
+    await until(({ doing }) => doing === 'hopping', () => {
+      time += 10
+      if (dog.doing === 'petted') petted += 10
+      const { look, stand, purr } = bedPoses
+      const { picture } = dog
+      if (!dog.inBed) return
+      const pose = picture <= look ? 'wake' : picture <= stand ? 'rise' : picture < purr ? 'sit' : 'purr'
+      if (pose !== seen.at(-1)) seen.push(pose)
+    })
+    // It looks up for a moment before it stands up.
+    expect(seen).toEqual(['wake', 'sit', 'purr', 'sit', 'wake', 'rise'])
+    expect(Math.abs(petted - 2400)).toBeLessThan(100)
+    expect(Math.abs(time - 4500)).toBeLessThan(150)
+    expect(onHeart.mock.calls.length).toBeGreaterThan(5)
+  })
+
+  it('goes through all pictures when it wakes up, stands up and lies down, slowly at both ends', async () => {
+    const { dog, until } = wake()
+    const { sleep, look, stand, purr } = bedPoses
+    /** The pictures of all frames until something is so. */
+    async function watch(isSo: () => boolean) {
+      const pictures: number[] = []
+      await until(isSo, () => pictures.push(dog.picture), 16)
+      return pictures
+    }
+    /** Without those where it stays for a moment. */
+    const check = (pictures: number[], from: number, to: number) => {
+      const steps = pictures.slice(1).map((picture, i) => Math.abs(picture - pictures[i]!))
+      expect(pictures[0]).toBe(from)
+      expect(pictures.at(-1)).toBe(to)
+      expect(Math.max(...steps)).toBeLessThanOrEqual(2)
+      expect([steps[0], steps.at(-1)! <= 1]).toEqual([0, true])
+    }
+    const waking = await watch(() => dog.doing === 'petted')
+    // It skips the pictures of standing up.
+    check(waking.map((picture) => (picture > look ? picture - 40 : picture)).slice(0, -1), sleep, purr - 40)
+    await until(() => dog.doing === 'awake' && dog.picture === look)
+    check(await watch(() => dog.picture === stand), look, stand)
+    await until(({ inBed }) => !inBed)
+    await until(({ inBed }) => inBed)
+    // It stands still for a moment before, with a picture that looks the same.
+    await until(() => dog.picture < stand - 1)
+    check([stand - 1, stand - 1, ...(await watch(() => dog.picture === look))], stand - 1, look)
+    await until(({ doing }) => doing === 'sleeping')
+    check([look, ...(await watch(() => dog.picture === sleep))], look, sleep)
+  })
+
+  it('wakes up again right away when it is clicked while its head goes down', async () => {
+    const { life, dog, until } = wake()
+    await until(({ inBed }) => !inBed)
+    await until(({ inBed, doing }) => inBed && doing === 'sleeping')
+    await pass(400)
+    const { picture } = dog
+    expect(picture).toBeLessThan(bedPoses.look)
+    expect(picture).toBeGreaterThan(bedPoses.sleep)
+    life.pet()
+    let low = picture
+    await until(({ doing }) => doing === 'petted', () => (low = Math.min(low, dog.picture)))
+    expect(low).toBeGreaterThan(picture - 3)
   })
 
   it('stays in front of the shelf, wherever its bed is', async () => {
@@ -189,6 +260,19 @@ describe('the dog', () => {
     expect(after - dog.x).toBeGreaterThan(6)
   })
 
+  it('straightens fully in a turn when it stands afterwards, so that no other picture has to fade', async () => {
+    const { life, dog, until } = wake()
+    await until(({ doing }) => doing === 'turning')
+    life.pet()
+    let last = dog.picture
+    while (dog.doing === 'turning') {
+      last = dog.picture
+      await pass(1)
+    }
+    expect(last).toBe(turnPictures - 1)
+    expect(dog).toMatchObject({ facing: -1, fade: 0 })
+  })
+
   it('never jumps to another place or changes its speed at once, from getting up to lying down', async () => {
     for (const random of [0.4, 0.6]) {
       const { clock, dog, until } = wake(850, 0, random)
@@ -215,7 +299,8 @@ describe('the dog', () => {
   it('jumps over the front of its bed, and goes right on if it walks to the right then', async () => {
     const { dog, until } = wake(850, 2, 0.6)
     await until(({ doing }) => doing === 'hopping')
-    expect(dog).toMatchObject({ x: 850, y: 50, behindRim: true })
+    expect(dog).toMatchObject({ y: 50, behindRim: true })
+    expect(Math.abs(dog.x - 850)).toBeLessThan(1)
     let low = 1
     await until(({ behindRim }) => !behindRim, () => (low = Math.min(low, dog.squash)))
     expect(low).toBeLessThan(0.95)
@@ -255,21 +340,28 @@ describe('the dog', () => {
     expect(dog).toMatchObject({ doing: 'sleeping', bed: 300, x: 300 })
     life.holdBed(false)
     await pass(1000)
-    expect(dog.doing).toBe('awake')
+    expect(dog.doing).toBe('petted')
+    await pass(3800)
+    expect(dog.inBed).toBe(false)
   })
 
-  it('gets up right after a click, also after more than one', async () => {
+  it('wakes up right after a click, and more clicks pet it for longer before it gets up', async () => {
     const { life, dog, onHeart } = start()
     await pass(1000)
     life.pet()
     life.stroke(true)
     await pass(1)
-    // The first picture of waking up, without waiting for the end of a breath.
-    expect(dog.picture).toBe(bedPoses.wake)
+    // Without waiting for the end of a breath.
+    const { picture } = dog
     await pass(100)
+    expect(dog.picture).toBeGreaterThan(picture)
     life.stroke(false)
     life.pet()
     expect(onHeart).toHaveBeenCalledTimes(2)
+    await pass(1900)
+    life.pet()
+    await pass(2300)
+    expect(dog).toMatchObject({ doing: 'petted', inBed: true })
     await pass(1500)
     expect(dog.inBed).toBe(false)
   })
@@ -282,14 +374,15 @@ describe('the dog', () => {
     expect(dog).toMatchObject({ doing: 'petted', inBed: true })
     expect(onHeart.mock.calls.length).toBeGreaterThan(3)
     const tail = new Set<number>()
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 70; i++) {
       tail.add(dog.picture)
-      await pass(75)
+      await pass(10)
     }
-    expect([...tail].every((picture) => picture >= bedPoses.purr && picture < bedPoses.purr + 8)).toBe(true)
-    expect(tail.size).toBe(8)
+    const { purr } = bedPoses
+    expect([...tail].every((picture) => picture >= purr && picture < purr + purrPictures)).toBe(true)
+    expect(tail.size).toBe(purrPictures)
     life.stroke(false)
-    await pass(1500)
+    await pass(3500)
     expect(dog.inBed).toBe(false)
   })
 

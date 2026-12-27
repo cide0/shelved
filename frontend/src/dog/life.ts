@@ -2,7 +2,7 @@
 // sizes are in the pixels of the shelf, and all times in milliseconds.
 import { shallowReactive } from 'vue'
 import type { Clock } from './clock.ts'
-import { bedPoses, floorPoses, turnEnd } from './pictures.ts'
+import { bedPoses, floorPoses, purrPictures, turnEnd, turnPictures } from './pictures.ts'
 
 export interface DogNow {
   doing: 'sleeping' | 'awake' | 'hopping' | 'standing' | 'turning' | 'walking' | 'petted'
@@ -25,7 +25,7 @@ export interface DogNow {
   /** How high its body is, compared to when it just stands. */
   squash: number
   /** The picture before this one, and how much of the change to this one is left, from 1 to 0. */
-  before: { sheet: 'floor' | 'turn' | 'bed'; picture: number }
+  before: { sheet: 'floor' | 'turn'; picture: number }
   fade: number
 }
 
@@ -62,6 +62,23 @@ const landTime = 240
 const reach = 620
 const margin = 210
 
+/** How long it stands up, stands still, lies down and puts its head down in its bed. */
+const riseTime = 750
+const settleTime = 120
+const lieTime = 850
+const sleepTime = 950
+/** For each picture on the way to being petted, as it can start anywhere. */
+const pettedPace = 17.5
+/** How long it looks up before it goes on, and one round of its tail. */
+const lookTime = 150
+const restTime = 400
+const wagTime = 600
+const heartTime = 375
+
+/** On the way from its sleep to being petted, how many pictures come after `look`, and how many are skipped there. */
+const pettedWay = 20
+const pettedGap = bedPoses.purr - bedPoses.look - pettedWay
+
 const count = (pictures: number) => [...Array(pictures).keys()]
 const back = (pictures: number) => count(pictures).reverse()
 const breath = [...count(6), ...back(6)]
@@ -71,6 +88,10 @@ const ease = (from: number, to: number, part: number, slope = 0) =>
   from + (to - from) * part * part * (3 - 2 * part) + slope * part * (1 - part) ** 2
 /** How much higher the middle of the dog is when it is turned, so that its lowest paws are on the floor. */
 const lift = (pitch: number) => (pitch < 0 ? -52 : 25) * Math.sin((pitch * Math.PI) / 180)
+
+/** For this long, a click pets the dog, and it still enjoys it for a while when it is not stroked anymore. */
+const clickTime = 2400
+const strokedTime = 1600
 
 /** `onHeart` is called for each heart that comes up. */
 export function createDog(clock: Clock, bed: number, shelfWidth: () => number, onHeart: () => void) {
@@ -86,7 +107,7 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
     pitch: 0,
     lean: 0,
     squash: 1,
-    before: { sheet: 'bed', picture: bedPoses.sleep },
+    before: { sheet: 'floor', picture: floorPoses.stand },
     fade: 0,
   })
   /** How fast it is, always in the direction it looks to. */
@@ -99,18 +120,18 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
   /** Where the bed belongs. It only gets there when the dog is not in the air. */
   let bedGoal = bed
   let isBedHeld = false
-  /** It was clicked in its sleep and has not got up yet. */
+  /** It was clicked in its sleep and is not awake yet. */
   let isWoken = false
   let isStroked = false
   let pettedUntil = 0
   const isPetted = () => isStroked || clock.now() < pettedUntil
+  const petFor = (time: number) => void (pettedUntil = Math.max(pettedUntil, clock.now() + time))
 
-  const inBed = (pose: keyof typeof bedPoses, picture = 0) => void (dog.picture = bedPoses[pose] + picture)
   const onFloor = (pose: keyof typeof floorPoses, picture = 0) => void (dog.picture = floorPoses[pose] + picture)
 
   /** The next picture appears softly. */
   function fadeOver(time: number) {
-    dog.before = { sheet: dog.inBed ? 'bed' : dog.doing === 'turning' ? 'turn' : 'floor', picture: dog.picture }
+    dog.before = { sheet: dog.doing === 'turning' ? 'turn' : 'floor', picture: dog.picture }
     dog.fade = 1
     fadeTime = time
   }
@@ -127,14 +148,18 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
   }
 
   async function wait(time: number) {
+    rest = 0
     for (; time > 0 && (dog.fade || landing); time -= await frame());
     if (time > 0) await clock.wait(time)
   }
 
-  /** Shows each moment of a movement, from 0 to 1. */
-  async function move(time: number, show: (part: number) => void) {
+  /** Shows each moment of a movement, from 0 to 1. It may stop somewhere in between. */
+  async function move(time: number, show: (part: number) => void, stops = () => false) {
     let passed = rest
-    for (; passed < time; passed += await frame()) show(passed / time)
+    for (; passed < time; passed += await frame()) {
+      if (stops()) return
+      show(passed / time)
+    }
     rest = passed - time
     show(1)
   }
@@ -151,19 +176,17 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
     pace = end
   }
 
-  async function play<Pose>(
-    show: (pose: Pose, picture: number) => void,
-    pose: Pose,
-    pictures: number[],
-    time: number,
-    isSoft = false,
-  ) {
-    rest = 0
+  async function play(pose: keyof typeof floorPoses, pictures: number[], time: number) {
     for (const picture of pictures) {
-      if (isSoft) fadeOver(time)
-      show(pose, picture)
+      onFloor(pose, picture)
       await wait(time)
     }
+  }
+
+  /** In its bed, through all pictures up to this one. */
+  async function goTo(picture: number, time: number, stops?: () => boolean) {
+    const from = dog.picture
+    await move(time, (part) => void (dog.picture = Math.round(ease(from, picture, part))), stops)
   }
 
   function placeBed() {
@@ -181,41 +204,63 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
   /** While it is petted, the dog looks up, wags its tail and closes its eyes. */
   async function enjoy() {
     dog.doing = 'petted'
-    if (!dog.inBed) await play(onFloor, 'near', count(4), 60)
+    await play('near', count(4), 60)
     for (let i = 0; isPetted(); i++) {
-      if (dog.inBed) inBed('purr', i % 8)
-      else onFloor('pet', i % 8)
+      onFloor('pet', i % 8)
       if (i % 5 === 1) onHeart()
       await wait(75)
     }
-    if (dog.inBed) return
-    await play(onFloor, 'near', back(4), 70)
+    await play('near', back(4), 70)
     stand()
+  }
+
+  /**
+   * The same in its bed, from its sleep in one go. Then it looks up. The time of the click that wakes it starts when it is
+   * awake, so waking up takes nothing away.
+   */
+  async function enjoyInBed() {
+    const from = dog.picture
+    const top = bedPoses.look + pettedWay
+    const show = (place: number) => void (dog.picture = place > bedPoses.look ? place + pettedGap : place)
+    await move((top - from) * pettedPace, (part) => show(Math.round(ease(from, top, part))))
+    if (isWoken) petFor(clickTime)
+    isWoken = false
+    dog.doing = 'petted'
+    let nextHeart = clock.now()
+    // Whole rounds, as many as fit best.
+    while (isStroked || pettedUntil - clock.now() > wagTime / 2) {
+      await move(wagTime, (part) => {
+        dog.picture = bedPoses.purr + (Math.floor(part * purrPictures) % purrPictures)
+        if (clock.now() < nextHeart) return
+        onHeart()
+        nextHeart += heartTime
+      })
+    }
+    dog.doing = 'awake'
+    await move(pettedWay * pettedPace, (part) => show(Math.round(ease(top, bedPoses.look, part))))
   }
 
   /** Without a click, it never wakes up. */
   async function sleep() {
     for (let i = 0; !isWoken || isBedHeld; i++) {
-      inBed('sleep', breath[i % breath.length])
+      dog.picture = bedPoses.sleep - breath[i % breath.length]!
       await wait(210)
     }
   }
 
   /** It looks up in its bed for a moment, or for as long as it is petted or carried. */
-  async function lookUp() {
+  async function lookUp(time: number) {
+    dog.doing = 'awake'
     do {
-      if (isPetted()) await enjoy()
-      dog.doing = 'awake'
-      inBed('wake', 4)
-      await wait(400)
+      if (isPetted()) await enjoyInBed()
+      await wait(time)
     } while (isPetted() || isBedHeld)
   }
 
   async function getUp() {
-    await play(inBed, 'wake', count(5), 90)
-    await lookUp()
-    isWoken = false
-    await play(inBed, 'rise', count(6), 85, true)
+    await enjoyInBed()
+    await lookUp(lookTime)
+    await goTo(bedPoses.stand, riseTime)
   }
 
   async function lieDown() {
@@ -225,13 +270,18 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
     dog.behindRim = false
     dog.y = 0
     dog.fade = 0
-    // The same picture as before, but on the sheet of the bed.
-    inBed('rise', 5)
+    // The same as before, but with the pictures for the bed.
+    dog.picture = bedPoses.stand
     placeBed()
-    await play(inBed, 'rise', back(5), 85, true)
-    await lookUp()
+    // Browsers forget big pictures after a while. They get these back now, while the dog still stands, and not on its way.
+    await frame()
+    dog.picture--
+    await wait(settleTime)
+    await goTo(bedPoses.look, lieTime)
+    await lookUp(restTime)
     dog.doing = 'sleeping'
-    await play(inBed, 'wake', back(4), 150)
+    // A click wakes it right away, also while its head goes down.
+    await goTo(bedPoses.sleep, sleepTime, () => isWoken && !isBedHeld)
   }
 
   /**
@@ -294,7 +344,8 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
 
   /**
    * The dog turns like a real one: the head goes first, then the body bends around while the paws step. What is left of
-   * its speed runs out at the beginning. If it goes on after the turn, it already gets faster while its body follows.
+   * its speed runs out at the beginning. If it goes on after the turn, it already gets faster while its body follows, and
+   * otherwise, it straightens fully.
    */
   async function turn(facing: 1 | -1, goesOn = false) {
     if (dog.facing === facing) return
@@ -310,9 +361,17 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
       if (time < goTime) isGoing = goesOn && !isPetted()
       else if (isGoing) dog.x += facing * turnWay * ((time - goTime) / (turnTime - goTime)) ** 2
     })
+    if (!isGoing) {
+      // The last picture is like `stand`, so nothing has to fade.
+      const left = turnPictures - turnEnd
+      await move((turnTime / turnEnd) * left, (part) => {
+        dog.picture = turnEnd + Math.min(left - 1, Math.floor(part * left))
+      })
+      dog.facing = facing
+      return stand()
+    }
     fadeOver(150)
     dog.facing = facing
-    if (!isGoing) return stand()
     dog.doing = 'walking'
     onFloor('walk', partAfterTurn * 16)
     pace = speed
@@ -361,13 +420,13 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
 
   async function lookAround(time: number) {
     const until = clock.now() + time
-    await play(onFloor, 'look', count(4), 65)
+    await play('look', count(4), 65)
     for (let i = 0; clock.now() < until && !isPetted(); i++) {
       onFloor('idle', i % 8)
       await wait(110)
     }
     if (isPetted()) return enjoy()
-    await play(onFloor, 'look', back(4), 65)
+    await play('look', back(4), 65)
     stand()
   }
 
@@ -412,17 +471,17 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
         await lieDown()
       }
     },
-    /** A click or a tap, or the start of stroking it. In its sleep, it wakes the dog, and more clicks don't hold it up. */
+    /** A click or a tap, or the start of stroking it. In its sleep, it also wakes the dog. */
     pet() {
       onHeart()
       if (dog.doing === 'sleeping' && !isWoken) {
         isWoken = true
         clock.skip()
       }
-      if (!isWoken) pettedUntil = Math.max(pettedUntil, clock.now() + 2400)
+      petFor(clickTime)
     },
     stroke(on: boolean) {
-      if (isStroked && !on && !isWoken) pettedUntil = Math.max(pettedUntil, clock.now() + 1600)
+      if (isStroked && !on) petFor(strokedTime)
       isStroked = on
     },
     /** The dog in it is carried along. Otherwise, it finds its way to the new place. */
