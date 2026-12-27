@@ -491,12 +491,16 @@ defineExpose({
   tap,
   changeView,
   letGo,
-  /** For a book that the user has left for another page. It may be on a part of the shelf that is not on the screen. */
-  takeOutAgain(id: number) {
+  /**
+   * For a book that was chosen somewhere else. It may be on a part of the shelf that is not on the screen. Says
+   * whether the book is there, as it may not have a place yet.
+   */
+  takeOutById(id: number, byKeyboard = false) {
     const item = itemWith(id)
-    if (!item) return
+    if (!item) return false
     area?.reveal(item.pose)
-    takeOut(item)
+    takeOut(item, byKeyboard)
+    return true
   },
   /** Whether something is in the user's hand. */
   held: isBusy,

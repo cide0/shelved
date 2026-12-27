@@ -21,7 +21,12 @@ const { friend, books, ids } = defineProps<{
   /** Why the last change could not be saved. */
   error?: string
 }>()
-const emit = defineEmits<{ close: []; change: [ids: number[]] }>()
+const emit = defineEmits<{
+  close: []
+  change: [ids: number[]]
+  /** A book should be taken off the shelf. */
+  open: [book: Book, byKeyboard: boolean]
+}>()
 
 /** A book that has just left the shelf is not here any longer. */
 const top = computed(() => ids.flatMap((id) => books.find((book) => book.id === id) ?? []))
@@ -65,6 +70,9 @@ async function remove(book: Book) {
   const next = list[Math.min(index, list.length - 1)]
   focus(`[data-book="${next?.id}"] .remove`, '.choose')
 }
+
+/** The second click of a double click was meant for what was here before, such as the button that opened the overlay. */
+const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', book, !detail)
 
 const choosing = ref(false)
 const search = ref('')
@@ -157,14 +165,16 @@ const title = computed(() => {
       <p v-else-if="friend && !top.length" class="empty">{{ friend.username }} hasn’t chosen a top 5 yet.</p>
       <TransitionGroup v-else tag="ol" name="top" class="top" :class="{ own: !friend }">
         <li v-for="(book, index) in top" :key="book.id" :data-book="book.id" class="place">
-          <div class="picture">
-            <LazyCover class="cover" :book="book" />
-            <span class="number">{{ index + 1 }}</span>
-          </div>
-          <div class="text">
-            <strong>{{ book.title }}</strong>
-            <small>{{ book.author }}</small>
-          </div>
+          <button type="button" class="book" @click="open(book, $event)">
+            <span class="picture">
+              <LazyCover class="cover" :book="book" />
+              <span class="number">{{ index + 1 }}</span>
+            </span>
+            <span class="text">
+              <strong>{{ book.title }}</strong>
+              <small>{{ book.author }}</small>
+            </span>
+          </button>
           <div v-if="!friend" class="buttons">
             <button type="button" class="up" :aria-label="`Move “${book.title}” up`" :disabled="index === 0" @click="move(book, -1)">
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m6 14.500 6-6 6 6" /></svg>
@@ -273,6 +283,33 @@ small {
 /* The best one is a little bigger. */
 .place:first-child {
   --cover: 88px;
+}
+
+/* A little bigger than what is in it, so that the number is inside too. */
+.book {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  margin: -8px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  gap: 18px;
+  text-align: left;
+  transition: background-color 0.15s;
+}
+
+/* Closer than usual, as there is no more room above the first one. */
+.book:focus-visible {
+  outline-offset: 0;
+}
+
+.book:active {
+  background: var(--color-surface-hover);
 }
 
 .picture {
@@ -483,6 +520,7 @@ form {
   }
 
   .own .place,
+  .own .book,
   .own .free {
     gap: 12px;
   }
@@ -505,6 +543,10 @@ form {
 }
 
 @media (hover: hover) {
+  .book:hover:not(:active) {
+    background: var(--color-surface-raised);
+  }
+
   .buttons button:hover:not(:disabled) {
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -544,6 +586,7 @@ form {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .book,
   .buttons button {
     transition: none;
   }

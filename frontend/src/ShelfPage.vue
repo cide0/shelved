@@ -211,7 +211,7 @@ watch(loaded, async () => {
   waitingBook.value = undefined
   if (isVisit || id === undefined) return
   await nextTick()
-  shelfBooks.value?.takeOutAgain(id)
+  shelfBooks.value?.takeOutById(id)
 })
 
 const search = ref('')
@@ -340,6 +340,16 @@ function openTop() {
   shelfBooks.value?.letGo()
   savingTop.errors = {}
   isTopOpen.value = true
+}
+
+/** From the top 5 to its place on the shelf, where it is taken out as if it had been clicked there. */
+async function openFromTop({ id, title }: Book, byKeyboard: boolean) {
+  isTopOpen.value = false
+  // The overlay first gives the focus back.
+  await nextTick()
+  // A click on the shelf takes it away too. Otherwise, its frame would appear when Esc puts the book back.
+  if (!byKeyboard) (document.activeElement as HTMLElement | null)?.blur()
+  if (!shelfBooks.value?.takeOutById(id, byKeyboard)) say(`There is no place for “${title}” on the shelf right now.`, 4200)
 }
 
 /** The wishlist that is open: the one of a friend, or the own one, maybe with a book that was just added. */
@@ -522,6 +532,7 @@ function press(event: PointerEvent) {
       :error="savingTop.errors.form"
       @close="isTopOpen = false"
       @change="changeTop"
+      @open="openFromTop"
     />
     <WishlistOverlay
       v-if="wishlist"

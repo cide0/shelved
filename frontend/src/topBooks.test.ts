@@ -31,6 +31,7 @@ const book = (id: number, more: Partial<Book> = {}): Book => ({
   ...more,
 })
 
+let books: Book[]
 let topBooks: number[]
 let sent: number[][]
 let answer: () => Response | Promise<Response>
@@ -45,7 +46,7 @@ beforeEach(() => {
   answer = () => new Response(null, { status: 204 })
   now = 0
   vi.spyOn(performance, 'now').mockImplementation(() => now)
-  const books = [1, 2, 3, 4, 5, 6].map((id) => book(id, id === 5 ? { rating: 4, author: 'Erich Kästner' } : {}))
+  books = [1, 2, 3, 4, 5, 6].map((id) => book(id, id === 5 ? { rating: 4, author: 'Erich Kästner' } : {}))
   vi.stubGlobal('fetch', async (path: string, { method = 'GET', body }: RequestInit = {}) => {
     if (path === '/api/books/top') {
       sent.push(JSON.parse(body as string))
@@ -58,6 +59,8 @@ beforeEach(() => {
     if (path === '/api/books' && method === 'GET') {
       return Response.json({ books, topBooks, shelf: { ...plainShelf, owned: [] } })
     }
+    if (path.endsWith('/entries')) return Response.json({ quotes: [], notes: [] })
+    if (path.endsWith('/ratings')) return Response.json([])
     return method === 'GET' ? Response.json({ count: 0 }) : new Response(null, { status: 204 })
   })
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduced-motion') }))
@@ -170,11 +173,71 @@ it('can only be looked at on the shelf of a friend', async () => {
   await open('8')
   expect(titles()).toEqual(['Book 3', 'Book 1'])
   expect(all('dialog .number')).toHaveLength(2)
-  expect(all('dialog button').map((button) => button.getAttribute('aria-label'))).toEqual(['Close'])
+  const buttons = all('dialog button').map((button) => button.getAttribute('aria-label') ?? button.querySelector('strong')!.textContent)
+  expect(buttons).toEqual(['Close', 'Book 3', 'Book 1'])
 })
 
 it('says so when a friend has chosen nothing', async () => {
   topBooks = []
   await open('8')
   expect(document.querySelector('dialog .empty')!.textContent).toBe('Jonas hasn’t chosen a top 5 yet.')
+})
+
+/** The book in the list, and not one of the buttons next to it. */
+const inList = (title: string) => all('dialog [data-book] .book').find((book) => book.querySelector('strong')!.textContent === title)!
+async function choose(title: string, detail = 0) {
+  inList(title).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }))
+  await flushPromises()
+}
+/** The places in the row on the shelf of the books that are taken out. */
+const taken = () => all('[aria-label="Books"] li').flatMap((item, index) => (item.classList.contains('taken') ? [index + 1] : []))
+
+it.each([undefined, '8'])('takes a book off the shelf, and the focus goes with it (shelf %s)', async (id) => {
+  await open(id)
+  await choose('Book 3')
+  expect(document.querySelector('dialog .place')).toBeNull()
+  expect(all('dialog')).toHaveLength(1)
+  expect(taken()).toEqual([3])
+  expect(document.querySelector('dialog')!.contains(document.activeElement)).toBe(true)
+  // Back on the shelf, it is as if the book had been opened there.
+  document.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }))
+  await flushPromises()
+  expect(all('dialog')).toHaveLength(0)
+  expect(taken()).toEqual([])
+  expect(document.activeElement).toBe(all('[aria-label="Books"] li button')[2])
+  expect(sent).toEqual([])
+})
+
+it('takes out a book that the search has not found', async () => {
+  await open()
+  const field = document.querySelector<HTMLInputElement>('[name="search"]')!
+  field.value = 'kastner'
+  field.dispatchEvent(new Event('input'))
+  await flushPromises()
+  await choose('Book 1', 1)
+  expect(taken()).toEqual([1])
+})
+
+it('takes out no book with a double click that was meant for something else', async () => {
+  await open()
+  // The first click has opened the list.
+  await choose('Book 3', 2)
+  now = 1000
+  await click('Move “Book 1” up', 1)
+  now = 1100
+  await choose('Book 3', 1)
+  expect(taken()).toEqual([])
+  expect(titles()).toEqual(['Book 1', 'Book 3'])
+  now = 1700
+  await choose('Book 3', 1)
+  expect(taken()).toEqual([3])
+})
+
+it('says so when there is no room on the shelf for the book', async () => {
+  books = Array.from({ length: 65 }, (_, index) => book(index + 1, { pages: 900, pose: null }))
+  topBooks = [65]
+  await open()
+  await choose('Book 65')
+  expect(all('dialog')).toHaveLength(0)
+  expect(document.querySelector('.note')!.textContent).toBe('There is no place for “Book 65” on the shelf right now.')
 })
