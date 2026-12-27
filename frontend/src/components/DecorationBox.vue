@@ -1,34 +1,41 @@
 <script setup lang="ts">
-// The name of a clicked decoration or of the dog bed, and the button that puts it away. It is not a part of the shelf, so it has the same
-// size at every zoom.
+// The name of a clicked decoration or of the dog bed, what else can be done with it, and the button that puts it away.
+// It is not a part of the shelf, so it has the same size at every zoom.
 import { computed, onMounted, useTemplateRef } from 'vue'
 import AppButton from './AppButton.vue'
 
-const { x, top, bottom, byKeyboard } = defineProps<{
+const { x, top, bottom, byKeyboard, height = 101 } = defineProps<{
   name: string
   /** The middle of it on the screen, its upper edge, and where the room below it starts. */
   x: number
   top: number
   bottom: number
-  /** The button gets the focus then. */
+  /** The first field or button gets the focus then. */
   byKeyboard: boolean
+  /** How much room it needs. */
+  height?: number
 }>()
 const emit = defineEmits<{
   putAway: []
-  /** The Tab key on the button. */
+  /** The Tab key on the last button, or backwards on the first field or button. */
   leave: [KeyboardEvent]
 }>()
 
-const height = 101
 const place = computed(() => {
   const below = bottom + 8
-  const above = top - 8 - height
   const isBelow = below + height + 8 <= window.innerHeight
-  return { '--x': `${x}px`, top: `${isBelow ? below : Math.max(8, above)}px`, height: `${height}px` }
+  if (isBelow || top - 8 - height < 8) return { '--x': `${x}px`, top: `${isBelow ? below : 8}px` }
+  // Held at its lower edge, so that it grows upwards if a text about a problem is added.
+  return { '--x': `${x}px`, bottom: `${window.innerHeight - top + 8}px` }
 })
 
 const box = useTemplateRef('box')
-onMounted(() => byKeyboard && box.value!.querySelector('button')!.focus({ preventScroll: true }))
+const fields = () => [...box.value!.querySelectorAll<HTMLElement>('input, button:enabled')]
+onMounted(() => byKeyboard && fields()[0]!.focus({ preventScroll: true }))
+
+function tab(event: KeyboardEvent) {
+  if (event.target === fields().at(event.shiftKey ? 0 : -1)) emit('leave', event)
+}
 </script>
 
 <template>
@@ -39,10 +46,11 @@ onMounted(() => byKeyboard && box.value!.querySelector('button')!.focus({ preven
       role="group"
       :aria-label="name"
       :style="place"
-      @keydown.tab="emit('leave', $event)"
+      @keydown.tab="tab"
       @wheel.prevent
     >
       <p aria-hidden="true">{{ name }}</p>
+      <slot />
       <AppButton variant="outlined" @click="emit('putAway')">Put away</AppButton>
     </div>
   </Teleport>
@@ -55,7 +63,7 @@ onMounted(() => byKeyboard && box.value!.querySelector('button')!.focus({ preven
   display: flex;
   box-sizing: border-box;
   flex-direction: column;
-  justify-content: space-between;
+  gap: 10px;
   padding: 12px 16px;
   border-radius: 12px;
   background: var(--color-surface-raised);
@@ -71,7 +79,7 @@ p {
   line-height: 1.4;
 }
 
-.decoration button {
+.decoration > button {
   min-height: 44px;
   padding-inline: 20px;
   white-space: nowrap;

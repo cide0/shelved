@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { shelfWidth } from '../../../shared/shelf.ts'
 import { createClock } from './clock.ts'
 import { createDog, type DogNow } from './life.ts'
+import { floorPoses, turnPictures } from './pictures.ts'
 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => {
@@ -127,6 +128,25 @@ describe('the dog', () => {
     const lengths = starts.slice(1).map((x, i) => starts[i]! - x)
     expect(lengths.length).toBeGreaterThan(4)
     for (const length of lengths) expect(Math.abs(length - 64.7)).toBeLessThan(3)
+  })
+
+  it('turns with a new picture in every frame, and stands in the other direction right after the last one', async () => {
+    const { dog, until } = wake()
+    await until(({ doing }) => doing === 'turning')
+    const { x } = dog
+    const seen = [dog.picture]
+    for (let time = 0; dog.doing === 'turning'; time++) {
+      expect([dog.facing, dog.x]).toEqual([1, x])
+      if (dog.picture !== seen.at(-1)) seen.push(dog.picture)
+      await pass(1)
+      expect(time).toBeLessThan(1500)
+    }
+    expect([seen[0], seen.at(-1)]).toEqual([0, turnPictures - 1])
+    expect(seen.length).toBeGreaterThan(turnPictures - 5)
+    // Small steps, also when a frame is late.
+    for (const [i, picture] of seen.slice(1).entries()) expect([1, 2]).toContain(picture - seen[i]!)
+    expect(dog.facing).toBe(-1)
+    expect([floorPoses.stand, floorPoses.go]).toContain(dog.picture)
   })
 
   it('goes to the new place of its bed, also if that changes on the way', async () => {

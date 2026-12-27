@@ -2,13 +2,13 @@
 // are in the pixels of the shelf, and all times in milliseconds.
 import { shallowReactive } from 'vue'
 import type { Clock } from './clock.ts'
-import { bedPoses, floorPoses } from './pictures.ts'
+import { bedPoses, floorPoses, turnPictures } from './pictures.ts'
 
 export interface DogNow {
   doing: 'sleeping' | 'awake' | 'hopping' | 'standing' | 'turning' | 'walking' | 'petted'
   /** The middle of the bed. */
   bed: number
-  /** Whether the dog lies or stands in its bed. Its picture is on the sheet of the bed then, otherwise on the other. */
+  /** Whether the dog lies or stands in its bed. Its picture is on the sheet of the bed then, or on its own for turns. */
   inBed: boolean
   picture: number
   /** The middle of the dog, and how high it is above the floor. */
@@ -27,6 +27,7 @@ const speed = 0.092
 const besideBed = 120
 const bedHeight = 50
 const hopTime = 520
+const turnTime = 1400
 /** How far it goes away from its bed, and how close to the ends of the shelf. */
 const reach = 620
 const margin = 210
@@ -153,11 +154,18 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
     placeBed()
   }
 
-  /** The dog turns like a real one: the head goes first, then the body bends around while the paws step. */
+  /**
+   * The dog turns like a real one: the head goes first, then the body bends around while the paws step. It starts and
+   * ends slowly, which is already in the pictures.
+   */
   async function turn(facing: 1 | -1) {
     if (dog.facing === facing) return
     dog.doing = 'turning'
-    await play(onFloor, 'turn', count(24), 64)
+    let time = 0
+    for (let picture = 0; picture < turnPictures; picture = Math.round((time / turnTime) * turnPictures)) {
+      dog.picture = picture
+      time += await clock.frame()
+    }
     dog.facing = facing
     stand()
   }

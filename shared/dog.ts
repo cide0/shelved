@@ -2,12 +2,19 @@
 import { shelfWidth } from './shelf.ts'
 
 /** Only the place of the bed is known. Where the dog walks is up to each browser. */
-export interface Dog {
+export interface DogPlace {
   /** The middle of the bed, in the pixels of the shelf. */
   x: number
   /** Whether bed and dog are put away. They keep their place for later. */
   away: boolean
 }
+
+export interface Dog extends DogPlace {
+  /** Missing as long as the owner has given it none. */
+  name?: string
+}
+
+export const maxDogName = 30
 
 export const bedWidth = 420
 /** Where a new bed stands. */

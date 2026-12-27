@@ -14,10 +14,10 @@ export function useDog(shelf: Ref<FurnishedShelf | undefined>) {
     /** Only if it is there. */
     dog: computed(() => (shelf.value?.dog?.away ? undefined : (shelf.value?.dog ?? undefined))),
     failed,
-    /** Only for the own shelf. */
-    move(dog: Dog) {
+    /** Only for the own shelf. It returns what `save` does. */
+    move(dog: Dog, now?: boolean) {
       ownShelf.value = { ...ownShelf.value!, dog }
-      void save(new Map([[only, dog]]))
+      return save(new Map([[only, dog]]), now)
     },
   }
 }

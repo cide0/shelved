@@ -113,8 +113,8 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
   - Books you added before you could arrange them stand in a row, in the order you added them.
   - Books with more pages are thicker. Everything below about 60 pages has the same smallest size, and everything above about 570 pages the same largest one. Books without a number of pages are drawn as if they had 200.
   - The height of a book fits its original cover: a slim cover makes a high book, and a square one a low book. It stays the same with an unboxed or own cover. Books without an original cover get a random height when you add them and keep it.
-  - Long titles are a little smaller. If a title still doesn't fit, it ends with three dots.
-  - With an unboxed cover, the spine shows its pattern, and the title is on a small label. With an own cover, the spine and the title look the way you made them.
+  - The whole title is always there. Long titles get several rows, and smaller letters if they need them. Very long words are divided with a hyphen.
+  - With an unboxed cover, the spine shows its pattern. With an own cover, the spine and the title look the way you made them. The title always has a color that is easy to read on the design behind it, with a thin outline where the design is light and dark.
 - **Lent and borrowed books:** A book you have lent stays in its place, but looks faded. A book you have borrowed has a purple border. They are described under "Borrowing books".
 - **Move a book:** Drag it with the mouse to any place on the shelf, also into another section. A dashed outline shows where it will land. On phones, hold a book for a moment to pick it up. A normal swipe moves the view, also when it starts on a book.
   - Books never overlap. If you drop a book into a row, the others slide aside and keep their order.
@@ -134,12 +134,13 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
 - **Wiener dog:** The long-haired wiener dog from the shop lives in front of your shelf, which moves up a little to make room for its bed. It sleeps there, gets up now and then, walks around, looks at you and goes back to its bed.
   - Click or tap the dog to pet it, also while it is walking. It wags its tail, and hearts come up. It goes on for as long as you hold it or stroke it with the mouse or your finger.
   - Drag the bed to the left or right to move it, on phones too, where you don't have to hold it first. At the edge of the shelf area, the view moves along. If the dog is out for a walk, it finds its way to the new place.
-  - Click or tap the bed to see the button **Put away**. The dog goes with it, and you can place both again for free in the shop. While the dog is asleep, click the edge of the bed, as a click on the dog pets it.
+  - Click or tap the bed to give the dog a name with up to 30 characters, or to change it. An empty field takes the name away. **Put away** is there too. The dog goes with its bed and keeps its name, and you can place both again for free in the shop. While the dog is asleep, click the edge of the bed, as a click on the dog pets it.
+  - Move the mouse over the dog to see its name. On a touchscreen, it appears for a moment when you pet the dog. Your friends see it too.
   - A search makes both darker, like the rest of the shelf.
   - The dog rests while a window or a book is open. If your device is set to reduce motion, it sleeps all the time, and you still see a heart when you pet it.
 - **With the keyboard:** Press Tab until a book has a frame. Enter or the space bar opens it. The left and right arrow keys move it along the board, also into the next section, up and down to another board. On the round handle, left and right tilt the book.
   - The plant pots and cacti come after the books. The arrow keys move them to the next gaps, Enter opens the small window with "Put away", and Esc closes it.
-  - Then come the dog bed, which works the same way with the left and right arrow keys, and the dog. Enter pets it.
+  - Then come the dog bed, which works the same way with the left and right arrow keys, and whose window also has the field for the name, and the dog, which shows its name. Enter pets it.
 - **Title and author:** Move the mouse over a book to highlight it and to see its title and author. They appear just below the board, at the same height for all books on it, and have the same size at every zoom.
   - If there is no room below the board, they appear just above the highest book on it. If you have zoomed in so far that there is no room there either, they are at the bottom of the screen and cover a part of the books.
   - Where there is little room, long titles get wider instead of higher. If a title or an author still doesn't fit, it ends with three dots.
@@ -168,7 +169,7 @@ You can visit the shelves of your friends. They look and work like your own shel
   - Instead of "Your shelf", you see the profile picture and the name of your friend, for example "Anna's shelf".
   - Each name is a normal link, so you can also open the shelf in a new tab.
 - **Their kind of shelf:** You see the shelf as your friend does, with its sections, its wood or its color, and with the plant pots and cacti on it. What else they have bought or put away stays hidden.
-- **Pet their dog:** If your friend has a wiener dog, it lives in front of the shelf here too. Click or tap it to pet it. Only you see that, and the dog does something else on each screen. You can't move its bed.
+- **Pet their dog:** If your friend has a wiener dog, it lives in front of the shelf here too. Click or tap it to pet it. If it has a name, you see it when you move the mouse over the dog or pet it with a finger. Only you see the petting, and the dog does something else on each screen. You can't move its bed.
 - **Look around:** Search, zoom, and the title and author of a book work as on your own shelf. The search only finds the books of your friend.
 - **Open a book:** You can take books off the shelf, turn them around, look inside and leaf through them. You see your friend's rating, comment and quotes, but never notes. This also works for books your friend has borrowed, even if you don't know their owner. How to like a quote and what the average rating means is described under "Opening a book".
 - **Borrow a book:** Next to the title and author of a book, and below the closed book, there is the button **Request to borrow**. It is described under "Borrowing books".
@@ -277,7 +278,7 @@ Notes: There is no message with a request and no date for giving a book back. An
   - If you enter another ISBN, the app looks for the cover again, and the color of the book changes with it. Otherwise both stay as they are.
   - With more pages, the book gets thicker. It stays at its place, and the books next to it slide aside. Books that lie on it move up. If only your plant pots and cacti leave no room for that, the app asks you to put one away first.
 - **Change cover:** On your own shelf, this button below the closed book shows the original cover of the book and all covers you have unboxed or made. The current one has a purple frame. Click another one to put it on the book, which then turns around once to show it. This is free and works as often as you like.
-  - The title and the author are on a label on the front and the spine.
+  - The title and the author are on a label on the front. On the spine, the title is right on the design.
   - Each cover is on one book at a time. If it is on another one, you see "On" and the title of that book below it. Choose it anyway, and it moves here, while the other book gets its original cover back.
   - **Unbox a new cover** gets you a random one, see "Shop". Then you choose between "Put it on the book" and "Keep for later".
   - **Create a cover** lets you make one yourself, see "Creating a cover".
@@ -289,13 +290,13 @@ Notes: A quote or a note has up to 500 characters and needs a page number from 1
 
 ### Creating a cover
 
-You can make a cover yourself, on computers and phones. "Create a cover" is next to "Unbox a cover" when you type in a book, and in the window "Change cover" of each of your books. It costs 2,500 coins, which you only pay at the end.
+You can make a cover yourself, on computers and phones. "Create a cover" is next to "Unbox a cover" when you type in a book, and in the window "Change cover" of each of your books. It costs 2,500 coins, which you only pay at the end. The button is gray while you don't have enough coins.
 
 - **The page:** The cover lies flat in front of you: back, spine and front, as thick as your book. The buttons above it switch between the three parts, or just click a part. Phones show one part at a time.
 - **Colors:** Each part has its own color. Choose one of 24, or mix any other with the round button at the end.
 - **Shapes:** There are 40, such as flowers, fish and mountains. Each part has room for 5. Click a shape to add it, and drag it to where you want it.
   - The round button with the arrows makes it larger or smaller and turns it, and the one with the X removes it. Next to the cover, you can also change its size, its angle and its colors, and bring it to the front.
-- **Title:** The title and the author are on a label on the front. Drag it to another place, or make it larger or smaller. It always stays completely on the cover. The title on the spine and the summary on the back get their places by themselves.
+- **Title:** The title and the author are on a label on the front. Drag it to another place, or make it larger or smaller. It always stays completely on the cover. The title on the spine and the summary on the back get their places by themselves. The color of the title on the spine changes with the colors and shapes behind it, so that you can always read it.
   - A long title gets smaller letters. If the summary is still too long then, it ends with "…".
 - **Font:** One of 14 fonts for all texts on the cover.
 - **Undo:** The round arrow takes back your last changes, one after the other. "Start empty" removes everything, which you can also take back.
@@ -321,7 +322,7 @@ You earn coins for what you do with your books. Every new account starts with 1,
 | Lend a book, when it is given back | 500 |
 | Spin the wheel of fortune | up to 7,500 |
 
-- **Your balance:** The coin at the top right, to the left of the button with the wheel, shows how many coins you have, on every shelf you visit. When you earn some, the new number appears right away with a small hop. If a friend gives a book back, it appears within a minute or when you come back to the page.
+- **Your balance:** The coin at the top right, to the left of the button with the wheel, shows how many coins you have, on every shelf you visit. When you earn some, the new number appears right away, and the coin next to it glows and wiggles. If your device is set to reduce motion, it only glows. If a friend gives a book back, it appears within a minute or when you come back to the page.
 - **Add a book:** Every new book on your shelf counts, whether you own it or not, and also one that you move there from your wishlist. A book on your wishlist earns nothing yet.
 - **Read a book:** You get the coins when "Times read" goes from 0 to 1 or more with **Edit**. A book you had already read when you added it only earns the coins for adding, also if you read it again later.
 - **Rate a book:** Your first rating counts, also when you give it while you add the book. Another rating later earns nothing.
@@ -349,7 +350,7 @@ Click your coins at the top right to open the shop. It is there on every shelf y
 
 - **Buy something:** The price is the button. It is gray while you don't have enough coins. The app doesn't ask once more.
 - **Random cover:** A box drops in. Click or tap it to open it, and drag the book with your new cover out of it. On a keyboard, press Enter for both.
-  - You only pay when you open the box. If you close the window before, you keep your coins.
+  - You only pay when you open the box. If you close the window before, you keep your coins. If you spend them somewhere else in the meantime, the box is gray until you have enough again.
   - There are 6,048 different covers. You never get the same one twice, and the card in the shop shows how many you have already.
   - Afterwards, "Unbox another" brings the next box, and "Done" closes the window. How you put a cover on a book is described under "Opening a book".
   - You can also make a cover yourself for 2,500 coins, but not in the shop. See "Creating a cover".
@@ -358,9 +359,9 @@ Click your coins at the top right to open the shop. It is there on every shelf y
   - Books that had no place on a full shelf, for example borrowed ones, get one now.
 - **Plant pot and Cactus:** You can buy as many as you like. The new one stands in the widest gap on your shelf, the view moves there, and you drag it to where you want it. See "Your shelf".
   - If there is no gap that is wide enough, it is yours, but put away at first.
-  - The card shows how many you have put away, for example "1 put away". **Place it** puts one of them back on your shelf for free.
-- **Wiener dog:** It comes with its own bed, which stands on the floor in front of your shelf right away. How you pet the dog and move its bed is described under "Your shelf".
-  - Each shelf can have one dog. The card says "In use" while it is there. After you have put it away, **Place it** brings it back for free, to the same place as before.
+  - The card shows how many are on your shelf and how many you have put away, for example "1 placed, 1 put away". **Place it** puts one of them back on your shelf for free. **Put away** takes the one you bought last off your shelf, and the shop stays open.
+- **Wiener dog:** It comes with its own bed, which stands on the floor in front of your shelf right away. How you pet the dog, name it and move its bed is described under "Your shelf".
+  - Each shelf can have one dog. The card says "Placed" while it is there, and **Put away** takes the dog and its bed off your shelf. **Place it** brings them back for free, to the same place as before.
 - **Dark wooden shelf and Plastic shelf:** You buy each of them once, and your shelf changes right away. Your books and sections stay as they are.
   - **Use** below a shelf you own changes to it for free, as often as you like. "In use" marks the current one. The oak shelf is there too once you own another one.
 - **Shelf color:** The plastic shelf can have any color. You choose it right after buying the shelf, and later with **Change color** in the shop.
@@ -390,7 +391,7 @@ The round button with the wheel at the top right opens the wheel of fortune. It 
 | 7,500 coins | 6.0 % |
 | 3 respins | 6.0 % |
 
-- **Coins:** Won coins fly from the wheel up to your balance, which counts them as they land.
+- **Coins:** Won coins fly from the wheel up to the coin next to your balance, which glows and wiggles while they land. The number counts them.
 - **Respins:** They are more spins on the same wheel. You keep them until you use them. You can also buy a spin, see "Shop".
 - **The button:** It glows purple and its wheel turns a little now and then while a free spin or a respin is waiting.
 - **Close the wheel:** The X, the Esc key or a click beside it closes it, but not while it is turning. While coins are still flying, you can close it already.
@@ -430,7 +431,7 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 - **Friends and notifications:** The database contains your friend code, who your friends are, the open friend requests and your notifications. Whoever enters your code sees your username, and your friends and everybody you sent a request to also see your profile picture. Your code is only shown to you. A declined request and a removed friend are deleted from the database at once, and all of it is deleted together with your account.
 - **Borrowing:** The database contains the open requests for books, who has borrowed which book, and the borrower's own rating, comment, number of times read and place on the shelf for it. When a book is given back, this entry is deleted. The borrower then has a copy of the book with their own details, and until they have answered whether they keep it, the database knows which book it was. Only the owner of a book sees who has asked for it. Friends who visit one of the two shelves see that a book is lent or borrowed, but the app doesn't send them the name of the other person. The friends of the borrower see the book there with the details and rating of the borrower, not with those of the owner. A request that is taken back or answered is deleted at once. The notifications about it keep the title of the book, also when the book itself is deleted later. All of it is deleted together with your account. Only the notification that a book is back or gone for this reason stays with the other person, with the title and without your name.
 - **Unboxed and own covers:** The database contains which covers you have unboxed, the colors, shapes and font of those you have made, and which book each of them is on. Everybody who can see the book sees its cover, but nobody else sees the others. A cover stays when you delete the book it is on, and all of them are deleted together with your account.
-- **Your shelf:** The database contains how many sections your shelf has, which kinds of shelves you own, which one you use, the color of the plastic shelf, your plant pots and cacti with their places, and whether you have a dog, where its bed is and if it is put away. What the dog does and who pets it is not saved. Your friends see your shelf as it is, but not what else you own or have put away. All of it is deleted together with your account.
+- **Your shelf:** The database contains how many sections your shelf has, which kinds of shelves you own, which one you use, the color of the plastic shelf, your plant pots and cacti with their places, and whether you have a dog, its name, where its bed is and if it is put away. What the dog does and who pets it is not saved. Your friends see your shelf as it is, but not what else you own or have put away. All of it is deleted together with your account.
 - **Coins:** The database contains how many coins you have, but not what you have spent them on. It also remembers the title, author and ISBN of each book that you have added, read, rated or lent, and to which friend you lent it, so that a book earns its coins only once. This stays when you delete the book. Nobody else can see any of it. What belongs to a friend is deleted together with their account, and all of it together with yours.
 - **Wheel of fortune:** The database contains the day of your last free spin and how many respins you have left. Your prizes are only saved as coins and respins, not one by one. Your browser sends the name of its time zone, such as "Europe/Berlin", so that the app knows when it is midnight for you. The time zone itself is not saved. Nobody else can see any of this, and it is deleted together with your account.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, also of books for the wishlist, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.

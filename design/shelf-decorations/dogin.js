@@ -2,7 +2,7 @@
   // The wiener dog: sleeps in its bed on the floor in front of the shelf, gets up now and then, strolls around and can be pet.
   const DOG = /*DOGINFO*/, FLOOR = 88, LANE = 17, BACK = 34, base0 = el.firstElementChild, padWas = parseFloat(getComputedStyle(base0).paddingBottom);
   const nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  let pup = null; const STEP = 64.7, TURN = [...Array(24).keys()];
+  let pup = null; const STEP = 64.7, TURN = [...Array(84).keys()];
   const cell = (n, sheet, i) => { const q = DOG[sheet]; n.style.backgroundPosition = (q.cols > 1 ? i % q.cols / (q.cols - 1) * 100 : 0) + '% ' + (q.rows > 1 ? Math.floor(i / q.cols) / (q.rows - 1) * 100 : 0) + '%'; };
   const sprite = (sheet, cls) => { const q = DOG[sheet], n = document.createElement('span'); n.className = 'dg ' + cls; n.setAttribute('aria-hidden', 'true'); n.style.cssText = 'width:' + q.w + 'px;height:' + q.h + 'px;margin-left:' + -q.w / 2 + 'px;margin-bottom:' + -q.base + 'px;background-size:' + q.cols * 100 + '% ' + q.rows * 100 + '%'; return n; };
   const newPup = (d, visiting) => {
@@ -34,7 +34,7 @@
     const wanted = () => performance.now() < S.petting;
     const lookOut = async (ms) => { const till = performance.now() + ms; let i = 0; await play(out4, 'look', [0, 1, 2, 3], 65); while (ok() && performance.now() < till && !wanted()) { out4('idle', i++ % 8); await nap(110); } if (wanted()) await cuddle(); else { await play(out4, 'look', [3, 2, 1, 0], 65); out4('stand', 0); } };
     // The dog turns the way a real one does: the head goes first, then the body bends round while the paws step.
-    const turn = async (dir) => { if (S.dir === dir) return; await play(out4, 'turn', TURN, 64); S.dir = dir; out4('stand', 0); place(); };
+    const turn = async (dir) => { if (S.dir === dir) return; const sheet = (name) => { dogEl.classList.toggle('dg-turn', name === 'turn'); dogEl.style.backgroundSize = DOG[name].cols * 100 + '% ' + DOG[name].rows * 100 + '%'; }; sheet('turn'); await play((k, i) => cell(dogEl, 'turn', i), 'turn', TURN, DOG.turn.time / TURN.length); sheet('dog'); S.dir = dir; out4('stand', 0); place(); };
     // One round of steps moves the dog by STEP, so the paws stay where they are on the floor. It always stops with its paws in order.
     const walk = async (to, exact) => {
       await turn(to > S.dx ? 1 : -1); const from = S.dx, way = S.dir, rounds = Math.max(1, Math.round(Math.abs(to - from) / STEP)), far = exact ? Math.abs(to - from) : rounds * STEP; let last = performance.now(), gone2 = 0;

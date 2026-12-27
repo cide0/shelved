@@ -1,7 +1,7 @@
 // The shelf itself: its sections, its type and its color, the decorations on it and the dog in front of it.
 import { and, asc, eq, getTableColumns, isNotNull, sql, type SQL } from 'drizzle-orm'
 import { decorationSizes, type DecorationKind, type MovedDecoration } from '../../shared/decorations.ts'
-import { bedPlace, firstDog, type Dog } from '../../shared/dog.ts'
+import { bedPlace, firstDog, type DogPlace } from '../../shared/dog.ts'
 import { bayWith, countBays, type FurnishedShelf, type OwnShelf, type ShelfType, type SoldType } from '../../shared/shelf.ts'
 import { prices, type Bought } from '../../shared/shop.ts'
 import { countSections, lockUser } from './books.ts'
@@ -96,14 +96,27 @@ export const buyDog = (db: Database, owner: number): Promise<BoughtShelf | undef
     return showBought(tx, owner)
   })
 
-/** Moves the bed or puts it away. Returns false if the user has none, or if a part of it would not be in front of the shelf. */
-export const moveDog = (db: Database, owner: number, dog: Dog): Promise<boolean> =>
+/**
+ * Moves the bed or puts it away. The dog keeps its name. Returns false if the user has none, or if a part of the bed
+ * would not be in front of the shelf.
+ */
+export const moveDog = (db: Database, owner: number, { x, away }: DogPlace): Promise<boolean> =>
   db.transaction(async (tx) => {
     await lockUser(tx, owner)
     const shelf = await findOwnShelf(tx, owner)
-    if (!shelf.dog || dog.x !== bedPlace(dog.x, shelf.sections)) return false
-    await change(tx, owner, { dog })
+    if (!shelf.dog || x !== bedPlace(x, shelf.sections)) return false
+    await change(tx, owner, { dog: { ...shelf.dog, x, away } })
     return true
+  })
+
+/** An empty name takes the old one away. Returns nothing if the user has no dog. */
+export const nameDog = (db: Database, owner: number, name: string): Promise<OwnShelf | undefined> =>
+  db.transaction(async (tx) => {
+    await lockUser(tx, owner)
+    const { dog } = await findOwnShelf(tx, owner)
+    if (!dog) return
+    await change(tx, owner, { dog: { x: dog.x, away: dog.away, ...(name && { name }) } })
+    return findOwnShelf(tx, owner)
   })
 
 /** Whether all of it is in one compartment of a shelf with this many sections. */

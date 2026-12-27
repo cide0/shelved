@@ -314,6 +314,55 @@ describe('the dog', () => {
     expect(await dogOf(mira)).toEqual({ x: 300, away: false })
   })
 
+  describe('its name', () => {
+    const name = (name: unknown, who = mira) => send(who, 'PUT', 'shelf/dog/name', { name })
+    const nameOf = async () => (await dogOf(mira)).name
+
+    it('is given, changed and taken away, and visitors see it', async () => {
+      await buy()
+      expect(await seenBy(jonas)).not.toHaveProperty('name')
+      const { status, body } = await name('Waldi')
+      expect([status, body]).toEqual([200, { ...plain, dog: { x: 850, away: false, name: 'Waldi' } }])
+      expect(await seenBy(jonas)).toEqual({ x: 850, away: false, name: 'Waldi' })
+      await name('Rex')
+      expect(await nameOf()).toBe('Rex')
+      await name(' ')
+      expect(await dogOf(mira)).toEqual({ x: 850, away: false })
+    })
+
+    it('stays when the bed is moved, put away and placed again, also by a page that doesn’t know it', async () => {
+      await buy()
+      await name('Waldi')
+      await move({ x: 300, away: true })
+      expect(await seenBy(jonas)).toBeNull()
+      await move({ x: 400, away: false, name: 'Rex' })
+      await move({ x: 500, away: false, name: '' })
+      expect(await dogOf(mira)).toEqual({ x: 500, away: false, name: 'Waldi' })
+      await buy()
+      expect(await nameOf()).toBe('Waldi')
+    })
+
+    it('has nothing invisible in it, and at most 30 characters', async () => {
+      await buy()
+      await name('  Wal\u200bdi\n\u202e ')
+      expect(await nameOf()).toBe('Waldi')
+      expect((await name('🐶'.repeat(30))).status).toBe(200)
+      expect(await name('a'.repeat(31))).toEqual({ status: 400, body: { errors: { form: 'Use at most 30 characters.' } } })
+      expect(await nameOf()).toBe('🐶'.repeat(30))
+    })
+
+    it.each([undefined, null, 7, ['Rex'], { a: 1 }])('can’t be %o', async (value) => {
+      await buy()
+      expect((await name(value)).status).toBe(400)
+      expect(await dogOf(mira)).toEqual({ x: 850, away: false })
+    })
+
+    it('needs a dog', async () => {
+      expect(await name('Rex', jonas)).toEqual({ status: 409, body: { errors: { form: 'You don’t have a dog yet.' } } })
+      expect(await dogOf(jonas)).toBeNull()
+    })
+  })
+
   it('is shown to visitors, unless it is put away', async () => {
     expect(await seenBy(jonas)).toBeNull()
     await buy()

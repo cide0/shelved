@@ -1,17 +1,20 @@
 <script setup lang="ts">
 // The dog bed on the floor in front of the shelf, and the wiener dog that lives in it.
-import { computed, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { bedPlace, type Dog } from '../../../shared/dog.ts'
 import { shelfWidth } from '../../../shared/shelf.ts'
 import bedPicture from '../assets/dog-bed.webp'
 import dogPicture from '../assets/dog.webp'
-import { isCalm } from '../device.ts'
+import turnPicture from '../assets/dog-turn.webp'
+import { isCalm, isPhone } from '../device.ts'
 import { openWindows } from '../dialog.ts'
 import { createClock } from '../dog/clock.ts'
 import { createDog } from '../dog/life.ts'
-import { bedPoses, positionOf, sheets, type Sheet } from '../dog/pictures.ts'
+import { bedPoses, floorPoses, positionOf, sheets, type Sheet } from '../dog/pictures.ts'
 import { followEdge, onScreen } from '../moving.ts'
 import DecorationBox from './DecorationBox.vue'
+import DogName from './DogName.vue'
+import DogTag from './DogTag.vue'
 import type ZoomArea from './ZoomArea.vue'
 
 const { bed, sections, readOnly, isResting, area } = defineProps<{
@@ -43,10 +46,10 @@ const { dog } = life
 void life.live()
 watch(() => bed.x, life.moveBed)
 
-/** It appears when both pictures are there. */
+/** It appears when all pictures are there. */
 const isLoaded = ref(false)
 const load = (address: string) => Object.assign(new Image(), { src: address }).decode()
-Promise.all([bedPicture, dogPicture].map(load)).then(() => (isLoaded.value = true), () => {})
+Promise.all([bedPicture, dogPicture, turnPicture].map(load)).then(() => (isLoaded.value = true), () => {})
 
 const isHidden = ref(document.hidden)
 const checkHidden = () => (isHidden.value = document.hidden)
@@ -72,9 +75,11 @@ function pet(event: PointerEvent) {
   if (event.button) return
   life.pet()
   life.stroke(true)
+  if (event.pointerType !== 'mouse') showName()
 }
 const letGoOfDog = () => life.stroke(false)
 
+const isTurning = computed(() => dog.doing === 'turning')
 const size = ({ width, height }: Sheet) => ({ width: `${width}px`, height: `${height}px` })
 const picture = (sheet: Sheet, number: number) => ({
   backgroundSize: `${sheet.columns * 100}% ${sheet.rows * 100}%`,
@@ -182,6 +187,20 @@ function putAway() {
   emit('putAway', byKeyboard)
 }
 
+/** The view is another one now. A name that is being written is not lost. */
+async function changeView() {
+  if (!asked.value || !document.activeElement?.closest('.decoration input')) return void (asked.value = undefined)
+  const { byKeyboard } = asked.value
+  await nextTick()
+  if (asked.value) ask(byKeyboard)
+}
+/** The new name is shown for a moment. */
+function endNaming() {
+  if (asked.value!.byKeyboard) closeBox()
+  else asked.value = undefined
+  showName()
+}
+
 const step = 40
 function moveWithKey(event: KeyboardEvent) {
   const way = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
@@ -204,6 +223,35 @@ function focus(event: FocusEvent, what: 'bed' | 'dog') {
   reveal(what === 'bed' ? bed.x : dog.x)
 }
 
+// The name above the dog, for the mouse, the keyboard, and for a moment after a touch.
+const isHovered = ref(false)
+/** Not while the mouse moves something else. */
+const hover = ({ pointerType, buttons }: PointerEvent) => void (pointerType === 'mouse' && !buttons && (isHovered.value = true))
+const isShown = ref(false)
+let hiding: ReturnType<typeof setTimeout> | undefined
+function showName() {
+  clearTimeout(hiding)
+  isShown.value = true
+  hiding = setTimeout(() => (isShown.value = false), 2500)
+}
+onUnmounted(() => clearTimeout(hiding))
+
+const tag = computed(() => {
+  if (!isHovered.value && !isShown.value && focused.value !== 'dog') return
+  if (!isLoaded.value || !area?.view || isResting || openWindows.value || asked.value || isDragging.value) return
+  // Visitors can't do anything about a missing name.
+  if (!bed.name && readOnly) return
+  const { left, top, scale } = onScreen(area)
+  const edges = area.edges()
+  const x = left + dog.x * scale
+  // Only a dog that is walking gets out of sight.
+  const half = 150 * scale
+  if (x + half < edges.left || x - half > edges.right) return
+  // Above its head, with room for the hearts.
+  const height = dog.doing === 'sleeping' && !hearts.value.length ? 140 : 205 + dog.y
+  return { name: bed.name, x, y: top + (layer.value!.offsetTop - height) * scale, edges }
+})
+
 const isOnBed = ({ target }: PointerEvent) => target === holder.value
 
 defineExpose({
@@ -220,6 +268,7 @@ defineExpose({
   /** Whether the focus is in the box. */
   isAsking: () => Boolean(asked.value && document.activeElement?.closest('.decoration')),
   closeBox,
+  changeView,
   /** Without moving the focus. */
   hideBox: () => void (asked.value = undefined),
   /** The bed goes back to where it was. */
@@ -257,14 +306,25 @@ defineExpose({
         class="dog"
         :class="shape"
         :style="dogStyle"
-        aria-label="Pet the dog"
+        :aria-label="`Pet ${bed.name ?? 'the dog'}`"
         @pointerdown="$event.pointerType === 'mouse' && $event.preventDefault()"
         @focus="focus($event, 'dog')"
         @blur="focused = undefined"
         @click="!$event.detail && life.pet()"
       >
-        <span v-if="!dog.inBed" class="picture" :style="picture(sheets.floor, dog.picture)" />
-        <span class="outline" @pointerdown="pet" />
+        <template v-if="!dog.inBed">
+          <span
+            class="picture"
+            :class="{ unseen: isTurning }"
+            :style="picture(sheets.floor, isTurning ? floorPoses.stand : dog.picture)"
+          />
+          <span
+            class="picture turn"
+            :class="{ unseen: !isTurning }"
+            :style="picture(sheets.turn, isTurning ? dog.picture : 0)"
+          />
+        </template>
+        <span class="outline" @pointerdown="pet" @pointerenter="hover" @pointermove="hover" @pointerleave="isHovered = false" />
       </button>
       <span v-if="dog.behindRim" class="bed rim" :style="[bedStyle, picture(sheets.bed, bedPoses.empty)]" />
       <svg
@@ -285,9 +345,13 @@ defineExpose({
       v-if="asked && !isDragging"
       name="Dog bed"
       v-bind="asked"
+      :height="196"
       @put-away="putAway"
       @leave="leaveBox"
-    />
+    >
+      <DogName :name="bed.name" @saved="endNaming" />
+    </DecorationBox>
+    <DogTag v-if="tag" v-bind="tag" :hint="`${isPhone() ? 'Tap' : 'Click'} the bed to name your dog`" />
   </div>
 </template>
 
@@ -359,6 +423,15 @@ button {
 
 .picture {
   background-image: url('../assets/dog.webp');
+}
+
+.turn {
+  background-image: url('../assets/dog-turn.webp');
+}
+
+/* Still drawn, so that the browser has the picture ready and the dog never blinks when it starts or ends a turn. */
+.unseen {
+  opacity: 0.001;
 }
 
 .outline {

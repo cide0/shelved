@@ -105,7 +105,7 @@ async function load() {
       })
     : await loadBooks(({ books, shelf }) => {
         takeOver(shelf)
-        holdPlaces(true)
+        holdPlaces({ moveDecorations, moveDog })
         if (isOld()) return
         showBooks(keepPlaces(books))
         added.value = addedOnVisit.value ?? added.value

@@ -1,9 +1,10 @@
 import { Router, type Response } from 'express'
 import type { FormErrors } from '../../shared/accounts.ts'
 import { decorationKinds, type DecorationKind, type DecorationPlace, type MovedDecoration } from '../../shared/decorations.ts'
-import type { Dog } from '../../shared/dog.ts'
+import { maxDogName, type DogPlace } from '../../shared/dog.ts'
 import { soldTypes, type ShelfType, type SoldType } from '../../shared/shelf.ts'
 import { tooFewCoins } from '../../shared/shop.ts'
+import { cleanUsername } from './accounts.ts'
 import { isId, type Unknown } from './bookRoutes.ts'
 import type { Database } from './database.ts'
 import {
@@ -16,11 +17,14 @@ import {
   findOwnShelf,
   moveDecorations,
   moveDog,
+  nameDog,
 } from './furnishing.ts'
 
 // The app never sends this.
 const notValid = 'This request is not valid.'
 const notOwned = 'You don’t have this shelf yet.'
+const noDog = 'You don’t have a dog yet.'
+const longName = `Use at most ${maxDogName} characters.`
 
 const isSold = (type: unknown): type is SoldType => soldTypes.includes(type as SoldType)
 const isType = (type: unknown): type is ShelfType => type === 'oak' || isSold(type)
@@ -43,8 +47,8 @@ function readMoved(list: unknown): MovedDecoration[] | undefined {
 }
 
 /** Returns nothing if anything is wrong with it. Whether it is in front of the shelf is checked later. */
-function readDog(body: unknown): Dog | undefined {
-  const { x, away }: Unknown<Dog> = body ?? {}
+function readDogPlace(body: unknown): DogPlace | undefined {
+  const { x, away }: Unknown<DogPlace> = body ?? {}
   if (Number.isFinite(x) && typeof away === 'boolean') return { x: x as number, away }
 }
 
@@ -103,9 +107,20 @@ export function furnishingRoutes(db: Database): Router {
   })
 
   router.put('/dog', async (request, response) => {
-    const dog = readDog(request.body)
-    if (!dog || !(await moveDog(db, response.locals.user!.id, dog))) return refuse(response)
+    const place = readDogPlace(request.body)
+    if (!place || !(await moveDog(db, response.locals.user!.id, place))) return refuse(response)
     response.sendStatus(204)
+  })
+
+  router.put('/dog/name', async (request, response) => {
+    const name: unknown = request.body?.name
+    if (typeof name !== 'string') return refuse(response)
+    // Friends see it like a username, so nothing invisible is left in it either.
+    const clean = cleanUsername(name)
+    if ([...clean].length > maxDogName) {
+      return void response.status(400).json({ errors: { form: longName } satisfies FormErrors })
+    }
+    send(response, await nameDog(db, response.locals.user!.id, clean), noDog)
   })
 
   return router

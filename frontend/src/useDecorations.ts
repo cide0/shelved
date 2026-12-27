@@ -16,7 +16,7 @@ export function useDecorations(isVisit: boolean, items: () => Standing[]) {
   /** What the shelf is for the books. */
   const space = computed(() => spaceWith(sections.value, decorations.value))
 
-  if (!isVisit) onUnmounted(() => holdPlaces(false))
+  if (!isVisit) onUnmounted(() => holdPlaces(undefined))
 
   function show(places: DecorationPlaces) {
     const moved = applyPlaces(decorations.value, places)
@@ -45,12 +45,13 @@ export function useDecorations(isVisit: boolean, items: () => Standing[]) {
     },
   )
 
-  function move(places: DecorationPlaces) {
+  /** On the own shelf, it returns what `save` does. */
+  async function move(places: DecorationPlaces, now?: boolean) {
     if (!places.size) return
     for (const { id, place } of decorations.value) if (places.has(id) && !saved.has(id)) saved.set(id, place)
     show(places)
     // The browser of a friend looks after their own ones.
-    if (!isVisit) void save(places)
+    if (!isVisit) return save(places, now)
   }
 
   return {

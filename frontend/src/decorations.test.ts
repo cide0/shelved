@@ -191,6 +191,79 @@ describe('a plant pot from the shop', () => {
   })
 })
 
+describe('putting away in the shop', () => {
+  const card = () => textOf(all('dialog h3').find((name) => textOf(name) === 'Plant pot')!.closest('section'))
+  const two = [plant(1, { bay: 0, x: 300 }), cactus(2, { bay: 0, x: 700 }), plant(3, { bay: 1, x: 300 })]
+  beforeEach(() => void (state.shelf = { ...state.shelf, decorations: two }))
+
+  it('takes one after the other from the shelf, the newest first, and the shop stays open', async () => {
+    await open()
+    await openShop()
+    expect(card()).toBe('Plant pot2 placed Put away, Plant potPlant pot, 2,000 coins')
+    button('Put away, Plant pot')!.focus()
+    await click('Put away, Plant pot')
+    expect(card()).toBe('Plant pot1 placed, 1 put away Place it, Plant pot Put away, Plant potPlant pot, 2,000 coins')
+    expect(shown()).toEqual([['Plant pot', 300], ['Cactus', 700]])
+    expect(document.activeElement).toBe(button('Put away, Plant pot'))
+    await click('Put away, Plant pot')
+    expect(card()).toBe('Plant pot2 put away Place it, Plant potPlant pot, 2,000 coins')
+    expect(document.activeElement).toBe(button('Place it, Plant pot'))
+    expect(placed).toEqual([[{ id: 3, place: null }], [{ id: 1, place: null }]])
+    expect(shown()).toEqual([['Cactus', 700]])
+  })
+
+  it.each([
+    ['the own shelf', undefined],
+    ['the shelf of a friend', '8'],
+  ])('works on %s, and the item goes back if it can’t be saved', async (_name, id) => {
+    await open(id)
+    await openShop()
+    isDown = true
+    button('Put away, Plant pot')!.focus()
+    await click('Put away, Plant pot')
+    expect(alerts()).toEqual(['Something went wrong. Try again in a moment.'])
+    expect(card()).toContain('2 placed')
+    expect(document.activeElement).toBe(button('Put away, Plant pot'))
+    isDown = false
+    await click('Put away, Plant pot')
+    expect(alerts()).toEqual([])
+    expect(card()).toContain('1 placed, 1 put away')
+    expect(placed).toEqual([[{ id: 3, place: null }]])
+  })
+
+  it.each([
+    ['on the same shelf', false],
+    ['on the shelf of a friend, after the own one was closed', true],
+  ])('comes after a move that is still on its way, %s', async (_name, isLeaving) => {
+    const page = await open()
+    const answers: (() => void)[] = []
+    const { fetch } = window
+    vi.stubGlobal('fetch', async (path: string, options?: RequestInit) => {
+      if (path === '/api/shelf/decorations') await new Promise<void>((resolve) => answers.push(resolve))
+      return fetch(path, options)
+    })
+    items()[2]!.querySelector('button')!.focus()
+    await press('ArrowRight')
+    await press('ArrowRight')
+    if (isLeaving) {
+      page.unmount()
+      await open('8')
+    }
+    await openShop()
+    await click('Put away, Plant pot')
+    expect(card()).toContain('1 placed, 1 put away')
+    expect(answers).toHaveLength(1)
+    while (answers.length) {
+      answers.shift()!()
+      await settle()
+    }
+    const last = placed.flat().filter(({ id }) => id === 3).at(-1)
+    expect(last).toEqual({ id: 3, place: null })
+    expect(card()).toContain('1 placed, 1 put away')
+    expect(alerts()).toEqual([])
+  })
+})
+
 describe('on the own shelf', () => {
   beforeEach(() => {
     state.books = books(17)

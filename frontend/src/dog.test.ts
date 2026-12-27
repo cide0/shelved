@@ -8,6 +8,7 @@ import { releaseBalance } from './coins.ts'
 import { letTimePass } from './components/testClock.ts'
 import { addDialogs } from './components/testDialog.ts'
 import { createTestRouter } from './components/testRouter.ts'
+import { ownShelf } from './ownShelf.ts'
 import { user } from './session.ts'
 import ShelfPage from './ShelfPage.vue'
 
@@ -46,6 +47,15 @@ beforeEach(() => {
       state.coins -= 10_000
       state.shelf = { ...state.shelf, dog: { x: 850, away: false } }
       return Response.json({ coins: state.coins, shelf: state.shelf })
+    }
+    if (path === '/api/shelf/dog/name') {
+      if (isDown) return new Response('', { status: 503 })
+      const { name } = JSON.parse(body as string)
+      sent.push([method, { name }])
+      // The place that is saved can be older than the one on the page.
+      const { x, away } = state.shelf.dog!
+      state.shelf = { ...state.shelf, dog: { x, away, ...(name.trim() && { name: name.trim() }) } }
+      return Response.json(state.shelf)
     }
     if (path === '/api/me/coins') return Response.json({ coins: state.coins })
     if (path.startsWith('/api/wheel?')) return Response.json({ wait: 9_000_000, respins: 0 })
@@ -148,7 +158,7 @@ describe('in the shop', () => {
     expect([bed(), find('.shelf')!.classList.contains('floored')]).toEqual([850, true])
     expect(note()).toBe('Click the dog to pet it.')
     await openShop()
-    expect(card()).toBe('Wiener dogWith its own bed In use')
+    expect(card()).toBe('Wiener dogPlaced Put away, Wiener dog')
   })
 
   it('it leads from the shelf of a friend to the own one', async () => {
@@ -179,6 +189,40 @@ describe('in the shop', () => {
     await click('Place it, Wiener dog')
     expect(sent).toEqual([['PUT', { x: 300, away: false }]])
     expect(bed()).toBe(300)
+  })
+
+  it('it is put away and placed again, and keeps its place and its name', async () => {
+    state.shelf = { ...state.shelf, dog: { x: 300, away: false, name: 'Waldi' } }
+    await open()
+    await openShop()
+    button('Put away, Wiener dog')!.focus()
+    await click('Put away, Wiener dog')
+    expect(sent).toEqual([['PUT', { x: 300, away: true }]])
+    expect([bed(), card()]).toEqual([null, 'Wiener dogPut away Place it, Wiener dog'])
+    expect(document.activeElement).toBe(button('Place it, Wiener dog'))
+    await click('Place it, Wiener dog')
+    expect([bed(), find('dialog')]).toEqual([300, null])
+    expect(ownShelf.value!.dog).toEqual({ x: 300, away: false, name: 'Waldi' })
+  })
+
+  it.each([
+    ['the own shelf', undefined],
+    ['the shelf of a friend', '8'],
+  ])('it stays if it can’t be put away on %s, with a short text', async (_name, id) => {
+    state.shelf = { ...state.shelf, dog: { x: 300, away: false, name: 'Waldi' } }
+    await open(id)
+    await openShop()
+    isDown = true
+    button('Put away, Wiener dog')!.focus()
+    await click('Put away, Wiener dog')
+    expect(card()).toBe('Wiener dogPlaced Put away, Wiener dogSomething went wrong. Try again in a moment.')
+    expect(document.activeElement).toBe(button('Put away, Wiener dog'))
+    expect(ownShelf.value!.dog).toEqual({ x: 300, away: false, name: 'Waldi' })
+    // It works right away, without waiting for the shelf that tries again by itself.
+    isDown = false
+    await click('Put away, Wiener dog')
+    expect(sent).toEqual([['PUT', { x: 300, away: true }]])
+    expect(card()).toBe('Wiener dogPut away Place it, Wiener dog')
   })
 })
 
@@ -222,7 +266,7 @@ describe('the bed', () => {
     await press('ArrowLeft')
     expect(bed()).toBe(850)
     await click('Dog bed')
-    expect(textOf(document.activeElement)).toBe('Put away')
+    expect(document.activeElement).toBe(find('[name="dogName"]'))
     await press('Escape')
     expect([box(), document.activeElement]).toEqual([null, button('Dog bed')])
     await click('Dog bed')
@@ -323,6 +367,104 @@ describe('the dog', () => {
     const page = await open()
     await page.get('[name="search"]').setValue('Momo')
     expect(find('.layer')!.classList.contains('missed')).toBe(true)
+  })
+})
+
+describe('the name of the dog', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1132, 768))
+  })
+
+  const tag = () => textOf(find('.tag'))
+  const field = () => find<HTMLInputElement>('[name="dogName"]')!
+  const outline = () => find('.dog .outline')!
+  const hover = async (type: 'pointerenter' | 'pointerleave', more: PointerEventInit = {}) => {
+    outline().dispatchEvent(new PointerEvent(type, { pointerType: 'mouse', ...more }))
+    await flushPromises()
+  }
+  async function write(name: string) {
+    await click('Dog bed')
+    field().value = name
+    field().dispatchEvent(new Event('input'))
+    await click('Save')
+  }
+  const rename = (name?: string) => (state.shelf = { ...state.shelf, dog: { x: 850, away: false, name } })
+
+  it('is written in the box of the bed, can be changed, and is shown at once', async () => {
+    await open()
+    await write('Waldi')
+    expect([sent, box(), tag()]).toEqual([[['PUT', { name: 'Waldi' }]], null, 'Waldi'])
+    expect(button('Pet Waldi')).toBeDefined()
+    await click('Dog bed')
+    expect([field().value, tag()]).toEqual(['Waldi', undefined])
+    await press('Escape')
+    await write('')
+    expect([sent.at(-1), Boolean(button('Pet the dog'))]).toEqual([['PUT', { name: '' }], true])
+  })
+
+  it('is not sent again without a change, or with a move of the bed, which keeps it', async () => {
+    rename('Waldi')
+    await open()
+    await write('Waldi ')
+    expect([sent, box()]).toEqual([[], null])
+    button('Dog bed')!.focus()
+    await press('ArrowRight')
+    expect(sent).toEqual([['PUT', { x: 890, away: false }]])
+    expect(button('Pet Waldi')).toBeDefined()
+    await write('Rex')
+    expect([bed(), Boolean(button('Pet Rex'))]).toEqual([890, true])
+  })
+
+  it('stays in the field if it could not be saved', async () => {
+    await open()
+    isDown = true
+    await write('Waldi')
+    expect(textOf(box()!.querySelector('[role="alert"]'))).toBe('Something went wrong. Try again in a moment.')
+    expect(field().value).toBe('Waldi')
+    isDown = false
+    await click('Save')
+    expect(tag()).toBe('Waldi')
+  })
+
+  it('is above the dog for the mouse, as plain text', async () => {
+    rename('<b>Rex</b>')
+    await open()
+    await hover('pointerenter')
+    expect([tag(), find('.tag b')]).toEqual(['<b>Rex</b>', null])
+    await hover('pointerleave')
+    expect(tag()).toBeUndefined()
+    await hover('pointerenter', { buttons: 1 })
+    expect(tag()).toBeUndefined()
+  })
+
+  it('is shown for a moment after a touch', async () => {
+    rename('Waldi')
+    await open()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await hover('pointerenter', { pointerType: 'touch' })
+    expect(tag()).toBeUndefined()
+    await send('pointerdown', outline(), 850, { pointerType: 'touch' })
+    await send('pointerup', outline(), 850, { pointerType: 'touch' })
+    expect(tag()).toBe('Waldi')
+    await vi.advanceTimersByTimeAsync(2600)
+    expect(tag()).toBeUndefined()
+  })
+
+  it('without one, only the owner reads how to give it one', async () => {
+    const page = await open()
+    await hover('pointerenter')
+    expect(tag()).toBe('Click the bed to name your dog')
+    page.unmount()
+    await open('8')
+    await hover('pointerenter')
+    expect(tag()).toBeUndefined()
+  })
+
+  it('is there for visitors too', async () => {
+    state.friendDog = { x: 400, away: false, name: 'Waldi' }
+    await open('8')
+    await hover('pointerenter')
+    expect([tag(), Boolean(button('Pet Waldi'))]).toEqual(['Waldi', true])
   })
 })
 

@@ -15,6 +15,8 @@ import {
   changeType,
   loadOwnShelf,
   ownShelf,
+  putDecorationAway,
+  putDogAway,
   shelfNews,
   type ShelfNews,
 } from '../ownShelf.ts'
@@ -59,13 +61,18 @@ const spin = reactive(
   }),
 )
 
-/** Something about the own shelf, which then shows it. One of them at a time, as each closes the shop. */
+/** Something about the own shelf, which then shows it. One of them at a time, as most of them close the shop. */
 type Task = ShelfType | 'section' | 'dog' | DecorationKind
 const isDecoration = (task: Task): task is DecorationKind => decorationKinds.some((kind) => kind === task)
 const task = ref<Task>()
+/** Puts it away instead of buying it. The shop stays open, so that it can be placed again. */
+let isPuttingAway = false
 const changing = reactive(
   useSending(async () => {
     const chosen = task.value!
+    if (isPuttingAway) {
+      return isDecoration(chosen) ? putDecorationAway(ownOf(chosen, true).at(-1)!) : putDogAway()
+    }
     if (isDecoration(chosen)) return buyDecoration(chosen, (decoration) => show({ decoration }))
     if (chosen === 'dog') {
       const errors = await buyDog()
@@ -81,7 +88,17 @@ const changing = reactive(
 function start(chosen: Task) {
   if (changing.sending) return
   task.value = chosen
+  isPuttingAway = false
   void changing.send()
+}
+async function putAway(chosen: DecorationKind | 'dog', event: MouseEvent) {
+  if (changing.sending) return
+  const card = (event.currentTarget as HTMLElement).closest('section')!
+  task.value = chosen
+  isPuttingAway = true
+  await changing.send()
+  // The button is gone when there is nothing left to put away.
+  if (document.activeElement === document.body) card.querySelector<HTMLElement>('button:enabled')?.focus()
 }
 
 function show(news: ShelfNews) {
@@ -89,11 +106,16 @@ function show(news: ShelfNews) {
   emit('close')
 }
 
-/** The ids of those that are put away, and can be placed again for free. */
+/** The ids of those that are on the shelf, or that are put away and can be placed again for free. The newest is the last. */
+const ownOf = (kind: DecorationKind, isPlaced: boolean) =>
+  (ownShelf.value?.decorations ?? []).flatMap((one) => (one.kind === kind && Boolean(one.place) === isPlaced ? [one.id] : []))
 const stored = computed(() =>
   decorationKinds.map((kind) => {
-    const own = ownShelf.value?.decorations ?? []
-    return { kind, name: decorationNames[kind], away: own.flatMap((one) => (one.kind === kind && !one.place ? [one.id] : [])) }
+    const placed = ownOf(kind, true)
+    const away = ownOf(kind, false)
+    // On a narrow card, it only breaks between the two.
+    const state = [placed.length && `${placed.length}\u00A0placed`, away.length && `${away.length}\u00A0put\u00A0away`]
+    return { kind, name: decorationNames[kind], placed, away, state: state.filter(Boolean).join(', ') }
   }),
 )
 
@@ -154,15 +176,28 @@ const types = computed(() => {
         </PriceButton>
         <p v-if="task === 'section' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
       </section>
-      <section v-for="{ kind, name, away } in stored" :key="kind" class="item">
+      <section v-for="{ kind, name, placed, away, state } in stored" :key="kind" class="item">
         <div class="picture" aria-hidden="true"><DecorationPicture class="decoration" :kind="kind" /></div>
         <div>
           <h3>{{ name }}</h3>
-          <p v-if="away.length">{{ away.length }} put away</p>
+          <p v-if="state" aria-live="polite">{{ state }}</p>
         </div>
-        <div class="pair" :class="{ both: away.length }">
-          <AppButton v-if="away.length" variant="outlined" @click="show({ decoration: away[0]! })">
+        <div class="pair">
+          <AppButton
+            v-if="away.length"
+            variant="outlined"
+            :disabled="changing.sending"
+            @click="show({ decoration: away[0]! })"
+          >
             Place it<span class="hidden">, {{ name }}</span>
+          </AppButton>
+          <AppButton
+            v-if="placed.length"
+            variant="outlined"
+            :disabled="changing.sending"
+            @click="putAway(kind, $event)"
+          >
+            Put away<span class="hidden">, {{ name }}</span>
           </AppButton>
           <PriceButton :price="prices[kind]" :disabled="changing.sending" @click="start(kind)">
             <span class="hidden">{{ name }}, </span>
@@ -174,7 +209,7 @@ const types = computed(() => {
         <div class="picture" aria-hidden="true"><img class="dog" :src="dogCard" alt="" draggable="false" /></div>
         <div>
           <h3>Wiener dog</h3>
-          <p>With its own bed</p>
+          <p aria-live="polite">{{ !ownShelf?.dog ? 'With its own bed' : ownShelf.dog.away ? 'Put away' : 'Placed' }}</p>
         </div>
         <!-- Gray until it is known whether the user already has it. -->
         <PriceButton
@@ -185,10 +220,17 @@ const types = computed(() => {
         >
           <span class="hidden">Wiener dog, </span>
         </PriceButton>
-        <AppButton v-else-if="ownShelf.dog.away" variant="outlined" @click="show('dog')">
+        <AppButton
+          v-else-if="ownShelf.dog.away"
+          variant="outlined"
+          :disabled="changing.sending"
+          @click="show('dog')"
+        >
           Place it<span class="hidden">, Wiener dog</span>
         </AppButton>
-        <InUse v-else />
+        <AppButton v-else variant="outlined" :disabled="changing.sending" @click="putAway('dog', $event)">
+          Put away<span class="hidden">, Wiener dog</span>
+        </AppButton>
         <p v-if="task === 'dog' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
       </section>
       <section v-for="{ type, name, isOwned, isUsed } in types" :key="type" class="item">
@@ -227,7 +269,7 @@ const types = computed(() => {
 
 .shop {
   display: grid;
-  gap: 24px 16px;
+  gap: 16px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
@@ -324,23 +366,26 @@ p {
   transform: translateY(-4px);
 }
 
+/* One card around everything that belongs to an item. The pictures have some empty space at the top themselves. */
 .item {
   display: flex;
   min-width: 0;
   flex-direction: column;
+  padding: 6px 14px 14px;
+  border-radius: 12px;
+  background: var(--color-surface-raised);
   gap: 10px;
 }
 
 /* All buttons of a row are at the same height. */
 .item button {
   margin-top: auto;
+  padding-inline: 10px;
 }
 
 .picture {
   display: grid;
   height: 132px;
-  border-radius: 12px;
-  background: var(--color-surface-raised);
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
 }
@@ -355,9 +400,10 @@ p {
   width: min(150px, 90%);
 }
 
-/* The buttons stand next to each other on every screen. */
+/* Two buttons stand next to each other, or below each other where the card is too narrow for that. */
 .pair {
   display: flex;
+  flex-wrap: wrap;
   margin-top: auto;
   gap: 8px;
 }
@@ -369,12 +415,9 @@ p {
   white-space: nowrap;
 }
 
-.both button {
-  padding-inline: 12px;
-}
-
+/* The dark wood is hard to see on the card, so there is some light behind it. */
 .picture.dark {
-  background: color-mix(in srgb, var(--color-surface-hover), var(--color-border) 12%);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-border) 45%, transparent), transparent);
 }
 
 .error {
@@ -382,30 +425,19 @@ p {
 }
 
 @container (max-width: 559px) {
-  /* A little wider than in other overlays, so that the texts fit into one line. */
+  /* A little wider than in other overlays, so that most texts fit into one line. */
   .shop {
     margin-inline: -8px;
-    gap: 22px 12px;
+    gap: 10px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .item {
+    padding: 6px 10px 10px;
   }
 
   .item button {
     padding-inline: 6px;
-  }
-
-  /* Two buttons have the room of one. */
-  .pair {
-    gap: 6px;
-  }
-
-  .both button {
-    font-size: 0.875rem;
-    gap: 5px;
-  }
-
-  .both :deep(.coin) {
-    width: 18px;
-    height: 18px;
   }
 
   .covers {
@@ -426,20 +458,11 @@ p {
   }
 }
 
+/* So that "Change color" stays in one line. */
 @container (max-width: 320px) {
-  .pair {
-    gap: 4px;
-  }
-
-  .both button {
-    padding-inline: 3px;
-    font-size: 0.75rem;
-    gap: 3px;
-  }
-
-  .both :deep(.coin) {
-    width: 14px;
-    height: 14px;
+  .item button {
+    padding-inline: 2px;
+    font-size: 0.875rem;
   }
 }
 </style>
