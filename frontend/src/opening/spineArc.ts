@@ -14,11 +14,23 @@ const strips = 11
 /** How far the spine bulges out in its middle. */
 export const bulgeOf = (thickness: number): number => thickness * roundness
 
+function radiusOf(thickness: number): number {
+  const half = thickness / 2
+  const bulge = bulgeOf(thickness)
+  return (half * half + bulge * bulge) / (2 * bulge)
+}
+
+/** How far it bulges out at any place, which is measured from its middle. */
+export function bulgeAt(place: number, thickness: number): number {
+  const radius = radiusOf(thickness)
+  return Math.sqrt(Math.max(0, radius * radius - place * place)) - (radius - bulgeOf(thickness))
+}
+
 /** Points along the arc: x goes across the spine, and z is how far it bulges out there. */
 export function spineArc(thickness: number): { x: number; z: number }[] {
   const half = thickness / 2
   const bulge = bulgeOf(thickness)
-  const radius = (half * half + bulge * bulge) / (2 * bulge)
+  const radius = radiusOf(thickness)
   const end = Math.asin(half / radius)
   return Array.from({ length: strips + 1 }, (_, i) => {
     const angle = (end * (2 * i - strips)) / strips

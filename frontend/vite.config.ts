@@ -10,6 +10,8 @@ export default defineConfig({
   build: {
     // The small fonts would otherwise be loaded with every own cover, and not only when a text needs them.
     assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
+    // three.js is larger than usual, but only loaded when a cover is made.
+    chunkSizeWarningLimit: 600,
   },
   server: {
     host: true,

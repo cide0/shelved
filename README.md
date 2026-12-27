@@ -297,11 +297,13 @@ You can make a cover yourself, on computers and phones. "Create a cover" is next
 - **Font:** One of 14 fonts for all texts on the cover.
 - **Undo:** The round arrow takes back your last changes, one after the other. "Start empty" removes everything, which you can also take back.
 - **Keyboard:** Go to the cover with Tab. Enter picks the next shape or the title, the arrow keys move it, faster with Shift, Delete removes a shape, and Esc lets go.
-- **Make this cover:** The button is gray while you don't have enough coins. Then you see your new cover, and choose between "Put it on the book" and "Keep for later".
+- **Make this cover:** The button is gray while you don't have enough coins. Then you watch your book being made.
+- **The animation:** It takes about 8 seconds and has sounds. The three boards are cut, rolled with color and stamped with your design. Then cloth joins them, the pages are glued in, and the cover closes. "Skip" or Esc shows the finished book at once.
+- **The finished book:** Drag it to turn it. Then choose between "Put it on the book" and "Keep for later", or watch the animation again. Esc also keeps the cover for later.
   - Like an unboxed cover, it can go on any of your books for free, one at a time. It shows the title, author and summary of the book it is on.
 - **Go back:** The arrow at the top left leads back without a new cover. Your design stays in this browser until you make the cover, so you can go on another time.
 
-Notes: A finished cover can't be changed any more. If the connection breaks while you make it, look at your coins before you try again: if they are gone, the new cover is already in "Change cover".
+Notes: A finished cover can't be changed any more. If your device is set to show less motion, you see the finished book at once. If your browser can't show the animation, a small window shows your new cover instead, with the same choice. If the connection breaks while you make it, look at your coins before you try again: if they are gone, the new cover is already in "Change cover".
 
 ### Coins
 

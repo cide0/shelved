@@ -42,6 +42,19 @@
   --color-blue: #4B69FF;
   --color-violet: #A63DFF;
   --color-pink: #D32CE6;
+  /* The workshop in which own covers are made */
+  --color-steel: #C9CED6;
+  --color-handle: #5B3BB0;
+  --color-beech: #C99860;
+  --color-board: #B6A58B;
+  --color-board-edge: #A8977C;
+  --color-board-grain: #46321E;
+  --color-board-cut: #3E3222;
+  --color-bristles: #EADFC8;
+  --color-page-lines: #D9CBAA;
+  --color-stamp: #1B1720;
+  --color-light-warm: #FFF6EA;
+  --color-light-below: #9A8C7E;
   /* Any strong color. All others at the edge of the color wheel are turned from it. */
   --color-hue: #FF0000;
   /* The background without any light, for shadows. */

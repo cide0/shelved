@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { Book } from '../../shared/books.ts'
 import { coverParts, emptyDesign, maxShapes } from '../../shared/designs.ts'
 import { prices, tooFewCoins, type OwnCover } from '../../shared/shop.ts'
+import { startAudio } from './audio.ts'
 import { loadAtGoogle, loadBooks } from './books.ts'
 import { loadCoins } from './coins.ts'
 import AppButton from './components/AppButton.vue'
@@ -14,6 +15,7 @@ import CoverPanel from './components/CoverPanel.vue'
 import FlatCover from './components/FlatCover.vue'
 import HomeLink from './components/HomeLink.vue'
 import IconButton from './components/IconButton.vue'
+import MakingOverlay from './components/MakingOverlay.vue'
 import NewOwnCoverOverlay from './components/NewOwnCoverOverlay.vue'
 import PriceButton from './components/PriceButton.vue'
 import { loadDesigns, makeCover, spineOf, wearCover } from './covers.ts'
@@ -110,8 +112,19 @@ function goBack() {
 /** Everybody who goes to the start of their shelf wants to see the shelf. */
 const goHome = () => void (waitingBook.value = undefined)
 
+/** The animation of making the cover. Null when it can't be shown, and then the new cover is in a small window. */
+const animation = shallowRef<typeof import('./making/making.ts') | null>()
+/** It is large, so it is only loaded when a cover is made. The cover is already paid for, so nobody waits for long. */
+async function loadAnimation() {
+  const waiting = new Promise<null>((resolve) => setTimeout(() => resolve(null), 10_000))
+  return Promise.race([import('./making/making.ts').catch(() => null), waiting])
+}
+
 const making = reactive(
   useSending(async () => {
+    // Phones only allow sounds that start with a click.
+    startAudio()
+    const loading = loadAnimation()
     designing.end()
     // The cover could not be shown otherwise.
     if (!(await loadDesigns())) return { form: 'The page can’t be loaded. Reload it to try again.' }
@@ -119,6 +132,7 @@ const making = reactive(
       made.value = cover
       forgetDraft(owner)
     })
+    if (!errors) animation.value = await loading
     if (!errors?.form || errors.form === tooFewCoins) return errors
     return { form: `${errors.form} If your coins are gone, the new cover is already among your covers.` }
   }),
@@ -185,7 +199,18 @@ const use = computed(() => {
         </PriceButton>
       </div>
     </main>
-    <NewOwnCoverOverlay v-if="made" :cover="made" v-bind="named" :use="use" @later="goBack" />
+    <template v-if="made && animation !== undefined">
+      <MakingOverlay
+        v-if="animation"
+        :make="animation.makeBook"
+        :design="designing.design"
+        :book="book"
+        :use="use"
+        @later="goBack"
+        @failed="animation = null"
+      />
+      <NewOwnCoverOverlay v-else :cover="made" v-bind="named" :use="use" @later="goBack" />
+    </template>
   </div>
 </template>
 

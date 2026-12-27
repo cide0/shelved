@@ -19,7 +19,7 @@ defineProps<{ lettering: Lettering }>()
       :stroke="lettering.ink"
       :stroke-width="lettering.frame.stroke"
     />
-    <g :transform="lettering.turn">
+    <g :transform="lettering.start && `translate(${lettering.start.x} ${lettering.start.y}) rotate(-90)`">
       <text
         v-for="(line, i) in lettering.lines"
         :key="i"

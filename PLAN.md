@@ -1129,8 +1129,8 @@ Four choices are still open and are made during this step:
 
 ### Step 30: Making a cover
 
-- [ ] Add the animation with its sounds and “Skip”
-- [ ] Load three.js only when a cover is made
+- [x] Add the animation with its sounds and “Skip”
+- [x] Load three.js only when a cover is made
 
 **Gets:** Own covers; `making.js`, `making-sound.js`, `parts.js` and `patterns.js` from `design/cover-maker`
 

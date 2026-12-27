@@ -37,8 +37,8 @@ export interface Lettering {
   frame?: Box & { stroke: number }
   /** The lines are centered at their place. */
   centered?: boolean
-  /** Turns the title on the spine. */
-  turn?: string
+  /** The title on the spine starts here and runs from bottom to top. */
+  start?: { x: number; y: number }
 }
 
 export const fontOf = (design: Design): CoverFont => fontById(design.font) ?? coverFonts[0]!
@@ -183,7 +183,7 @@ export function spineLettering(design: Design, title: string, spine: number): Le
     box: { x: (spine - across) / 2, y: bottom - length, width: across, height: length },
     ...colors(design.spine.base),
     family: font.family,
-    turn: `translate(${round(spine / 2)} ${round(bottom - 7)}) rotate(-90)`,
+    start: { x: round(spine / 2), y: round(bottom - 7) },
     lines: [{ text, size: round(size), weight: font.bold, x: 0, y: round(size * 0.35) }],
   }
 }

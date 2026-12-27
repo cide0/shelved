@@ -10,11 +10,34 @@ import type { OwnCover } from '../../shared/shop.ts'
 import { letTimePass } from './components/testClock.ts'
 import { addDialogs } from './components/testDialog.ts'
 import { collection } from './covers.ts'
+import type { MakingEvents } from './making/making.ts'
 import { waitingBook, waitingForm } from './makingCovers.ts'
 import { createAppRouter } from './router.ts'
 import { user } from './session.ts'
 
 enableAutoUnmount(afterEach)
+
+/** The animation, which needs a graphics card. Without `plays`, it fails like in a browser without WebGL. */
+const animation = vi.hoisted(() => ({
+  plays: false,
+  made: [] as { design: unknown; book: unknown }[],
+  events: undefined as MakingEvents | undefined,
+  calls: [] as string[],
+}))
+vi.mock('./making/making.ts', () => ({
+  async makeBook(_canvas: HTMLCanvasElement, design: unknown, book: unknown, events: MakingEvents) {
+    if (!animation.plays) throw new Error('No WebGL')
+    animation.made.push(JSON.parse(JSON.stringify({ design, book })))
+    animation.events = events
+    events.step('Cutting the boards')
+    events.ready(false)
+    return {
+      skip: () => (animation.calls.push('skip'), events.step(''), events.ready(true)),
+      again: () => (animation.calls.push('again'), events.ready(false)),
+      stop: () => void animation.calls.push('stop'),
+    }
+  },
+}))
 
 const book = (id: number, more: Partial<Book> = {}): Book => ({
   id,
@@ -69,10 +92,13 @@ function answer(method: string, path: string, body: any): Response {
 beforeEach(() => {
   addDialogs()
   letTimePass()
+  // It says why there is no animation.
+  vi.spyOn(console, 'error').mockImplementation(() => {})
   localStorage.clear()
   state = { coins: 12_500, books: [book(1), book(2)], covers: [] }
   sent = []
   instead = undefined
+  Object.assign(animation, { plays: false, made: [], events: undefined, calls: [] })
   user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null }
   vi.stubGlobal('fetch', async (path: string, { method = 'GET', body }: RequestInit = {}) => {
     if (path.endsWith('/entries')) return Response.json({ quotes: [], notes: [] })
@@ -126,7 +152,7 @@ afterEach(() => {
 /** The page and the code that draws the covers are loaded in between. */
 const settle = async () => {
   await flushPromises()
-  await Promise.all([import('./CreateCoverPage.vue'), import('./designs/drawing.ts')])
+  await Promise.all([import('./CreateCoverPage.vue'), import('./designs/drawing.ts'), import('./making/making.ts')])
   await flushPromises()
 }
 async function open(address = '/create-cover') {
@@ -401,6 +427,118 @@ describe('making the cover', () => {
     expect(one('dialog')).toBeNull()
     await click(makeIt)
     expect(one('dialog')).not.toBeNull()
+  })
+})
+
+describe('the animation', () => {
+  const caption = () => textOf(one('dialog [role="status"]'))
+  const escape = async () => {
+    one('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }))
+    await settle()
+  }
+  beforeEach(() => {
+    localStorage.setItem(draftKey, JSON.stringify(red))
+    animation.plays = true
+  })
+
+  it('shows the book of the page being made, and then what to do with it', async () => {
+    const router = await open('/create-cover?book=1')
+    await click(makeIt)
+    expect(animation.made).toEqual([
+      {
+        design: red,
+        book: { title: 'Book 1', author: 'Michael Ende', spine: expect.any(Number), summary: { text: 'About <b>time', googleId: 'edition' } },
+      },
+    ])
+    expect(caption()).toBe('Cutting the boards')
+    expect(document.activeElement).toBe(button('Skip'))
+    expect(button('Put it on the book')).toBeUndefined()
+    await click('Skip')
+    expect(caption()).toBe('')
+    expect(button('Skip')).toBeUndefined()
+    expect(all('dialog button').map(textOf)).toEqual(['Put it on the book', 'Keep for later', 'Watch again'])
+    expect(document.activeElement).toBe(button('Put it on the book'))
+    await click('Put it on the book')
+    expect(sent.map(([method, path]) => `${method} ${path}`)).toEqual(['POST /api/covers/designs', 'PUT /api/books/1/cover'])
+    expect(router.currentRoute.value.path).toBe('/shelf/7')
+    expect(animation.calls).toEqual(['skip', 'stop'])
+  })
+
+  it('only starts once the cover is paid for, and not a second time', async () => {
+    await open()
+    let respond = () => {}
+    instead = () => new Promise((resolve) => (respond = () => resolve(answer('POST', '/api/covers/designs', { design: red }))))
+    await click(makeIt)
+    expect(one('dialog')).toBeNull()
+    await click(makeIt)
+    respond()
+    await settle()
+    expect(one('dialog')).not.toBeNull()
+    button(makeIt)!.click()
+    await settle()
+    expect(sent).toHaveLength(1)
+    expect(animation.made).toHaveLength(1)
+  })
+
+  it('does not start when the cover could not be made', async () => {
+    await open()
+    instead = () => Response.json({ errors: { form: 'You don’t have enough coins.' } }, { status: 409 })
+    await click(makeIt)
+    expect(textOf(one('.make [role="alert"]'))).toBe('You don’t have enough coins.')
+    expect(one('dialog')).toBeNull()
+    expect(animation.made).toEqual([])
+  })
+
+  it('is skipped with Esc, which keeps the cover for later at the end', async () => {
+    const router = await open('/create-cover?book=1')
+    await click(makeIt)
+    await escape()
+    expect(animation.calls).toEqual(['skip'])
+    expect(button('Keep for later')).toBeDefined()
+    await escape()
+    expect(sent).toHaveLength(1)
+    expect(router.currentRoute.value.path).toBe('/shelf/7')
+    expect(collection.value).toHaveLength(1)
+  })
+
+  it('can be watched again, without making another cover', async () => {
+    await open()
+    await click(makeIt)
+    await click('Skip')
+    expect(textOf(one('dialog'))).toContain('choose “Change cover”')
+    await click('Watch again')
+    expect(document.activeElement).toBe(button('Skip'))
+    await click('Skip')
+    await click('Done')
+    expect(sent).toHaveLength(1)
+    expect(textOf(one('h1'))).toContain('Your shelf')
+  })
+
+  it('says when the cover could not be put on the book, and stays open', async () => {
+    await open('/create-cover?book=1')
+    await click(makeIt)
+    await click('Skip')
+    instead = () => Response.json({ errors: { form: 'This book or cover is no longer there.' } }, { status: 404 })
+    await click('Put it on the book')
+    expect(textOf(one('dialog [role="alert"]'))).toBe('This book or cover is no longer there.')
+    await click('Put it on the book')
+    expect(one('dialog [role="alert"]')).toBeNull()
+  })
+
+  it.each([
+    ['at the start', false],
+    ['at the end', true],
+  ])('gives way to a window with the cover when it breaks %s', async (_name, isFinished) => {
+    await open('/create-cover?book=1')
+    await click(makeIt)
+    if (isFinished) await click('Skip')
+    animation.events!.failed()
+    await settle()
+    expect(all('dialog')).toHaveLength(1)
+    expect(textOf(one('dialog h2'))).toBe('Your new cover')
+    await click('Put it on the book')
+    expect(sent.at(-1)).toEqual(['PUT', '/api/books/1/cover', { cover: 10 }])
+    expect(sent).toHaveLength(2)
   })
 })
 
