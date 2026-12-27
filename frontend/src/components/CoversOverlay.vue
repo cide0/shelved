@@ -9,7 +9,6 @@ import { collection, isAllUnboxed, loadCollection, nameOf } from '../covers.ts'
 import { createCoverFor } from '../makingCovers.ts'
 import { useLoadedPicture } from '../opening/picture.ts'
 import { useSending } from '../sending.ts'
-import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
 import CoinBalance from './CoinBalance.vue'
 import CoverPicture from './CoverPicture.vue'
@@ -73,7 +72,10 @@ const problem = computed(() => creating.errors.form ?? wearing.errors.form ?? lo
         <p v-if="problem" role="alert">{{ problem }}</p>
         <div class="buttons">
           <PriceButton :price="prices.cover" :disabled="isAllUnboxed" @click="emit('unbox')">Unbox a new cover</PriceButton>
-          <AppButton variant="outlined" :disabled="creating.sending" @click="creating.send()">Create a cover</AppButton>
+          <!-- It is only paid for on the page that this opens, but nobody shall make a cover that they can't have. -->
+          <PriceButton variant="outlined" :price="prices.design" :disabled="creating.sending" @click="creating.send()">
+            Create a cover
+          </PriceButton>
         </div>
       </div>
     </template>
@@ -165,7 +167,7 @@ li button:focus-visible .picture {
 
 .buttons button {
   flex: 1 1 auto;
-  padding-inline: 16px;
+  padding-inline: 10px;
 }
 
 p {

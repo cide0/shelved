@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '../../shared/books.ts'
 import { plainShelf, type OwnShelf, type ShelfLook } from '../../shared/shelf.ts'
 import type { OwnCover } from '../../shared/shop.ts'
-import { coins, holdBalance, landCoins, releaseBalance } from './coins.ts'
+import { coins, holdBalance, landCoins, loadCoins, releaseBalance } from './coins.ts'
 import BoxedBook from './components/BoxedBook.vue'
 import { letTimePass } from './components/testClock.ts'
 import { addDialogs } from './components/testDialog.ts'
@@ -254,6 +254,20 @@ describe('the box', () => {
     expect(balances()).toEqual(['10,500 coins'])
     await click('Done')
     expect(all('dialog')).toHaveLength(0)
+  })
+
+  it('is gray while the coins for it are spent somewhere else', async () => {
+    await openBox()
+    state.coins = 999
+    await loadCoins()
+    await settle()
+    expect(button('Open the box')!.disabled).toBe(true)
+    expect(textOf(one('dialog .result'))).toBe('Random coverYou don’t have enough coins.')
+    state.coins = 1000
+    await loadCoins()
+    await settle()
+    await click('Open the box')
+    expect(title()).toBe('Sunset mountains')
   })
 
   it('pays only once for two clicks', async () => {

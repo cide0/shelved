@@ -4,7 +4,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useId, useTemplateRef } from 'vue'
 import type { FormErrors } from '../../../shared/accounts.ts'
 import { prices, tooFewCoins, type OwnCover } from '../../../shared/shop.ts'
-import { formatCoins } from '../coins.ts'
+import { canPay, formatCoins } from '../coins.ts'
 import { glowOf, isAllUnboxed, loadPatterns, patternCount, patternOf, unboxCover, unboxedCount } from '../covers.ts'
 import { isCalm, isPhone } from '../device.ts'
 import { useDialog } from '../dialog.ts'
@@ -40,6 +40,8 @@ const state = ref<'arriving' | 'waiting' | 'opening' | 'pulling' | 'out'>('arriv
 const cover = shallowRef<OwnCover>()
 const pattern = computed(() => patternOf(cover.value))
 const problem = ref<string>()
+/** The coins may be spent somewhere else while the box waits. */
+const isTooExpensive = computed(() => state.value === 'waiting' && !canPay(prices.cover))
 const click = isPhone() ? 'Tap' : 'Click'
 
 let gone = false
@@ -66,6 +68,10 @@ const lookingOut = poseAt(9, 0.52)
 async function hop() {
   await wait(250)
   while (state.value === 'waiting' && !gone) {
+    if (isTooExpensive.value) {
+      await wait(700)
+      continue
+    }
     play('rattle', 0.08, 0.7)
     play('thud', 0.39, 0.45)
     await move(
@@ -118,7 +124,7 @@ async function buy(): Promise<string | undefined> {
 }
 
 async function open() {
-  if (state.value !== 'waiting') return
+  if (state.value !== 'waiting' || isTooExpensive.value) return
   state.value = 'opening'
   problem.value = await buy()
   if (gone) return
@@ -235,8 +241,9 @@ const using = reactive(useSending(async () => use!(cover.value!)))
             v-if="state !== 'out'"
             ref="cardboard"
             class="box"
+            :class="{ gray: isTooExpensive }"
             :style="styles.box"
-            :disabled="state !== 'waiting'"
+            :disabled="state !== 'waiting' || isTooExpensive"
             @click="open"
           />
         </div>
@@ -244,8 +251,8 @@ const using = reactive(useSending(async () => use!(cover.value!)))
           <h2 :id="titleId" :class="{ hidden: state !== 'out' }">
             {{ state === 'out' ? pattern?.name : 'Random cover' }}
           </h2>
-          <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-          <p v-if="state === 'waiting'">{{ click }} the box to open it</p>
+          <p v-if="problem || isTooExpensive" class="problem" role="alert">{{ problem ?? tooFewCoins }}</p>
+          <p v-if="state === 'waiting' && !isTooExpensive">{{ click }} the box to open it</p>
           <p v-else-if="state === 'pulling'">Drag the book out</p>
           <template v-else-if="state === 'out'">
             <p>
@@ -385,6 +392,11 @@ dialog::backdrop {
   z-index: 2;
   bottom: 22px;
   left: calc(50% - 92px);
+}
+
+.gray {
+  cursor: not-allowed;
+  filter: grayscale(1) opacity(0.6);
 }
 
 /* The book behind it can be reached. */

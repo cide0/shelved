@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A button that costs coins, and shows how many. It is gray without enough of them.
-import { canPay, formatCoins } from '../coins.ts'
+import { balance, canPay, formatCoins } from '../coins.ts'
 import AppButton from './AppButton.vue'
 import CoinIcon from './CoinIcon.vue'
 
@@ -17,7 +17,7 @@ defineProps<{
     class="price"
     :variant="variant"
     :disabled="disabled || !canPay(price)"
-    :title="canPay(price) ? undefined : 'Not enough coins'"
+    :title="balance === undefined || canPay(price) ? undefined : 'Not enough coins'"
   >
     <!-- The space is for screen readers. -->
     <slot />{{ ' ' }}
@@ -41,6 +41,7 @@ defineProps<{
 }
 
 :disabled .coin {
+  filter: grayscale(1);
   opacity: 0.55;
 }
 </style>

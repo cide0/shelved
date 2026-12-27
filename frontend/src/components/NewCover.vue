@@ -50,9 +50,15 @@ const shown = computed(() => {
           >
             {{ cover ? 'Unbox another' : 'Unbox a cover' }}
           </PriceButton>
-          <AppButton variant="outlined" :disabled="creating.sending" @click="creating.send()">
+          <!-- It is only paid for on the page that this opens, but nobody shall make a cover that they can't have. -->
+          <PriceButton
+            variant="outlined"
+            :price="prices.design"
+            :disabled="creating.sending"
+            @click="creating.send()"
+          >
             {{ cover ? 'Create another' : 'Create a cover' }}
-          </AppButton>
+          </PriceButton>
           <AppButton v-if="cover" variant="outlined" @click="cover = undefined">Remove</AppButton>
         </div>
         <p v-if="creating.errors.form" role="alert">{{ creating.errors.form }}</p>

@@ -7,6 +7,7 @@ import type { Book } from '../../shared/books.ts'
 import { emptyDesign, type Design } from '../../shared/designs.ts'
 import { plainShelf } from '../../shared/shelf.ts'
 import type { OwnCover } from '../../shared/shop.ts'
+import { loadCoins } from './coins.ts'
 import { letTimePass } from './components/testClock.ts'
 import { addDialogs } from './components/testDialog.ts'
 import { collection } from './covers.ts'
@@ -176,6 +177,7 @@ const click = async (text: string) => {
   await settle()
 }
 const makeIt = 'Make this cover 2,500 coins'
+const createIt = 'Create a cover 2,500 coins'
 const press = async (key: string, more: KeyboardEventInit = {}) => {
   one('.flat')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more }))
   await flushPromises()
@@ -565,10 +567,20 @@ describe('the way from "Change cover"', () => {
     all('[aria-label="Books"] li button')[0]!.click()
     await settle()
     await click('Change cover')
-    await click('Create a cover')
+    await click(createIt)
     expect(router.currentRoute.value.fullPath).toBe('/create-cover?book=1')
     return router
   }
+
+  it('is closed with too few coins', async () => {
+    state.coins = 2499
+    await open('/')
+    all('[aria-label="Books"] li button')[0]!.click()
+    await settle()
+    await click('Change cover')
+    expect(button(createIt)!.disabled).toBe(true)
+    expect(button(createIt)!.title).toBe('Not enough coins')
+  })
 
   it('puts the new cover on the book, which is in the hand again', async () => {
     const router = await openPage()
@@ -587,7 +599,7 @@ describe('the way from "Change cover"', () => {
     expect(sent).toHaveLength(1)
     await click('Change cover')
     expect(all('dialog li button .name').map(textOf)).toEqual(['Original', 'Own cover'])
-    await click('Create a cover')
+    await click(createIt)
     await click('Back without making a cover')
     expect(sent).toHaveLength(1)
     expect(button('Change cover')).toBeDefined()
@@ -617,10 +629,22 @@ describe('the way from the form', () => {
     type('isbn', '9783522202107')
     type('pages', '900')
     await click('One more time')
-    await click('Create a cover')
+    await click(createIt)
     expect(labelOn('front')).toBe('Momo Ich')
   }
   const typed = () => ['title', 'author', 'isbn', 'pages'].map((name) => field(name).value)
+
+  it('is closed with too few coins', async () => {
+    state.coins = 2499
+    await open('/')
+    await click('Add a book')
+    await click('Type it in')
+    expect(button(createIt)!.disabled).toBe(true)
+    state.coins = 2500
+    await loadCoins()
+    await settle()
+    expect(button(createIt)!.disabled).toBe(false)
+  })
 
   it('keeps everything that was typed when no cover is made', async () => {
     await openPage()
@@ -639,7 +663,7 @@ describe('the way from the form', () => {
     await click('Put it on the book')
     expect(typed()).toEqual(['Momo', 'Ich', '9783522202107', '900'])
     expect(textOf(one('dialog .cover .name'))).toBe('Own cover')
-    expect(button('Create another')).toBeDefined()
+    expect(button('Create another 2,500 coins')).toBeDefined()
     await click('Add to shelf')
     expect(sent.at(-1)).toMatchObject(['POST', '/api/books', { title: 'Momo', cover: 10 }])
   })
@@ -649,7 +673,7 @@ describe('the way from the form', () => {
     await click(makeIt)
     await click('Keep for later')
     expect(typed()[0]).toBe('Momo')
-    expect(button('Create a cover')).toBeDefined()
+    expect(button(createIt)).toBeDefined()
   })
 })
 
@@ -678,7 +702,7 @@ describe('own covers on the books', () => {
     expect(spine!.style.getPropertyValue('--drawing')).toBe('url("blob:drawing")')
     expect(textOf(spine!.querySelector('svg text'))).toBe('Book 1')
     expect(spine!.querySelector('svg g')!.getAttribute('font-family')).toContain('Bangers')
-    expect(other!.querySelector('svg')).toBeNull()
+    expect(other!.querySelector('svg [font-family]')).toBeNull()
 
     all('[aria-label="Books"] li button')[0]!.click()
     await settle()
