@@ -1,7 +1,7 @@
 # Pictures of decorations
 
 A small path tracer (WebGL 2, in a hidden Chrome of its own) for objects that are described by distance functions in GLSL.
-It gives real soft light, shadows and bounced light, and matches plant.webp and cactus.webp. It made the candle, the hourglass, the table clock, the lava lamp, the globe and the fireplace
+It gives real soft light, shadows and bounced light, and matches plant.webp and cactus.webp. It made the candle, the hourglass, the table clock, the lava lamp, the globe and the gramophone
 of the shop.
 
 It needs Node.js, Google Chrome (`google-chrome`) with a graphics card, and the image `shelved-dev`, which `make setup` in the main folder builds.
@@ -26,14 +26,14 @@ Run everything in this folder. The pictures go to `out/`, which is not part of t
    It prints the shape (width / height). Use sizes with that shape in shared/decorations.ts.
 
 ## Moving parts
-`node render.mjs fireplace passes=260 scale=2 name=fire part=0.235,0.1,0.53,0.62 frames=30 loop=30` renders only a part (x, y, width, height
-in shares, from the bottom left). With a whole picture that was rendered with `name=still`, `./pack.sh still fireplace 154 127 fire 0.235,0.1,0.53,0.62 80` lays it with soft edges over the still
-picture. That gives an animated webp and `<name>-still.webp`. `./sheet.sh fire 6` shows all frames on one picture.
+`node render.mjs candle passes=300 scale=2 name=flame part=0.233,0.49,0.445,0.51 frames=30 loop=30` renders only a part (x, y, width, height
+in shares, from the bottom left). With a whole picture that was rendered with `name=still-candle`, `./pack.sh still-candle candle 57 81 flame 0.233,0.49,0.445,0.51 80` lays it with soft edges over the still
+picture (the order: still, name, size, frames, part, ms, quality). That gives an animated webp and `<name>-still.webp`. `./sheet.sh flame 6` shows all frames on one picture.
 In the app, DecorationPicture.vue has the list `stills`: with prefers-reduced-motion, the browser shows the still picture.
 
-The flame of the candle and the wax of the lava lamp are made in the same way (the order: still, name, size, frames, part, ms, quality):
-- `render.mjs candle passes=300 scale=2 name=flame part=0.233,0.49,0.445,0.51 frames=30 loop=30`, `pack.sh still-candle candle 57 81 flame 0.233,0.49,0.445,0.51 80`
+The wax of the lava lamp is made in the same way:
 - `render.mjs lavalamp passes=300 scale=2 name=lava part=0.157,0.302,0.686,0.547 frames=60 loop=60`, `pack.sh still-lavalamp lavalamp 45 137 lava 0.157,0.302,0.686,0.547 130 60`
+
 With `frames=20 firstFrame=20 loop=60`, three processes can share the frames of a loop. All the drops of wax follow each other, so
 that the loop is over when each has reached the place of the next one. That needs three times fewer frames.
 
@@ -46,7 +46,7 @@ Copy the webp files from `out/` to `frontend/src/assets`, and add the decoration
 - Thin glass (hourglass, clock): the light goes straight through, is reflected with the Fresnel share, and edges are a little darker.
   Reflections and flames with nothing solid behind them are collected on their own (`veil`), and cover as much as they are bright.
 - `#define LIQUID 1.33` and `const vec3 LIQUID_DARK` (lava lamp): full of liquid, which bends and colors the light. `glow` can let it shine.
-- `#define STRIPS 5.0`: two upright lights at the sides, for long highlights on upright glass and metal.
+- `#define STRIPS 5.0`: two upright lights at the sides, for long highlights on upright glass and metal. Also works without glass (gramophone, only faintly).
 
 ## Map
 `scenes/<name>-map.json` has polygons of longitude and latitude. The page draws them to a texture, `uniform sampler2D uMap` (see globe.glsl).

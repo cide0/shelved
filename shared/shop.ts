@@ -16,7 +16,7 @@ export const prices = {
   clock: 2500,
   lavaLamp: 3000,
   globe: 3500,
-  fireplace: 5000,
+  gramophone: 5000,
   dog: 10_000,
 }
 

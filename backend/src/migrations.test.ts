@@ -259,3 +259,17 @@ it('keeps all unboxed covers when users can make their own', async () => {
   await expect(add('fish-ocean-2', '{}')).rejects.toThrow()
   await expect(add('plaid-cherry-1', null)).rejects.toThrow()
 }, 20_000)
+
+it('turns the fireplaces into gramophones at the same place and keeps all other decorations', async () => {
+  const all = sql`select * from decorations order by id`
+  let old: Record<string, unknown>[] = []
+  const db = await migrateFrom(21, async (db) => {
+    await db.execute(sql`insert into users (username, password_hash, friend_code) values ('mira', 'x', 'ABCDEFGH')`)
+    await db.execute(sql`
+      insert into decorations (owner_id, kind, place)
+      values (1, 'fireplace', '{"x": 300, "bay": 1}'), (1, 'globe', '{"x": 100, "bay": 0}'), (1, 'fireplace', null)`)
+    old = (await db.execute<Record<string, unknown>>(all)).rows
+  })
+  expect(old.map(({ kind }) => kind)).toEqual(['fireplace', 'globe', 'fireplace'])
+  expect((await db.execute(all)).rows).toEqual(old.map((row) => (row.kind === 'fireplace' ? { ...row, kind: 'gramophone' } : row)))
+}, 20_000)

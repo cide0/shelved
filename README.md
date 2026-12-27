@@ -349,7 +349,7 @@ Click your coins at the top right to open the shop. It is there on every shelf y
 | Table clock | 2,500 |
 | Lava lamp | 3,000 |
 | Globe | 3,500 |
-| Fireplace | 5,000 |
+| Gramophone | 5,000 |
 | Wiener dog | 10,000 |
 | Dark wooden shelf | 2,000 |
 | Plastic shelf | 3,000 |
@@ -363,10 +363,10 @@ Click your coins at the top right to open the shop. It is there on every shelf y
 - **Wheel spin:** The wheel of fortune opens right away with one more spin. You keep it until you use it, like a respin.
 - **More shelf space:** Your shelf gets one more section on the right, with room for 25 more books, and the view shows the whole shelf with it. You can buy as many as you like. All books stay where they are.
   - Books that had no place on a full shelf, for example borrowed ones, get one now.
-- **Decorations:** These are the candle, the hourglass, the plant pot, the cactus, the table clock, the lava lamp, the globe and the fireplace. You can buy as many as you like of each. The new one stands in the widest gap on your shelf, the view shows the whole shelf, and you drag it to where you want it. See "Your shelf".
+- **Decorations:** These are the candle, the hourglass, the plant pot, the cactus, the table clock, the lava lamp, the globe and the gramophone. You can buy as many as you like of each. The new one stands in the widest gap on your shelf, the view shows the whole shelf, and you drag it to where you want it. See "Your shelf".
   - If there is no gap that is wide enough, it is yours, but put away at first.
   - The card shows how many are on your shelf and how many you have put away, for example "1 placed, 1 put away". **Place it** puts one of them back on your shelf for free. **Put away** takes the one you bought last off your shelf, and the shop stays open.
-  - The fire in the fireplace and the flame of the candle flicker, and the wax in the lava lamp slowly rises and sinks. If your device is set to reduce motion, they stand still. The table clock always shows ten past ten.
+  - The flame of the candle flickers, and the wax in the lava lamp slowly rises and sinks. If your device is set to reduce motion, they stand still. The table clock always shows ten past ten.
 - **Wiener dog:** It comes with its own bed, which stands on the floor in front of your shelf right away. How you pet the dog, name it and move its bed is described under "Your shelf".
   - Each shelf can have one dog. The card says "Placed" while it is there, and **Put away** takes the dog and its bed off your shelf. **Place it** brings them back for free, to the same place as before.
 - **Dark wooden shelf and Plastic shelf:** You buy each of them once, and your shelf changes right away. Your books and sections stay as they are.
@@ -494,4 +494,4 @@ There are different make targets available to install and run this project:
 
 ## Pictures of the Decorations
 
-The candle, the hourglass, the table clock, the lava lamp, the globe and the fireplace in the shop were made with a small 3D renderer in `design/decoration-renderer`. Its README describes how to change them and how to make more in the same style. The app itself doesn't need it.
+The candle, the hourglass, the table clock, the lava lamp, the globe and the gramophone in the shop were made with a small 3D renderer in `design/decoration-renderer`. Its README describes how to change them and how to make more in the same style. The app itself doesn't need it.
