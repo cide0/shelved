@@ -340,8 +340,8 @@ Click your coins at the top right to open the shop. It is there on every shelf y
 | What you can buy | Coins |
 | --- | --- |
 | Random cover | 1,000 |
-| Shelf top extension | 1,000 |
-| Shelf side extension | 2,000 |
+| Shelf top extension | 1,500 |
+| Shelf side extension | 2,500 |
 | Wheel spin | 3,000 |
 | Dark wooden shelf | 2,000 |
 | Plastic shelf | 3,000 |

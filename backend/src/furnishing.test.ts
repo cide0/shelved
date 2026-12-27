@@ -70,12 +70,12 @@ it('is an oak shelf without more sections at the start', async () => {
 
 describe('more shelf space', () => {
   it('can be bought again and again, as long as there are enough coins', async () => {
-    for (const sections of [1, 2, 3, 4, 5]) {
+    for (const sections of [1, 2, 3, 4]) {
       const shelf = { ...plain, sections }
-      expect(await send(mira, 'POST', 'shelf/sections')).toEqual({ status: 200, body: { coins: 10_000 - 2000 * sections, shelf } })
+      expect(await send(mira, 'POST', 'shelf/sections')).toEqual({ status: 200, body: { coins: 10_000 - 2500 * sections, shelf } })
     }
     expect(await send(mira, 'POST', 'shelf/sections')).toEqual(poor)
-    expect(await shelfOf(mira)).toMatchObject({ sections: 5 })
+    expect(await shelfOf(mira)).toMatchObject({ sections: 4 })
     expect(await shelfOf(jonas)).toEqual(plain)
   })
 
@@ -119,8 +119,9 @@ describe('small shelves on top', () => {
   const buySection = () => send(mira, 'POST', 'shelf/sections')
 
   it('stand next to each other until the row is full, and go to a lower row again when a section makes space', async () => {
+    await db.update(users).set({ coins: 14_000 }).where(eq(users.id, mira.id))
     for (const [i, tops] of [[1], [2], [2, 1]].entries()) {
-      expect(await buy()).toEqual({ status: 200, body: { coins: 9000 - 1000 * i, shelf: { ...plain, tops } } })
+      expect(await buy()).toEqual({ status: 200, body: { coins: 12_500 - 1500 * i, shelf: { ...plain, tops } } })
     }
     await buySection()
     expect((await shelfOf(mira)).tops).toEqual([2, 1])
@@ -131,7 +132,7 @@ describe('small shelves on top', () => {
   })
 
   it('need enough coins', async () => {
-    await db.update(users).set({ coins: 999 }).where(eq(users.id, mira.id))
+    await db.update(users).set({ coins: 1499 }).where(eq(users.id, mira.id))
     expect(await buy()).toEqual(poor)
     expect(await shelfOf(mira)).toEqual(plain)
   })
