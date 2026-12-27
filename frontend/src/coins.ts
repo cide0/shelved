@@ -10,6 +10,9 @@ const flying = ref(0)
 /** What the menu bar shows. */
 export const balance = computed(() => (coins.value === undefined ? undefined : coins.value - flying.value))
 
+/** From the answer of the wheel until the last won coin has landed. */
+export const coinsFlying = computed(() => flying.value > 0)
+
 export const formatCoins = (amount: number) => amount.toLocaleString('en-US')
 
 // Somebody else may log in next.

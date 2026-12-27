@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The balance in the menu bar. It opens the shop, and the box for a random cover from there.
 import { ref, useTemplateRef, watch } from 'vue'
-import { balance } from '../coins.ts'
-import { isCalm } from '../device.ts'
+import { balance, coinsFlying } from '../coins.ts'
+import { useCoinWiggle } from '../coinWiggle.ts'
 import CoinBalance from './CoinBalance.vue'
 import ShopOverlay from './ShopOverlay.vue'
 import UnboxOverlay from './UnboxOverlay.vue'
@@ -13,14 +13,11 @@ const emit = defineEmits<{
 }>()
 
 const shown = useTemplateRef('shown')
-let hop: Animation | undefined
+const { wiggling, wiggle } = useCoinWiggle(() => shown.value?.querySelector('svg'))
 
-// It hops when coins are earned, but not when it is shown for the first time. Many coins from the wheel land during
-// one hop.
+// Only the coin reacts when coins are earned, but not when the balance is shown for the first time.
 watch(balance, (now, before) => {
-  if (now === undefined || before === undefined || now <= before || isCalm()) return
-  if (hop?.playState === 'running') return
-  hop = shown.value?.animate([{ scale: 1 }, { scale: 1.22 }, { scale: 1 }], { duration: 220, easing: 'ease-out' })
+  if (now !== undefined && before !== undefined && now > before) wiggle()
 })
 
 const open = ref<'shop' | 'box'>()
@@ -35,7 +32,14 @@ function showSpin() {
 
 <template>
   <!-- The coins from the wheel fly to it. -->
-  <button v-if="balance !== undefined" ref="shown" type="button" data-balance @click="open = 'shop'">
+  <button
+    v-if="balance !== undefined"
+    ref="shown"
+    type="button"
+    data-balance
+    :class="{ still: coinsFlying || wiggling }"
+    @click="open = 'shop'"
+  >
     <span class="hidden">Shop, you have </span>
     <CoinBalance class="content" />
   </button>
@@ -64,17 +68,18 @@ button {
   gap: 10px;
 }
 
-button:active {
+/* While coins arrive, only the coin in it moves. */
+button:active:not(.still) {
   background: var(--color-surface-hover);
   scale: 0.98;
 }
 
 @media (hover: hover) {
-  button:hover {
+  button:hover:not(.still) {
     background: var(--color-surface-hover);
   }
 
-  button:hover:not(:active) {
+  button:hover:not(:active, .still) {
     scale: 1.03;
   }
 }

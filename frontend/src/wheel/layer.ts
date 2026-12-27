@@ -37,12 +37,15 @@ export async function layerEmpty() {
   layer?.remove()
 }
 
-/** Makes the canvas as large as the screen, also after a phone was turned, and empties it. */
+/**
+ * Makes the canvas as large as its place on the page, also after a phone was turned, and empties it. The size of the
+ * window would also contain the scroll bar, and everything would be drawn beside its real place.
+ */
 export function clearCanvas(context: CanvasRenderingContext2D): number {
   const { canvas } = context
   const ratio = Math.min(window.devicePixelRatio, 2)
-  const width = Math.round(window.innerWidth * ratio)
-  const height = Math.round(window.innerHeight * ratio)
+  const width = Math.round(canvas.clientWidth * ratio)
+  const height = Math.round(canvas.clientHeight * ratio)
   if (canvas.width !== width) canvas.width = width
   if (canvas.height !== height) canvas.height = height
   context.setTransform(1, 0, 0, 1, 0, 0)

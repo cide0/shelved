@@ -21,7 +21,7 @@ interface Flight {
   start: number
   duration: number
   burst: Point
-  /** How far the curve bends to a side. */
+  /** How far beside the balance the curve bends up to it. */
   bend: number
   halfTurns: number
 }
@@ -56,12 +56,13 @@ function drawFlight({ from, to }: Shower, { burst, bend, halfTurns }: Flight, pa
   } else {
     // It stays at the top of the burst for a moment, and then gets pulled in along a curve.
     const on = ((part - burstPart) / (1 - burstPart)) ** 1.7
-    const middle = { x: mix(x, to.x, 0.5) + bend, y: mix(Math.min(y, to.y), mix(y, to.y, 0.5), 0.3) }
+    // It arrives from below, or from the left, and so never crosses the number next to the coin.
+    const middle = { x: to.x + bend, y: Math.max(to.y + 90, mix(y, to.y, 0.5)) }
     x = mix(mix(x, middle.x, on), mix(middle.x, to.x, on), on)
     y = mix(mix(y, middle.y, on), mix(middle.y, to.y, on), on)
     size = mix(1.15, 0.6, on)
   }
-  context!.globalAlpha = part > 0.97 ? 0.4 : Math.min(1, part * 16)
+  context!.globalAlpha = part === 1 ? 0.4 : Math.min(1, part * 16)
   drawCoin(context!, ratio, x, y, size, part * halfTurns)
 }
 
@@ -73,8 +74,9 @@ function drawCoins(now: number) {
     if (coin) shower.to = centerOf(coin)
     shower.flights = shower.flights.filter((flight) => {
       const part = (now - flight.start) / flight.duration
+      // The last picture shows it exactly in the middle of the coin in the balance.
+      if (part >= 0) drawFlight(shower, flight, Math.min(1, part), ratio)
       if (part >= 1) shower.land()
-      else if (part >= 0) drawFlight(shower, flight, part, ratio)
       return part < 1
     })
   }
@@ -101,7 +103,7 @@ function showAmount(amount: number, { x, y }: Point, coin: Element) {
 
 /**
  * The balance is below the open overlay, so a copy of it lies exactly over the real one while coins land in it. It
- * follows the real one with every picture, as that gets wider, hops, and moves with the window.
+ * follows the real one with every picture, as that gets wider, its coin wiggles, and it moves with the window.
  */
 function liftBalance(real: HTMLElement): { copy: HTMLElement; letGo: () => void } {
   const copy = real.cloneNode(true) as HTMLElement
@@ -112,17 +114,10 @@ function liftBalance(real: HTMLElement): { copy: HTMLElement; letGo: () => void 
   function follow() {
     const now = findBalance()
     if (now) {
-      const { x, y } = centerOf(now)
-      const style = getComputedStyle(now)
-      const [width, height] = [parseFloat(style.width), parseFloat(style.height)]
-      Object.assign(copy.style, {
-        left: `${x - width / 2}px`,
-        top: `${y - height / 2}px`,
-        width: `${width}px`,
-        height: `${height}px`,
-        scale: `${now.getBoundingClientRect().width / width}`,
-      })
+      const { left, top, width, height } = now.getBoundingClientRect()
+      Object.assign(copy.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` })
       if (copy.textContent !== now.textContent) copy.replaceChildren(...now.cloneNode(true).childNodes)
+      copy.querySelector('svg')!.style.cssText = now.querySelector('svg')!.style.cssText
     }
     if (copy.isConnected) requestAnimationFrame(follow)
   }
@@ -162,7 +157,7 @@ export function flyCoins(amount: number, wheel: Element): Promise<void> {
       start: performance.now() + (i * launchTime) / count,
       duration,
       burst: { x: from.x + Math.cos(angle) * reach, y: from.y + Math.sin(angle) * reach },
-      bend: (Math.random() < 0.5 ? -1 : 1) * (60 + Math.random() * 120),
+      bend: 20 - Math.random() * 150,
       halfTurns: duration / (280 + Math.random() * 220),
     }
   })

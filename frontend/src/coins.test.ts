@@ -18,17 +18,17 @@ let balance: number
 let isCalm: boolean
 const fetchMock = vi.fn(async (called: string) => Response.json(called === path ? { coins: balance } : { count: 0 }))
 const asked = () => fetchMock.mock.calls.filter(([called]) => called === path).length
-const hop = vi.fn()
+const animate = vi.fn()
 
 beforeEach(() => {
   addDialogs()
   balance = 1000
   isCalm = false
   fetchMock.mockReset()
-  hop.mockClear()
+  animate.mockClear()
   vi.stubGlobal('fetch', fetchMock)
   vi.stubGlobal('matchMedia', () => ({ matches: isCalm }))
-  HTMLElement.prototype.animate = hop
+  HTMLElement.prototype.animate = animate
   user.value = { id: 7, username: 'mira', isAdmin: false, picture: null }
 })
 afterEach(() => {
@@ -38,6 +38,17 @@ afterEach(() => {
 })
 
 const show = () => mount(MenuBar, { global: { plugins: [createTestRouter()] }, slots: { default: '<button>Add</button>' } })
+async function showBalance() {
+  const bar = show()
+  await flushPromises()
+  const button = bar.get('[data-balance]')
+  async function earn(newBalance: number) {
+    balance = newBalance
+    await loadCoins()
+    await flushPromises()
+  }
+  return { button, icon: button.get('svg').element as unknown as SVGElement, earn }
+}
 
 describe('the balance in the menu bar', () => {
   it('is the button for the shop, to the left of the others', async () => {
@@ -53,30 +64,47 @@ describe('the balance in the menu bar', () => {
     expect(add!.text()).toBe('Add')
   })
 
-  it('hops when coins are earned, but not at first and not for less', async () => {
-    const bar = show()
-    await flushPromises()
-    expect(hop).not.toHaveBeenCalled()
-    balance = 1500
-    await loadCoins()
-    await flushPromises()
-    expect(bar.get('[data-balance]').text()).toBe('Shop, you have 1,500 coins')
-    expect(hop).toHaveBeenCalledTimes(1)
-    balance = 700
-    await loadCoins()
-    await flushPromises()
-    expect(hop).toHaveBeenCalledTimes(1)
+  it('lets only the coin wiggle and glow when coins are earned, but not at first and not for less', async () => {
+    vi.useFakeTimers()
+    const { button, icon, earn } = await showBalance()
+    expect(button.classes()).not.toContain('still')
+    await earn(1500)
+    expect(button.text()).toBe('Shop, you have 1,500 coins')
+    await vi.advanceTimersByTimeAsync(80)
+    // Pointing at the button moves nothing meanwhile.
+    expect(button.classes()).toContain('still')
+    expect(icon.style.filter).toContain('drop-shadow')
+    expect(Number(icon.style.scale)).toBeGreaterThan(1)
+    expect(button.attributes('style')).toBeUndefined()
+    expect(animate).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(button.classes()).not.toContain('still')
+    expect(icon.hasAttribute('style')).toBe(false)
+    await earn(700)
+    expect(button.classes()).not.toContain('still')
   })
 
-  it('does not hop for users who want no movement', async () => {
+  it('goes on wiggling without a new start while more coins arrive', async () => {
+    vi.useFakeTimers()
+    const { icon, earn } = await showBalance()
+    const sizes: number[] = []
+    for (let i = 1; i <= 12; i++) {
+      await earn(1000 + i)
+      await vi.advanceTimersByTimeAsync(100)
+      sizes.push(Number(icon.style.scale))
+    }
+    for (const size of sizes.slice(3)) expect(size).toBeGreaterThan(1.12)
+  })
+
+  it('only glows for users who want no movement', async () => {
     isCalm = true
-    const bar = show()
-    await flushPromises()
-    balance = 1500
-    await loadCoins()
-    await flushPromises()
-    expect(bar.get('[data-balance]').text()).toBe('Shop, you have 1,500 coins')
-    expect(hop).not.toHaveBeenCalled()
+    vi.useFakeTimers()
+    const { button, icon, earn } = await showBalance()
+    await earn(1500)
+    await vi.advanceTimersByTimeAsync(80)
+    expect(button.text()).toBe('Shop, you have 1,500 coins')
+    expect(icon.style.filter).toContain('drop-shadow')
+    expect([icon.style.rotate, icon.style.scale].filter(Boolean)).toEqual([])
   })
 
   it('also changes with the check for new notifications', async () => {

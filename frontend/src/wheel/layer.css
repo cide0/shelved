@@ -43,7 +43,4 @@
 /* A copy of the balance, exactly over the real one below the overlay. */
 .wheel-effects .balance {
   position: absolute;
-  box-shadow: 0 0 16px color-mix(in srgb, var(--color-gold-bright) 45%, transparent);
-  /* It would lag behind the real one. */
-  transition: none;
 }
