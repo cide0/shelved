@@ -14,7 +14,7 @@ import ShelfPage from './ShelfPage.vue'
 
 enableAutoUnmount(afterEach)
 
-/** 17 of these fit on a board. */
+/** 21 of these fit on a board. */
 const book = (id: number, more: Partial<Book> = {}): Book => ({
   id, title: `Book ${id}`, author: 'Michael Ende', isbn: null, pages: 9999, googleId: null, owned: true, timesRead: 0,
   rating: null, comment: '', coverUrl: null, coverSize: null, spineColor: '#7A5BD0', textColor: '#FFFFFF', height: 140, pose: null, ...more,
@@ -168,7 +168,7 @@ describe('a plant pot from the shop', () => {
   })
 
   it('waits in the shop if the shelf has no gap, and can be placed for free later', async () => {
-    state.books = books(51)
+    state.books = books(63)
     await open()
     await openShop()
     await click('Plant pot, 2,000 coins')
@@ -266,7 +266,7 @@ describe('putting away in the shop', () => {
 
 describe('on the own shelf', () => {
   beforeEach(() => {
-    state.books = books(17)
+    state.books = books(21)
     state.shelf = { ...state.shelf, decorations: [cactus(2, { bay: 2, x: 700 }), plant(1, { bay: 1, x: 300 })] }
   })
 
@@ -363,11 +363,16 @@ it('visitors only look at them', async () => {
   expect([shown(), box(), placed]).toEqual([[['Plant pot', 500]], null, []])
 })
 
-// 49 of the widest books fit next to a plant at the end of a row, and 51 without it.
+// 49 of the widest books fit next to these: 16, 16 and 17. Without them, there would be room for 63.
 describe('when only decorations leave no room for one more book', () => {
+  const many = [
+    ...[0, 1].flatMap((bay) => [plant(2 * bay + 1, { bay, x: 999 }), plant(2 * bay + 2, { bay, x: 883 })]),
+    plant(5, { bay: 2, x: 919 }),
+    cactus(6, { bay: 2, x: 1017 }),
+  ]
   beforeEach(() => {
     state.books = books(49)
-    state.shelf = { ...state.shelf, decorations: [plant(1, { bay: 0, x: 999 })] }
+    state.shelf = { ...state.shelf, decorations: many }
   })
   const typeIn = async (author = 'Michael Ende') => {
     await click('Add a book')
@@ -408,8 +413,8 @@ describe('when only decorations leave no room for one more book', () => {
     expect(alerts()).toEqual([makeRoom])
   })
   const poses = Array.from({ length: 49 }, (_, i) => {
-    const [bay, index] = i < 15 ? [0, i] : i < 32 ? [1, i - 15] : [2, i - 32]
-    return { x: 62 + 58 * index, y: [191, 385, 579][bay]! - 70, angle: 0 }
+    const [bay, index] = i < 16 ? [0, i] : i < 32 ? [1, i - 16] : [2, i - 32]
+    return { x: 57 + 48 * index, y: [191, 385, 579][bay]! - 70, angle: 0 }
   })
 
   it('also not from the wishlist, where the wish stays', async () => {

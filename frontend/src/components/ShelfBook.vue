@@ -73,6 +73,29 @@ const style = computed(() => {
 </template>
 
 <style scoped>
+/*
+ * How bright a book is, how much of a lent one can be seen, and how dark one is that a search has not found. A
+ * transition of a filter or an opacity itself would put the book on a layer of its own, where a browser draws the
+ * letters a bit differently, as if they moved. The same goes for a filter on them. So these numbers change instead.
+ */
+@property --gain {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --shown {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --dimmed {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
 li {
   position: absolute;
 }
@@ -90,37 +113,52 @@ button {
 
 .lit,
 .found {
-  filter: brightness(1.16);
+  --gain: 1.16;
 }
 
-/* Darkens a book, but not its frame. */
 .spine {
   position: relative;
 }
 
+/* The same spine again, but brighter. It is below the title, which gets brighter by its color. */
+.spine::before {
+  position: absolute;
+  background: inherit;
+  content: '';
+  filter: brightness(1.16);
+  inset: 0;
+  opacity: calc((var(--gain) - 1) / 0.16);
+}
+
+/* Darkens a book, but not its frame. */
 .spine::after {
   position: absolute;
   background: var(--color-shadow);
   content: '';
   inset: 0;
-  opacity: 0;
+  opacity: var(--dimmed);
 }
 
-.missed:not(.held) .spine::after {
-  opacity: 0.7;
+.missed:not(.held) {
+  --dimmed: 0.7;
 }
 
 /* It keeps its place while somebody else has it. */
+.lent {
+  --shown: 0.34;
+}
+
+/* With `opacity`, a browser would draw these letters differently as soon as any other book gets brighter. */
 .lent .spine {
-  opacity: 0.34;
+  filter: opacity(var(--shown));
 }
 
-.lent:is(.lit, .found, .picked) .spine {
-  opacity: 0.6;
+.lent:is(.lit, .found, .picked) {
+  --shown: 0.6;
 }
 
-.lent.held .spine {
-  opacity: 1;
+.lent.held {
+  --shown: 1;
 }
 
 /* The frame of a new book is as thick as the one of a picked book, which also has a handle. */
@@ -163,9 +201,9 @@ button:focus-visible .spine {
 .held {
   --depth: 16px;
   --blur: 22px;
+  --gain: 1.1;
 
   z-index: 5;
-  filter: brightness(1.1);
 }
 
 /* Carried around, while the dashed outline shows where it will land. */
@@ -179,21 +217,18 @@ button:focus-visible .spine {
 
 @media (prefers-reduced-motion: no-preference) {
   li {
+    --brightening: --gain 0.16s, --shown 0.16s, --dimmed 0.16s;
+
     transition:
       translate 0.2s cubic-bezier(0.2, 0.8, 0.3, 1),
       rotate 0.2s cubic-bezier(0.2, 0.8, 0.3, 1),
       scale 0.2s cubic-bezier(0.2, 0.8, 0.3, 1),
-      filter 0.16s;
+      var(--brightening);
   }
 
   .held,
   .tipping {
-    transition: filter 0.16s;
-  }
-
-  .spine,
-  .spine::after {
-    transition: opacity 0.16s;
+    transition: var(--brightening);
   }
 
   .new button {

@@ -9,18 +9,18 @@ const books = (count: number, pose: (id: number) => Pose | null = () => null) =>
   Array.from({ length: count }, (_, id) => ({ id, pages: 9999, height: 110 + (id % 40), pose: pose(id) }) as Book)
 
 it('puts books without a place in a neat row from left to right and top to bottom', () => {
-  const poses = findPlaces(books(40), 0)
-  expect(poses.size).toBe(40)
-  expect(poses.get(0)).toEqual({ x: 62, y: 191 - 55, angle: 0 })
-  expect(poses.get(1)!.x).toBe(120)
-  // 17 of the widest books fit on a board.
-  const bottoms = standingBooks(applyPoses(books(40), poses)).map(({ pose, height }) => pose.y + height / 2)
-  expect(bottoms).toEqual([...Array(17).fill(191), ...Array(17).fill(385), ...Array(6).fill(579)])
-  expect(poses.get(17)!.x).toBe(62)
+  const poses = findPlaces(books(50), 0)
+  expect(poses.size).toBe(50)
+  expect(poses.get(0)).toEqual({ x: 57, y: 191 - 55, angle: 0 })
+  expect(poses.get(1)!.x).toBe(105)
+  // 21 of the widest books fit on a board.
+  const bottoms = standingBooks(applyPoses(books(50), poses)).map(({ pose, height }) => pose.y + height / 2)
+  expect(bottoms).toEqual([...Array(21).fill(191), ...Array(21).fill(385), ...Array(8).fill(579)])
+  expect(poses.get(21)!.x).toBe(57)
 })
 
 it('leaves out what does not fit any longer', () => {
-  expect(findPlaces(books(60), 0).size).toBe(51)
+  expect(findPlaces(books(70), 0).size).toBe(63)
 })
 
 it('does not touch a shelf on which everything has its place', () => {
@@ -33,7 +33,7 @@ it('puts a new book into a free place without moving the others', () => {
   const added = { ...list[0]!, id: 3, pose: null }
   const poses = findPlaces([...list, added], 0)
   expect([...poses.keys()]).toEqual([3])
-  expect(poses.get(3)).toMatchObject({ x: 236, angle: 0 })
+  expect(poses.get(3)).toMatchObject({ x: 201, angle: 0 })
 })
 
 it('repairs a shelf that was changed in two windows at once', () => {
@@ -41,6 +41,22 @@ it('repairs a shelf that was changed in two windows at once', () => {
   const poses = findPlaces(books(3, (id) => (id < 2 ? { x: 300, y: 191 - 55, angle: 0 } : { x: 800, y: 100, angle: 0 })), 0)
   expect([...poses.keys()].sort()).toEqual([1, 2])
   expect(poses.get(2)).toEqual({ x: 800, y: 191 - 56, angle: 0 })
+})
+
+it('lets what was saved when books were thicker sink onto the board, and all of it stays where it was', () => {
+  // Places for books with 200 pages that were 30 thick: a pile of three, a row, and one that leans on the row.
+  const saved: Pose[] = [
+    ...[176, 146, 116].map((y) => ({ x: 200, y, angle: 90 })),
+    ...[400, 432].map((x) => ({ x, y: 121, angle: 0 })),
+    { x: 468.6, y: 120.7, angle: -10 },
+  ]
+  const list = saved.map((pose, id) => ({ id, pages: 200, height: 140, pose }) as Book)
+  const after = applyPoses(list, findPlaces(list, 0))
+  expect(after.slice(0, 3).map(({ pose }) => pose)).toEqual([178.5, 153.5, 128.5].map((y) => ({ x: 200, y, angle: 90 })))
+  expect(after.slice(3, 5).map(({ pose }) => pose)).toEqual(saved.slice(3, 5))
+  expect(Math.abs(after[5]!.pose!.x - 468.6)).toBeLessThan(5)
+  expect(Math.abs(after[5]!.pose!.angle + 10)).toBeLessThan(5)
+  expect(findPlaces(after, 0).size).toBe(0)
 })
 
 describe('books that got the height of their cover', () => {
@@ -74,7 +90,7 @@ describe('books that got the height of their cover', () => {
 
   it('still lean on the post after they grew', () => {
     const pose = { x: 999.3768798006345, y: 317.33210815081407, angle: 36.51743463167912 }
-    const old = { id: 0, pages: 301, height: 141, pose } as Book
+    const old = { id: 0, pages: 409, height: 141, pose } as Book
     expect(findPlaces([old], 0).size).toBe(0)
     for (const height of [110, 146, 152]) {
       const grown = { ...old, height, pose: withHeight(pose, height - 141) }
@@ -102,14 +118,14 @@ describe('books that got the height of their cover', () => {
 })
 
 describe('with more sections', () => {
-  const list = applyPoses(books(51), findPlaces(books(51), 0))
+  const list = applyPoses(books(63), findPlaces(books(63), 0))
   const added = (id: number) => ({ ...list[0]!, id, pose: null })
 
   it('goes on in the first section when the first part is full', () => {
     const poses = findPlaces(books(75), 1)
     expect(poses.size).toBe(75)
-    expect(poses.get(50)!.x).toBeLessThan(1056)
-    expect(poses.get(51)).toMatchObject({ x: 1094 + 28, y: 191 - 55 - 5.5 })
+    expect(poses.get(62)!.x).toBeLessThan(1056)
+    expect(poses.get(63)).toMatchObject({ x: 1094 + 23, y: 191 - 55 - 11.5 })
     expect(Math.max(...[...poses.values()].map(({ x }) => x))).toBeLessThan(1606)
   })
 
@@ -117,37 +133,44 @@ describe('with more sections', () => {
     expect(findPlaces([...list, added(100), added(101)], 0).size).toBe(0)
     const poses = findPlaces([...list, added(100), added(101)], 1)
     expect([...poses.keys()]).toEqual([100, 101])
-    expect([...poses.values()].map(({ x }) => x)).toEqual([1094 + 28, 1094 + 86])
+    expect([...poses.values()].map(({ x }) => x)).toEqual([1094 + 23, 1094 + 71])
   })
 
   it('takes a free place in the first part before one that is closer to the top left', () => {
     // Free is only the end of the lowest board.
-    const poses = findPlaces([...list.slice(0, 50), added(100)], 3)
+    const poses = findPlaces([...list.slice(0, 62), added(100)], 3)
     expect(poses.get(100)!.x).toBeLessThan(1056)
     expect(poses.get(100)!.y).toBeGreaterThan(416)
   })
 })
 
-describe('with a decoration at the end of a row', () => {
-  // 49 of the widest books fit next to it, and 51 without it.
-  const space = spaceWith(0, [{ id: 1, kind: 'plant', place: { bay: 0, x: 999 } }])
+describe('with decorations at the end of every row', () => {
+  // 49 of the widest books fit next to them, 16, 16 and 17, and 63 without them.
+  const space = spaceWith(0, [
+    { id: 1, kind: 'plant', place: { bay: 0, x: 999 } },
+    { id: 2, kind: 'plant', place: { bay: 0, x: 883 } },
+    { id: 3, kind: 'plant', place: { bay: 1, x: 999 } },
+    { id: 4, kind: 'plant', place: { bay: 1, x: 883 } },
+    { id: 5, kind: 'plant', place: { bay: 2, x: 919 } },
+    { id: 6, kind: 'cactus', place: { bay: 2, x: 1017 } },
+  ])
 
-  it('puts no book in its place', () => {
+  it('puts no book in their place', () => {
     const poses = findPlaces(books(51), space)
     expect(poses.size).toBe(49)
-    for (const { x, y } of poses.values()) expect(y < 200 && x > 942 - 28).toBe(false)
+    for (const { x, y } of poses.values()) expect(y < 400 && x > 826 - 23).toBe(false)
   })
 
-  it('knows which books only have no place because of it', () => {
+  it('knows which books only have no place because of them', () => {
     expect([...crowdedOut(books(51), space)]).toEqual([49, 50])
-    expect([...crowdedOut(books(53), space)]).toEqual([49, 50])
+    expect([...crowdedOut(books(65), space)]).toEqual(Array.from({ length: 14 }, (_, i) => 49 + i))
     expect(crowdedOut(books(51), 0).size).toBe(0)
     const list = applyPoses(books(49), findPlaces(books(49), space))
     expect(isCrowdedFor(9999, list.slice(1), space)).toBe(false)
     expect(isCrowdedFor(9999, list.map((book, id) => ({ ...book, id: id + 1 })), space)).toBe(true)
   })
 
-  it('knows when it leaves no room for a thicker book', () => {
+  it('knows when they leave no room for a thicker book', () => {
     // With a thin one, 50 books fit.
     const thin = books(50).map((book) => (book.id ? book : { ...book, pages: 1 }))
     const list = applyPoses(thin, findPlaces(thin, space))

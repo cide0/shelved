@@ -189,14 +189,14 @@ function titleColorsOn(design: Design, spine: number, { x, y, width, height }: B
   )
 }
 
-/** `spine` is how thick the book is in drawing units, and `edge` is how much of it stays free on each side. */
-export function spineLettering(design: Design, title: string, spine: number, edge = 4): Lettering {
+/** `spine` is how thick the book is in drawing units. A bit of it stays free on each side. */
+export function spineLettering(design: Design, title: string, spine: number): Lettering {
   const font = fontOf(design)
   const max = coverHeight * 0.8
   const bottom = coverHeight * 0.93
   const width = (text: string) => widthOf(text, font.bold, font)
   const largest = Math.min(18, spine * 0.5) * font.size
-  const room = { largest, readable: 12 * font.size, along: max, across: spine - 2 * edge, line: font.line }
+  const room = { largest, readable: 12 * font.size, along: max, across: spine - 2 * 4, line: font.line }
   const { size, rows, longest } = titleRows(title, room, width)
   const row = size * font.line
   const length = longest * size + 14

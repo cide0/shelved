@@ -4,13 +4,14 @@
 import { computed, useTemplateRef } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
 import { colorsOf, drawingOf, fontOf } from '../covers.ts'
+import { placingAt, type CloseUp } from '../opening/closeUp.ts'
 import { placingToCss, type Layout, type Placing } from '../opening/layout.ts'
 import { bulgeOf, pagesOutline } from '../opening/spineArc.ts'
 import BookBack from './BookBack.vue'
 import BookFront from './BookFront.vue'
 import RoundSpine from './RoundSpine.vue'
 
-const { book, layout, width, scale, out } = defineProps<{
+const { book, layout, width, scale, placing, out, closeUp, detail } = defineProps<{
   book: Book
   picture?: string
   /** Whether the picture is still on its way. */
@@ -26,6 +27,10 @@ const { book, layout, width, scale, out } = defineProps<{
   /** Both are those of the spine on the shelf, where 1 is normal. A lent book is faded there. */
   brightness: number
   opacity: number
+  /** How the user has zoomed in on it. */
+  closeUp: CloseUp
+  /** For how many times its size it is drawn, so that it is sharp from close up. It looks the same otherwise. */
+  detail: number
 }>()
 const emit = defineEmits<{
   open: []
@@ -45,6 +50,17 @@ const colors = computed(() => colorsOf(book, 'back'))
 const thickness = computed(() => width * scale)
 const outline = computed(() => ({ clipPath: pagesOutline(thickness.value) }))
 const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
+
+// "zoom" enlarges every length, also these. A transform alone would not do, as browsers draw what is turned in 3D
+// with few details and then stretch it.
+const place = computed(() => {
+  const shown = placingAt(placing, closeUp)
+  const { x, y, size } = shown
+  return {
+    zoom: detail,
+    transform: placingToCss({ ...shown, x: x / detail, y: y / detail, size: size / detail }),
+  }
+})
 </script>
 
 <template>
@@ -54,11 +70,12 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
     :style="{
       '--thickness': `${thickness}px`,
       '--bulge': `${bulgeOf(thickness)}px`,
-      '--lap': `${1.5 / placing.size}px`,
+      '--lap': `${1.5 / placing.size / detail}px`,
       '--curve': 1 - out,
       '--brightness': 1 + (brightness - 1) * (1 - out),
       '--opacity': 1 + (opacity - 1) * (1 - out),
-      transform: placingToCss(placing),
+      '--detail': detail,
+      ...place,
     }"
     @click="emit('open')"
   >
@@ -108,8 +125,9 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
     var(--book);
 
   position: absolute;
-  top: var(--top);
-  left: var(--left);
+  /* Its middle stays where it is, however large it is drawn. */
+  top: calc(var(--y) / var(--detail) - var(--height) / 2);
+  left: calc(var(--x) / var(--detail) - var(--width) / 2);
   width: var(--width);
   height: var(--height);
   cursor: grab;

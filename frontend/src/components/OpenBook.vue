@@ -11,6 +11,7 @@ import { colorsOf } from '../covers.ts'
 import { isCalm, isPhone } from '../device.ts'
 import { loadRatings } from '../entries.ts'
 import { useAnimations } from '../opening/animate.ts'
+import { changeCloseUp, roomOf, wholeBook, type CloseUp } from '../opening/closeUp.ts'
 import { useEntries } from '../opening/entries.ts'
 import { useGestures } from '../opening/gestures.ts'
 import {
@@ -41,6 +42,7 @@ import { between, combine, degreesBetween, turnAround, turnSideways } from '../o
 import { useDoubleClicks } from '../removing.ts'
 import type { OnScreen } from '../shelf.ts'
 import type { Standing } from '../standing.ts'
+import { viewBetween, type Point } from '../zoom.ts'
 import AppButton from './AppButton.vue'
 import BookSpread from './BookSpread.vue'
 import ClosedBook from './ClosedBook.vue'
@@ -102,11 +104,21 @@ const openLayout = computed(() => widened(layout.value, 1))
 const scale = computed(() => layout.value.height / item.book.height)
 const thickness = computed(() => item.width * scale.value)
 
+/** The book can be edited while something is still on its way for the old version. Then only the last answer counts. */
+function lastOnly<Found>(load: (book: number, use: (found: Found) => void) => unknown, use: (found: Found) => void) {
+  let loads = 0
+  return () => {
+    const own = ++loads
+    void load(item.book.id, (found) => own === loads && use(found))
+  }
+}
+
 // They are loaded while the book is on its way, which never waits for them.
 const { entries, failed, load, save, remove, like } = useEntries(() => item.book.id)
 // So are the summary and the preview. Without an answer, the back just stays empty.
 const atGoogle = shallowRef<AtGoogle>()
-void loadAtGoogle(item.book.id, (found) => (atGoogle.value = found))
+const findAtGoogle = lastOnly(loadAtGoogle, (found) => (atGoogle.value = found))
+findAtGoogle()
 void loadPageSound()
 const rights = computed(() => {
   const { loan, returnedFrom } = item.book
@@ -136,6 +148,20 @@ const placing = shallowRef<Placing>(closedPlacing(layout.value, thickness.value)
 /** How far it is pulled out, and how far it has come to the middle. */
 const out = ref(0)
 const arrived = ref(0)
+/** How the user has zoomed in on it. Everything else that moves the book knows nothing of this. */
+const closeUp = shallowRef(wholeBook)
+/** The size for which it is drawn. Drawing it takes time, so while the user zooms, it is only stretched. */
+const detail = ref(1)
+let sharpening: ReturnType<typeof setTimeout> | undefined
+watch(
+  () => closeUp.value.scale,
+  (scale) => {
+    clearTimeout(sharpening)
+    if (scale === 1) detail.value = 1
+    else sharpening = setTimeout(() => (detail.value = scale), 200)
+  },
+)
+onUnmounted(() => clearTimeout(sharpening))
 const shelfBrightness = ref(highlighted ? 1.16 : brightness)
 const shelfOpacity = ref(highlighted ? Math.max(0.6, opacity) : opacity)
 
@@ -149,7 +175,8 @@ const textSize = ref<number>()
 // as its texts would move while somebody reads them. Without an answer, they are just missing.
 const loadedRatings = shallowRef<Rating[]>([])
 const ratings = shallowRef<Rating[]>([])
-void loadRatings(item.book.id, (loaded) => (loadedRatings.value = loaded))
+const findRatings = lastOnly(loadRatings, (loaded) => (loadedRatings.value = loaded))
+findRatings()
 watch([loadedRatings, () => isSpread.value && position.value < 1], ([loaded, isFirstPage]) => {
   if (isFirstPage || ratings.value === loaded) return
   ratings.value = loaded
@@ -182,6 +209,7 @@ fly(0)
 async function act(action: () => Promise<void>) {
   if (busy) return
   busy = true
+  zooming = undefined
   await action()
   busy = false
   measure()
@@ -205,17 +233,22 @@ async function putBack(from = 1) {
   emit('close')
 }
 
-/** Turns the closed book the shortest way, and gives it the width of its cover, or with 1 the one of its pages. */
+/**
+ * Turns the closed book the shortest way, and gives it the width of its cover, or with 1 the one of its pages. All of
+ * it can be seen again at the end.
+ */
 async function straighten(to: Placing, isOver?: () => boolean, width: 0 | 1 = 0) {
   const from = placing.value
   const before = widening.value
   const degrees = degreesBetween(from.rotation, to.rotation)
+  const zoomOut = zoomTo(wholeBook)
   await animate(
-    240 + degrees * 2.2,
+    240 + degrees * 2.2 + Math.log2(closeUp.value.scale) * 160,
     (part) => {
       const eased = ease(part)
       placing.value = placingBetween(from, to, eased, between(from.rotation, to.rotation, eased))
       widening.value = before + (width - before) * eased
+      zoomOut(eased)
     },
     isOver,
   )
@@ -262,9 +295,10 @@ async function leave() {
   if (busy) return
   busy = true
   state.value = 'moving'
-  spinning = undefined
+  spinning = zooming = undefined
   if (isSpread.value) await shut()
-  if (degreesBetween(placing.value.rotation, restRotation) > 1 || placing.value.y !== layout.value.lift) {
+  const isTurned = degreesBetween(placing.value.rotation, restRotation) > 1
+  if (isTurned || placing.value.y !== layout.value.lift || closeUp.value !== wholeBook) {
     await straighten(closedPlacing(layout.value, thickness.value))
   }
   await putBack()
@@ -276,9 +310,12 @@ async function leave() {
 let spinning: object | undefined
 
 function spin(x: number, y: number) {
-  const speed = layout.value.single ? 0.55 : 0.42
+  // From close up, the same turn moves what is seen much further.
+  const speed = (layout.value.single ? 0.55 : 0.42) / Math.sqrt(closeUp.value.scale)
   const rotation = combine(turnAround(-y, x, 0, Math.hypot(x, y) * speed), placing.value.rotation)
   placing.value = closedPlacing(layout.value, thickness.value, rotation)
+  // Seen from the side, the book is slimmer, and must not get lost.
+  showCloseUp(closeUp.value)
 }
 
 /** It keeps spinning for a moment and slows down. */
@@ -293,6 +330,46 @@ function spinOn(x: number, y: number) {
     return Math.hypot(x, y) > 0.02
   })
 }
+
+// Zooming in on the closed book.
+
+/** Belongs to the zooming that goes on by itself, and knows where it ends. Another one, or none, ends it. */
+let zooming: { to: CloseUp } | undefined
+
+const changed = (view: CloseUp, from: Point, to: Point, factor?: number) => {
+  const next = changeCloseUp(view, roomOf(layout.value, thickness.value, placing.value), from, to, factor)
+  // Always the same one, so that everybody knows when nothing is zoomed.
+  return next.scale > 1 ? next : wholeBook
+}
+const middle = { x: 0, y: 0 }
+const showCloseUp = (view: CloseUp) => (closeUp.value = changed(view, middle, middle))
+
+/** Draws every part of the way to another view, from 0 to 1. */
+function zoomTo(to: CloseUp) {
+  const from = closeUp.value
+  return (part: number) => void showCloseUp(part < 1 ? viewBetween(from, to, part) : to)
+}
+
+function zoomByHand(from: Point, to: Point, factor: number) {
+  zooming = undefined
+  const onBook = ({ x, y }: Point) => ({
+    x: x - layout.value.x - placing.value.x,
+    y: y - layout.value.y - placing.value.y,
+  })
+  closeUp.value = changed(closeUp.value, onBook(from), onBook(to), factor)
+}
+
+/** Within a moment, while the user can go on turning the book. */
+function zoomGently(to: CloseUp) {
+  const own = (zooming = { to })
+  const draw = zoomTo(to)
+  const time = 260 + Math.abs(Math.log2(to.scale / closeUp.value.scale)) * 90
+  void animate(time, (part) => draw(1 - (1 - part) ** 3), () => zooming !== own).then(() => {
+    if (zooming === own) zooming = undefined
+  })
+}
+
+const zoomKeys: Record<string, number> = { '+': 1.5, '=': 1.5, '-': 1 / 1.5, '0': 0 }
 
 // Turning pages.
 
@@ -346,6 +423,7 @@ const { listeners, filterClick } = useGestures({
   hold: () => (spinning = undefined),
   spin,
   throwAway: spinOn,
+  zoom: zoomByHand,
   startTurn: (direction) => {
     if (!canTurn(direction)) {
       turn(direction)
@@ -388,6 +466,11 @@ function press(event: KeyboardEvent) {
     event.preventDefault()
     return void leave()
   }
+  const factor = zoomKeys[event.key]
+  if (factor !== undefined && state.value === 'closed' && !busy) {
+    event.preventDefault()
+    return zoomGently(changed(zooming?.to ?? closeUp.value, middle, middle, factor))
+  }
   const arrow = arrows[event.key]
   if (!arrow) return
   if (state.value === 'closed' && !busy) {
@@ -423,6 +506,7 @@ function measure() {
   } else {
     spinning = undefined
     placing.value = closedPlacing(next, thickness.value)
+    zoomGently(wholeBook)
   }
 }
 
@@ -454,8 +538,16 @@ async function showCovered(book: Book) {
   measure()
   spinning = undefined
   await act(async () => {
+    const zoomOut = zoomTo(wholeBook)
     const turned = (part: number) => combine(turnSideways(360 * (ease(part) - 1)), restRotation)
-    await animate(900, (part) => (placing.value = closedPlacing(layout.value, thickness.value, turned(part))), () => wantsToLeave)
+    await animate(
+      900,
+      (part) => {
+        placing.value = closedPlacing(layout.value, thickness.value, turned(part))
+        zoomOut(ease(part))
+      },
+      () => wantsToLeave,
+    )
   })
 }
 
@@ -464,10 +556,24 @@ async function showCovered(book: Book) {
 const editing = ref(false)
 const visible = ref(1)
 
-function showEdited(book: Book) {
+/** The book stays in the middle, as the user has turned it, and shows what is new. */
+async function showEdited(book: Book) {
+  const { title, author, isbn, googleId } = item.book
+  justChanged()
   emit('edited', book)
-  editing.value = false
-  void leave()
+  // None of the old ones may be there when the book is opened, and the texts need another size.
+  loadedRatings.value = []
+  textSize.value = undefined
+  findRatings()
+  if (title !== book.title || author !== book.author || isbn !== book.isbn || googleId !== book.googleId) {
+    atGoogle.value = undefined
+    findAtGoogle()
+  }
+  await closeWindow()
+  // It may be thicker now, and with another cover it can have another shape.
+  placing.value = closedPlacing(layout.value, thickness.value, placing.value.rotation)
+  zoomGently(wholeBook)
+  measure()
 }
 
 async function vanish() {
@@ -522,7 +628,7 @@ const rating = ref(false)
 /** The browser gives the focus back to the button that opened the window. */
 async function closeWindow() {
   writing.value = deleting.value = likers.value = undefined
-  reading.value = rating.value = changingCover.value = false
+  reading.value = rating.value = changingCover.value = editing.value = false
   await nextTick()
   if (!usesKeyboard) dialog.value?.focus({ preventScroll: true })
   // The keyboard of a phone needs a moment to disappear.
@@ -570,7 +676,10 @@ async function removeAsked() {
   await goTo(Math.min(position.value, lastSpread(pages.value, layout.value.single)))
 }
 
-const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.value.y + placing.value.y}px`)
+const origin = computed(() => {
+  const at = (axis: 'x' | 'y') => `${layout.value[axis] + placing.value[axis] + closeUp.value[axis]}px`
+  return `${at('x')} ${at('y')}`
+})
 </script>
 
 <template>
@@ -593,6 +702,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
       '--below': `${layout.below}px`,
       // Seen straight on, wherever it is, so that no side of it appears too early.
       perspectiveOrigin: origin,
+      perspective: `${2400 * closeUp.scale}px`,
       opacity: visible,
     }"
     @cancel.self.prevent="leave"
@@ -623,7 +733,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
       v-else
       ref="closedBook"
       :book="item.book"
-      v-bind="{ picture, loading, atGoogle, scale, placing, out }"
+      v-bind="{ picture, loading, atGoogle, scale, placing, out, closeUp, detail }"
       :layout="closedLayout"
       :width="item.width"
       :brightness="shelfBrightness"
@@ -632,10 +742,14 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
       @show-back="showBack"
     />
 
-    <div v-if="state === 'closed'" class="below" :class="{ flat: layout.low, noted: item.book.loan, asking: item.book.returnedFrom }">
+    <div
+      v-if="state === 'closed'"
+      class="below"
+      :class="{ flat: layout.low, noted: item.book.loan, asking: item.book.returnedFrom, covering: closeUp.scale > 1 }"
+    >
       <LoanNote v-if="item.book.loan" class="loan" :loan="item.book.loan" />
       <div class="buttons">
-        <AppButton v-if="!readOnly && !item.book.returnedFrom" variant="raised" @click="editing = true">Edit</AppButton>
+        <AppButton v-if="!readOnly && !item.book.returnedFrom" @click="editing = true">Edit</AppButton>
         <AppButton v-if="rights === 'all'" variant="outlined" @click="changingCover = true">Change cover</AppButton>
         <GivingBack v-if="isGivingBack" :book="item.book" @changed="showReturned" @removed="vanish" />
         <RequestButton v-if="borrowing.isAvailable(item.book.id)" :book="item.book.id" :borrowing="borrowing" />
@@ -644,7 +758,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
           <GoogleLink :id="item.book.googleId" :title="item.book.title" />
         </GoogleNote>
       </div>
-      <p>{{ isPhone() ? 'Swipe to turn the book, tap to open it' : 'Drag to turn the book, click to open it' }}</p>
+      <p>{{ isPhone() ? 'Swipe to turn, pinch to zoom, tap to open' : 'Drag to turn, scroll to zoom, click to open' }}</p>
     </div>
     <IconButton v-if="state !== 'moving'" class="close" label="Close the book" @click="leave">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
@@ -653,7 +767,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
   <EditBookOverlay
     v-if="editing"
     :book="item.book"
-    @close="editing = false"
+    @close="closeWindow"
     @saved="showEdited"
     @deleted="vanish"
   />
@@ -688,7 +802,6 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
   color: inherit;
   inset: 0;
   outline: none;
-  perspective: 2400px;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -736,7 +849,35 @@ path {
   gap: 8px;
   line-height: 1.4;
   pointer-events: none;
+  /* Its background is behind it, but not behind the book. */
+  isolation: isolate;
   text-align: center;
+}
+
+/* Keeps everything readable when a zoomed book is behind it. */
+.below::before {
+  position: absolute;
+  z-index: -1;
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--color-background) 88%, transparent) 36px,
+    var(--color-background)
+  );
+  content: '';
+  /* Down to the end of the screen, wherever that is. */
+  inset: -24px 0 -100vh;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.covering::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .below::before {
+    transition: none;
+  }
 }
 
 /* There is only room for one row. */
@@ -847,7 +988,7 @@ path {
 }
 
 /* The buttons are more important than the text next to them. */
-@media (max-width: 640px) {
+@media (max-width: 719px) {
   .flat > p {
     display: none;
   }

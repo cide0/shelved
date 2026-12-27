@@ -211,7 +211,7 @@ type Unchecked<Fields> = { [Field in keyof Fields]?: unknown }
 /** The smallest and the largest value of everything that is a number. */
 export const limits = {
   x: [0, coverWidth],
-  /** The thickest and lowest book there is has a spine of 122 units. */
+  /** The thickest and lowest book there is has a spine of 100 units. It was 122 once, and saved covers may use that. */
   spineX: [-42, 82],
   y: [0, coverHeight],
   size: [0.25, 5],

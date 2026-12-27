@@ -88,8 +88,8 @@ describe('the check of a design', () => {
   })
 
   it('has room for shapes at both edges of the thickest and lowest book', () => {
-    // 56 of 110 pixels, see bookWidth in the frontend and insertBook.
-    const thickest = (56 / 110) * coverHeight
+    // 46 of 110 pixels, see bookWidth in the frontend and insertBook.
+    const thickest = (46 / 110) * coverHeight
     expect(limits.spineX[0]).toBeLessThan(-spineShift(thickest))
     expect(limits.spineX[1]).toBeGreaterThan(thickest - spineShift(thickest))
   })

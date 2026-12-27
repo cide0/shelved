@@ -9,7 +9,6 @@ import type { Lettering } from './designs/text.ts'
 import { call, json, user } from './session.ts'
 import { bookWidth } from './shelf.ts'
 import { titleColors, type Place, type TitleColors } from './spineColors.ts'
-import { spineEdge } from './titleRows.ts'
 
 /** The code that draws the patterns. It is only loaded when a book has one, or when they are in a window. */
 const code = shallowRef<typeof import('../../shared/patterns.ts')>()
@@ -100,17 +99,15 @@ export function drawingOf({ cover, ...size }: Covered, part: CoverPart, shape = 
 
 /** The title and the author on an own cover. Other covers have none. */
 export function letteringOf(
-  book: Covered & Pick<Book, 'title'> & Partial<Pick<Book, 'author' | 'loan'>>,
+  book: Covered & Pick<Book, 'title'> & Partial<Pick<Book, 'author'>>,
   part: 'front' | 'spine',
 ): Lettering | undefined {
   const design = designOf(book.cover)
   if (!design || !book.title) return
   const { frontLettering, spineLettering } = designCode.value!
-  const { title, author = '', loan } = book
+  const { title, author = '' } = book
   if (part === 'front') return frontLettering(design, { title, author })
-  // The border of a borrowed book is not part of the cover.
-  const edge = loan?.kind === 'borrowed' ? (spineEdge(bookWidth(book.pages), true) / book.height) * coverHeight : undefined
-  return spineLettering(design, title, spineOf(book), edge)
+  return spineLettering(design, title, spineOf(book))
 }
 
 /** The font of an own cover, which the summary on the back has too. */
@@ -191,7 +188,15 @@ export const makeCover = (design: Design, use: (cover: OwnCover) => void) =>
 
 /** Puts an unboxed or own cover on a book, or its original one with null. */
 export const wearCover = (book: number, cover: number | null, use: (book: Book) => void) =>
-  call(`/books/${book}/cover`, json('PUT', { cover }), use)
+  call<Book>(`/books/${book}/cover`, json('PUT', { cover }), (worn) => {
+    // Otherwise it could be chosen again until the collection is loaded the next time.
+    changes++
+    collection.value = collection.value?.map((own) => {
+      if (own.id === cover) return { ...own, book: { id: worn.id, title: worn.title } }
+      return own.book?.id === book ? { ...own, book: null } : own
+    })
+    use(worn)
+  })
 
 /** The same books when only the first one of them has its cover, as each cover is on one book at a time. */
 export const freeCoverOf = ({ id, cover }: Book, books: Book[]): Book[] =>

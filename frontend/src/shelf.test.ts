@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { bookNear, bookWidth, headsFor, infoPlace, requestHeight } from './shelf.ts'
 
 it.each([
-  [80, 22],
-  [312, 38],
-  [null, 30],
-  [1, 20],
-  [571, 56],
-  [9999, 56],
+  [80, 18],
+  [312, 31],
+  [null, 25],
+  [1, 17],
+  [571, 46],
+  [9999, 46],
 ])('a book with %s pages is %s pixels wide', (pages, width) => {
   expect(bookWidth(pages)).toBe(width)
 })

@@ -49,7 +49,7 @@ Notes: A picture can have up to 20 MB and 50 megapixels. Other formats, such as 
 
 ### Admin page
 
-"Admin" is in the menu of the profile button, right above "Log out". Only the admin account has it, and the app refuses these actions for everybody else.
+"Admin" is in the menu of the profile button, right above "Settings". Only the admin account has it, and the app refuses these actions for everybody else.
 
 - **List of users:** Shows all users with their profile picture and username, sorted from A to Z.
   - The search field at the top finds users by a part of their username. Upper and lower case don't matter.
@@ -104,6 +104,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
   - If none of the matching books is visible, the view moves to one of them.
   - If nothing matches, a small note says "No matching books".
   - The X in the field or the Esc key ends the search. It also ends when you add a new book.
+- **Your top 5 books:** The round button with the trophy, to the left of the search field, opens your five favorite books. Click "Choose a book" to fill the next place with a book from your shelf, which you can search by title or author. Borrowed books can be chosen too. The arrows change the order, and the X takes a book off the list. Everything is saved right away, and your friends can see the list on your shelf. A book that leaves your shelf also leaves the list, and the others move up. This also happens when you give a borrowed book back.
   - On phones, the field is below "Your shelf", or next to it when you hold the phone sideways.
 - **Your books:** You see their rounded spines, with the title from bottom to top.
   - A new book stands in a free spot near the top left. It has a purple frame until you add the next one or reload the page. The view shows the whole shelf again, so that you can see it. On a shelf with more sections, the first part fills up first. If no spot is wide enough, the other books slide together. If that is not enough either, the app stands up tilted and then lying books on one board, in the same order.
@@ -112,7 +113,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
   - The height of a book fits its original cover: a slim cover makes a high book, and a square one a low book. It stays the same with an unboxed or own cover. Books without an original cover get a random height when you add them and keep it.
   - The whole title is always there. Long titles get several rows, and smaller letters if they need them. Very long words are divided with a hyphen.
   - With an unboxed cover, the spine shows its pattern. With an own cover, the spine and the title look the way you made them. The title always has a color that is easy to read on the design behind it, with a thin outline where the design is light and dark.
-- **Lent and borrowed books:** A book you have lent stays in its place, but looks faded. A book you have borrowed has a purple border. They are described under "Borrowing books".
+- **Lent and borrowed books:** A book you have lent stays in its place, but looks faded. A book you have borrowed looks like all others. They are described under "Borrowing books".
 - **Move a book:** Drag it with the mouse to any place on the shelf, also into another section. A dashed outline shows where it will land. On phones, hold a book for a moment to pick it up. A normal swipe moves the view, also when it starts on a book.
   - Books never overlap. If you drop a book into a row, the others slide aside and keep their order.
   - No book floats: it falls down onto the board or the books below it. If more than half of a standing book would hang over the edge of those books, it lands next to them.
@@ -153,7 +154,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
   - Its entries, such as "Wishlist" and "Friends", open on top of your shelf. The X, the Esc key or a click beside them closes them again.
   - A small yellow number at the button shows how many new notifications you have.
 - **Coins:** To the left of the round buttons, you see how many coins you have. How you earn them is described under "Coins". A click opens the shop, see "Shop".
-- **Wheel button:** The round button with the wheel, to the left of the plus, opens the wheel of fortune. It glows purple while a spin is waiting. See "Wheel of Fortune".
+- **Wheel button:** The round button with the wheel, to the left of the plus, opens the wheel of fortune. It has a purple border while a spin is waiting. See "Wheel of Fortune".
 - **Address:** Each shelf has its own address with a fixed number, for example `/shelf/7`. It stays the same when you change your username. All other addresses, except a reset link, lead to your own shelf.
 
 Notes: Each change on your shelf is saved right away. If that doesn't work, a message says so and the app tries again every few seconds, as long as you stay on your shelf. If you change your shelf in two windows at once, books can end up in the same place. The app then finds a new place for one of them the next time you open the page. If a plant pot or a cactus is in the same place as a book, the book stays, and the other one moves to the closest gap or is put away. If the new place of a plant pot or a cactus can't be saved, it goes back to where it was. The dog bed stays where you put it, and the app keeps trying to save it.
@@ -171,6 +172,7 @@ You can visit the shelves of your friends. They look and work like your own shel
 - **Open a book:** You can take books off the shelf, turn them around, look inside and leaf through them. You see your friend's rating, comment and quotes, but never notes. This also works for books your friend has borrowed, even if you don't know their owner. How to like a quote and what the average rating means is described under "Opening a book".
 - **Borrow a book:** Next to the title and author of a book, and below the closed book, there is the button **Request to borrow**. It is described under "Borrowing books".
 - **See their wishlist:** The round button with the gift next to the name opens the wishlist of your friend. It is described under "Wishlist".
+- **See their top 5 books:** The round button with the trophy, to the left of the search field, shows the favorite books of your friend in their order. You can't change anything there.
 - **Add a book:** The button with the plus still adds a book to your own shelf, and takes you there afterwards. If your shelf is full, or only your decorations leave no room, you see that below "Add to shelf" after you click it. A book for your own wishlist can be added here too.
 
 Notes: You can't move, edit or delete books on a friend's shelf, or write in them. Your friends don't see that you visited them. If you open the address of a shelf that doesn't exist or doesn't belong to a friend, a short text says that there is no shelf for you, and a button leads back to yours. When a friendship ends, both of you can't open each other's shelves and wishlists from that moment on.
@@ -211,7 +213,7 @@ You can ask your friends for the books on their shelves and lend them your own o
 - **A book you have lent:** It stays in its place on your shelf, but looks faded until it is given back. Next to its title, below the closed book and on its first page, you see who has it, for example "Lent to theo".
   - Your rating, your comment and your quotes stay as they are. You can still move the book and change it with **Edit**.
   - You can't delete it or mark it as not owned. "Edit" tells you who has the book instead of showing the button for deleting.
-- **A book you have borrowed:** It appears on your shelf by itself, with a purple border. In the same places, you see whose book it is, for example "Borrowed from jonas". If your shelf is already open, the book arrives when you open your notifications.
+- **A book you have borrowed:** It appears on your shelf by itself and looks like your other books. In the same places, you see whose book it is, for example "Borrowed from jonas". If your shelf is already open, the book arrives when you open your notifications.
   - You can move, tilt and lay it down like your own books, and the search finds it too.
   - **Edit** only has your own details: how many times you have read it, your rating and your comment. They start empty, and those of the owner stay on their shelf.
   - You can write quotes and notes in it. The quotes are in the same book, so the owner sees them too, and you see theirs. You can only change and delete your own ones, but the owner can delete all of them. Your notes are only for you.
@@ -224,7 +226,7 @@ You can ask your friends for the books on their shelves and lend them your own o
   - **Keep it** makes it a book of your own that is marked as "Not owned", with your rating, your comment, your quotes and your notes. If you haven't filled in how many times you have read it, it counts as read once. You can change all of it with **Edit**, and later changes by the owner no longer reach it.
   - **Remove it** takes the book off your shelf.
   - An unboxed or own cover stays with its owner. The copy on your shelf has the original cover of the book.
-  - Until you answer, the book stays in its place without the purple border, and you can move it. You can't edit it or write in it, your notes are hidden, and it counts for the limit of your shelf.
+  - Until you answer, the book stays in its place, and you can move it. You can't edit it or write in it, your notes are hidden, and it counts for the limit of your shelf.
   - Your notes stay saved in both cases, and nobody else can see them. They are there again when you borrow the same book once more.
 - **Deleted accounts:** If the account of the borrower is deleted, the book is back on the shelf of its owner. If the account of the owner is deleted, the book disappears from the shelf of the borrower. The other one gets a notification with the title of the book, but without a name.
   - A book you have already given back stays, also if you haven't answered the question yet.
@@ -242,6 +244,7 @@ Notes: There is no message with a request and no date for giving a book back. An
   - While the picture is loading, a circle turns on the book above "Loading cover…". Open Library sometimes needs a few seconds.
   - Without a picture of the cover, you see a plain cover in the color of the book with its title and author.
 - **Turn it around:** Drag the closed book with the mouse or a finger to turn it in every direction and see its spine, its back and its pages. When you let go, it keeps spinning for a moment. On a keyboard, the arrow keys turn it.
+- **Zoom in on it:** Turn the mouse wheel or use two fingers on a trackpad to see the closed book from close up, up to four times as large. On phones, you pinch with two fingers, and move both to see another part. The place under the mouse or between your fingers stays where it is. On a keyboard, + and - zoom, and 0 shows the whole book again. You can still turn the book while you are zoomed in. The open book doesn't zoom.
 - **Summary:** If Google Books has a summary of the book, it is on the back of the book, with the Google logo and a link to the book at Google Books. Without a summary, the back only has the color of the book. On an unboxed cover, the summary is on a label in the middle of the pattern. On an own cover, it is at the top, right on the design and in the font of the cover.
   - If the summary is too long, its letters get smaller first. If it still doesn't fit, it ends with "…", and you can read the rest behind the link.
   - If your edition has no summary, the one of another edition with the same title and author is shown. The link then leads to that edition.
@@ -249,7 +252,7 @@ Notes: There is no message with a request and no date for giving a book back. An
 - **Look inside:** Some books have the button **Google Preview** below the closed book. It opens the preview pages of Google Books in a window inside the app. The X, the Esc key or a click beside the window closes it.
   - If your edition has no preview, the one of another edition with the same title and author opens. Its pages can look different from your book.
   - Without the button, Google Books has no preview that the app may show.
-- **Open it:** Click or tap the closed book, or press Enter. If you have turned it, it first turns back to its cover.
+- **Open it:** Click or tap the closed book, or press Enter. If you have turned it or zoomed in, it first goes back to its whole cover.
 - **First page:** It shows the title, the author, your rating and your comment, or those of your friend in one of their books. Below them, you see if you have read the book and how many times, "Not owned" if it isn't yours, and whether it is lent or borrowed. The ISBN is at the bottom. What you haven't filled in is left out.
   - Long texts get a little smaller so that everything fits. If that is not enough, for example on a phone held sideways, you can scroll the page.
 - **Ratings of your friends:** Below the stars on the first page, you see the average and the number of ratings, for example "4.2 from 6 ratings". Click it to see who gave how many stars.
@@ -271,12 +274,12 @@ Notes: There is no message with a request and no date for giving a book back. An
   - Computers show two pages side by side, phones one at a time. There, you swipe or tap the edge. The page follows your mouse or finger, and falls back if you let go too early.
   - Turning back from the first page, by dragging or with the left arrow key, closes the cover.
 - **Put it back:** The X at the top right, a click next to the book or the Esc key brings the book back to exactly the same place on your shelf, also while it is still moving.
-- **Edit a book:** On your own shelf, the button **Edit** below the closed book opens the same fields as for adding a book. "Save" changes the book and puts it back on the shelf. For a borrowed book, there are only your own details.
+- **Edit a book:** On your own shelf, the button **Edit** below the closed book opens the same fields as for adding a book. "Save" changes the book, which stays in front of you and shows what is new. For a borrowed book, there are only your own details.
   - If you enter another ISBN, the app looks for the cover again, and the color of the book changes with it. Otherwise both stay as they are.
   - With more pages, the book gets thicker. It stays at its place, and the books next to it slide aside. Books that lie on it move up. If only your plant pots and cacti leave no room for that, the app asks you to put one away first.
-- **Change cover:** On your own shelf, this button below the closed book shows the original cover of the book and all covers you have unboxed or made. The current one has a purple frame. Click another one to put it on the book, which then turns around once to show it. This is free and works as often as you like.
+- **Change cover:** On your own shelf, this button below the closed book shows the original cover of the book and all covers you have unboxed or made that are on no book right now. The original one has a purple frame while the book wears it. Click a cover to put it on the book, which then turns around once to show it. This is free and works as often as you like.
   - The title and the author are on a label on the front. On the spine, the title is right on the design.
-  - Each cover is on one book at a time. If it is on another one, you see "On" and the title of that book below it. Choose it anyway, and it moves here, while the other book gets its original cover back.
+  - Each cover is on one book at a time. To use it for another book, first give the book it is on its original cover back, or a different one. Then it is in the list again.
   - **Unbox a new cover** gets you a random one, see "Shop". Then you choose between "Put it on the book" and "Keep for later".
   - **Create a cover** lets you make one yourself, see "Creating a cover".
   - The button is missing for books you have borrowed, and until you have answered whether you keep a book you gave back.
@@ -319,7 +322,7 @@ You earn coins for what you do with your books. Every new account starts with 1,
 | Lend a book, when it is given back | 500 |
 | Spin the wheel of fortune | up to 7,500 |
 
-- **Your balance:** The coin at the top right, to the left of the button with the wheel, shows how many coins you have, on every shelf you visit. When you earn some, the new number appears right away, and the coin next to it glows and wiggles. If your device is set to reduce motion, it only glows. If a friend gives a book back, it appears within a minute or when you come back to the page.
+- **Your balance:** The coin at the top right, to the left of the button with the wheel, shows how many coins you have, on every shelf you visit. When you earn some, they fly from where you clicked up to this coin, which glows and wiggles while they land, and the number counts them. If your device is set to reduce motion, the new number appears right away and the coin only glows. If a friend gives a book back, the coins come within a minute or when you come back to the page, from the middle of the screen.
 - **Add a book:** Every new book on your shelf counts, whether you own it or not, and also one that you move there from your wishlist. A book on your wishlist earns nothing yet.
 - **Read a book:** You get the coins when "Times read" goes from 0 to 1 or more with **Edit**. A book you had already read when you added it only earns the coins for adding, also if you read it again later.
 - **Rate a book:** Your first rating counts, also when you give it while you add the book. Another rating later earns nothing.
@@ -390,7 +393,7 @@ The round button with the wheel at the top right opens the wheel of fortune. It 
 
 - **Coins:** Won coins fly from the wheel up to the coin next to your balance, which glows and wiggles while they land. The number counts them.
 - **Respins:** They are more spins on the same wheel. You keep them until you use them. You can also buy a spin, see "Shop".
-- **The button:** It glows purple and its wheel turns a little now and then while a free spin or a respin is waiting.
+- **The button:** It has a purple border and its wheel turns a little now and then while a free spin or a respin is waiting.
 - **Close the wheel:** The X, the Esc key or a click beside it closes it, but not while it is turning. While coins are still flying, you can close it already.
 - **Sideways:** If you hold your phone sideways, the wheel is next to the text instead of above it.
 
@@ -408,7 +411,8 @@ Notes: The prize is saved as soon as you spin. If you leave the page while the w
   - If the other person has already sent you a request, you are friends at once.
   - If something is wrong with the code, a short red text below the field tells you.
 - **Answer a friend request:** It is in your notifications, with the buttons **Accept** and **Decline**. If you accept it, the other person gets a notification. If you decline it, nobody is told, and the other person can ask you again.
-- **List of friends:** "Friends" shows the profile picture and username of all your friends, sorted from A to Z. A click on one of them opens their shelf.
+- **List of friends:** "Friends" shows the profile picture and username of all your friends, sorted from A to Z. A click anywhere on the card of a friend opens their shelf.
+- **Search your friends:** Type a part of a name into the search field above the list. Upper and lower case and accents don't matter. The X in the field or the Esc key ends the search.
 - **Remove a friend:** Click the small X next to the name. The app asks you once more. Your friend is not told, and you disappear from their list too. From then on, you can't open each other's shelves and wishlists, and open requests for each other's books end.
 - **Notifications:** You get one when somebody would like to be your friend or accepted your friend request, when a friend would like to borrow one of your books, when your own request for a book was accepted or declined or the book was lent to someone else, when the other one marked a lent book as given back, and when a lent book is back or gone because an account was deleted. The newest ones are at the top.
   - The yellow number of new ones is at the profile button, next to "Notifications" in the menu and in the title of the list. While the app is open, it is updated every minute and when you come back to the page.
@@ -427,6 +431,7 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 - **Likes:** The database contains who likes which quote. Everybody who can open the book sees the usernames and profile pictures of all who like a quote, also of people they are not friends with. A like that you take back is deleted at once, and all of them are deleted together with the quote or your account.
 - **Friends and notifications:** The database contains your friend code, who your friends are, the open friend requests and your notifications. Whoever enters your code sees your username, and your friends and everybody you sent a request to also see your profile picture. Your code is only shown to you. A declined request and a removed friend are deleted from the database at once, and all of it is deleted together with your account.
 - **Borrowing:** The database contains the open requests for books, who has borrowed which book, and the borrower's own rating, comment, number of times read and place on the shelf for it. When a book is given back, this entry is deleted. The borrower then has a copy of the book with their own details, and until they have answered whether they keep it, the database knows which book it was. Only the owner of a book sees who has asked for it. Friends who visit one of the two shelves see that a book is lent or borrowed, but the app doesn't send them the name of the other person. The friends of the borrower see the book there with the details and rating of the borrower, not with those of the owner. A request that is taken back or answered is deleted at once. The notifications about it keep the title of the book, also when the book itself is deleted later. All of it is deleted together with your account. Only the notification that a book is back or gone for this reason stays with the other person, with the title and without your name.
+- **Top 5 books:** The database contains which books you have chosen and their order. Only you and your friends can see them. They are deleted together with the book or your account.
 - **Unboxed and own covers:** The database contains which covers you have unboxed, the colors, shapes and font of those you have made, and which book each of them is on. Everybody who can see the book sees its cover, but nobody else sees the others. A cover stays when you delete the book it is on, and all of them are deleted together with your account.
 - **Your shelf:** The database contains how many sections your shelf has, which kinds of shelves you own, which one you use, the color of the plastic shelf, your plant pots and cacti with their places, and whether you have a dog, its name, where its bed is and if it is put away. What the dog does and who pets it is not saved. Your friends see your shelf as it is, but not what else you own or have put away. All of it is deleted together with your account.
 - **Coins:** The database contains how many coins you have, but not what you have spent them on. It also remembers the title, author and ISBN of each book that you have added, read, rated or lent, and to which friend you lent it, so that a book earns its coins only once. This stays when you delete the book. Nobody else can see any of it. What belongs to a friend is deleted together with their account, and all of it together with yours.

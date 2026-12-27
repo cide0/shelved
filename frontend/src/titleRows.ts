@@ -25,8 +25,8 @@ export interface TitleRows {
 /** How far the rows are apart on the shelf. The letters just don't touch. */
 export const rowHeight = 1.1
 
-/** How much of a spine, on each side, stays free of the title, in the pixels of the shelf. Borrowed books have a border. */
-export const spineEdge = (width: number, isBorrowed: boolean): number => (!isBorrowed ? 2 : width < 32 ? 4.5 : 6.5)
+/** How much of a spine, on each side, stays free of the title, in the pixels of the shelf. */
+export const spineEdge = 2
 
 /** A part that stays together if possible: a word, or a part of one that ends with a hyphen. */
 interface Piece {

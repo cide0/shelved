@@ -179,6 +179,76 @@ describe('a book that is taken off the shelf', () => {
   })
 })
 
+describe('zooming in on the closed book', () => {
+  const zoom = () => parseFloat(dialog()!.style.perspective) / 2400
+  const turnWheel = async (deltaY: number, init: WheelEventInit = {}) => {
+    dialog()!.dispatchEvent(new WheelEvent('wheel', { deltaY, clientX: 720, clientY: 422, bubbles: true, cancelable: true, ...init }))
+    await flushPromises()
+  }
+
+  it('works with the wheel, up to four times and never smaller than at the start', async () => {
+    await takeOut()
+    const [before, origin] = [transform(), dialog()!.style.perspectiveOrigin]
+    await turnWheel(-100, { clientX: 600 })
+    expect(zoom()).toBeCloseTo(Math.exp(0.15))
+    expect(dialog()!.style.perspectiveOrigin).not.toBe(origin)
+    for (let i = 0; i < 20; i++) await turnWheel(-100)
+    expect(zoom()).toBe(4)
+    for (let i = 0; i < 20; i++) await turnWheel(100, { clientX: 900 })
+    expect(zoom()).toBe(1)
+    expect([transform(), dialog()!.style.perspectiveOrigin]).toEqual([before, origin])
+  })
+
+  it('works with the keyboard, and turning goes on', async () => {
+    await takeOut()
+    await press('+')
+    await press('+')
+    expect(zoom()).toBeCloseTo(2.25)
+    const before = transform()
+    await press('ArrowUp')
+    expect(transform()).not.toBe(before)
+    expect(zoom()).toBeCloseTo(2.25)
+    await press('-')
+    expect(zoom()).toBeCloseTo(1.5)
+    await press('0')
+    expect(zoom()).toBe(1)
+  })
+
+  it('ends when the book opens, changes, or the window gets another size', async () => {
+    await takeOut()
+    await press('+')
+    vi.stubGlobal('innerWidth', 1000)
+    window.dispatchEvent(new Event('resize'))
+    await flushPromises()
+    expect(zoom()).toBe(1)
+
+    await press('+')
+    await click(button('Edit'))
+    answer = () => Response.json(book(1, { title: 'Momo' }))
+    await click(button('Save'))
+    expect(zoom()).toBe(1)
+
+    await press('+')
+    named('Open Momo')!.focus()
+    await press('Enter')
+    expect(named('Next page')).not.toBeNull()
+    expect(zoom()).toBe(1)
+    // The pages do not zoom.
+    await press('+')
+    await turnWheel(-100)
+    expect(zoom()).toBe(1)
+  })
+
+  it('leaves nothing behind on the shelf', async () => {
+    const { onShelf } = await takeOut()
+    await press('+')
+    await press('Escape')
+    expect(dialog()).toBeNull()
+    await click(onShelf()[1]!.get('button').element)
+    expect(zoom()).toBe(1)
+  })
+})
+
 describe('the picture of the cover', () => {
   let pictures: { src: string; onload: () => void; onerror: () => void }[]
   beforeEach(() => {
@@ -666,15 +736,14 @@ describe('the ratings of friends', () => {
     expect(line()!.textContent.trim()).toBe('4.0 from 1 rating')
   })
 
-  it('are loaded anew when the book is opened again', async () => {
+  it('are loaded anew after the book was edited', async () => {
     ratings = give(2)
-    const { onShelf } = await takeOut({ rating: 2 })
+    await takeOut({ rating: 2 })
     answer = () => Response.json(book(1, { rating: 5 }))
     await click(button('Edit'))
     ratings = give(5)
     await click(button('Save'))
-    expect(dialog()).toBeNull()
-    await click(onShelf()[1]!.get('button').element)
+    named('Open Book 1')!.focus()
     await press('Enter')
     expect(line()!.textContent.trim()).toBe('5.0 from 1 rating')
   })
@@ -729,8 +798,12 @@ describe('the book of a friend', () => {
 })
 
 describe('editing a book', () => {
+  const thicknessOf = () =>
+    parseFloat(document.querySelector<HTMLElement>('dialog .book')!.style.getPropertyValue('--thickness'))
+
   it('changes it, and a thicker one pushes the others aside', async () => {
     const { page, onShelf } = await takeOut({ comment: 'Old.', rating: 2 })
+    button('Edit').focus()
     await click(button('Edit'))
     expect(document.querySelector<HTMLTextAreaElement>('[name="comment"]')!.value).toBe('Old.')
     await field('title', 'Momo')
@@ -741,10 +814,45 @@ describe('editing a book', () => {
     expect(sent).toEqual([
       ['PUT', '/api/books/1', { title: 'Momo', author: 'Michael Ende', isbn: '', pages: '700', googleId: null, owned: true, timesRead: 0, rating: 2, comment: 'Old.' }],
     ])
+    // It stays in the middle and shows what is new.
+    expect(document.querySelectorAll('dialog')).toHaveLength(1)
+    expect(dialog()!.getAttribute('aria-label')).toBe('Momo by Michael Ende')
+    expect(document.querySelector('dialog .front')!.textContent).toBe('MomoMichael Ende')
+    expect(document.activeElement).toBe(button('Edit'))
+    await press('Escape')
     expect(dialog()).toBeNull()
     expect(onShelf()[1]!.text()).toContain('Momo')
-    expect(moved).toEqual([[expect.objectContaining({ id: 0, x: 87 }), expect.objectContaining({ id: 2, x: 177 })]])
+    expect(moved).toEqual([[expect.objectContaining({ id: 0, x: 94.5 }), expect.objectContaining({ id: 2, x: 169.5 })]])
     expect(page.findAll('.taken')).toHaveLength(0)
+  })
+
+  it('leaves the book as it was turned, only thicker', async () => {
+    await takeOut()
+    await press('ArrowRight')
+    const [before, thickness] = [transform(), thicknessOf()]
+    const rotation = (css: string) => css.slice(css.indexOf('translateZ')).replace(/translateZ\(.*?\)/, '')
+    const depth = (css: string) => parseFloat(/translateZ\((.*?)px/.exec(css)![1]!)
+    await click(button('Edit'))
+    answer = () => Response.json(book(1, { pages: 700 }))
+    await click(button('Save'))
+    expect(thicknessOf()).toBeGreaterThan(thickness)
+    expect(rotation(transform())).toBe(rotation(before))
+    expect(depth(transform())).toBeLessThan(depth(before))
+  })
+
+  it('looks for the summary again only if it is another book now', async () => {
+    const summary = () => document.querySelector('dialog .back p')?.textContent
+    atGoogle = { summary: [{ text: 'Old.' }], summaryId: 'old', previewId: null }
+    await takeOut()
+    atGoogle = undefined
+    answer = () => Response.json(book(1, { rating: 5 }))
+    await click(button('Edit'))
+    await click(button('Save'))
+    expect(summary()).toBe('Old.')
+    answer = () => Response.json(book(1, { title: 'Momo' }))
+    await click(button('Edit'))
+    await click(button('Save'))
+    expect(summary()).toBeUndefined()
   })
 
   it('shows what is wrong and stays open', async () => {
@@ -771,9 +879,9 @@ describe('editing a book', () => {
   })
 
   it('deletes it after a question, and what lay on it falls down', async () => {
-    books[0] = book(0, { pose: { x: 132, y: 191 - 30 - 15, angle: 90 } })
+    books[0] = book(0, { pose: { x: 132, y: 191 - 25 - 12.5, angle: 90 } })
     books[2] = book(2, { pose: { x: 600, y: 121, angle: 0 } })
-    const { onShelf } = await takeOut({ pose: { x: 132, y: 191 - 15, angle: 90 } })
+    const { onShelf } = await takeOut({ pose: { x: 132, y: 191 - 12.5, angle: 90 } })
     await click(button('Edit'))
     await click(button('Delete book'))
     expect(sent).toEqual([])
@@ -783,7 +891,7 @@ describe('editing a book', () => {
     expect(sent).toEqual([['DELETE', '/api/books/1', undefined]])
     expect(dialog()).toBeNull()
     expect(onShelf()).toHaveLength(2)
-    expect(moved).toEqual([[{ id: 0, x: 132, y: 191 - 15, angle: 90 }]])
+    expect(moved).toEqual([[{ id: 0, x: 132, y: 191 - 12.5, angle: 90 }]])
   })
 
   it('stays when deleting did not work', async () => {

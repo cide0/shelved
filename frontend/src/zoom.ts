@@ -22,7 +22,7 @@ export interface View extends Point {
 
 const margin = 16
 
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 const middle = ({ width, height }: Size): Point => ({ x: width / 2, y: height / 2 })
 
@@ -54,6 +54,19 @@ export function changeView(view: View, sizes: Sizes, from: Point, to: Point, fac
 export function viewBetween(from: View, to: View, part: number): View {
   const between = (key: keyof View) => from[key] + (to[key] - from[key]) * part
   return { scale: between('scale'), x: between('x'), y: between('y') }
+}
+
+/** By how much a turn of the wheel zooms. */
+export function wheelFactor({ deltaY, ctrlKey }: WheelEvent): number {
+  // Two fingers that pinch on a trackpad arrive as a wheel with Ctrl, in much smaller steps.
+  return Math.exp(-clamp(deltaY * (ctrlKey ? 0.01 : 0.0015), -0.25, 0.25))
+}
+
+/** What two fingers do when one of them moves and the `other` one does not: the point between them, and the zoom. */
+export function pinch(other: Point, from: Point, to: Point): [from: Point, to: Point, factor: number] {
+  const between = (point: Point) => ({ x: (point.x + other.x) / 2, y: (point.y + other.y) / 2 })
+  const distance = (point: Point) => Math.hypot(point.x - other.x, point.y - other.y) || 1
+  return [between(from), between(to), distance(to) / distance(from)]
 }
 
 /** After a change of the window or the content: the same place stays in the middle, or everything is still visible. */

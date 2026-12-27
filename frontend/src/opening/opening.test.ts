@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Entry } from '../../../shared/entries.ts'
-import { closedPlacing, ease, flightAt, frontPlacing, layoutFor, spotOf, widened } from './layout.ts'
+import { changeCloseUp, placingAt, roomOf, wholeBook } from './closeUp.ts'
+import { useGestures } from './gestures.ts'
+import { backRotation, closedPlacing, ease, flightAt, frontPlacing, layoutFor, spotOf, widened } from './layout.ts'
 import {
   bookmarkAt,
   fillPages,
@@ -277,6 +279,126 @@ describe('the way to the middle', () => {
   it('is slow at both ends', () => {
     expect([ease(0), ease(0.5), ease(1)]).toEqual([0, 0.5, 1])
     expect(ease(0.1)).toBeLessThan(0.01)
+  })
+})
+
+describe('zooming in on the closed book', () => {
+  const room = { width: 400, height: 600 }
+  const at = (x: number, y: number) => ({ x, y })
+  const zoom = (view: typeof wholeBook, x: number, y: number, factor: number) =>
+    changeCloseUp(view, room, at(x, y), at(x, y), factor)
+
+  it('keeps the point under the pointer in place', () => {
+    const near = zoom(wholeBook, 100, -200, 2)
+    expect(near).toEqual({ scale: 2, x: -100, y: 200 })
+    expect(zoom(near, 100, -200, 1.5)).toEqual({ scale: 3, x: -200, y: 400 })
+    // Beside the book, it goes to its edge.
+    expect(zoom(wholeBook, 700, 0, 2)).toMatchObject({ x: -200, y: 0 })
+  })
+
+  it('stays between the whole book in the middle and four times its size', () => {
+    expect(zoom(wholeBook, 100, 100, 0.5)).toEqual(wholeBook)
+    const closest = zoom(wholeBook, 100, 100, 50)
+    expect(closest.scale).toBe(4)
+    expect(zoom(closest, -150, 20, 0.01)).toEqual(wholeBook)
+  })
+
+  it('is moved with two fingers, but never off the screen', () => {
+    const near = zoom(wholeBook, 0, 0, 2)
+    expect(changeCloseUp(near, room, at(0, 0), at(50, -30))).toEqual({ scale: 2, x: 50, y: -30 })
+    expect(changeCloseUp(near, room, at(0, 0), at(5000, -5000))).toEqual({ scale: 2, x: 200, y: -300 })
+    expect(changeCloseUp(wholeBook, room, at(0, 0), at(50, 50))).toEqual(wholeBook)
+  })
+
+  it('knows that the book is slim from the side', () => {
+    const layout = layoutFor(1440, 900)
+    const width = (degrees: number) => roomOf(layout, 100, closedPlacing(layout, 100, turnSideways(degrees))).width
+    expect(width(0)).toBeCloseTo(548 * 0.86)
+    expect(width(90)).toBeCloseTo(100 * 0.86)
+    expect(roomOf(layout, 100, closedPlacing(layout, 100, backRotation)).height).toBeCloseTo(730 * 0.86)
+  })
+
+  it('changes nothing about the book but its size and place', () => {
+    const placing = closedPlacing(layoutFor(1440, 900), 100)
+    expect(placingAt(placing, wholeBook)).toEqual(placing)
+    expect(placingAt(placing, { scale: 2, x: 5, y: 8 })).toEqual({ ...placing, size: 1.72, x: 5, y: -20 })
+  })
+})
+
+describe('the mouse and the fingers', () => {
+  function use(mode: 'spin' | 'turn' | undefined = 'spin') {
+    const book = {
+      mode: () => mode, hold: vi.fn(), spin: vi.fn(), throwAway: vi.fn(), zoom: vi.fn(),
+      startTurn: vi.fn(() => false), turn: vi.fn(), endTurn: vi.fn(), width: () => 300,
+    }
+    const { listeners, filterClick } = useGestures(book)
+    const send = (type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel', pointerId: number, x: number, y = 0) =>
+      listeners[type](new PointerEvent(type, { pointerId, isPrimary: pointerId === 1, pointerType: 'touch', clientX: x, clientY: y }))
+    const turnWheel = (init: WheelEventInit) => {
+      const event = new WheelEvent('wheel', { cancelable: true, ...init })
+      listeners.wheel(event)
+      return event.defaultPrevented
+    }
+    /** Whether a click of the browser gets through. */
+    const click = () => {
+      const event = new MouseEvent('click', { cancelable: true, detail: 1 })
+      filterClick(event)
+      return !event.defaultPrevented
+    }
+    return { book, send, turnWheel, click }
+  }
+
+  it('zoom with the wheel, towards the pointer', () => {
+    const { book, turnWheel } = use()
+    expect(turnWheel({ deltaY: -100, clientX: 30, clientY: 40 })).toBe(true)
+    const point = { x: 30, y: 40 }
+    expect(book.zoom).toHaveBeenCalledWith(point, point, expect.closeTo(Math.exp(0.15)))
+    // A pinch on a trackpad.
+    turnWheel({ deltaY: 10, ctrlKey: true })
+    expect(book.zoom.mock.lastCall![2]).toBeCloseTo(Math.exp(-0.1))
+  })
+
+  it('never zoom the page itself, and leave the wheel to the open book', () => {
+    const { book, turnWheel } = use('turn')
+    expect(turnWheel({ deltaY: 100 })).toBe(false)
+    expect(turnWheel({ deltaY: 100, ctrlKey: true })).toBe(true)
+    expect(book.zoom).not.toHaveBeenCalled()
+  })
+
+  it('zoom and move with two fingers, towards the middle between them', () => {
+    const { book, send } = use()
+    send('pointerdown', 1, 100)
+    send('pointerdown', 2, 200)
+    send('pointermove', 2, 300, 40)
+    expect(book.zoom).toHaveBeenCalledExactlyOnceWith({ x: 150, y: 0 }, { x: 200, y: 20 }, expect.closeTo(Math.hypot(200, 40) / 100))
+  })
+
+  it('take a pinch for no tap, no click and no spin, also when one finger stays', () => {
+    const { book, send, click } = use()
+    send('pointerdown', 1, 100)
+    send('pointerdown', 2, 200)
+    send('pointermove', 2, 230)
+    send('pointerup', 2, 230)
+    send('pointermove', 1, 160)
+    send('pointermove', 1, 220)
+    send('pointerup', 1, 220)
+    expect(book.spin).not.toHaveBeenCalled()
+    expect(book.throwAway).not.toHaveBeenCalled()
+    expect(click()).toBe(false)
+    // Two fingers that did not move are no tap either.
+    send('pointerdown', 1, 100)
+    send('pointerdown', 2, 200)
+    send('pointerup', 1, 100)
+    send('pointerup', 2, 200)
+    expect(click()).toBe(false)
+    expect(book.zoom).toHaveBeenCalledOnce()
+    // The next ones count again.
+    send('pointerdown', 1, 100)
+    send('pointerup', 1, 100)
+    expect(click()).toBe(true)
+    send('pointerdown', 1, 100)
+    send('pointermove', 1, 130)
+    expect(book.spin).toHaveBeenCalledOnce()
   })
 })
 

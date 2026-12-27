@@ -10,6 +10,7 @@ import BoxedBook from './components/BoxedBook.vue'
 import { letTimePass } from './components/testClock.ts'
 import { addDialogs } from './components/testDialog.ts'
 import { createTestRouter } from './components/testRouter.ts'
+import { collection } from './covers.ts'
 import { ownShelf } from './ownShelf.ts'
 import { user } from './session.ts'
 import ShelfPage from './ShelfPage.vue'
@@ -334,29 +335,46 @@ describe('changing a cover', () => {
     ]
     state.books = [book(1, { cover: mushrooms }), book(2, { cover: plaid })]
   })
-  const choices = () => all('dialog li button').map((button) => `${textOf(button.querySelector('.name'))}|${textOf(button.querySelector('small:not(.cover small)')) ?? ''}`)
+  const choices = () => all('dialog li button .name').map(textOf)
+  const pressed = () => all('dialog li button').map((button) => button.getAttribute('aria-pressed'))
+  const emptyText = 'Your covers that are on no book show up here.'
 
-  it('shows the original one, the current one, and then the others with their books', async () => {
+  it('shows the original one and those that are on no book', async () => {
     await open()
     expect(drawn()).toEqual([true, true])
     await takeOut(0)
     await click('Change cover')
-    expect(choices()).toEqual(['Original|', 'Forest mushrooms|', 'Cherry plaid|On Book 2', 'Ocean school of fish|'])
-    expect(all('dialog li button').map((button) => button.getAttribute('aria-pressed'))).toEqual([
-      'false', 'true', 'false', 'false',
-    ])
+    expect(choices()).toEqual(['Original', 'Ocean school of fish'])
+    expect(pressed()).toEqual(['false', 'false'])
+    expect(textOf(one('dialog ul'))).not.toContain(emptyText)
   })
 
-  it('takes the cover from the other book', async () => {
+  it('says why there is only the original one', async () => {
+    state.books = [book(1), book(2, { cover: plaid }), book(3, { cover: mushrooms, loan: { kind: 'lent', person: jonas } })]
+    state.covers = [
+      { ...plaid, book: { id: 2, title: 'Book 2' } },
+      { ...mushrooms, book: { id: 3, title: 'Book 3' } },
+    ]
     await open()
     await takeOut(0)
     await click('Change cover')
-    all('dialog li button')[2]!.click()
+    expect(choices()).toEqual(['Original'])
+    expect(pressed()).toEqual(['true'])
+    expect(textOf(one('dialog ul'))).toContain(emptyText)
+  })
+
+  it('swaps the cover with one that is on no book', async () => {
+    await open()
+    await takeOut(0)
+    await click('Change cover')
+    all('dialog li button')[1]!.click()
     await settle()
-    expect(sent).toEqual([['PUT', '/api/books/1/cover', { cover: 2 }]])
+    expect(sent).toEqual([['PUT', '/api/books/1/cover', { cover: 3 }]])
     expect(all('dialog')).toHaveLength(1)
+    // At once, and not only when the list is loaded again.
+    expect(collection.value!.map(({ id, book }) => [id, book?.id])).toEqual([[plaid.id, 2], [mushrooms.id, undefined], [3, 1]])
     await click('Close the book')
-    expect(drawn()).toEqual([true, false])
+    expect(drawn()).toEqual([true, true])
   })
 
   it('goes back to the original one for free', async () => {
@@ -381,7 +399,7 @@ describe('changing a cover', () => {
     expect(page.findComponent(BoxedBook).props()).toMatchObject({ title: 'Book 1', cover: { pattern: 'mountains-sunset-1' } })
     expect(textOf(one('dialog .result .buttons'))).toBe('Put it on the bookKeep for later')
     await click('Keep for later')
-    expect(choices()).toHaveLength(5)
+    expect(choices()).toEqual(['Original', 'Sunset mountains', 'Ocean school of fish'])
     await click('Unbox a new cover 1,000 coins')
     await click('Open the box')
     await click('Put it on the book')
@@ -394,7 +412,7 @@ describe('changing a cover', () => {
     await takeOut(0)
     await click('Change cover')
     instead = () => Response.json({ errors: { form: 'This book or cover is no longer there.' } }, { status: 404 })
-    all('dialog li button')[3]!.click()
+    all('dialog li button')[1]!.click()
     await settle()
     expect(textOf(one('dialog [role="alert"]'))).toBe('This book or cover is no longer there.')
   })
@@ -454,13 +472,13 @@ describe('more shelf space', () => {
   })
 
   it('has places for books that had none', async () => {
-    // 51 of the widest ones fill the first part.
-    state.books = Array.from({ length: 53 }, (_, id) => book(id + 1, { pages: 9999, pose: null }))
+    // 63 of the widest ones fill the first part.
+    state.books = Array.from({ length: 65 }, (_, id) => book(id + 1, { pages: 9999, pose: null }))
     await open()
-    expect(all('[aria-label="Books"] li')).toHaveLength(51)
+    expect(all('[aria-label="Books"] li')).toHaveLength(63)
     await openShop()
     await click('More shelf space, 2,000 coins')
-    expect(all('[aria-label="Books"] li')).toHaveLength(53)
+    expect(all('[aria-label="Books"] li')).toHaveLength(65)
   })
 
   it('is visible as a whole at the start', async () => {

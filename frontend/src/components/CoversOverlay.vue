@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The covers that a book can have: its original one and all that the user has unboxed or made.
+// The covers that a book can get: its original one, and those that the user has unboxed or made and that are on no book.
 import { computed, onMounted, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import type { FormErrors } from '../../../shared/accounts.ts'
@@ -27,17 +27,11 @@ const current = book.cover?.id ?? null
 const loading = reactive(useSending(loadCollection))
 onMounted(() => loading.send())
 
-/** The current one is next to the original one. */
 const covers = computed(() => [
-  { id: null, name: 'Original', on: undefined, book: { ...book, cover: undefined } },
-  ...[...(collection.value ?? [])]
-    .sort((a, b) => Number(b.id === current) - Number(a.id === current))
-    .map((cover) => ({
-      id: cover.id,
-      name: nameOf(cover),
-      on: cover.book && cover.book.id !== book.id ? cover.book.title : undefined,
-      book: { ...book, cover },
-    })),
+  { id: null, name: 'Original', book: { ...book, cover: undefined } },
+  ...(collection.value ?? [])
+    .filter((cover) => !cover.book)
+    .map((cover) => ({ id: cover.id, name: nameOf(cover), book: { ...book, cover } })),
 ])
 
 // The second click of a double click on "Change cover" lands on whatever cover opens there, so it is left out below.
@@ -63,9 +57,9 @@ const problem = computed(() => creating.errors.form ?? wearing.errors.form ?? lo
         <button type="button" :aria-pressed="cover.id === current" @click="$event.detail > 1 || choose(cover.id)">
           <CoverPicture class="picture" :book="cover.book" :picture="picture" :loading="pictureLoading" />
           <span class="name">{{ cover.name }}</span>
-          <small v-if="cover.on">On {{ cover.on }}</small>
         </button>
       </li>
+      <li v-if="loading.done && covers.length === 1" class="none">Your covers that are on no book show up here.</li>
     </ul>
     <template #footer>
       <div class="footer">
@@ -133,14 +127,13 @@ li button {
   font-weight: 600;
 }
 
-small {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
+/* Next to the original one. */
+.none {
+  align-self: center;
   color: var(--color-text-muted);
-  font-size: inherit;
-  -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
+  content-visibility: visible;
+  grid-column: 2 / -1;
+  line-height: 1.4;
 }
 
 li button:focus-visible {

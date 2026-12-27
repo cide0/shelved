@@ -4,11 +4,11 @@ import { rowHeight, spineEdge, titleRows } from './titleRows.ts'
 
 // Every letter is 0.55 as wide as it is high.
 const width = (text: string) => text.length * 0.55
-const roomOn = (thickness: number, height: number, isBorrowed = false) => ({
+const roomOn = (thickness: number, height: number) => ({
   largest: 14,
   readable: 7,
   along: height - 17,
-  across: thickness - 2 * spineEdge(thickness, isBorrowed),
+  across: thickness - 2 * spineEdge,
   line: rowHeight,
 })
 
@@ -21,18 +21,17 @@ describe('the title on a spine', () => {
     `${long} `.repeat(4).slice(0, maxText), 'x'.repeat(maxText), '長い題名'.repeat(75), 'a '.repeat(150), '-'.repeat(maxText),
   ]
   it.each(titles)('is completely there on every book: %s', (title) => {
-    for (const thickness of [20, 31, 32, 56])
-      for (const height of [bookHeights.min, bookHeights.max])
-        for (const isBorrowed of [false, true]) {
-          const room = roomOn(thickness, height, isBorrowed)
-          const { size, rows } = titleRows(title, room, width)
-          expect(size).toBeGreaterThan(1)
-          expect(rows.length * size * rowHeight).toBeLessThanOrEqual(room.across + 1e-9)
-          for (const row of rows) expect(width(row) * size).toBeLessThanOrEqual(room.along + 1e-9)
-          // Only hyphens may be added.
-          const plain = (text: string) => text.replace(/[\s-]/g, '')
-          expect(plain(rows.join(''))).toBe(plain(title))
-        }
+    for (const thickness of [17, 25, 32, 46])
+      for (const height of [bookHeights.min, bookHeights.max]) {
+        const room = roomOn(thickness, height)
+        const { size, rows } = titleRows(title, room, width)
+        expect(size).toBeGreaterThan(1)
+        expect(rows.length * size * rowHeight).toBeLessThanOrEqual(room.across + 1e-9)
+        for (const row of rows) expect(width(row) * size).toBeLessThanOrEqual(room.along + 1e-9)
+        // Only hyphens may be added.
+        const plain = (text: string) => text.replace(/[\s-]/g, '')
+        expect(plain(rows.join(''))).toBe(plain(title))
+      }
   })
 
   it('stays in one row of the normal size if it fits', () => {

@@ -135,11 +135,12 @@ const labels = () => [...document.querySelectorAll('dialog label, dialog .label'
 const textOf = (selector: string) => document.querySelector(selector)?.textContent!.trim()
 
 describe('on the shelf', () => {
-  it('a lent book is faded and a borrowed one has a border, both with the name of the other one', async () => {
+  it('a lent book is faded and a borrowed one looks like all others, both with the name of the other one', async () => {
     books = [book(0), book(1, { loan: lent }), book(2, { loan: borrowed })]
     const { items, hover } = await open()
     expect(items().map((item) => item.classes('lent'))).toEqual([false, true, false])
-    expect(items().map((item) => item.get('.spine').classes('borrowed'))).toEqual([false, false, true])
+    const looks = items().map((item) => ['.spine', '.title'].map((part) => ['class', 'style'].map((name) => item.get(part).attributes(name))))
+    expect(looks[2]).toEqual(looks[0])
     expect(await hover(0)).toBe('Book 0Michael Ende')
     expect(await hover(1)).toBe('Book 1Michael EndeJLent to Jonas')
     expect(await hover(2)).toBe('Book 2Michael EndeJBorrowed from Jonas')
@@ -308,7 +309,7 @@ describe('giving back', () => {
 
   it('asks the borrower in the open big view, where nothing else changes', async () => {
     books[1] = book(1, { loan: borrowed })
-    const { page, items, takeOut } = await open()
+    const { items, takeOut } = await open()
     await takeOut(1)
     const [stage, front] = [document.querySelector('dialog'), document.querySelector('dialog .book')]
     const [places, look] = [items().map((item) => item.attributes('style')), front!.getAttribute('style')]
@@ -322,7 +323,6 @@ describe('giving back', () => {
     expect(front!.getAttribute('style')).toBe(look)
     expect(items().map((item) => item.attributes('style'))).toEqual(places)
     expect(items().map((item) => item.classes('taken'))).toEqual([false, true])
-    expect(page.find('.spine.borrowed').exists()).toBe(false)
   })
 
   it('keeps the last move, which may only be saved for the old number', async () => {
@@ -384,7 +384,6 @@ describe('giving back', () => {
   it('the question waits until it is answered', async () => {
     books[1] = returned()
     const { items, takeOut } = await open()
-    expect(items()[1]!.find('.borrowed').exists()).toBe(false)
     await takeOut(1)
     expect(textOf('.question p')).toBe(question)
     await click(named('Close the book')!)

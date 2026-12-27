@@ -1,4 +1,5 @@
-// The mouse and the fingers on a book that is taken off the shelf: they spin the closed book and turn pages.
+// The mouse and the fingers on a book that is taken off the shelf: they spin and zoom the closed book and turn pages.
+import { pinch, wheelFactor, type Point } from '../zoom.ts'
 
 export interface Gestures {
   /** What a movement does right now, if anything. */
@@ -9,6 +10,8 @@ export interface Gestures {
   spin: (x: number, y: number) => void
   /** It was let go with this speed, in pixels per millisecond. */
   throwAway: (x: number, y: number) => void
+  /** The wheel or two fingers zoom the closed book, and move what is seen at one point of the screen to another. */
+  zoom: (from: Point, to: Point, factor: number) => void
   /** The mouse or a finger starts to turn a page: 1 = to the next one, -1 = back. Returns false if there is none. */
   startTurn: (direction: 1 | -1) => boolean
   /** How far it has moved the page, from 0 to 1. */
@@ -30,6 +33,10 @@ export function useGestures(book: Gestures) {
   // The click after a press is only one if nothing was dragged. A tap that opened the book also ends in a
   // click, which the browser sends to what is there now: the overlay with the book.
   let canClick = false
+  /** Where the fingers on the closed book were last, up to two of them. */
+  const fingers = new Map<number, Point>()
+
+  const pointOf = (event: MouseEvent): Point => ({ x: event.clientX, y: event.clientY })
 
   function capture({ currentTarget, pointerId }: PointerEvent) {
     try {
@@ -39,7 +46,39 @@ export function useGestures(book: Gestures) {
     }
   }
 
+  /** Two fingers zoom and move the book. Until both are gone, they do nothing else, and are no tap either. */
+  function addFinger(event: PointerEvent) {
+    // Forget anything left over, so that it never counts as a second finger.
+    if (event.isPrimary) fingers.clear()
+    if (event.pointerType !== 'touch' || book.mode() !== 'spin' || fingers.size > 1) return
+    fingers.set(event.pointerId, pointOf(event))
+    if (fingers.size < 2) return
+    press = undefined
+    canClick = false
+    book.hold()
+  }
+
+  function moveFinger(event: PointerEvent) {
+    const from = fingers.get(event.pointerId)
+    if (!from) return
+    const to = pointOf(event)
+    fingers.set(event.pointerId, to)
+    const other = [...fingers].find(([id]) => id !== event.pointerId)?.[1]
+    if (other && book.mode() === 'spin') book.zoom(...pinch(other, from, to))
+  }
+
+  function wheel(event: WheelEvent) {
+    // The page itself never zooms, whatever the book does.
+    if (event.ctrlKey) event.preventDefault()
+    if (book.mode() !== 'spin') return
+    event.preventDefault()
+    if (press || !event.deltaY) return
+    const point = pointOf(event)
+    book.zoom(point, point, wheelFactor(event))
+  }
+
   function pointerdown(event: PointerEvent) {
+    addFinger(event)
     if (!event.isPrimary) return
     if (press) end(event, false)
     canClick = true
@@ -52,6 +91,7 @@ export function useGestures(book: Gestures) {
   }
 
   function pointermove(event: PointerEvent) {
+    moveFinger(event)
     if (!press || !event.isPrimary) return
     // The mouse was let go where nobody noticed, for example outside of the window.
     if (event.pointerType === 'mouse' && !event.buttons) return end(event, false)
@@ -83,6 +123,7 @@ export function useGestures(book: Gestures) {
   }
 
   function end(event: PointerEvent, isUp: boolean) {
+    fingers.delete(event.pointerId)
     if (!press || !event.isPrimary) return
     const { direction, event: start } = press
     press = undefined
@@ -109,6 +150,7 @@ export function useGestures(book: Gestures) {
   return {
     filterClick,
     listeners: {
+      wheel,
       pointerdown,
       pointermove,
       pointerup: (event: PointerEvent) => end(event, true),

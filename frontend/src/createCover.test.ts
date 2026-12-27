@@ -644,7 +644,7 @@ describe('own covers on the books', () => {
     await settle()
     expect(all('dialog svg text').map(textOf)).toEqual(expect.arrayContaining(['Book 1', 'Michael Ende']))
     await click('Change cover')
-    expect(all('dialog li button').map((button) => button.getAttribute('aria-pressed'))).toEqual(['false', 'true'])
+    expect(all('dialog li button').map((button) => button.getAttribute('aria-pressed'))).toEqual(['false'])
     await click('Close')
     await click('Close the book')
     // They are not unboxed.

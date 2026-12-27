@@ -85,7 +85,7 @@ const strips = computed(() =>
 
 /* It throws no shadow, as it is not on the shelf. */
 .spine {
-  box-shadow: var(--frame, none);
+  box-shadow: none;
 }
 
 .part {

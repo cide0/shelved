@@ -10,7 +10,7 @@ import { rowHeight, spineEdge, titleRows } from '../titleRows.ts'
 import CoverLettering from './CoverLettering.vue'
 
 const { book, width, scale = 1 } = defineProps<{
-  book: Covered & Pick<Book, 'title' | 'spineColor' | 'textColor' | 'loan'>
+  book: Covered & Pick<Book, 'title' | 'spineColor' | 'textColor'>
   width: number
   /** Bigger than on the shelf, with everything on it. */
   scale?: number
@@ -18,9 +18,14 @@ const { book, width, scale = 1 } = defineProps<{
 
 const drawing = computed(() => drawingOf(book, 'spine'))
 const colors = computed(() => colorsOf(book, 'spine'))
+/** The shelf makes a book brighter with `--gain`. A filter would do the same, but the letters would seem to move. */
+const brightened = (color: string) =>
+  `color(from ${color} srgb ${['r', 'g', 'b'].map((part) => `min(1, ${part} * var(--gain, 1))`).join(' ')})`
 /** Only on an own cover, which has its own font and size for the title. */
-const lettering = computed(() => letteringOf(book, 'spine'))
-const isBorrowed = computed(() => book.loan?.kind === 'borrowed')
+const lettering = computed(() => {
+  const own = letteringOf(book, 'spine')
+  return own && { ...own, ink: brightened(own.ink), outline: own.outline && brightened(own.outline) }
+})
 
 /** The one of the app, as in the style below. */
 const font = { id: 'figtree', family: "'Figtree Variable', system-ui, sans-serif" }
@@ -29,7 +34,7 @@ const [end, margin] = [8, 17]
 /** Always worked out for the size on the shelf, so that nothing changes when the book gets bigger. */
 const title = computed(() => {
   const along = book.height - margin
-  const across = width - 2 * spineEdge(width, isBorrowed.value)
+  const across = width - 2 * spineEdge
   const room = { largest: 14, readable: 7, along, across, line: rowHeight }
   return titleRows(book.title, room, (text) => widthOf(text, 700, font))
 })
@@ -50,9 +55,8 @@ const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'
 <template>
   <span
     class="spine"
-    :class="{ borrowed: isBorrowed, thin: width < 32, own: lettering }"
+    :class="{ own: lettering }"
     :style="{
-      '--enlarged': scale,
       '--width': `${width * scale}px`,
       height: `${book.height * scale}px`,
       padding: `${end * scale}px 0`,
@@ -72,8 +76,8 @@ const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'
           fontSize: `${title.size * scale}px`,
           width: `${title.rows.length * line}em`,
           height: `${title.longest}em`,
-          color: titleColors.ink,
-          '--outline': titleColors.outline,
+          color: brightened(titleColors.ink),
+          '--outline': titleColors.outline && brightened(titleColors.outline),
         }"
         aria-hidden="true"
       >
@@ -121,31 +125,15 @@ const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'
   background-image: var(--shading), var(--drawing, none);
   background-size: 100% 100%;
   /* The shadow always falls down, however the book is turned. A lifted book sets its own depth and blur. */
-  box-shadow:
-    var(--frame, 0 0 transparent),
-    calc(var(--down-x, 0) * var(--depth, 3px)) calc(var(--down-y, 1) * var(--depth, 3px)) var(--blur, 4px)
-      color-mix(in srgb, var(--color-shadow) 55%, transparent);
+  box-shadow: calc(var(--down-x, 0) * var(--depth, 3px)) calc(var(--down-y, 1) * var(--depth, 3px)) var(--blur, 4px)
+    color-mix(in srgb, var(--color-shadow) 55%, transparent);
   font-weight: 700;
   writing-mode: vertical-rl;
 }
 
-/* Not owned: a purple border between two dark lines, so that it also stands out on purple books. */
-.borrowed {
-  --line: calc(1px * var(--enlarged));
-  --frame:
-    inset 0 0 0 var(--line) var(--color-surface), inset 0 0 0 calc(4 * var(--line)) var(--color-accent),
-    inset 0 0 0 calc(6 * var(--line)) var(--color-surface);
-}
-
-/* Leaves room for the title. */
-.borrowed.thin {
-  --frame:
-    inset 0 0 0 var(--line) var(--color-surface), inset 0 0 0 calc(3 * var(--line)) var(--color-accent),
-    inset 0 0 0 calc(4 * var(--line)) var(--color-surface);
-}
-
-/* Each row runs from bottom to top. */
+/* Each row runs from bottom to top. It is above the brighter ground, see ShelfBook. */
 .title {
+  position: relative;
   overflow: visible;
   flex: none;
   fill: currentcolor;

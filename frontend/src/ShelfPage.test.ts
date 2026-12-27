@@ -13,8 +13,8 @@ import ShelfPage from './ShelfPage.vue'
 enableAutoUnmount(afterEach)
 
 const book = { author: 'Michael Ende', pages: 9999, spineColor: '#7A5BD0', textColor: '#FFFFFF' }
-// 17 of them fit on a board, so the last one is on the second board. None has a place yet.
-const books = Array.from({ length: 18 }, (_, id) => ({
+// 21 of them fit on a board, so the last one is on the second board. None has a place yet.
+const books = Array.from({ length: 22 }, (_, id) => ({
   ...book,
   id,
   title: `Book ${id}`,
@@ -135,9 +135,9 @@ async function open(id?: string) {
   }
 }
 
-// In the middle of the first and the second book. They are 56 wide and 2 apart.
-const first = [10 + (34 + 28) / 2, 180] as const
-const second = [10 + (92 + 28) / 2, 180] as const
+// In the middle of the first and the second book. They are 46 wide and 2 apart.
+const first = [10 + (34 + 23) / 2, 180] as const
+const second = [10 + (82 + 23) / 2, 180] as const
 
 describe('the mouse over a book', () => {
   it('highlights it and shows its title and author until it leaves', async () => {
@@ -155,7 +155,7 @@ describe('the mouse over a book', () => {
   it('shows them at the same height for each board', async () => {
     const { mouse, height } = await open()
     const heights = []
-    for (const id of [0, 9, 16, 17]) {
+    for (const id of [0, 9, 20, 21]) {
       await mouse(id, 'pointermove')
       heights.push(height())
     }
@@ -265,7 +265,7 @@ describe('a tap', () => {
   it('counts where the finger went down', async () => {
     const { finger, lit } = await open()
     // Close to the right edge of the first book. It lifts over the second one.
-    const [x, y] = [10 + 88 / 2, 180]
+    const [x, y] = [10 + 78 / 2, 180]
     await finger('pointerdown', x, y)
     await finger('pointermove', x + 6, y)
     await finger('pointerup', x + 6, y)
@@ -304,22 +304,22 @@ describe('the places of the books', () => {
   it('are found and saved if they have none yet', async () => {
     await open()
     expect(saved).toHaveLength(1)
-    expect(saved[0]).toHaveLength(18)
-    expect(saved[0]![17]).toMatchObject({ id: 17, x: 62, angle: 0 })
+    expect(saved[0]).toHaveLength(22)
+    expect(saved[0]![21]).toMatchObject({ id: 21, x: 57, angle: 0 })
   })
 
   it('are saved one after the other, with the newest last', async () => {
     let finish = () => {}
     answer = () => new Promise((resolve) => (finish = () => resolve(new Response(null, { status: 204 }))))
     const { page } = await open()
-    const book = page.findAll('[aria-label="Books"] button')[17]!
+    const book = page.findAll('[aria-label="Books"] button')[21]!
     await book.trigger('keydown', { key: 'ArrowRight' })
     await book.trigger('keydown', { key: 'ArrowRight' })
     expect(saved).toHaveLength(1)
     finish()
     await flushPromises()
     expect(saved).toHaveLength(2)
-    expect(saved[1]).toEqual([expect.objectContaining({ id: 17, x: 86 })])
+    expect(saved[1]).toEqual([expect.objectContaining({ id: 21, x: 81 })])
   })
 
   it('are saved again if it did not work, and a message says so until then', async () => {
@@ -342,7 +342,7 @@ describe('moving a book', () => {
     [...document.querySelectorAll('button')].find((button) => button.textContent!.trim() === name)
   const handle = () => document.querySelector('.handle')
   // In the middle of the last book, and in the air above an empty place on the third board.
-  const last = [10 + 62 / 2, 100 + 310 / 2] as const
+  const last = [10 + 57 / 2, 100 + 310 / 2] as const
   const target = [250, 100 + 480 / 2] as const
 
   async function openForMouse() {
@@ -359,7 +359,7 @@ describe('moving a book', () => {
     expect(saved).toHaveLength(1)
     await mouse('pointerup', target)
     expect(page.find('.landing').exists()).toBe(false)
-    expect(saved[1]).toEqual([{ id: 17, x: 480, y: 579 - 144 / 2, angle: 0 }])
+    expect(saved[1]).toEqual([{ id: 21, x: 480, y: 579 - 152 / 2, angle: 0 }])
     expect(handle()).not.toBeNull()
   })
 
@@ -413,10 +413,10 @@ describe('moving a book', () => {
     await mouse('pointerup', target)
     button('Lay down')!.click()
     await flushPromises()
-    expect(saved[2]).toEqual([{ id: 17, x: 480, y: 579 - 28, angle: 90 }])
+    expect(saved[2]).toEqual([{ id: 21, x: 480, y: 579 - 23, angle: 90 }])
     button('Stand up')!.click()
     await flushPromises()
-    expect(saved[3]).toEqual([{ id: 17, x: 480, y: 579 - 72, angle: 0 }])
+    expect(saved[3]).toEqual([{ id: 21, x: 480, y: 579 - 76, angle: 0 }])
   })
 
   it('tilts a book with the handle, and it falls after it is let go', async () => {
@@ -437,12 +437,12 @@ describe('moving a book', () => {
     expect(saved).toHaveLength(2)
     send('pointerup', 50)
     await flushPromises()
-    expect(saved[2]).toEqual([expect.objectContaining({ id: 17, angle: 90 })])
+    expect(saved[2]).toEqual([expect.objectContaining({ id: 21, angle: 90 })])
   })
 })
 
 describe('the search', () => {
-  const all = Array.from({ length: 18 }, (_, id) => id)
+  const all = Array.from({ length: 22 }, (_, id) => id)
 
   async function openSearch() {
     const { page, ...rest } = await open()
@@ -463,9 +463,9 @@ describe('the search', () => {
   it('highlights the books that match and darkens all others until the text is gone', async () => {
     const { input, found, missed } = await openSearch()
     expect([found(), missed()]).toEqual([[], []])
-    await input.setValue('ENDE book 17')
-    expect(found()).toEqual([17])
-    expect(missed()).toEqual(all.slice(0, 17))
+    await input.setValue('ENDE book 21')
+    expect(found()).toEqual([21])
+    expect(missed()).toEqual(all.slice(0, 21))
     await input.setValue(' ')
     expect([found(), missed()]).toEqual([[], []])
   })
@@ -481,7 +481,7 @@ describe('the search', () => {
 
   it('ends with Esc in the field', async () => {
     const { input, missed } = await openSearch()
-    await input.setValue('17')
+    await input.setValue('21')
     await input.trigger('keydown', { key: 'Escape' })
     expect(input.element.value).toBe('')
     expect(missed()).toEqual([])
@@ -491,7 +491,7 @@ describe('the search', () => {
     const { input, tap, lit } = await openSearch()
     await tap(...first)
     expect(lit()).toEqual([0])
-    await input.setValue('17')
+    await input.setValue('21')
     expect(lit()).toEqual([])
   })
 
@@ -506,7 +506,7 @@ describe('the search', () => {
     await input.setValue('ende')
     await wait(50)
     expect(transform()).toBe(before)
-    await input.setValue('book 16')
+    await input.setValue('book 20')
     await wait(50)
     expect(transform()).not.toBe(before)
   })
@@ -520,7 +520,7 @@ describe('the number of books', () => {
 
   it('is next to the title', async () => {
     const { page } = await open()
-    expect(page.get('.count').text()).toContain('18 / 50')
+    expect(page.get('.count').text()).toContain('22 / 50')
   })
 
   it('lets the user add a book as long as there is space', async () => {
@@ -557,7 +557,7 @@ describe('the wishlist', () => {
     await flushPromises()
     expect(titles(page)).toEqual([])
     expect(page.getComponent(ShelfBooks).props('added')).toBe(98)
-    expect(page.get('.count').text()).toContain('19 / 50')
+    expect(page.get('.count').text()).toContain('23 / 50')
   })
 
   it.each(['wishlist', 'plus'])('shows a book on the shelf even if the window (%s) was closed before it arrived', async (from) => {
@@ -583,7 +583,7 @@ describe('the wishlist', () => {
     await flushPromises()
     expect(titles(page)).toEqual([])
     expect(page.getComponent(ShelfBooks).props('added')).toBe(from === 'wishlist' ? 98 : 99)
-    expect(page.get('.count').text()).toContain('19 / 50')
+    expect(page.get('.count').text()).toContain('23 / 50')
     expect(page.get<HTMLInputElement>('.search input').element.value).toBe('book 1')
   })
 
@@ -612,7 +612,7 @@ describe('the shelf of a friend', () => {
     expect(page.get('h1').text()).toBe('Anna’s shelf')
     expect(page.get('.friend .picture').text()).toBe('A')
     expect(page.find('.count').exists()).toBe(false)
-    expect(items()).toHaveLength(18)
+    expect(items()).toHaveLength(22)
     expect(saved).toEqual([])
   })
 
@@ -620,7 +620,7 @@ describe('the shelf of a friend', () => {
     const { page, finger } = await open('8')
     const places = () => items().map((item) => item.getAttribute('style'))
     const before = places()
-    const book = [10 + 62 / 2, 100 + 310 / 2] as const
+    const book = [10 + 57 / 2, 100 + 310 / 2] as const
     for (const pointerType of ['mouse', 'touch']) {
       await finger('pointerdown', ...book, { pointerType })
       await wait(400)
@@ -634,7 +634,7 @@ describe('the shelf of a friend', () => {
     expect(document.body.textContent).not.toContain('Lay down')
     expect(saved).toEqual([])
 
-    await page.get('input').setValue('book 17')
+    await page.get('input').setValue('book 21')
     expect(items().filter((item) => item.classList.contains('found'))).toHaveLength(1)
   })
 })

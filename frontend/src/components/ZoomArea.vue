@@ -2,7 +2,17 @@
 // Shows its content as a whole at the start, and lets the user zoom and move it with the mouse or the fingers.
 import { onMounted, onUnmounted, shallowRef, useTemplateRef } from 'vue'
 import { isCalm, isPhone } from '../device.ts'
-import { changeView, resizeView, viewBetween, wholeView, type Point, type Sizes, type View } from '../zoom.ts'
+import {
+  changeView,
+  pinch,
+  resizeView,
+  viewBetween,
+  wheelFactor,
+  wholeView,
+  type Point,
+  type Sizes,
+  type View,
+} from '../zoom.ts'
 
 const { grab, locked } = defineProps<{
   /**
@@ -91,10 +101,8 @@ function pointOf(event: MouseEvent): Point {
 function zoomWithWheel(event: WheelEvent) {
   if (locked || start) return
   stop()
-  // Two fingers that pinch on a trackpad arrive as a wheel with Ctrl, in much smaller steps.
-  const turned = event.deltaY * (event.ctrlKey ? 0.01 : 0.0015)
   const point = pointOf(event)
-  changeByHand(point, point, Math.exp(-Math.min(0.25, Math.max(-0.25, turned))))
+  changeByHand(point, point, wheelFactor(event))
 }
 
 // The pressed mouse button or the fingers on the shelf, and where they were last.
@@ -140,10 +148,8 @@ function move(event: PointerEvent) {
   const to = pointOf(event)
   const [other] = [...pointers].filter(([id]) => id !== event.pointerId).map(([, point]) => point)
   pointers.set(event.pointerId, to)
-  if (!other) return changeByHand(from, to)
-  const between = (point: Point) => ({ x: (point.x + other.x) / 2, y: (point.y + other.y) / 2 })
-  const distance = (point: Point) => Math.hypot(point.x - other.x, point.y - other.y) || 1
-  changeByHand(between(from), between(to), distance(to) / distance(from))
+  if (other) changeByHand(...pinch(other, from, to))
+  else changeByHand(from, to)
 }
 
 function release(event: PointerEvent) {

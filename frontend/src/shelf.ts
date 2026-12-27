@@ -5,7 +5,7 @@ import type { Point } from './zoom.ts'
 
 /** Books without a page count are as wide as those with 200 pages. */
 export const bookWidth = (pages: number | null): number =>
-  Math.round(Math.min(56, Math.max(20, 16 + 0.07 * (pages ?? 200))))
+  Math.round(Math.min(46, Math.max(17, 13.3 + 0.058 * (pages ?? 200))))
 
 /** The book at a point or, as fingers are not exact, the closest one that is not further away than `reach`. */
 export function bookNear<T extends Item>(items: readonly T[], { x, y }: Point, reach: number): T | undefined {
