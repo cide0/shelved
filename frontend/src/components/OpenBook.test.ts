@@ -692,6 +692,8 @@ describe('the ratings of friends', () => {
     await takeOut()
     await press('Enter')
     expect(line()?.textContent.trim()).toBe(text)
+    // The stars show the same number as the text.
+    expect(line()?.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe(text && `${Number(text.slice(0, 3))} of 5 stars`)
   })
 
   it('are shown in a window, which does not turn the page', async () => {

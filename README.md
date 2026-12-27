@@ -255,7 +255,7 @@ Notes: There is no message with a request and no date for giving a book back. An
 - **Open it:** Click or tap the closed book, or press Enter. If you have turned it or zoomed in, it first goes back to its whole cover.
 - **First page:** It shows the title, the author, your rating and your comment, or those of your friend in one of their books. Below them, you see if you have read the book and how many times, "Not owned" if it isn't yours, and whether it is lent or borrowed. The ISBN is at the bottom. What you haven't filled in is left out.
   - Long texts get a little smaller so that everything fits. If that is not enough, for example on a phone held sideways, you can scroll the page.
-- **Ratings of your friends:** Below the stars on the first page, you see the average and the number of ratings, for example "4.2 from 6 ratings". Click it to see who gave how many stars.
+- **Ratings of your friends:** Below the stars on the first page, smaller ones show the average of all ratings, with the numbers next to them, for example "4.2 from 6 ratings". With 4.2, four of them are full and the fifth is filled to 20%. Click the line to see who gave how many stars.
   - Only your own rating and those of your friends count, also in the books of a friend. So two people can see different numbers for the same book.
   - All editions with the same title and author count as the same book, whatever their ISBN is and also without one. Upper and lower case, accents and an ending such as ": A Novel" don't matter.
   - Everybody counts once. If somebody has rated several editions, the one you have opened counts if it is on their shelf, and otherwise the one they added last. Their own books come before those they have borrowed.

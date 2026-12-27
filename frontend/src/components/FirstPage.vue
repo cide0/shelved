@@ -48,7 +48,9 @@ watch(size, fit, { flush: 'post' })
     <p class="author">{{ book.author }}</p>
     <ShownStars v-if="book.rating" class="stars" :stars="book.rating" />
     <button v-if="ratings.length" type="button" class="average" @click="emit('raters')">
-      <b>{{ average }}</b> from {{ ratings.length }} {{ ratings.length === 1 ? 'rating' : 'ratings' }}
+      <ShownStars class="averageStars" :stars="Number(average)" />
+      <!-- The stars already say the number to screen readers. -->
+      <span><b aria-hidden="true">{{ average }}</b> from {{ ratings.length }} {{ ratings.length === 1 ? 'rating' : 'ratings' }}</span>
     </button>
     <p v-if="book.comment" class="comment">{{ book.comment }}</p>
     <div v-if="book.timesRead || !book.owned || book.loan" class="marks">
@@ -129,6 +131,9 @@ h2 {
   font-size: calc(1rem * var(--text));
   line-height: 1.4;
   text-align: left;
+}
+
+.average > span {
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--color-ink-muted) 45%, transparent);
   text-underline-offset: 4px;
@@ -136,6 +141,16 @@ h2 {
 
 .stars + .average {
   margin-top: calc(8px * var(--size));
+}
+
+/* Smaller than the user's own stars, so that both can be told apart. The line is not higher than its text. */
+.average > .averageStars {
+  --star: 1.2em;
+
+  display: inline-flex;
+  margin: 0 0.5em 0 0;
+  gap: 2px;
+  vertical-align: -0.22em;
 }
 
 /* Easier to hit with a finger than the text alone. */
@@ -150,7 +165,7 @@ b {
 }
 
 @media (hover: hover) {
-  .average:hover {
+  .average:hover > span {
     text-decoration-color: currentColor;
   }
 }
