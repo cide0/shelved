@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Entry } from '../../../shared/entries.ts'
 import { changeCloseUp, placingAt, roomOf, wholeBook } from './closeUp.ts'
 import { useGestures } from './gestures.ts'
-import { backRotation, closedPlacing, ease, flightAt, frontPlacing, layoutFor, spotOf, widened } from './layout.ts'
+import { backRotation, closedPlacing, coverLift, coverSizeOf, ease, flightAt, frontPlacing, layoutFor, spotOf, widened } from './layout.ts'
 import {
   bookmarkAt,
   fillPages,
@@ -295,7 +295,19 @@ describe('the way to the middle', () => {
     const { rotation, ...closed } = closedPlacing(layout, thickness)
     expect(end).toMatchObject({ ...closed, out: 1, arrived: 1 })
     expectClose(end.rotation, rotation)
-    expect(frontPlacing(layout, thickness)).toMatchObject({ x: 0, y: 0, size: 1, depth: -75 })
+  })
+
+  it('has its front exactly where the cover of the open book is', () => {
+    const { x, y, size, depth, rotation } = frontPlacing(layout, thickness)
+    // Never quite straight, neither the closed book nor the cover, as browsers would move their texts then.
+    expect(degreesBetween(rotation, turnSideways(0))).toBeCloseTo(0.01)
+    expect(coverStrip(0).angle).toBe(-0.01)
+    expect(size).toBe(coverSizeOf(layout))
+    // It begins at the same fold as the pages, and stands out beside them and as much above as below.
+    expect(x - (layout.width * size) / 2).toBeCloseTo(-layout.width / 2)
+    expect(x + (layout.width * size) / 2).toBeCloseTo(layout.width / 2 + 8)
+    expect(y).toBe(0)
+    expect((depth + thickness / 2) * size).toBeCloseTo(coverLift)
   })
 
   it('is slow at both ends', () => {

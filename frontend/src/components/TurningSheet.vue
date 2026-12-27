@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // A page or the cover while it turns, with something on both sides. It goes into the 3D book.
 import { computed } from 'vue'
+import { coverLift } from '../opening/layout.ts'
 import { coverStrip, pageStrips } from '../opening/sheet.ts'
 
 const { width, part, stiff, single } = defineProps<{
@@ -22,7 +23,7 @@ const opacity = computed(() => (single ? Math.min(1, (1 - part) / 0.3) : 1))
 
 <template>
   <!-- It shows what is in the book anyway, for less than a second. -->
-  <div class="sheet" :class="{ stiff }" aria-hidden="true" inert>
+  <div class="sheet" :class="{ stiff }" :style="{ '--lift': `${coverLift}px` }" aria-hidden="true" inert>
     <div
       v-for="({ x, z, angle, shade: [left, right] }, i) in strips"
       :key="i"
@@ -50,7 +51,7 @@ const opacity = computed(() => (single ? Math.min(1, (1 - part) / 0.3) : 1))
   position: absolute;
   inset: 0;
   pointer-events: none;
-  transform: translateZ(1px);
+  transform: translateZ(var(--lift));
   transform-style: preserve-3d;
 }
 
@@ -103,12 +104,19 @@ const opacity = computed(() => (single ? Math.min(1, (1 - part) / 0.3) : 1))
   display: none;
 }
 
-/* The cover is a little bigger than the pages. */
+/* The cover is a little bigger than the pages. BookSpread says by how much. The front is enlarged and not laid out in
+   another size, as its texts would jump when the closed book turns into this one. This has to be done here: inside of
+   this element, browsers would round the places of the letters differently. */
+.stiff .side:not(.back) {
+  transform: scale(var(--cover-size));
+  transform-origin: 0 50%;
+}
+
 .stiff .back::before {
   position: absolute;
   border-radius: 8px 0 0 8px;
   background: var(--book);
   content: '';
-  inset: -7px 0 -7px -8px;
+  inset: calc(var(--rim-y) * -1) 0 calc(var(--rim-y) * -1) calc(var(--rim-x) * -1);
 }
 </style>

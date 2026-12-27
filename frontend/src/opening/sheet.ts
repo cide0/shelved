@@ -35,8 +35,20 @@ export function pageStrips(width: number, part: number): SheetStrip[] {
   })
 }
 
+/**
+ * The cover that is just opening is always turned by at least this many degrees, as the closed book is right before.
+ * Nobody can see it, but browsers move all texts to whole pixels as soon as something is not turned at all, and then the
+ * title would jump.
+ */
+export const barelyTurned = 0.01
+
 /** The cover does not bend. */
-export const coverStrip = (part: number): SheetStrip => ({ x: 0, z: 0, angle: -180 * part, shade: [0, 0] })
+export const coverStrip = (part: number): SheetStrip => ({
+  x: 0,
+  z: 0,
+  angle: Math.min(-barelyTurned, -180 * part),
+  shade: [0, 0],
+})
 
 /** How far a sheet above the book throws its shadow to both sides, compared to its height. */
 const spread = 0.7

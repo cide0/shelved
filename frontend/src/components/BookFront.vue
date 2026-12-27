@@ -31,20 +31,31 @@ const lettering = computed(() => letteringOf(book, 'front'))
       <SearchingIcon class="icon" />
       <span>Loading cover…</span>
     </div>
-    <template v-else-if="!drawing">
+    <div v-else-if="!drawing" class="texts">
       <strong>{{ book.title }}</strong>
       <small>{{ book.author }}</small>
-    </template>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .front {
+  /* A slim cover becomes as wide as the pages before the book opens. Its texts stay as they are, like a picture. */
+  --own-width: var(--cover-width, var(--width));
+
   position: absolute;
   overflow: hidden;
   border-radius: 0 4px 4px 0;
   background: var(--book) 0 0 / 100% 100%;
   color: var(--on-book);
+}
+
+.texts {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - var(--own-width) / 2);
+  width: var(--own-width);
 }
 
 strong,
@@ -61,7 +72,7 @@ small {
 strong {
   top: 8%;
   padding-bottom: 0.06em;
-  font-size: calc(var(--width) * 0.112);
+  font-size: calc(var(--own-width) * 0.112);
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.02;
@@ -70,7 +81,7 @@ strong {
 
 small {
   bottom: 6%;
-  font-size: calc(var(--width) * 0.05);
+  font-size: calc(var(--own-width) * 0.05);
   font-weight: 600;
   line-height: 1.4;
   -webkit-line-clamp: 2;
@@ -82,7 +93,7 @@ small {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: calc(var(--width) * 0.05);
+  font-size: calc(var(--own-width) * 0.05);
   font-weight: 600;
   gap: 0.9em;
   inset: 0;
@@ -97,7 +108,7 @@ small {
 }
 
 .icon {
-  width: calc(var(--width) * 0.13);
+  width: calc(var(--own-width) * 0.13);
   height: auto;
 }
 

@@ -265,7 +265,7 @@ const open = () =>
   act(async () => {
     state.value = 'moving'
     spinning = undefined
-    await straighten(frontPlacing(layout.value, thickness.value), () => wantsToLeave, 1)
+    await straighten(frontPlacing(openLayout.value, thickness.value), () => wantsToLeave, 1)
     if (wantsToLeave) return
     position.value = 0
     isSpread.value = true
@@ -281,7 +281,7 @@ async function shut() {
   const from = cover.value
   await animate(700 * from, (part) => (cover.value = from * (1 - ease(part))))
   isSpread.value = false
-  const front = frontPlacing(layout.value, thickness.value)
+  const front = frontPlacing(openLayout.value, thickness.value)
   const rest = closedPlacing(layout.value, thickness.value)
   await animate(260, (part) => {
     const eased = ease(part)
@@ -497,7 +497,7 @@ function measure() {
   textSize.value = undefined
   if (isSpread.value) {
     position.value = Math.min(lastSpread(pages.value, next.single), sameSpread(position.value, single, next.single))
-    placing.value = frontPlacing(next, thickness.value)
+    placing.value = frontPlacing(openLayout.value, thickness.value)
     // By then, the pages are filled for the new size.
     void nextTick(() => {
       const spread = bookmark && spreadWith(pages.value, bookmark, next.single)
@@ -694,6 +694,7 @@ const origin = computed(() => {
       '--book': colors.ground,
       '--on-book': colors.ink,
       '--width': `${isSpread ? openLayout.width : closedLayout.width}px`,
+      '--cover-width': `${layout.width}px`,
       '--height': `${layout.height}px`,
       '--x': `${layout.x}px`,
       '--y': `${layout.y}px`,

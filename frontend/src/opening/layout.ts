@@ -3,6 +3,7 @@ import type { CoverSize } from '../../../shared/books.ts'
 import type { Pose } from '../../../shared/shelf.ts'
 import type { OnScreen } from '../shelf.ts'
 import { combine, toCss, turnAround, turnSideways, type Rotation } from './rotation.ts'
+import { barelyTurned } from './sheet.ts'
 import { bulgeOf } from './spineArc.ts'
 
 export interface Layout {
@@ -133,14 +134,29 @@ export const closedPlacing = (layout: Layout, thickness: number, rotation = rest
   rotation,
 })
 
-/** Seen straight from the front, exactly where the pages are when it opens. */
-export const frontPlacing = (layout: Layout, thickness: number): Placing => ({
-  x: 0,
-  y: 0,
-  size: 1,
-  depth: depthAt(0, layout, thickness),
-  rotation: turnSideways(0),
-})
+/** By how many pixels the cover of the open book stands out beside the pages. */
+const rim = 8
+
+/**
+ * How much bigger the cover is than the pages of the open book. It is one number for both directions, so the cover can
+ * be the enlarged front of the closed book, with every letter at the same place.
+ */
+export const coverSizeOf = ({ width }: Layout): number => (width + rim) / width
+
+/** How far the cover of the open book is above its pages. Browsers would mix them up otherwise. */
+export const coverLift = 1
+
+/** Seen straight from the front, exactly where the cover is when it opens. The pages below it begin at the same fold. */
+export const frontPlacing = (layout: Layout, thickness: number): Placing => {
+  const size = coverSizeOf(layout)
+  return {
+    x: rim / 2,
+    y: 0,
+    size,
+    depth: depthAt(0, layout, thickness) + coverLift / size,
+    rotation: turnSideways(barelyTurned),
+  }
+}
 
 /** Mixes everything but the rotation, which needs its own way. */
 export function placingBetween(from: Placing, to: Placing, part: number, rotation: Rotation): Placing {
