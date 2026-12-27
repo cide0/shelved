@@ -9,12 +9,12 @@ export interface Gestures {
   spin: (x: number, y: number) => void
   /** It was let go with this speed, in pixels per millisecond. */
   throwAway: (x: number, y: number) => void
-  /** A finger starts to turn a page: 1 = to the next one, -1 = back. Returns false if there is none. */
+  /** The mouse or a finger starts to turn a page: 1 = to the next one, -1 = back. Returns false if there is none. */
   startTurn: (direction: 1 | -1) => boolean
-  /** How far the finger has moved the page, from 0 to 1. */
+  /** How far it has moved the page, from 0 to 1. */
   turn: (part: number) => void
   endTurn: (isDone: boolean) => void
-  /** How far a finger moves to turn a whole page. */
+  /** How far it moves to turn a whole page. */
   width: () => number
 }
 
@@ -44,9 +44,8 @@ export function useGestures(book: Gestures) {
     if (press) end(event, false)
     canClick = true
     if (event.button || !book.mode()) return
-    // Buttons and links on a page are only tapped.
-    const isOnButton = Boolean((event.target as Element).closest('button, a'))
-    if (book.mode() === 'turn' && (event.pointerType === 'mouse' || isOnButton)) return
+    // Buttons and links on a page are only clicked, except for its edges.
+    if (book.mode() === 'turn' && (event.target as Element).closest('button:not(.edge), a')) return
     press = { event, x: event.clientX, y: event.clientY, isDrag: false }
     trail = []
     if (book.mode() === 'spin') book.hold()
@@ -54,6 +53,8 @@ export function useGestures(book: Gestures) {
 
   function pointermove(event: PointerEvent) {
     if (!press || !event.isPrimary) return
+    // The mouse was let go where nobody noticed, for example outside of the window.
+    if (event.pointerType === 'mouse' && !event.buttons) return end(event, false)
     const x = event.clientX - press.x
     const y = event.clientY - press.y
     if (press.direction) {

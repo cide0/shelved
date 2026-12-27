@@ -33,11 +33,13 @@ export interface Lettering {
   viewBox: string
   /** The place of the text with some room around it. */
   box: Box
-  /** The color of the label, which is as large as the box. The title on the spine has none. */
+  /** The color of the label, which is as large as the box. Only the front has one. */
   ground?: string
   ink: string
   /** The color of a thin line around the letters. */
   outline?: string
+  /** How wide it is at a letter size of 1, if not as on the spine. */
+  outlineSize?: number
   family: string
   lines: Line[]
   /** The line around the label on the front. */
@@ -156,8 +158,6 @@ export function fitLabel({ x, y, s }: Design['label'], design: Design, book: Tit
 export const largestLabel = (design: Design, book: Titled): number =>
   Math.min((coverWidth - 2 * margin) / labelWidth, (coverHeight - 2 * margin) / labelLines(fontOf(design), book).height)
 
-const colors = (base: string) => ({ ground: base, ink: inkFor(base) })
-
 export function frontLettering(design: Design, book: Titled): Lettering {
   const font = fontOf(design)
   const { x, y, s } = fitLabel(design.label, design, book)
@@ -167,7 +167,8 @@ export function frontLettering(design: Design, book: Titled): Lettering {
     viewBox: `0 0 ${coverWidth} ${coverHeight}`,
     box: { x: x - half * s, y, width: labelWidth * s, height: height * s },
     frame: { x: x - (half - 3.5) * s, y: y + 3.5 * s, width: (labelWidth - 7) * s, height: (height - 7) * s, stroke: 1.2 * s },
-    ...colors(design.front.base),
+    ground: design.front.base,
+    ink: inkFor(design.front.base),
     family: font.family,
     centered: true,
     lines: lines.map((line) => ({ ...line, size: round(line.size * s), x: round(x), y: round(y + line.y * s) })),
@@ -217,6 +218,9 @@ export function spineLettering(design: Design, title: string, spine: number, edg
   }
 }
 
+/** Thinner than on the spine, as the letters are small and close together. */
+const backOutline = 0.12
+
 /** Below the summary, there is always the logo of Google with a link. */
 export const googleHeight = 24
 
@@ -239,7 +243,10 @@ export function backLettering(design: Design, summary: string): Lettering | unde
   return {
     viewBox: `0 0 ${coverWidth} ${coverHeight}`,
     box: { x: 18, y: 18, width: 124, height: lines.length * row() + 15 + googleHeight },
-    ...colors(design.back.base),
+    ink: inkFor(design.back.base),
+    // For letters on a shape. On the color of the back, it can't be seen.
+    outline: design.back.base,
+    outlineSize: backOutline,
     family: font.family,
     lines: lines.map((text, i) => ({
       text,

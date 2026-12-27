@@ -126,7 +126,7 @@ watch([() => item.book.id, rights], () => {
 
 /** "moving" is everything between the shelf, the closed book in the middle and the open one. */
 const state = ref<'moving' | 'closed' | 'open'>('moving')
-/** While something moves by itself or a finger holds a page. */
+/** While something moves by itself, or the mouse or a finger holds a page. */
 let busy = true
 let wantsToLeave = false
 
@@ -157,14 +157,16 @@ watch([loadedRatings, () => isSpread.value && position.value < 1], ([loaded, isF
 
 const dialog = useTemplateRef('dialog')
 const closedBook = useTemplateRef('closedBook')
-const nextButton = useTemplateRef('nextButton')
+/** On the edge of the page, if there is another one. */
+const nextButton = () => dialog.value?.querySelector<HTMLElement>('.half .next')
 let usesKeyboard = byKeyboard
 /** With the mouse, the dialog itself gets the focus, as the frame for the keyboard would appear otherwise. */
-const focusOn = async (element: () => { $el: HTMLElement } | null) => {
+const focusOn = async (element: () => HTMLElement | null | undefined) => {
   await nextTick()
-  const target = usesKeyboard ? element()?.$el : dialog.value
+  const target = (usesKeyboard && element()) || dialog.value
   target?.focus({ preventScroll: true })
 }
+const front = (): HTMLElement | undefined => closedBook.value?.front?.$el
 
 function fly(part: number) {
   const spot = spotOf(item.pose, item.height, screen)
@@ -192,7 +194,7 @@ async function takeOut() {
   busy = false
   measure()
   state.value = 'closed'
-  await focusOn(() => closedBook.value?.front ?? null)
+  await focusOn(front)
 }
 
 async function putBack(from = 1) {
@@ -236,7 +238,7 @@ const open = () =>
     await animate(900, (part) => (cover.value = ease(part)), () => wantsToLeave)
     if (wantsToLeave) return
     state.value = 'open'
-    await focusOn(() => nextButton.value)
+    await focusOn(nextButton)
   })
 
 /** Back to the closed cover. */
@@ -296,7 +298,7 @@ function spinOn(x: number, y: number) {
 const canTurn = (direction: 1 | -1) =>
   direction > 0 ? position.value < lastSpread(pages.value, layout.value.single) : position.value > 0
 
-/** Lets a sheet turn to a spread, also from where a finger has let it go. */
+/** Lets a sheet turn to a spread, also from where it was let go. */
 async function turnTo(spread: number) {
   bookmark = undefined
   const from = position.value
@@ -304,6 +306,9 @@ async function turnTo(spread: number) {
   const easing = Number.isInteger(from) ? ease : (part: number) => 1 - (1 - part) ** 2
   await animate(Math.max(180, 780 * Math.abs(way)), (part) => (position.value = from + way * easing(part)))
   position.value = spread
+  await nextTick()
+  // The button that was pressed is gone at the first and the last page.
+  if (!dialog.value?.contains(document.activeElement)) dialog.value?.focus({ preventScroll: true })
 }
 
 function turn(direction: 1 | -1) {
@@ -315,7 +320,7 @@ function turn(direction: 1 | -1) {
     void act(async () => {
       await shut()
       state.value = 'closed'
-      await focusOn(() => closedBook.value?.front ?? null)
+      await focusOn(front)
     })
   }
 }
@@ -330,7 +335,8 @@ async function goTo(spread: number) {
   })
 }
 
-let held = { spread: 0, direction: 1 }
+/** The page that the mouse or a finger holds. */
+const held = shallowRef<{ spread: number; direction: 1 | -1 }>()
 const { listeners, filterClick } = useGestures({
   mode: () => {
     if (busy) return
@@ -345,14 +351,16 @@ const { listeners, filterClick } = useGestures({
       return false
     }
     busy = true
-    held = { spread: position.value, direction }
+    held.value = { spread: position.value, direction }
     return true
   },
-  turn: (part) => (position.value = held.spread + held.direction * part),
+  turn: (part) => (position.value = held.value!.spread + held.value!.direction * part),
   endTurn: (isDone) => {
+    const { spread, direction } = held.value!
+    held.value = undefined
     if (isDone) playPageSound()
     busy = false
-    void act(() => turnTo(held.spread + (isDone ? held.direction : 0)))
+    void act(() => turnTo(spread + (isDone ? direction : 0)))
   },
   width: () => openLayout.value.width,
 })
@@ -481,7 +489,7 @@ async function showReturned(book: Book) {
   await nextTick()
   const answer = usesKeyboard && dialog.value?.querySelector<HTMLElement>('.question button')
   if (answer) answer.focus()
-  else await focusOn(() => closedBook.value?.front ?? null)
+  else await focusOn(front)
 }
 
 function click(event: MouseEvent) {
@@ -523,7 +531,7 @@ async function closeWindow() {
 async function retry() {
   await load()
   // Its button is gone now.
-  if (!dialog.value?.contains(document.activeElement)) await focusOn(() => nextButton.value)
+  if (!dialog.value?.contains(document.activeElement)) await focusOn(nextButton)
 }
 
 /** The owner may have marked the book as given back in the meantime. The shelf then loads its books again. */
@@ -556,7 +564,7 @@ async function removeAsked() {
   if (deleting.value === asked) {
     await closeWindow()
     // The button that opened the window is gone.
-    await focusOn(() => nextButton.value)
+    await focusOn(nextButton)
   }
   await goTo(Math.min(position.value, lastSpread(pages.value, layout.value.single)))
 }
@@ -569,6 +577,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
   <dialog
     ref="dialog"
     class="stage"
+    :class="{ holding: held }"
     tabindex="-1"
     :aria-label="`${item.book.title} by ${item.book.author}`"
     :style="{
@@ -579,7 +588,6 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
       '--x': `${layout.x}px`,
       '--y': `${layout.y}px`,
       '--title-lines': layout.titleLines,
-      '--span': `${layout.span}px`,
       '--padding': `${layout.padding}px`,
       '--below': `${layout.below}px`,
       // Seen straight on, wherever it is, so that no side of it appears too early.
@@ -623,22 +631,6 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
       @show-back="showBack"
     />
 
-    <template v-if="state === 'open'">
-      <IconButton class="previous" :class="{ low: layout.single && !layout.low }" label="Previous page" @click="turn(-1)">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
-      </IconButton>
-      <!-- Not disabled at the end, as a disabled button loses the focus. -->
-      <IconButton
-        ref="nextButton"
-        class="next"
-        :class="{ low: layout.single && !layout.low }"
-        label="Next page"
-        :aria-disabled="!canTurn(1) && Number.isInteger(position)"
-        @click="turn(1)"
-      >
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
-      </IconButton>
-    </template>
     <div v-if="state === 'closed'" class="below" :class="{ flat: layout.low, noted: item.book.loan, asking: item.book.returnedFrom }">
       <LoanNote v-if="item.book.loan" class="loan" :loan="item.book.loan" />
       <div class="buttons">
@@ -705,7 +697,9 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
   background: none;
 }
 
-.stage:active :deep(.book) {
+.stage:active :deep(:is(.book, .page)),
+.stage.holding,
+.stage.holding :deep(*) {
   cursor: grabbing;
 }
 
@@ -715,47 +709,10 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
   inset: 0;
 }
 
-.close,
-.previous,
-.next {
-  position: absolute;
-}
-
 .close {
+  position: absolute;
   top: 16px;
   right: 16px;
-}
-
-.previous,
-.next {
-  top: calc(var(--y) - 24px);
-}
-
-.previous {
-  left: calc(var(--x) - var(--span) - 76px);
-}
-
-.next {
-  left: calc(var(--x) + var(--span) + 28px);
-}
-
-/* On phones, they are below the page. */
-.low {
-  top: auto;
-  bottom: 18px;
-}
-
-.low.previous {
-  left: calc(50% - 68px);
-}
-
-.low.next {
-  left: calc(50% + 20px);
-}
-
-[aria-disabled='true'] {
-  cursor: default;
-  opacity: 0.3;
 }
 
 path {

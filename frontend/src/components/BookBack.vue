@@ -17,7 +17,7 @@ const { summary, layout, labelled, font } = defineProps<{
   layout: Layout
   /** Puts it on a plain label, as the back has a pattern. */
   labelled?: boolean
-  /** The one of an own cover. The label is then where it was when the cover was made. */
+  /** The one of an own cover. It has no label, and the text is where it was when the cover was made. */
   font?: CoverFont
 }>()
 const emit = defineEmits<{
@@ -87,7 +87,7 @@ const focus = ({ target }: FocusEvent) => (target as Element).matches(':focus-vi
 </script>
 
 <template>
-  <div class="content" :class="{ labelled, own: font }" :style="{ '--closed-size': layout.closedSize }">
+  <div class="content" :class="{ labelled: labelled && !font, own: font }" :style="{ '--closed-size': layout.closedSize }">
     <p
       ref="paragraph"
       :style="{
@@ -131,11 +131,18 @@ const focus = ({ target }: FocusEvent) => (target as Element).matches(':focus-vi
 .own {
   max-height: 69%;
   padding: 3.5% 5% 2%;
-  border: 0;
-  border-radius: 1.9% / 1.25%;
-  box-shadow: none;
   gap: 4px;
   inset: 7.5% 11.25% auto;
+}
+
+/* The thin outline from designs/text.ts, for letters on a shape. On the color of the back, it can't be seen. */
+.own p,
+.own .link {
+  text-shadow:
+    -0.04em -0.04em var(--book),
+    0.04em -0.04em var(--book),
+    -0.04em 0.04em var(--book),
+    0.04em 0.04em var(--book);
 }
 
 p {

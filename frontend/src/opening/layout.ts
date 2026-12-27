@@ -22,8 +22,6 @@ export interface Layout {
   titleLines: number
   /** Around the text on a page. */
   padding: number
-  /** From the middle of the open book to its side. */
-  span: number
   /** How big the closed book is compared to the open one, and how much higher it is. */
   closedSize: number
   lift: number
@@ -39,6 +37,8 @@ const minPageWidth = 288
 const enlarged = 1.25
 /** But the title on a very small picture should still be readable. */
 const minCoverWidth = 200
+/** Left and right of the open book together, so that it stays beside the X. */
+const besides = 160
 
 /**
  * With the size of a `cover`, the book has the same shape. If the picture is too small for the screen, the closed book
@@ -52,14 +52,14 @@ export function layoutFor(screenWidth: number, screenHeight: number, cover?: Cov
   let y = screenHeight / 2
   if (low) {
     height = screenHeight - 28
-    width = Math.min(screenWidth - 190, 480)
+    width = Math.min(screenWidth - besides, 480)
   } else if (single) {
     width = Math.min(screenWidth - 32, 460)
     height = Math.min(screenHeight - 168, width * 1.62)
-    // Between the X at the top and the arrows at the bottom.
+    // Between the X at the top and the rows below the closed book.
     y = 68 + (screenHeight - 68 - 84) / 2
   } else {
-    width = Math.min((screenWidth - 200) / 2, 500)
+    width = Math.min((screenWidth - besides) / 2, 500)
     height = Math.min(screenHeight - 120, width * 1.46)
     width = Math.min(width, height * 0.74)
   }
@@ -90,7 +90,6 @@ export function layoutFor(screenWidth: number, screenHeight: number, cover?: Cov
     // The sizes of both texts are in BookFront.
     titleLines: Math.floor((height * 0.86 - width * 0.14) / (width * 0.114)),
     padding: single ? 26 : 38,
-    span: single ? pageWidth / 2 : pageWidth,
     closedSize,
     lift,
     below: y + lift + (height * closedSize) / 2 + 26,

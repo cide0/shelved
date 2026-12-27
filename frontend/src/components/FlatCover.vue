@@ -321,7 +321,18 @@ defineExpose({ focus: () => flat.value?.focus({ preventScroll: true }) })
               aria-label="Google Books"
             >
               <rect x="33" y="-2" width="56" height="19" fill="transparent" />
-              <text x="36" y="9.6" font-size="6.2" :font-weight="fontOf(designing.design).bold" :font-family="lettering.family" :fill="lettering.ink">Google Books</text>
+              <text
+                x="36"
+                y="9.6"
+                font-size="6.2"
+                :font-weight="fontOf(designing.design).bold"
+                :font-family="lettering.family"
+                :fill="lettering.ink"
+                :stroke="lettering.outline"
+                :stroke-width="6.2 * lettering.outlineSize!"
+                stroke-linejoin="round"
+                paint-order="stroke"
+              >Google Books</text>
             </a>
           </g>
         </g>

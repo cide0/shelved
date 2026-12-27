@@ -324,20 +324,76 @@ describe('an open book', () => {
     expect(page.textContent).not.toContain('ISBN')
   })
 
-  it('is leafed through with the buttons and keys, and closed before the first page', async () => {
+  it('is leafed through with the edges of its pages and keys, and closed before the first page', async () => {
     await takeOut()
     await click(named('Open Book 1')!)
+    expect(named('Previous page')).toBeNull()
     expect(document.activeElement).toBe(named('Next page'))
     await click(named('Next page')!)
     expect(document.querySelector('dialog .first')).toBeNull()
-    // The quotes are on the left, and the notes on the right.
-    expect(named('Next page')!.getAttribute('aria-disabled')).toBe('true')
-    await click(named('Next page')!)
-    await press('ArrowLeft')
-    expect(document.querySelector('dialog .first')).not.toBeNull()
+    // The quotes are on the left, and the notes on the right. The button that had the focus is gone.
+    expect(named('Next page')).toBeNull()
+    expect(document.activeElement).toBe(dialog())
+    named('Previous page')!.focus()
     await click(named('Previous page')!)
+    expect(document.querySelector('dialog .first')).not.toBeNull()
+    expect(document.activeElement).toBe(dialog())
+    await press('ArrowLeft')
     expect(document.activeElement).toBe(named('Open Book 1'))
     expect(named('Next page')).toBeNull()
+  })
+
+  describe('with the mouse', () => {
+    const isFirstPage = () => Boolean(document.querySelector('dialog .half .first'))
+    const send = async (type: string, element: Element, x: number, buttons = 1) => {
+      const init = { bubbles: true, isPrimary: true, pointerId: 1, pointerType: 'mouse', buttons, clientX: x, clientY: 400 }
+      element.dispatchEvent(new PointerEvent(type, init))
+      await flushPromises()
+    }
+    /** Ends with the click that the browser sends after each press. */
+    async function drag(element: Element, from: number, ...to: number[]) {
+      await send('pointerdown', element, from)
+      for (const x of to) await send('pointermove', dialog()!, x)
+      await send('pointerup', dialog()!, to.at(-1) ?? from, 0)
+      const target = element.isConnected ? element : dialog()!
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
+      await flushPromises()
+    }
+    beforeEach(async () => {
+      await takeOut()
+      await press('Enter')
+    })
+
+    it('turns its pages by dragging them, also at their edges', async () => {
+      await drag(document.querySelector('.half .first')!, 1100, 1080, 700)
+      expect(isFirstPage()).toBe(false)
+      await drag(named('Previous page')!, 300, 320, 700)
+      expect(isFirstPage()).toBe(true)
+      await drag(named('Next page')!, 1200, 1180, 800)
+      expect(isFirstPage()).toBe(false)
+    })
+
+    it('follows the mouse, and the page falls back if it is let go early', async () => {
+      const first = document.querySelector('.half .first')!
+      await send('pointerdown', first, 1100)
+      await send('pointermove', dialog()!, 1080)
+      await send('pointermove', dialog()!, 1060)
+      expect(document.querySelector('dialog .sheet')).not.toBeNull()
+      expect(dialog()!.classList).toContain('holding')
+      // It was let go outside of the window.
+      await send('pointermove', dialog()!, 700, 0)
+      expect(document.querySelector('dialog .sheet')).toBeNull()
+      expect(dialog()!.classList).not.toContain('holding')
+      expect(isFirstPage()).toBe(true)
+    })
+
+    it('turns once with a click on the edge, and never by dragging a button on a page', async () => {
+      await drag(named('Next page')!, 1200)
+      expect(isFirstPage()).toBe(false)
+      const add = [...document.querySelectorAll('.half button')].find((button) => button.textContent!.trim() === 'Add a quote')!
+      await drag(add, 300, 320, 700)
+      expect(isFirstPage()).toBe(false)
+    })
   })
 
   it('goes back to the shelf with the X', async () => {

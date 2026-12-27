@@ -54,7 +54,7 @@ export const drawPages = () =>
 
 /** The same as CoverText on the page. */
 function drawLettering(context: CanvasRenderingContext2D, lettering: Lettering) {
-  const { box, ground, ink, outline, family, lines, frame, centered, start } = lettering
+  const { box, ground, ink, outline, outlineSize = outlineWidth, family, lines, frame, centered, start } = lettering
   context.save()
   // As on the page, where a browser would round the width of each letter otherwise.
   context.textRendering = 'geometricPrecision'
@@ -81,7 +81,7 @@ function drawLettering(context: CanvasRenderingContext2D, lettering: Lettering) 
     context.lineJoin = 'round'
     for (const { text, size, weight, x, y } of lines) {
       context.font = `${weight} ${size}px ${family}`
-      context.lineWidth = size * outlineWidth
+      context.lineWidth = size * outlineSize
       context.strokeText(text, x, y)
     }
   }
@@ -93,7 +93,7 @@ function drawLettering(context: CanvasRenderingContext2D, lettering: Lettering) 
 }
 
 /** The logo and the link below the summary, in the same place as in FlatCover. */
-function drawGoogle(context: CanvasRenderingContext2D, { box, ink, family }: Lettering, weight: number, logo?: HTMLImageElement) {
+function drawGoogle(context: CanvasRenderingContext2D, { box, ink, outline, outlineSize, family }: Lettering, weight: number, logo?: HTMLImageElement) {
   context.save()
   context.textRendering = 'geometricPrecision'
   context.translate(26, box.y + box.height - googleHeight)
@@ -103,7 +103,11 @@ function drawGoogle(context: CanvasRenderingContext2D, { box, ink, family }: Let
   context.fill()
   if (logo) context.drawImage(logo, 3, 1.5, 25, 12)
   context.fillStyle = ink
+  context.strokeStyle = outline!
+  context.lineWidth = 6.2 * outlineSize!
+  context.lineJoin = 'round'
   context.font = `${weight} 6.2px ${family}`
+  context.strokeText('Google Books', 36, 9.6)
   context.fillText('Google Books', 36, 9.6)
   context.fillRect(36, 10.4, context.measureText('Google Books').width, 0.4)
   context.restore()

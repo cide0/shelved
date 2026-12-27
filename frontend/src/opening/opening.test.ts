@@ -203,6 +203,14 @@ describe('the size of the book', () => {
   })
 })
 
+describe('the open book', () => {
+  it.each([[760, 1000], [1024, 768], [568, 320], [667, 375]])('stays beside the X with %s x %s pixels', (width, height) => {
+    const { x, pageWidth, single } = layoutFor(width, height)
+    // The cover is a little wider than the pages, and the X is 48 wide with 16 next to it.
+    expect(x + (single ? pageWidth / 2 : pageWidth) + 8).toBeLessThan(width - 64)
+  })
+})
+
 describe('the size of a book with a cover', () => {
   const screens = [[1440, 900], [1920, 1080], [390, 844], [320, 568], [844, 390]] as const
 
@@ -222,7 +230,7 @@ describe('the size of a book with a cover', () => {
     const slim = { width: 128, height: 218 }
     for (const [x, y] of screens) expect(layoutFor(x, y, slim).pageWidth).toBeGreaterThanOrEqual(288)
     const sideways = layoutFor(844, 390, slim)
-    expect(sideways).toMatchObject({ width: 213, pageWidth: 480, span: 240 })
+    expect(sideways).toMatchObject({ width: 213, pageWidth: 480 })
     expect([0, 0.5, 1].map((part) => widened(sideways, part).width)).toEqual([213, 346.5, 480])
     const large = layoutFor(1440, 900, slim)
     expect(large.pageWidth).toBe(large.width)

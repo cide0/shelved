@@ -66,6 +66,13 @@ describe('the summary on the back', () => {
     expect(backLettering(emptyDesign(), ' \n ')).toBeUndefined()
   })
 
+  it('has no label, only an outline in the color of the back', () => {
+    const lettering = backLettering({ ...emptyDesign(), back: { base: '#12344D', items: [] } }, long)!
+    expect(lettering.ground).toBeUndefined()
+    expect(lettering.outline).toBe('#12344D')
+    expect(lettering.ink).toBe('#FFFFFF')
+  })
+
   it('gets smaller letters, and ends with "…" when it is still too long', () => {
     const size = (text: string) => backLettering(emptyDesign(), text)!.lines[0]!.size
     expect(size(`${long} `.repeat(5))).toBeLessThan(size(long))

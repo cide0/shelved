@@ -184,8 +184,9 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
   transform: translateZ(calc(1px - var(--half)));
 }
 
-/* The rim of the cover, and the pages inside it. They end exactly where the cover ends and never cut through
-   it, because browsers draw thin wrong lines where two surfaces cross. */
+/* The rim of the cover, and the pages inside it. The rim is only along the front, the back and the spine: at
+   the other corners, paper meets paper. All surfaces end exactly where the others end and never cut through
+   them, because browsers draw thin wrong lines where two surfaces cross. */
 .edge {
   background: var(--dark-book);
 }
@@ -197,17 +198,33 @@ i {
   background:
     linear-gradient(var(--across), var(--shade), transparent 7px calc(100% - 7px), var(--shade)),
     repeating-linear-gradient(var(--across), var(--color-paper) 0 2px, var(--color-paper-edge) 2px 3px);
-  inset: 4px;
+  inset: 4px 0 4px 4px;
 }
 
 .right {
   --across: 90deg;
 
-  top: 2px;
+  top: 0;
   left: calc((var(--width) - var(--thickness)) / 2 + 1px);
   width: calc(var(--thickness) - 2px);
-  height: calc(100% - 4px);
+  height: 100%;
   transform: rotateY(90deg) translateZ(calc(var(--width) / 2));
+  transform-style: preserve-3d;
+}
+
+/* More paper right behind it. At some angles, a thin line of what is inside shows between two sides, which would
+   have the color of the cover otherwise. */
+.right::before {
+  position: absolute;
+  background: var(--color-paper);
+  content: '';
+  inset: 0.5px 4px;
+  transform: translateZ(-1px);
+}
+
+/* This side is 1px narrower at the front and back, so its pages start at the same place as those above. */
+.right i {
+  inset: 0 3px;
 }
 
 .top,
@@ -216,7 +233,7 @@ i {
 
   top: calc((var(--height) - var(--thickness)) / 2);
   left: calc(-1 * var(--bulge));
-  width: calc(100% - 2px + var(--bulge));
+  width: calc(100% + var(--bulge));
   height: var(--thickness);
   transform: rotateX(90deg) translateZ(calc(var(--height) / 2));
 }

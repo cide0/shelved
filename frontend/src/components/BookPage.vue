@@ -37,13 +37,12 @@ const size = defineModel<number>('size')
     />
     <LoadingPage v-else-if="page === 'loading' || page === 'failed'" :failed="page === 'failed'" @retry="emit('retry')" />
     <span v-else-if="page === 'empty'" class="hidden">This page is empty.</span>
-    <!-- The round buttons do the same, so the keyboard and screen readers don't need these. -->
-    <div v-if="back" class="edge back" aria-hidden="true" @click="emit('turn', -1)">
-      <svg viewBox="0 0 24 24" width="18" height="18"><path d="m15 5-7 7 7 7" /></svg>
-    </div>
-    <div v-if="next" class="edge" aria-hidden="true" @click="emit('turn', 1)">
-      <svg viewBox="0 0 24 24" width="18" height="18"><path d="m9 5 7 7-7 7" /></svg>
-    </div>
+    <button v-if="back" type="button" class="edge back" aria-label="Previous page" @click="emit('turn', -1)">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+    </button>
+    <button v-if="next" type="button" class="edge next" aria-label="Next page" @click="emit('turn', 1)">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+    </button>
   </div>
 </template>
 
@@ -63,6 +62,7 @@ const size = defineModel<number>('size')
     inset 22px 0 26px -18px var(--fold),
     inset -3px 0 0 -1px var(--color-paper-edge);
   color: var(--color-ink);
+  cursor: grab;
 }
 
 .left {
@@ -94,6 +94,9 @@ const size = defineModel<number>('size')
   bottom: 0;
   display: grid;
   width: calc(var(--padding) - 4px);
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--color-ink-muted);
   cursor: pointer;
   opacity: 0.55;
@@ -103,6 +106,12 @@ const size = defineModel<number>('size')
 .back {
   right: auto;
   left: 0;
+}
+
+/* Inside of the page, which would cut it off otherwise. */
+.edge:focus-visible {
+  opacity: 1;
+  outline-offset: -4px;
 }
 
 @media (hover: hover) {

@@ -245,7 +245,7 @@ Notes: There is no message with a request and no date for giving a book back. An
   - While the picture is loading, a circle turns on the book above "Loading cover…". Open Library sometimes needs a few seconds.
   - Without a picture of the cover, you see a plain cover in the color of the book with its title and author.
 - **Turn it around:** Drag the closed book with the mouse or a finger to turn it in every direction and see its spine, its back and its pages. When you let go, it keeps spinning for a moment. On a keyboard, the arrow keys turn it.
-- **Summary:** If Google Books has a summary of the book, it is on the back of the book, with the Google logo and a link to the book at Google Books. Without a summary, the back only has the color of the book. On an unboxed cover, the summary is on a label in the middle of the pattern. On an own cover, it is at the top and in the font of the cover.
+- **Summary:** If Google Books has a summary of the book, it is on the back of the book, with the Google logo and a link to the book at Google Books. Without a summary, the back only has the color of the book. On an unboxed cover, the summary is on a label in the middle of the pattern. On an own cover, it is at the top, right on the design and in the font of the cover.
   - If the summary is too long, its letters get smaller first. If it still doesn't fit, it ends with "…", and you can read the rest behind the link.
   - If your edition has no summary, the one of another edition with the same title and author is shown. The link then leads to that edition.
   - On a keyboard, press Tab to reach the link. The book turns to its back by itself.
@@ -270,9 +270,9 @@ Notes: There is no message with a request and no date for giving a book back. An
   - After saving, the book turns to the page with the new or changed quote or note. After deleting, it stays where you are.
   - If you turn your phone or change the size of the window, the pages are filled again, and the quote or note you were reading stays open.
   - If a very long text doesn't fit on a page, for example on a phone held sideways, its letters get a little smaller. If that is not enough, you can scroll the page.
-- **Turn the pages:** Click the edge of a page or the round arrow buttons, or use the left and right arrow keys. You hear the sound of paper.
-  - Computers show two pages side by side, phones one at a time. There, you can also swipe, and the page follows your finger. The arrow buttons are below the book, or next to it when you hold the phone sideways.
-  - Turning back from the first page closes the cover.
+- **Turn the pages:** Click the arrow on the edge of a page, drag the page with the mouse, or use the left and right arrow keys. You hear the sound of paper.
+  - Computers show two pages side by side, phones one at a time. There, you swipe or tap the edge. The page follows your mouse or finger, and falls back if you let go too early.
+  - Turning back from the first page, by dragging or with the left arrow key, closes the cover.
 - **Put it back:** The X at the top right, a click next to the book or the Esc key brings the book back to exactly the same place on your shelf, also while it is still moving.
 - **Edit a book:** On your own shelf, the button **Edit** below the closed book opens the same fields as for adding a book. "Save" changes the book and puts it back on the shelf. For a borrowed book, there are only your own details.
   - If you enter another ISBN, the app looks for the cover again, and the color of the book changes with it. Otherwise both stay as they are.
@@ -296,7 +296,7 @@ You can make a cover yourself, on computers and phones. "Create a cover" is next
 - **Colors:** Each part has its own color. Choose one of 24, or mix any other with the round button at the end.
 - **Shapes:** There are 40, such as flowers, fish and mountains. Each part has room for 5. Click a shape to add it, and drag it to where you want it.
   - The round button with the arrows makes it larger or smaller and turns it, and the one with the X removes it. Next to the cover, you can also change its size, its angle and its colors, and bring it to the front.
-- **Title:** The title and the author are on a label on the front. Drag it to another place, or make it larger or smaller. It always stays completely on the cover. The title on the spine and the summary on the back get their places by themselves. The color of the title on the spine changes with the colors and shapes behind it, so that you can always read it.
+- **Title:** The title and the author are on a label on the front. Drag it to another place, or make it larger or smaller. It always stays completely on the cover. The title on the spine and the summary on the back get their places by themselves. Both are right on the design, without a label. The color of the title on the spine changes with the colors and shapes behind it, so that you can always read it.
   - A long title gets smaller letters. If the summary is still too long then, it ends with "…".
 - **Font:** One of 14 fonts for all texts on the cover.
 - **Undo:** The round arrow takes back your last changes, one after the other. "Start empty" removes everything, which you can also take back.

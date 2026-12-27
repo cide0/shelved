@@ -35,7 +35,7 @@ defineProps<{ lettering: Lettering }>()
         :y="line.y"
         :font-size="line.size"
         :font-weight="line.weight"
-        :stroke-width="outline && line.size * outlineWidth"
+        :stroke-width="outline && line.size * (lettering.outlineSize ?? outlineWidth)"
       >{{ line.text }}</text>
     </g>
   </g>

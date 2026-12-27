@@ -186,7 +186,9 @@ const release = async () => {
   one('.flat')!.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }))
   await flushPromises()
 }
-const labelOn = (part: string) => all(`[data-part="${part}"] text`).map(textOf).join(' ')
+/** Without the outlines, which are the same texts below the letters. */
+const labelOn = (part: string) =>
+  all(`[data-part="${part}"] text`).filter((text) => !text.closest('g[stroke]')).map(textOf).join(' ')
 
 describe('the page', () => {
   it('starts with an empty cover, also without a book', async () => {
