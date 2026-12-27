@@ -173,6 +173,11 @@ const click = async (text: string) => {
   button(text)!.click()
   await settle()
 }
+/** With an empty cover, of which the front is picked. */
+const openFront = async () => {
+  await open()
+  await click('Front 0/5')
+}
 const makeIt = 'Make this cover 2,500 coins'
 const createIt = 'Create cover 2,500 coins'
 const press = async (key: string, more: KeyboardEventInit = {}) => {
@@ -197,6 +202,17 @@ describe('the page', () => {
     expect(button('Undo')!.disabled).toBe(true)
     expect(all('.shapes button')).toHaveLength(40)
     expect(textOf(one('.balance'))).toBe('You have 12,500 coins')
+  })
+
+  it('begins with the back, the part on the left', async () => {
+    localStorage.setItem(draftKey, JSON.stringify(red))
+    await open()
+    expect(all('.tabs [aria-pressed="true"]').map(textOf)).toEqual(['Back 0/5'])
+    expect(all('[data-part]').map(({ dataset }) => dataset.part)).toEqual(['back', 'spine', 'front'])
+    expect(one('.current')!.closest<HTMLElement>('[data-part]')!.dataset.part).toBe('back')
+    await click('Add fish')
+    expect(draft()!.back.items).toHaveLength(1)
+    expect(draft()!.front).toEqual(red.front)
   })
 
   it('is only there with a login', async () => {
@@ -231,7 +247,7 @@ describe('the page', () => {
   })
 
   it('has room for five shapes on each part', async () => {
-    await open()
+    await openFront()
     for (let i = 0; i < 5; i++) {
       await click('Add mushroom')
       await click('Done')
@@ -244,7 +260,7 @@ describe('the page', () => {
   })
 
   it('takes every change back, one after the other', async () => {
-    await open()
+    await openFront()
     await click('Add fish')
     await press('ArrowRight')
     await press('ArrowRight', { repeat: true })
@@ -282,7 +298,7 @@ describe('the page', () => {
   })
 
   it('can be used with the keyboard', async () => {
-    await open()
+    await openFront()
     await click('Add fish')
     expect(document.activeElement).toBe(one('.flat'))
     await press('Escape')
@@ -300,7 +316,7 @@ describe('the page', () => {
   })
 
   it('goes on with the keyboard after a shape was brought to the front', async () => {
-    await open()
+    await openFront()
     await click('Add fish')
     await click('Done')
     await click('Add leaf')
@@ -315,7 +331,7 @@ describe('the page', () => {
   })
 
   it('never lets the title or a shape leave the cover', async () => {
-    await open()
+    await openFront()
     await press('Enter')
     for (let i = 0; i < 40; i++) await press('ArrowDown', { shiftKey: true, repeat: i > 0 })
     const box = one('[data-item="label"] rect')!
@@ -329,7 +345,7 @@ describe('the page', () => {
   })
 
   it('changes the colors and the font', async () => {
-    await open()
+    await openFront()
     const [, second] = all('.colors button')
     second!.click()
     await settle()
@@ -345,7 +361,7 @@ describe('the page', () => {
   })
 
   it('mixes any other color in one step', async () => {
-    await open()
+    await openFront()
     await click('Any other color')
     const hue = one<HTMLInputElement>('.panel input[aria-label="Color"]')!
     for (const value of ['100', '200']) {
@@ -360,7 +376,7 @@ describe('the page', () => {
   })
 
   it('takes back a mixed color and what comes after it one by one', async () => {
-    await open()
+    await openFront()
     await click('Add dot')
     const [dot] = draft()!.front.items
     await click('Any other color')
@@ -400,7 +416,7 @@ describe('the page', () => {
     user.value = { id: 8, username: 'Jonas', isAdmin: false, picture: null }
     document.body.replaceChildren()
     await open()
-    expect(button('Front 0/5')).toBeDefined()
+    await click('Front 0/5')
     await click('Add sun')
     expect(draft(8)!.front.items).toHaveLength(1)
     expect(draft()).toEqual(red)

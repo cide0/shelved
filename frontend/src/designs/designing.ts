@@ -64,7 +64,8 @@ const newPlaces: Record<CoverPart, [x: number, y: number][]> = {
 
 export function useDesigning(start: Design, book: () => CoveredBook) {
   const design = ref(start)
-  const part = ref<CoverPart>('front')
+  /** The page begins with the part that is the furthest to the left. */
+  const part = ref<CoverPart>('back')
   /** The number of the picked shape on this part, or the label with the title on the front. */
   const picked = ref<number | 'label'>()
   const past = shallowRef<Design[]>([])
