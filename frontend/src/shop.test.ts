@@ -199,12 +199,22 @@ describe('the shop', () => {
     await openShop()
     expect(all('dialog h3').map(textOf)).toEqual(['Random cover', 'Extras', 'Shelves', 'Decorations'])
     expect(categories()).toEqual({
-      Extras: ['Wheel spin', 'Shelf side extension', 'Shelf top extension'],
+      Extras: ['Shelf top extension', 'Shelf side extension', 'Wheel spin'],
       Shelves: ['Dark wooden shelf', 'Plastic shelf'],
       Decorations: [
         'Candle', 'Hourglass', 'Plant pot', 'Cactus', 'Table clock', 'Lava lamp', 'Globe', 'Gramophone', 'Wiener dog',
       ],
     })
+  })
+
+  it('starts each category with the lowest price', async () => {
+    await open()
+    await openShop()
+    for (const category of all('dialog section[aria-labelledby]')) {
+      const costs = [...category.querySelectorAll('button')].flatMap((button) => /([\d,]+) coins/.exec(textOf(button)!)?.[1]!.replace(',', '') ?? []).map(Number)
+      expect(costs).toHaveLength(category.querySelectorAll('h4').length)
+      expect(costs).toEqual([...costs].sort((a, b) => a - b))
+    }
   })
 
   it.each([
@@ -574,7 +584,7 @@ describe('the types of the shelf', () => {
     expect(one('dialog')).toBeNull()
     expect(shown()[0]).toBe('dark')
     await openShop()
-    expect(categories().Shelves).toEqual(['Dark wooden shelf', 'Plastic shelf', 'Oak shelf'])
+    expect(categories().Shelves).toEqual(['Oak shelf', 'Dark wooden shelf', 'Plastic shelf'])
     expect(card('Dark wooden shelf')).toBe('Dark wooden shelf In use')
     await click('Use, Oak shelf')
     expect(shown()[0]).toBe('oak')

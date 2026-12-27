@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Everything that can be bought. The price is the button. The wide card with the random cover is at the top. Below it are
-// the categories: the extras, the shelves, and the decorations by their prices, with the dog as the last one.
+// the categories: the extras, the shelves and the decorations. Each of them starts with the lowest price, and sorts its
+// items by itself. Only the oak shelf, which everybody has, comes before all other shelves.
 import { computed, onMounted, reactive, ref, useId } from 'vue'
 import { decorationKinds, decorationNames, type DecorationKind } from '../../../shared/decorations.ts'
 import { plainShelf, type ShelfType, type SoldType } from '../../../shared/shelf.ts'
@@ -124,16 +125,33 @@ const stored = computed(() =>
   }),
 )
 
+/** The lowest price first. Items with the same price keep their order. */
+const byPrice = <T,>(items: readonly T[], priceOf: (item: T) => number) => [...items].sort((a, b) => priceOf(a) - priceOf(b))
+
+const extras = byPrice(
+  [
+    { item: 'spin' },
+    { item: 'section', name: 'Shelf side extension', side: 'side', books: 25 },
+    { item: 'top', name: 'Shelf top extension', side: 'top', books: 10 },
+  ] as const,
+  ({ item }) => prices[item],
+)
+/** The dog has a card of its own. */
+const decorations = computed(() => byPrice([...stored.value, { kind: 'dog' } as const], ({ kind }) => prices[kind]))
+
 const color = computed(() => (ownShelf.value ?? plainShelf).color)
 /** The oak one is only here to switch back to it. */
 const types = computed(() => {
   const owned: SoldType[] = ownShelf.value?.owned ?? []
   const used = ownShelf.value?.type
-  const list = [
+  const sold = [
     { type: 'dark', name: 'Dark wooden shelf', isOwned: owned.includes('dark') },
     { type: 'plastic', name: 'Plastic shelf', isOwned: owned.includes('plastic') },
-    ...(owned.length ? [{ type: 'oak', name: 'Oak shelf', isOwned: true } as const] : []),
   ] as const
+  const list = [
+    ...(owned.length ? [{ type: 'oak', name: 'Oak shelf', isOwned: true } as const] : []),
+    ...byPrice(sold, ({ type }) => prices[type]),
+  ]
   return list.map((shelf) => ({ ...shelf, isUsed: shelf.isOwned && shelf.type === used }))
 })
 </script>
@@ -165,36 +183,27 @@ const types = computed(() => {
       <section class="category" :aria-labelledby="`${headingId}-extras`">
         <h3 :id="`${headingId}-extras`">Extras</h3>
         <div class="items">
-          <section class="item">
-            <div class="picture" aria-hidden="true"><WheelPicture /></div>
-            <h4>Wheel spin</h4>
-            <PriceButton :price="prices.spin" :disabled="spin.sending" @click="spin.send()">
-              <span class="hidden">Wheel spin, </span>
-            </PriceButton>
-            <p v-if="spin.errors.form" class="error" role="alert">{{ spin.errors.form }}</p>
-          </section>
-          <section class="item">
-            <div class="picture" aria-hidden="true"><ShelfPicture type="oak" more="side" /></div>
-            <div>
-              <h4>Shelf side extension</h4>
-              <p>Room for 25 more books</p>
-            </div>
-            <PriceButton :price="prices.section" :disabled="changing.sending" @click="start('section')">
-              <span class="hidden">Shelf side extension, </span>
-            </PriceButton>
-            <p v-if="task === 'section' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
-          </section>
-          <section class="item">
-            <div class="picture" aria-hidden="true"><ShelfPicture type="oak" more="top" /></div>
-            <div>
-              <h4>Shelf top extension</h4>
-              <p>Room for 10 more books</p>
-            </div>
-            <PriceButton :price="prices.top" :disabled="changing.sending" @click="start('top')">
-              <span class="hidden">Shelf top extension, </span>
-            </PriceButton>
-            <p v-if="task === 'top' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
-          </section>
+          <template v-for="extra in extras" :key="extra.item">
+            <section v-if="extra.item === 'spin'" class="item">
+              <div class="picture" aria-hidden="true"><WheelPicture /></div>
+              <h4>Wheel spin</h4>
+              <PriceButton :price="prices.spin" :disabled="spin.sending" @click="spin.send()">
+                <span class="hidden">Wheel spin, </span>
+              </PriceButton>
+              <p v-if="spin.errors.form" class="error" role="alert">{{ spin.errors.form }}</p>
+            </section>
+            <section v-else class="item">
+              <div class="picture" aria-hidden="true"><ShelfPicture type="oak" :more="extra.side" /></div>
+              <div>
+                <h4>{{ extra.name }}</h4>
+                <p>Room for {{ extra.books }} more books</p>
+              </div>
+              <PriceButton :price="prices[extra.item]" :disabled="changing.sending" @click="start(extra.item)">
+                <span class="hidden">{{ extra.name }}, </span>
+              </PriceButton>
+              <p v-if="task === extra.item && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
+            </section>
+          </template>
         </div>
       </section>
       <section class="category" :aria-labelledby="`${headingId}-shelves`">
@@ -230,63 +239,65 @@ const types = computed(() => {
       <section class="category" :aria-labelledby="`${headingId}-decorations`">
         <h3 :id="`${headingId}-decorations`">Decorations</h3>
         <div class="items">
-          <section v-for="{ kind, name, placed, away, state } in stored" :key="kind" class="item">
-            <div class="picture" aria-hidden="true"><DecorationPicture class="decoration" :kind="kind" /></div>
-            <div>
-              <h4>{{ name }}</h4>
-              <p v-if="state" aria-live="polite">{{ state }}</p>
-            </div>
-            <div class="pair">
-              <AppButton
-                v-if="away.length"
-                variant="outlined"
-                :disabled="changing.sending"
-                @click="show({ decoration: away[0]! })"
+          <template v-for="one in decorations" :key="one.kind">
+            <section v-if="one.kind === 'dog'" class="item">
+              <div class="picture" aria-hidden="true"><img class="dog" :src="dogCard" alt="" draggable="false" /></div>
+              <div>
+                <h4>Wiener dog</h4>
+                <p aria-live="polite">{{ !ownShelf?.dog ? 'With its own bed' : ownShelf.dog.away ? 'Put away' : 'Placed' }}</p>
+              </div>
+              <!-- Gray until it is known whether the user already has it. -->
+              <PriceButton
+                v-if="!ownShelf?.dog"
+                :price="prices.dog"
+                :disabled="changing.sending || !ownShelf"
+                @click="start('dog')"
               >
-                Place it<span class="hidden">, {{ name }}</span>
-              </AppButton>
-              <AppButton
-                v-if="placed.length"
-                variant="outlined"
-                :disabled="changing.sending"
-                @click="putAway(kind, $event)"
-              >
-                Put away<span class="hidden">, {{ name }}</span>
-              </AppButton>
-              <PriceButton :price="prices[kind]" :disabled="changing.sending" @click="start(kind)">
-                <span class="hidden">{{ name }}, </span>
+                <span class="hidden">Wiener dog, </span>
               </PriceButton>
-            </div>
-            <p v-if="task === kind && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
-          </section>
-          <section class="item">
-            <div class="picture" aria-hidden="true"><img class="dog" :src="dogCard" alt="" draggable="false" /></div>
-            <div>
-              <h4>Wiener dog</h4>
-              <p aria-live="polite">{{ !ownShelf?.dog ? 'With its own bed' : ownShelf.dog.away ? 'Put away' : 'Placed' }}</p>
-            </div>
-            <!-- Gray until it is known whether the user already has it. -->
-            <PriceButton
-              v-if="!ownShelf?.dog"
-              :price="prices.dog"
-              :disabled="changing.sending || !ownShelf"
-              @click="start('dog')"
-            >
-              <span class="hidden">Wiener dog, </span>
-            </PriceButton>
-            <AppButton
-              v-else-if="ownShelf.dog.away"
-              variant="outlined"
-              :disabled="changing.sending"
-              @click="show('dog')"
-            >
-              Place it<span class="hidden">, Wiener dog</span>
-            </AppButton>
-            <AppButton v-else variant="outlined" :disabled="changing.sending" @click="putAway('dog', $event)">
-              Put away<span class="hidden">, Wiener dog</span>
-            </AppButton>
-            <p v-if="task === 'dog' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
-          </section>
+              <AppButton
+                v-else-if="ownShelf.dog.away"
+                variant="outlined"
+                :disabled="changing.sending"
+                @click="show('dog')"
+              >
+                Place it<span class="hidden">, Wiener dog</span>
+              </AppButton>
+              <AppButton v-else variant="outlined" :disabled="changing.sending" @click="putAway('dog', $event)">
+                Put away<span class="hidden">, Wiener dog</span>
+              </AppButton>
+              <p v-if="task === 'dog' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
+            </section>
+            <section v-else class="item">
+              <div class="picture" aria-hidden="true"><DecorationPicture class="decoration" :kind="one.kind" /></div>
+              <div>
+                <h4>{{ one.name }}</h4>
+                <p v-if="one.state" aria-live="polite">{{ one.state }}</p>
+              </div>
+              <div class="pair">
+                <AppButton
+                  v-if="one.away.length"
+                  variant="outlined"
+                  :disabled="changing.sending"
+                  @click="show({ decoration: one.away[0]! })"
+                >
+                  Place it<span class="hidden">, {{ one.name }}</span>
+                </AppButton>
+                <AppButton
+                  v-if="one.placed.length"
+                  variant="outlined"
+                  :disabled="changing.sending"
+                  @click="putAway(one.kind, $event)"
+                >
+                  Put away<span class="hidden">, {{ one.name }}</span>
+                </AppButton>
+                <PriceButton :price="prices[one.kind]" :disabled="changing.sending" @click="start(one.kind)">
+                  <span class="hidden">{{ one.name }}, </span>
+                </PriceButton>
+              </div>
+              <p v-if="task === one.kind && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
+            </section>
+          </template>
         </div>
       </section>
     </div>
