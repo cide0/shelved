@@ -48,7 +48,7 @@ beforeEach(() => {
   look = { type: 'oak', color: '#4FA3FF', sections: 0, decorations: [], dog: null, owned: [] }
   answer = async () => new Response(null, { status: 204 })
   isPhone = false
-  room = [582, 348]
+  room = [589, 357]
   slow = undefined
   borrowing = { available: [1, 2], asked: [], isShelfFull: false }
   requests = []
@@ -92,7 +92,7 @@ beforeEach(() => {
     return sizeOf(this)[1]!
   })
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-    { left: -6, top: 92, width: 582, height: 348, right: 576, bottom: 440 } as DOMRect,
+    { left: -13, top: 83, width: 589, height: 357, right: 576, bottom: 440 } as DOMRect,
   )
 })
 afterEach(() => {

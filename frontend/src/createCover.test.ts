@@ -134,7 +134,7 @@ beforeEach(() => {
   // jsdom has no pointers that stay with an element.
   Element.prototype.setPointerCapture = () => {}
   vi.stubGlobal('scrollTo', () => {})
-  const sizeOf = (element: HTMLElement) => (element.classList.contains('area') ? [1132, 680] : [1100, 664])
+  const sizeOf = (element: HTMLElement) => (element.classList.contains('area') ? [1146, 698] : [1100, 664])
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
     return sizeOf(this)[0]!
   })

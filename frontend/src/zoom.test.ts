@@ -185,3 +185,37 @@ describe('a shelf with more sections', () => {
     }
   })
 })
+
+describe('a shelf that is also drawn to the left of and above its box', () => {
+  const overhang = { left: 14, top: 18 }
+  const windows = [desktop, phone, landscape, wide].map((sizes) => ({ ...sizes, overhang }))
+  /** The edges of everything that is drawn. */
+  const edges = ({ x, y, scale }: View) => ({
+    left: x - overhang.left * scale,
+    top: y - overhang.top * scale,
+    right: x + content.width * scale,
+    bottom: y + content.height * scale,
+  })
+
+  it('is in the middle at the start with all that is drawn', () => {
+    for (const sizes of windows) {
+      const { left, top, right, bottom } = edges(wholeView(sizes))
+      expect(left).toBeGreaterThan(15.9)
+      expect(top).toBeGreaterThan(7.9)
+      expect(left + right).toBeCloseTo(sizes.room.width)
+      expect(top + bottom).toBeCloseTo(sizes.room.height)
+    }
+  })
+
+  it('can be moved to all of its edges from close by, but not further', () => {
+    for (const sizes of windows) {
+      const start = edges(wholeView(sizes))
+      const near = zoom(wholeView(sizes), sizes, { x: 100, y: 100 }, 50)
+      const drag = (way: number) => edges(changeView(near, sizes, { x: 0, y: 0 }, { x: way, y: way }))
+      expect(drag(1e6).left).toBeCloseTo(start.left)
+      expect(drag(1e6).top).toBeCloseTo(start.top)
+      expect(drag(-1e6).right).toBeCloseTo(start.right)
+      expect(drag(-1e6).bottom).toBeCloseTo(start.bottom)
+    }
+  })
+})

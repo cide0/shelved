@@ -78,8 +78,8 @@ beforeEach(() => {
   )
   URL.createObjectURL = () => 'blob:drawing'
   Element.prototype.animate = vi.fn()
-  // The shelf is drawn at its own size, 16 to the right and 8 down.
-  const sizeOf = (element: HTMLElement) => (element.classList.contains('area') ? [1132, 768] : [1100, 752])
+  // The shelf is drawn at its own size, 30 to the right and 26 down.
+  const sizeOf = (element: HTMLElement) => (element.classList.contains('area') ? [1146, 786] : [1100, 752])
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
     return sizeOf(this)[0]!
   })
@@ -391,7 +391,7 @@ describe('the dog', () => {
 
 describe('the name of the dog', () => {
   beforeEach(() => {
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1132, 768))
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(-14, -18, 1146, 786))
   })
 
   const tag = () => textOf(find('.tag'))

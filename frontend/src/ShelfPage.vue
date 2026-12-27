@@ -43,6 +43,7 @@ import {
   standingBooks,
   type Poses,
 } from './standing.ts'
+import { shelfDepth } from './shelf.ts'
 import { useTopBooks } from './topBooks.ts'
 import { useDecorations } from './useDecorations.ts'
 import { useDog } from './useDog.ts'
@@ -484,6 +485,7 @@ function press(event: PointerEvent) {
         class="view"
         :grab="(...press) => Boolean(shelfBooks?.grab(...press))"
         :locked="Boolean(shelfBooks?.held)"
+        :overhang="shelfDepth"
         @change="shelfBooks?.changeView()"
         @tap="shelfBooks?.tap($event)"
       >

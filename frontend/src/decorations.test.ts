@@ -86,7 +86,7 @@ beforeEach(() => {
   URL.createObjectURL = () => 'blob:drawing'
   // The shelf is drawn at its own size, 16 to the right and 8 down.
   const sizeOf = (element: HTMLElement) =>
-    element.classList.contains('area') ? [1132, 680] : [parseFloat(element.querySelector<HTMLElement>('.shelf')?.style.width ?? '1100'), 664]
+    element.classList.contains('area') ? [1146, 698] : [parseFloat(element.querySelector<HTMLElement>('.shelf')?.style.width ?? '1100'), 664]
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
     return sizeOf(this)[0]!
   })

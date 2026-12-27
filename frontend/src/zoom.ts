@@ -9,13 +9,21 @@ export interface Size {
   height: number
 }
 
+/** How far something is drawn beyond the left and the upper edge of its box. */
+export interface Overhang {
+  left: number
+  top: number
+}
+
 /** The part of the page that shows the shelf, and the shelf itself at scale 1. */
 export interface Sizes {
   room: Size
   content: Size
+  /** Belongs to what is visible, but all places are still measured from the corner of the box. */
+  overhang?: Overhang
 }
 
-/** Where the top left corner of the shelf is in the room, and how big the shelf is drawn. */
+/** Where the top left corner of the shelf, without its overhang, is in the room, and how big the shelf is drawn. */
 export interface View extends Point {
   scale: number
 }
@@ -24,29 +32,39 @@ const margin = 16
 
 export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
+const noOverhang: Overhang = { left: 0, top: 0 }
+
 const middle = ({ width, height }: Size): Point => ({ x: width / 2, y: height / 2 })
 
 /** The start: everything is visible and in the middle. It never gets smaller than this. */
-export function wholeView({ room, content }: Sizes): View {
-  const scale = Math.min((room.width - 2 * margin) / content.width, (room.height - margin) / content.height)
-  return { scale, x: (room.width - content.width * scale) / 2, y: (room.height - content.height * scale) / 2 }
+export function wholeView({ room, content, overhang: { left, top } = noOverhang }: Sizes): View {
+  const width = content.width + left
+  const height = content.height + top
+  const scale = Math.min((room.width - 2 * margin) / width, (room.height - margin) / height)
+  return {
+    scale,
+    x: (room.width - width * scale) / 2 + left * scale,
+    y: (room.height - height * scale) / 2 + top * scale,
+  }
 }
 
 /** Zooms, and moves what is seen at one point to another point, as far as the limits allow it. */
 export function changeView(view: View, sizes: Sizes, from: Point, to: Point, factor = 1): View {
-  const { room, content } = sizes
+  const { room, content, overhang: { left, top } = noOverhang } = sizes
   const whole = wholeView(sizes)
   const scale = clamp(view.scale * factor, whole.scale, Math.max(2, 1.5 * whole.scale))
   if (scale === whole.scale) return whole
   // The shelf always covers the place that it has at the start. So it cannot get lost, zooming out ends in the middle,
   // and a point on the shelf can stay in place whenever the user zooms in.
-  const hold = (position: number, first: number, room: number, size: number) =>
-    clamp(position, room - first - size * scale, first)
+  const hold = (position: number, start: number, room: number, size: number, over: number) => {
+    const first = start - over * whole.scale
+    return clamp(position, room - first - size * scale, first + over * scale)
+  }
   const move = (axis: 'x' | 'y') => to[axis] - (from[axis] - view[axis]) * (scale / view.scale)
   return {
     scale,
-    x: hold(move('x'), whole.x, room.width, content.width),
-    y: hold(move('y'), whole.y, room.height, content.height),
+    x: hold(move('x'), whole.x, room.width, content.width, left),
+    y: hold(move('y'), whole.y, room.height, content.height, top),
   }
 }
 

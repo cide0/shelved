@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // The shelf without its books: the first part, and at its right end the sections that the user has bought. The
 // compartments between the boards are open at the back. What stands on it comes from outside.
-// Everybody sees it from above and stands in front of the first part. So the inner walls on both sides of that part are
-// visible, and only the left sides of all posts further to the right.
+// Everybody sees it from the left and from above. So the left sides of all posts are visible, which is the outside of the
+// shelf at its left end, and the tops of all boards.
 import { shelf, shelfWidth, type ShelfLook } from '../../../shared/shelf.ts'
+import { lidClip, lidEndMask, lidEndWidth, lidHeight } from '../lid.ts'
+import { shelfDepth } from '../shelf.ts'
 
 defineProps<ShelfLook & {
   /** The last section was just bought. */
@@ -13,6 +15,8 @@ defineProps<ShelfLook & {
 }>()
 
 const lid = '0 0, 0 0, -130px -330px'
+/** How round the corners of the lid are. */
+const lidRadius = (type: ShelfLook['type']) => (type === 'plastic' ? 6 : 2)
 const compartments = [
   { board: [60, 20], top: [80, 100] },
   { board: [420, 140], top: [440, 220] },
@@ -31,9 +35,25 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
 </script>
 
 <template>
-  <div class="shelf" :class="[type, { floored: hasDog }]" :style="{ width: `${shelfWidth(sections)}px`, '--plastic': color }">
+  <div
+    class="shelf"
+    :class="[type, { floored: hasDog }]"
+    :style="{
+      width: `${shelfWidth(sections)}px`,
+      '--plastic': color,
+      '--left': `${shelfDepth.left}px`,
+      '--up': `${shelfDepth.top}px`,
+      '--lid': `${lidHeight}px`,
+      '--round': `${lidRadius(type)}px`,
+    }"
+  >
+    <div class="lid-back" :style="{ clipPath: lidClip(lidRadius(type)) }">
+      <div class="lid-top" />
+      <div class="lid-end" :style="{ width: `${lidEndWidth}px`, maskImage: lidEndMask(lidRadius(type)) }" />
+    </div>
     <div class="board lid" :style="{ backgroundPosition: lid }" />
     <div class="frame">
+      <div class="outside" />
       <div class="post" />
       <template v-for="(_, part) in sections + 1" :key="part">
         <div
@@ -41,7 +61,6 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
           :class="{ arriving: isExtended && part === sections }"
           :style="{ width: partWidth(part) }"
         >
-          <div v-if="!part" class="side left" :style="cut([180, 240], part)" />
           <div class="side" :style="cut([100, 60], part)" />
           <template v-for="{ board, top } in compartments" :key="board[0]">
             <div class="compartment">
@@ -84,24 +103,24 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
 }
 
 .board,
-.top {
+.top,
+.lid-top {
   --picture: url('../assets/oak.jpg');
 }
 
 .post,
-.side {
+.side,
+.outside,
+.lid-end {
   --picture: url('../assets/oak-upright.jpg');
 }
 
-.board,
-.post,
-.side,
-.top {
+:is(.board, .post, .side, .top, .outside, .lid-top, .lid-end) {
   background-color: var(--behind);
   background-image: var(--in-shade, none), linear-gradient(var(--stain), var(--stain)), var(--picture);
 }
 
-.plastic :is(.board, .post, .side, .top) {
+.plastic :is(.board, .post, .side, .top, .outside, .lid-top, .lid-end) {
   background: var(--in-shade, none), var(--plastic);
 }
 
@@ -114,7 +133,7 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--shine) 65%, transparent),
     inset 0 -5px 6px -3px color-mix(in srgb, var(--shade) 55%, transparent),
-    0 10px 14px -4px color-mix(in srgb, var(--color-shadow) 60%, transparent);
+    var(--thrown, 0 10px 14px -4px color-mix(in srgb, var(--color-shadow) 60%, transparent));
 }
 
 .plastic .board {
@@ -126,15 +145,36 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
     inset 0 3px 3px -1px color-mix(in srgb, var(--light) 75%, transparent),
     inset 0 9px 6px -5px color-mix(in srgb, var(--light) 30%, transparent),
     inset 0 -7px 7px -3px color-mix(in srgb, var(--dark) 28%, transparent),
-    0 10px 14px -4px color-mix(in srgb, var(--dark) 60%, transparent);
+    var(--thrown, 0 10px 14px -4px color-mix(in srgb, var(--dark) 60%, transparent));
 }
 
-.lid {
+.shelf .lid {
+  --thrown: 0 0 transparent;
+
   z-index: 1;
-  height: 26px;
+  height: var(--lid);
+  border-radius: var(--round);
+}
+
+/* The lid throws its shadow from behind, or its front would seem to float in front of its left end. */
+.lid-back,
+.shelf::before {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+}
+
+.shelf::before {
+  top: 0;
+  left: 0;
+  height: var(--lid);
+  border-radius: var(--round);
+  box-shadow: 0 10px 14px -4px color-mix(in srgb, var(--color-shadow) 60%, transparent);
+  content: '';
 }
 
 .frame {
+  position: relative;
   display: flex;
   /* The posts are in front of the boards, but not in front of what stands on them. */
   isolation: isolate;
@@ -173,8 +213,8 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
 }
 
 /*
- * The side of the post at the right end and the top of the board, both in the shade. Everything runs 14 to the left and
- * 18 up on its way to the back. Only at the left end of the shelf it runs to the right.
+ * The left side of the post at the right end and the top of the board, both in the shade. On its way to the back,
+ * everything runs to the left and up.
  */
 .side {
   --dim: color-mix(in srgb, var(--deep-shade) 52%, transparent);
@@ -185,14 +225,55 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
   right: 0;
   /* Behind the boards and down to the floor, where it ends a little above the round corner of the post. */
   bottom: -22px;
-  width: 14px;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - 18px));
+  width: var(--left);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--up)));
 }
 
-.left {
-  right: auto;
+/* The same side of the first post, which gets more light. It starts behind the end of the lid. */
+.outside {
+  --dim: color-mix(in srgb, var(--deep-shade) 38%, transparent);
+  --in-shade: linear-gradient(var(--dim), var(--dim));
+
+  position: absolute;
+  top: calc(-1 * var(--up));
+  bottom: -22px;
+  left: calc(-1 * var(--left));
+  width: var(--left);
+  background-position: 0 0, 0 0, -180px -240px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--up)));
+}
+
+/* The lid from above and from the left. Its outline is as round as its front. */
+.lid-back {
+  top: calc(-1 * var(--up));
+  left: calc(-1 * var(--left));
+  height: calc(var(--up) + var(--lid));
+}
+
+.lid-top,
+.lid-end {
+  position: absolute;
+  top: 0;
+  bottom: 0;
   left: 0;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), 0 100%);
+}
+
+.lid-top {
+  /* It gets the most light. */
+  --in-shade: linear-gradient(
+    color-mix(in srgb, var(--shine) 16%, transparent),
+    color-mix(in srgb, var(--shine) 42%, transparent) var(--up)
+  );
+
+  right: 0;
+  background-position: 0 0, 0 0, -60px -120px;
+}
+
+.lid-end {
+  --dim: color-mix(in srgb, var(--deep-shade) 38%, transparent);
+  --in-shade: linear-gradient(var(--dim), var(--dim));
+
+  background-position: 0 0, 0 0, -330px -90px;
 }
 
 .top {
@@ -207,11 +288,7 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
   bottom: -1px;
   left: 0;
   height: 19px;
-  clip-path: polygon(0 100%, 0 0, calc(100% - 14px) 0, 100% 18px, 100% 100%);
-}
-
-.left ~ .compartment .top {
-  clip-path: polygon(0 100%, 0 18px, 14px 0, calc(100% - 14px) 0, 100% 18px, 100% 100%);
+  clip-path: polygon(0 100%, 0 0, calc(100% - var(--left)) 0, 100% var(--up), 100% 100%);
 }
 
 /* Plastic lets some light through. */
@@ -219,6 +296,21 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
   --dim: color-mix(in srgb, var(--color-shadow) 32%, transparent);
 
   bottom: -20px;
+}
+
+.plastic :is(.outside, .lid-end) {
+  --dim: color-mix(in srgb, var(--color-shadow) 22%, transparent);
+}
+
+.plastic .outside {
+  bottom: -20px;
+}
+
+.plastic .lid-top {
+  --in-shade: linear-gradient(
+    color-mix(in srgb, var(--color-shadow) 16%, transparent),
+    color-mix(in srgb, var(--color-shadow) 3%, transparent) var(--up)
+  );
 }
 
 .plastic .top {

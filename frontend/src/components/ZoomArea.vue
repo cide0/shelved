@@ -9,12 +9,13 @@ import {
   viewBetween,
   wheelFactor,
   wholeView,
+  type Overhang,
   type Point,
   type Sizes,
   type View,
 } from '../zoom.ts'
 
-const { grab, locked } = defineProps<{
+const { grab, locked, overhang } = defineProps<{
   /**
    * Asked when a press starts to move or was `held` for a moment. If something was grabbed, the
    * pointer no longer belongs to the view.
@@ -22,6 +23,8 @@ const { grab, locked } = defineProps<{
   grab?: (start: PointerEvent, now: PointerEvent, held: boolean) => boolean
   /** While something else uses the mouse or the fingers. */
   locked?: boolean
+  /** How far the content is drawn beyond its box. It never changes. */
+  overhang?: Overhang
 }>()
 
 const emit = defineEmits<{
@@ -45,7 +48,7 @@ function measure() {
     height: element.offsetHeight,
   })
   const old = sizes
-  const now = { room: size(area.value!), content: size(content.value!) }
+  const now = { room: size(area.value!), content: size(content.value!), overhang }
   if (JSON.stringify(now) === JSON.stringify(old)) return
   sizes = now
   // A flight ends at once where it was going.

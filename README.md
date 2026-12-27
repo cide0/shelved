@@ -96,7 +96,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
 
 ### Your shelf
 
-- **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall. In the shop, you can make it longer and get other kinds of shelves, decorations and a dog, see "Shop".
+- **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall. You see it from the left and a little from above, also when it gets longer. In the shop, you can make it longer and get other kinds of shelves, decorations and a dog, see "Shop".
   - The logo at the top left always leads back to the start of your own shelf. On phones, the small icon of the app takes its place.
 - **Number of books:** Next to "Your shelf" you see how many books you have and how many fit on your shelf, for example "48 / 50". Books you have borrowed count too, and so do your own ones that are lent. Each section from the shop makes room for 25 more. The number can go above the limit, for example "51 / 50", as described under "Borrowing books".
 - **Search your shelf:** Type a title or an author into the search field above the shelf. The books that match are highlighted while you type, and everything else on the shelf gets darker.

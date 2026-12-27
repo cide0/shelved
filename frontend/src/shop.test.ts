@@ -124,7 +124,7 @@ beforeEach(() => {
   URL.createObjectURL = () => 'blob:drawing'
   // The shelf is drawn at its own size, 16 to the right.
   const sizeOf = (element: HTMLElement) =>
-    element.classList.contains('area') ? [1132, 680] : [parseFloat(element.querySelector<HTMLElement>('.shelf')?.style.width ?? '1100'), 664]
+    element.classList.contains('area') ? [1146, 698] : [parseFloat(element.querySelector<HTMLElement>('.shelf')?.style.width ?? '1100'), 664]
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
     return sizeOf(this)[0]!
   })
@@ -464,15 +464,16 @@ const view = () => one('.view .content')!.style.transform.match(/[\d.]+/g)!.map(
 const expectWhole = (width: number) =>
   vi.waitFor(() => {
     const [x, y, scale] = view()
-    expect(scale).toBeCloseTo(1100 / width)
-    expect(x).toBeCloseTo(16)
-    expect(y).toBeCloseTo((680 - 664 * scale!) / 2)
+    // Everything runs 14 to the left and 18 up on its way to the back.
+    expect(scale).toBeCloseTo(1114 / (width + 14))
+    expect(x).toBeCloseTo(16 + 14 * scale!)
+    expect(y).toBeCloseTo((698 - 682 * scale!) / 2 + 18 * scale!)
   })
 
 describe('more shelf space', () => {
   it('makes the shelf longer, closes the shop and shows all of it', async () => {
     await open()
-    expect([count(), shown()[2], view()]).toEqual(['2 / 50', 1, [16, 8, 1]])
+    expect([count(), shown()[2], view()]).toEqual(['2 / 50', 1, [30, 26, 1]])
     await openShop()
     await click('More shelf space, 2,000 coins')
     expect(one('dialog')).toBeNull()
@@ -504,7 +505,7 @@ describe('more shelf space', () => {
     await open()
     expect(shown()[2]).toBe(21)
     // It was first measured before the backend has said how long it is.
-    expect(view()).toEqual([16, 8, 1])
+    expect(view()).toEqual([30, 26, 1])
     resize()
     await settle()
     await expectWhole(12100)
