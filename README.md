@@ -491,3 +491,7 @@ There are different make targets available to install and run this project:
 - `make migration` - Create the file for a table change after the tables were edited.
 - `make db-reset` - Delete the local database and start with an empty one.
 - `make prod` - Build the production container and run it at http://localhost:3001, next to the local app and with the same database.
+
+## Pictures of the Decorations
+
+The candle, the hourglass, the table clock, the lava lamp, the globe and the fireplace in the shop were made with a small 3D renderer in `design/decoration-renderer`. Its README describes how to change them and how to make more in the same style. The app itself doesn't need it.
