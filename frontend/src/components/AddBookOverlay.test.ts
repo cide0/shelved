@@ -4,6 +4,7 @@ import type { FoundBook } from '../../../shared/books.ts'
 import AddBookOverlay from './AddBookOverlay.vue'
 import BarcodeScanner from './BarcodeScanner.vue'
 import { addDialogs } from './testDialog.ts'
+import { createTestRouter } from './testRouter.ts'
 
 enableAutoUnmount(afterEach)
 
@@ -62,7 +63,7 @@ afterEach(() => {
 })
 
 function open(props = {}) {
-  const page = mount(AddBookOverlay, { attachTo: document.body, props })
+  const page = mount(AddBookOverlay, { attachTo: document.body, props, global: { plugins: [createTestRouter()] } })
   const visible = <Type extends HTMLElement = HTMLElement>(selector: string) =>
     page.findAll<Type>(selector).filter((found) => {
       for (let e: HTMLElement | null = found.element; e; e = e.parentElement) {

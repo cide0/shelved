@@ -6,7 +6,7 @@ import { plainShelf, type ShelfType, type SoldType } from '../../../shared/shelf
 import { prices } from '../../../shared/shop.ts'
 import dogCard from '../assets/dog-card.webp'
 import { formatCoins } from '../coins.ts'
-import { collection, drawingOf, loadCollection, loadPatterns, patternCount } from '../covers.ts'
+import { drawingOf, isAllUnboxed, loadCollection, loadPatterns, patternCount, unboxedCount } from '../covers.ts'
 import {
   buyDecoration,
   buyDog,
@@ -122,13 +122,13 @@ const types = computed(() => {
         <div class="text">
           <h3>Random cover</h3>
           <p>
-            <template v-if="collection && patternCount">
-              {{ formatCoins(collection.length) }} of {{ formatCoins(patternCount) }} unboxed
+            <template v-if="unboxedCount !== undefined && patternCount">
+              {{ formatCoins(unboxedCount) }} of {{ formatCoins(patternCount) }} unboxed
             </template>
           </p>
           <PriceButton
             :price="prices.cover"
-            :disabled="patternCount !== undefined && collection?.length === patternCount"
+            :disabled="isAllUnboxed"
             @click="emit('unbox')"
           >
             <span class="hidden">Random cover, </span>

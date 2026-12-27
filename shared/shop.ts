@@ -1,7 +1,8 @@
 // The shop: what everything costs, and what the backend and the browser tell each other about it.
+import type { Design } from './designs.ts'
 
 /** In coins. */
-export const prices = { cover: 1000, spin: 3000, section: 2000, dark: 2000, plastic: 3000, plant: 2000, cactus: 2000, dog: 10_000 }
+export const prices = { cover: 1000, design: 2500, spin: 3000, section: 2000, dark: 2000, plastic: 3000, plant: 2000, cactus: 2000, dog: 10_000 }
 
 export const tooFewCoins = 'You don’t have enough coins.'
 
@@ -12,8 +13,17 @@ export interface UnboxedCover {
   pattern: string
 }
 
+/** A cover that a user has made. */
+export interface MadeCover {
+  id: number
+  design: Design
+}
+
+/** Both of them cost coins, and can be put on any book of their owner. */
+export type BoughtCover = UnboxedCover | MadeCover
+
 /** The same in the collection of its owner. */
-export interface OwnCover extends UnboxedCover {
+export type OwnCover = BoughtCover & {
   /** The book it is on. */
   book: { id: number; title: string } | null
 }

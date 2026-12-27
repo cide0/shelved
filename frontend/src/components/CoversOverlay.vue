@@ -1,12 +1,15 @@
 <script setup lang="ts">
-// The covers that a book can have: its original one and all that the user has unboxed.
+// The covers that a book can have: its original one and all that the user has unboxed or made.
 import { computed, onMounted, reactive } from 'vue'
+import { useRouter } from 'vue-router'
 import type { FormErrors } from '../../../shared/accounts.ts'
 import type { Book } from '../../../shared/books.ts'
 import { prices } from '../../../shared/shop.ts'
-import { collection, loadCollection, patternCount, patternOf } from '../covers.ts'
+import { collection, isAllUnboxed, loadCollection, nameOf } from '../covers.ts'
+import { createCoverFor } from '../makingCovers.ts'
 import { useLoadedPicture } from '../opening/picture.ts'
 import { useSending } from '../sending.ts'
+import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
 import CoinBalance from './CoinBalance.vue'
 import CoverPicture from './CoverPicture.vue'
@@ -14,7 +17,7 @@ import PriceButton from './PriceButton.vue'
 
 const { book, wear } = defineProps<{
   book: Book
-  /** Puts an unboxed cover on the book, or the original one with null, and closes this. */
+  /** Puts an unboxed or own cover on the book, or the original one with null, and closes this. */
   wear: (cover: number | null) => Promise<FormErrors | undefined>
 }>()
 const emit = defineEmits<{ close: []; unbox: [] }>()
@@ -32,7 +35,7 @@ const covers = computed(() => [
     .sort((a, b) => Number(b.id === current) - Number(a.id === current))
     .map((cover) => ({
       id: cover.id,
-      name: patternOf(cover)?.name,
+      name: nameOf(cover),
       on: cover.book && cover.book.id !== book.id ? cover.book.title : undefined,
       book: { ...book, cover },
     })),
@@ -46,7 +49,10 @@ function choose(id: number | null) {
   void wearing.send()
 }
 
-const problem = computed(() => wearing.errors.form ?? loading.errors.form)
+const router = useRouter()
+const creating = reactive(useSending(() => createCoverFor(router, book.id)))
+
+const problem = computed(() => creating.errors.form ?? wearing.errors.form ?? loading.errors.form)
 </script>
 
 <template>
@@ -64,13 +70,10 @@ const problem = computed(() => wearing.errors.form ?? loading.errors.form)
     <template #footer>
       <div class="footer">
         <p v-if="problem" role="alert">{{ problem }}</p>
-        <PriceButton
-          :price="prices.cover"
-          :disabled="patternCount !== undefined && collection?.length === patternCount"
-          @click="emit('unbox')"
-        >
-          Unbox a new cover
-        </PriceButton>
+        <div class="buttons">
+          <PriceButton :price="prices.cover" :disabled="isAllUnboxed" @click="emit('unbox')">Unbox a new cover</PriceButton>
+          <AppButton variant="outlined" :disabled="creating.sending" @click="creating.send()">Create a cover</AppButton>
+        </div>
       </div>
     </template>
   </AppOverlay>
@@ -153,6 +156,17 @@ li button:focus-visible .picture {
   gap: 12px;
 }
 
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.buttons button {
+  flex: 1 1 auto;
+  padding-inline: 16px;
+}
+
 p {
   margin: 0;
   color: var(--color-danger);
@@ -163,10 +177,6 @@ p {
 @container (max-width: 459px) {
   ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .footer button {
-    padding-inline: 8px;
   }
 }
 

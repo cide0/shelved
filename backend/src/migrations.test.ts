@@ -232,3 +232,28 @@ it('keeps the accounts and decorations when the dog is added, which nobody has y
   expect((await db.execute(all[0]!)).rows).toEqual(accounts!.map((row) => ({ ...(row as object), dog: null })))
   expect((await db.execute(all[1]!)).rows).toEqual(decorations)
 }, 20_000)
+
+it('keeps all unboxed covers when users can make their own', async () => {
+  const all = sql`select * from covers order by id`
+  let old: unknown[] = []
+  const db = await migrateFrom(18, async (db) => {
+    await db.execute(sql`insert into users (username, password_hash, friend_code) values ('mira', 'x', 'ABCDEFGH')`)
+    await db.execute(sql`
+      insert into books (owner_id, title, author, spine_color, text_color, height, owned, times_read, comment)
+      values (1, 'Momo', 'Michael Ende', '#7A5BD0', '#FFFFFF', 140, true, 0, '')`)
+    await db.execute(sql`
+      insert into covers (owner_id, pattern, book_id) values (1, 'mushrooms-forest-3', 1), (1, 'plaid-cherry-1', null)`)
+    old = (await db.execute(all)).rows
+  })
+  expect(old).toHaveLength(2)
+  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), design: null })))
+
+  // Each cover is either unboxed or made. A user can have several of their own.
+  const add = (pattern: string | null, design: string | null) =>
+    db.execute(sql`insert into covers (owner_id, pattern, design) values (1, ${pattern}, ${design})`)
+  await add(null, '{}')
+  await add(null, '{}')
+  await expect(add(null, null)).rejects.toThrow()
+  await expect(add('fish-ocean-2', '{}')).rejects.toThrow()
+  await expect(add('plaid-cherry-1', null)).rejects.toThrow()
+}, 20_000)

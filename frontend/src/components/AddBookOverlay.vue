@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onUnmounted, reactive, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import {
   noOwnDetails,
   readIsbn,
@@ -9,10 +10,11 @@ import {
   type FoundBook,
   type OwnDetails,
 } from '../../../shared/books.ts'
-import type { UnboxedCover } from '../../../shared/shop.ts'
+import type { BoughtCover } from '../../../shared/shop.ts'
 import { isVisible } from '../../../shared/text.ts'
 import type { Wish } from '../../../shared/wishes.ts'
 import { addBook, isbnText, loadCover } from '../books.ts'
+import { createCoverForForm, takeForm } from '../makingCovers.ts'
 import { roomCheck } from '../room.ts'
 import { useSending } from '../sending.ts'
 import { addWish } from '../wishes.ts'
@@ -39,8 +41,11 @@ const emit = defineEmits<{ close: []; added: [book: Book]; wished: [wish: Wish] 
 let isClosed = false
 onUnmounted(() => (isClosed = true))
 
+/** The user comes back from making a cover for the book that they were typing in. */
+const waiting = takeForm()
+
 // "edit" are the fields with the details of a found book, "type" the same fields for a book of one's own.
-const step = ref<'search' | 'scan' | 'details' | 'edit' | 'type'>('search')
+const step = ref<'search' | 'scan' | 'details' | 'edit' | 'type'>(waiting ? 'type' : 'search')
 const title = computed(() => {
   if (step.value === 'search') return 'Add a book'
   if (step.value === 'scan') return 'Scan the barcode'
@@ -48,25 +53,30 @@ const title = computed(() => {
 })
 const isForm = computed(() => step.value !== 'search' && step.value !== 'scan')
 
-const searchText = ref('')
+const searchText = ref(waiting?.searchText ?? '')
 const noDetails = { title: '', author: '', isbn: '', pages: '' }
 /** The result that the user has clicked, and its details as the user has changed them. */
 const chosen = ref<FoundBook>()
 const found = ref({ ...noDetails })
 /** Undefined until the user changes the field. Until then, it shows the ISBN from the search. */
-const ownIsbn = ref<string>()
+const ownIsbn = ref(waiting?.isbn)
 const searchedIsbn = computed(() => (readIsbn(searchText.value) ? searchText.value.trim() : ''))
 const typedIsbn = computed({
   get: () => ownIsbn.value ?? searchedIsbn.value,
   set: (isbn) => (ownIsbn.value = isbn),
 })
-const typed = ref({ ...noDetails, isbn: typedIsbn })
+const typed = ref({
+  title: waiting?.title ?? '',
+  author: waiting?.author ?? '',
+  isbn: typedIsbn,
+  pages: waiting?.pages ?? '',
+})
 const details = computed(() => (step.value === 'type' ? typed.value : found.value))
 // These stay the same when the user goes back and chooses another edition.
-const own = ref<OwnDetails>({ ...noOwnDetails })
+const own = ref<OwnDetails>({ ...(waiting?.own ?? noOwnDetails) })
 /** For a book that is typed in. */
-const unboxed = shallowRef<UnboxedCover>()
-const list = ref<'shelf' | 'wishlist'>('shelf')
+const bought = shallowRef<BoughtCover | undefined>(waiting?.cover)
+const list = ref<'shelf' | 'wishlist'>(waiting?.list ?? 'shelf')
 watch(list, () => (adding.errors = {}))
 
 const isbn = computed(() => readIsbn(found.value.isbn) ?? null)
@@ -126,6 +136,24 @@ async function goBack() {
   step.value = 'search'
   await nextTick()
   opener?.focus()
+  // The results were gone after making a cover. If they are here again already, this does nothing.
+  if (waiting) search.value!.search()
+}
+
+const router = useRouter()
+/** Leads to the page on which the user makes a cover, and keeps everything here until they are back. */
+function createCover() {
+  const { title, author, pages } = typed.value
+  return createCoverForForm(router, {
+    searchText: searchText.value,
+    title,
+    author,
+    isbn: ownIsbn.value,
+    pages,
+    own: { ...own.value },
+    list: list.value,
+    cover: bought.value,
+  })
 }
 
 async function searchScanned(isbn: string) {
@@ -148,7 +176,7 @@ const adding = reactive(
   useSending(async () => {
     const isTyped = step.value === 'type'
     const book = { ...details.value, googleId: isTyped ? null : googleId.value }
-    const cover = isTyped ? unboxed.value?.id : undefined
+    const cover = isTyped ? bought.value?.id : undefined
     // What is missing in the form comes first. The backend says it.
     if (list.value === 'shelf' && isVisible(book.title) && isVisible(book.author)) {
       const noRoom = await room?.forNew(Number(book.pages) || null)
@@ -203,7 +231,7 @@ const pagesText = computed(() => {
       <GoogleNote v-if="step !== 'type' && coverId">
         <GoogleLink :id="coverId" :title="found.title" />
       </GoogleNote>
-      <NewCover v-if="step === 'type' && list === 'shelf'" v-model="unboxed" :book="typed" />
+      <NewCover v-if="step === 'type' && list === 'shelf'" v-model="bought" :book="typed" :create="createCover" />
       <ListSwitch v-model="list" :class="{ early: step === 'details' }" />
       <OwnFields v-if="list === 'shelf'" v-model="own" :errors="adding.errors" />
     </form>

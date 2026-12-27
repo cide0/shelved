@@ -2,6 +2,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { emptyDesign, type Design } from '../../shared/designs.ts'
 import { patternById } from '../../shared/patterns.ts'
 import { prices } from '../../shared/shop.ts'
 import { createApp } from './app.ts'
@@ -57,6 +58,13 @@ const coinsOf = async (who: typeof mira) => (await send(who, 'GET', 'me/coins'))
 const setCoins = (who: typeof mira, coins: number) => db.update(users).set({ coins }).where(eq(users.id, who.id))
 const collection = async (who = mira) => (await send(who, 'GET', 'covers')).body
 const unbox = async (who = mira) => (await send(who, 'POST', 'covers')).body.cover as { id: number; pattern: string }
+const design: Design = {
+  ...emptyDesign(),
+  spine: { base: '#F5E6B8', items: [{ id: 'fish', a: '#F26B3A', b: '#12344D', x: 20, y: 30, s: 0.72, r: -90 }] },
+  font: 'caveat',
+}
+const make = async (who = mira) =>
+  (await send(who, 'POST', 'covers/designs', { design })).body.cover as { id: number; design: Design }
 const wear = (book: number, cover: unknown, who = mira) => send(who, 'PUT', `books/${book}/cover`, { cover })
 
 const form = {
@@ -244,6 +252,115 @@ describe('adding a book with an unboxed cover', () => {
     }
     expect(await collection(jonas)).toMatchObject([{ id: theirs.id, book: null }])
     expect((await send(mira, 'POST', 'books', { ...form, cover: 'x' })).status).toBe(400)
+  })
+})
+
+describe('making a cover', () => {
+  it('takes 2,500 coins and puts it into the collection', async () => {
+    await setCoins(mira, 3000)
+    const { status, body } = await send(mira, 'POST', 'covers/designs', { design })
+    expect(status).toBe(201)
+    expect(body).toEqual({ cover: { id: expect.any(Number), design, book: null }, coins: 500 })
+    expect(await collection()).toEqual([body.cover])
+    expect(await coinsOf(mira)).toBe(500)
+    expect(await collection(jonas)).toEqual([])
+  })
+
+  it('needs enough coins, and takes none otherwise', async () => {
+    await setCoins(mira, 2499)
+    expect(await send(mira, 'POST', 'covers/designs', { design })).toEqual({
+      status: 409,
+      body: { errors: { form: 'You don’t have enough coins.' } },
+    })
+    expect(await coinsOf(mira)).toBe(2499)
+    expect(await collection()).toEqual([])
+  })
+
+  it('refuses a design with something wrong in it, and takes nothing', async () => {
+    const wrong = { ...design, front: { base: 'url(https://evil.example)', items: [] } }
+    for (const fields of [{ design: wrong }, { design: null }, {}, design]) {
+      const { status, body } = await send(mira, 'POST', 'covers/designs', fields)
+      expect([status, body]).toEqual([400, { errors: { form: 'This request is not valid.' } }])
+    }
+    expect(await coinsOf(mira)).toBe(100_000)
+    expect(await collection()).toEqual([])
+  })
+
+  it('saves nothing but the design itself', async () => {
+    const more = { ...design, title: 'Momo', front: { ...design.front, script: 'alert(1)' } }
+    await send(mira, 'POST', 'covers/designs', { design: more, id: 5, price: 0, pattern: 'mushrooms-forest-3', ownerId: jonas.id })
+    expect(await db.select().from(covers)).toEqual([
+      { id: expect.any(Number), ownerId: mira.id, pattern: null, design, bookId: null },
+    ])
+  })
+
+  it('can be done again with the same design, and needs a login', async () => {
+    const [first, second] = [await make(), await make()]
+    expect(second.id).not.toBe(first.id)
+    expect(await collection()).toHaveLength(2)
+    expect((await send(undefined, 'POST', 'covers/designs', { design })).status).toBe(401)
+  })
+
+  it('does not count as unboxing', async () => {
+    const own = await make()
+    const unboxed = await unbox()
+    expect(unboxed).toEqual({ id: expect.any(Number), pattern: expect.any(String), book: null })
+    expect(await collection()).toEqual([unboxed, { ...own, book: null }])
+  })
+})
+
+describe('an own cover', () => {
+  it('works like an unboxed one: it moves for free, and stays when its book is deleted', async () => {
+    const [momo, krabat] = [await add(), await add({ title: 'Krabat' })]
+    const { id, design } = await make()
+    expect((await wear(momo.id, id)).body.cover).toEqual({ id, design })
+    expect((await wear(krabat.id, id)).body.cover).toEqual({ id, design })
+    expect(await coverOn(momo.id)).toBeUndefined()
+    expect(await coverOn(krabat.id)).toEqual({ id, design })
+    expect((await send(mira, 'PUT', `books/${krabat.id}`, { ...form, title: 'Krabat!' })).body.cover).toEqual({ id, design })
+    expect(await coinsOf(mira)).toBe(100_000 + 2 * 500 - 2500)
+
+    expect((await wear(krabat.id, null)).body).not.toHaveProperty('cover')
+    await wear(krabat.id, id)
+    await send(mira, 'DELETE', `books/${krabat.id}`)
+    expect(await collection()).toEqual([{ id, design, book: null }])
+  })
+
+  it('takes the place of an unboxed one', async () => {
+    const { id } = await add()
+    const [unboxed, own] = [await unbox(), await make()]
+    await wear(id, unboxed.id)
+    await wear(id, own.id)
+    expect(await coverOn(id)).toEqual({ id: own.id, design })
+    expect(await collection()).toMatchObject([{ id: own.id, book: { id } }, { id: unboxed.id, book: null }])
+  })
+
+  it('can come with a new book, but not when it is the one of somebody else', async () => {
+    const [own, theirs] = [await make(), await make(jonas)]
+    expect((await add({ cover: own.id })).cover).toEqual({ id: own.id, design })
+    const book = await add({ title: 'Krabat', cover: theirs.id })
+    expect(book).not.toHaveProperty('cover')
+    expect((await wear(book.id, theirs.id)).status).toBe(404)
+    expect(await collection(jonas)).toMatchObject([{ id: theirs.id, book: null }])
+  })
+
+  it('can be seen by friends and the borrower, but does not go along to their copy', async () => {
+    const { id } = await add()
+    const own = await make()
+    await wear(id, own.id)
+    await befriend()
+    expect(await coverOn(id, jonas, `shelves/${mira.id}`)).toEqual({ id: own.id, design })
+    await lend(id)
+    expect(await coverOn(id, jonas)).toEqual({ id: own.id, design })
+    const { body: copy } = await send(jonas, 'POST', `borrowing/books/${id}/return`, { borrower: jonas.id })
+    expect(copy).not.toHaveProperty('cover')
+    expect(await coverOn(id)).toEqual({ id: own.id, design })
+  })
+
+  it('is deleted together with the account', async () => {
+    await wear((await add()).id, (await make()).id)
+    await deleteUser(db, mira.id)
+    expect(await db.select().from(covers)).toEqual([])
   })
 })
 

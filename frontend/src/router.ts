@@ -10,7 +10,7 @@ export function createAppRouter(history: RouterHistory): Router {
   const router = createRouter({
     history,
     // All pages need a login, apart from those marked with withoutLogin. Only shelves and those marked with
-    // alsoWithLogin can be opened with one.
+    // alsoWithLogin or onlyWithLogin can be opened with one.
     routes: [
       { path: '/shelf/:id', component: ShelfPage, props: true },
       { path: '/login', component: LoginPage, meta: { withoutLogin: true } },
@@ -20,6 +20,8 @@ export function createAppRouter(history: RouterHistory): Router {
         component: ResetPage,
         meta: { withoutLogin: true, alsoWithLogin: true },
       },
+      // Only loaded when somebody makes a cover, with everything that belongs to it.
+      { path: '/create-cover', component: () => import('./CreateCoverPage.vue'), meta: { onlyWithLogin: true } },
       // Never shown itself, as the check below leads all other addresses to the own shelf.
       { path: '/:other(.*)*', component: ShelfPage },
     ],
@@ -28,7 +30,7 @@ export function createAppRouter(history: RouterHistory): Router {
   router.beforeEach(async (to) => {
     await loadUser()
     if (!user.value) return to.meta.withoutLogin ? true : '/login'
-    if (to.meta.alsoWithLogin) return
+    if (to.meta.alsoWithLogin || to.meta.onlyWithLogin) return
     // The number stays the same when the user gets a new name.
     const ownShelf = `/shelf/${user.value.id}`
     const isOther = to.params.id && Number(to.params.id) !== user.value.id

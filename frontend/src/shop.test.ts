@@ -72,7 +72,7 @@ function answer(method: string, path: string, body: any): Response {
     return Response.json({ coins: state.coins, shelf: state.shelf })
   }
   const unboxed = state.covers.find(({ id }) => id === body.cover)
-  const cover = unboxed && { id: unboxed.id, pattern: unboxed.pattern }
+  const cover = unboxed && { ...unboxed, book: undefined }
   if (path === '/api/books') return Response.json(book(9, { title: body.title, ...(cover && { cover }) }), { status: 201 })
   const id = Number(/^\/api\/books\/(\d+)\/cover$/.exec(path)?.[1])
   if (id) return Response.json({ ...state.books.find((book) => book.id === id)!, cover })

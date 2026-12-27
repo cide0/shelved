@@ -10,7 +10,7 @@ import {
   type OwnDetails,
 } from '../../shared/books.ts'
 import type { Person } from '../../shared/friends.ts'
-import type { UnboxedCover } from '../../shared/shop.ts'
+import type { BoughtCover } from '../../shared/shop.ts'
 import { personFields } from './accounts.ts'
 import { earn, earnOpinion, keepEarnings, remember } from './coins.ts'
 import { plainColors, type SpineColors } from './colors.ts'
@@ -21,7 +21,11 @@ import { books, borrowRequests, covers, loans, users } from './schema.ts'
 
 const { ownerId, addedAt, returnedFrom, ...bookFields } = getTableColumns(books)
 const { bookId, borrowerId, ...loanFields } = getTableColumns(loans)
-const coverFields = { id: covers.id, pattern: covers.pattern }
+export const coverFields = { id: covers.id, pattern: covers.pattern, design: covers.design }
+
+/** Each cover has either a pattern or a design, and the browser only gets the one it has. */
+export const showCover = ({ id, pattern, design }: Omit<typeof covers.$inferSelect, 'ownerId' | 'bookId'>): BoughtCover =>
+  design ? { id, design } : { id, pattern: pattern! }
 
 /** The books on the shelf of a user, as this viewer may see them: first their own ones, then the borrowed ones. */
 export async function listBooks(db: Database, owner: number, viewer: number): Promise<Book[]> {
@@ -38,7 +42,7 @@ export async function listBooks(db: Database, owner: number, viewer: number): Pr
   ])
   const shown = own.map(({ book, returnedFrom, cover, borrower }) => ({
     ...book,
-    ...(cover && { cover }),
+    ...(cover && { cover: showCover(cover) }),
     ...(borrower && { loan: showLoan('lent', borrower, owner, viewer) }),
     ...(returnedFrom && viewer === owner && { returnedFrom }),
   }))
@@ -57,7 +61,7 @@ async function listBorrowed(db: Database, borrower: number, viewer: number, id?:
     .orderBy(asc(bookId))
   return list.map(({ book, cover, own, lender }) => {
     const loan = showLoan('borrowed', lender, borrower, viewer)
-    return { ...book, ...(cover && { cover }), ...own, owned: false, loan }
+    return { ...book, ...(cover && { cover: showCover(cover) }), ...own, owned: false, loan }
   })
 }
 
@@ -85,7 +89,7 @@ export const lookOf = ({ googleId }: BookDetails, cover: FoundCover | null | und
 export const lockUser = (tx: Database, id: number) =>
   tx.select({ id: users.id }).from(users).where(eq(users.id, id)).for('no key update')
 
-/** Expects details without problems. The user may have an `unboxed` cover for it. Returns nothing if the shelf is full. */
+/** Expects details without problems. The user may have a cover for it that is `unboxed` or their own. Returns nothing if the shelf is full. */
 export const addBook = (
   db: Database,
   owner: number,
@@ -101,14 +105,15 @@ export const addBook = (
   })
 
 /**
- * Puts an unboxed cover on a book, which takes both away from what they were together with. Expects that the user and
+ * Puts an unboxed or own cover on a book, which takes both away from what they were together with. Expects that the user and
  * the book are locked. Returns nothing if the user has no such cover.
  */
-async function putOn(tx: Database, owner: number, book: number, id: number): Promise<UnboxedCover | undefined> {
+async function putOn(tx: Database, owner: number, book: number, id: number): Promise<BoughtCover | undefined> {
   const isOwnCover = and(eq(covers.id, id), eq(covers.ownerId, owner))
   if ((await tx.$count(covers, isOwnCover)) === 0) return
   await tx.update(covers).set({ bookId: null }).where(eq(covers.bookId, book))
-  return (await tx.update(covers).set({ bookId: book }).where(isOwnCover).returning(coverFields))[0]
+  const [worn] = await tx.update(covers).set({ bookId: book }).where(isOwnCover).returning(coverFields)
+  return worn && showCover(worn)
 }
 
 export const countSections = async (db: Database, owner: number): Promise<number> =>
@@ -210,7 +215,7 @@ async function lockBook(tx: Database, owner: number, id: number) {
   return { book, borrower }
 }
 
-/** Puts an unboxed cover on a book, or its original one with null. Returns nothing if one of them is not there. */
+/** Puts an unboxed or own cover on a book, or its original one with null. Returns nothing if one of them is not there. */
 export const changeCover = (
   db: Database,
   owner: number,
@@ -259,7 +264,7 @@ export async function changeBook(
     await earnOpinion(tx, owner, old, book!)
     if (!details.owned) await tx.delete(borrowRequests).where(eq(borrowRequests.bookId, id))
     const [cover] = await tx.select(coverFields).from(covers).where(eq(covers.bookId, id))
-    const shown = { ...book!, ...(cover && { cover }) }
+    const shown = { ...book!, ...(cover && { cover: showCover(cover) }) }
     if (!borrower) return shown
     // It may be thicker now, so the browser of the borrower finds a new place for it.
     if (details.pages !== old.pages) await tx.update(loans).set({ pose: null }).where(eq(bookId, id))

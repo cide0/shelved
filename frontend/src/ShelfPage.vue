@@ -28,6 +28,7 @@ import { isCalm, isPhone } from './device.ts'
 import { visitShelf } from './friends.ts'
 import { matches, wordsOf } from './matching.ts'
 import { changeColor, expectShelf, holdPlaces, ownShelf, shelfNews } from './ownShelf.ts'
+import { waitingBook, waitingForm } from './makingCovers.ts'
 import { roomCheck } from './room.ts'
 import { useSavingMoves } from './savingMoves.ts'
 import { user } from './session.ts'
@@ -199,6 +200,15 @@ function move(poses: Poses) {
 
 void load()
 
+/** After a cover was made for a book, or not, it is in the middle of the screen again. */
+watch(loaded, async () => {
+  const id = waitingBook.value
+  waitingBook.value = undefined
+  if (isVisit || id === undefined) return
+  await nextTick()
+  shelfBooks.value?.takeOutAgain(id)
+})
+
 const search = ref('')
 /** The ids of the books that match, or nothing without a search. */
 const found = computed(() => {
@@ -316,7 +326,8 @@ async function saveColor() {
   if (errors) say(errors.form ?? 'The color can’t be saved right now.', 4200)
 }
 
-const adding = ref(false)
+/** The form is open at once if a cover was made for the book in it. */
+const adding = ref(Boolean(waitingForm.value))
 function openAdding() {
   shelfBooks.value?.letGo()
   adding.value = true

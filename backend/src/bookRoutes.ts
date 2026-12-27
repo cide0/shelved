@@ -108,7 +108,7 @@ export function bookRoutes(db: Database): Router {
     response.status(404).json(notFound)
   })
 
-  // An unboxed cover, or null for the original one.
+  // An unboxed or own cover, or null for the original one.
   router.put('/:id/cover', async (request, response) => {
     const cover: unknown = request.body?.cover
     if (!isIdOrNull(cover)) return void response.status(400).json({ errors: { form: notValid } })
@@ -209,7 +209,7 @@ function readMovedBooks(list: unknown, sections: number): MovedBook[] | undefine
 }
 
 // The forms never send this.
-const notValid = 'This request is not valid.'
+export const notValid = 'This request is not valid.'
 const tooLong = (text: string, max: number) => (text.length > max ? `Use at most ${max} characters.` : undefined)
 const hasErrors = (errors: FormErrors) => Object.values(errors).some(Boolean)
 const isNumber = (value: unknown, min: number, max: number): value is number =>

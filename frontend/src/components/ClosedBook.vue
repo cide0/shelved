@@ -3,7 +3,7 @@
 // says where it is. Its depth is the width of the spine, enlarged as much as its height.
 import { computed, useTemplateRef } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
-import { drawingOf } from '../covers.ts'
+import { colorsOf, drawingOf, fontOf } from '../covers.ts'
 import { placingToCss, type Layout, type Placing } from '../opening/layout.ts'
 import { bulgeOf, pagesOutline } from '../opening/spineArc.ts'
 import BookBack from './BookBack.vue'
@@ -38,6 +38,8 @@ defineExpose({ front })
 
 const shape = computed(() => layout.width / layout.height)
 const drawing = computed(() => drawingOf(book, 'back', shape.value))
+/** On an own cover, the back has its own color. */
+const colors = computed(() => colorsOf(book, 'back'))
 
 const thickness = computed(() => width * scale)
 const outline = computed(() => ({ clipPath: pagesOutline(thickness.value) }))
@@ -72,7 +74,7 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
       @keydown.space.prevent="!$event.repeat && emit('open')"
     />
     <RoundSpine class="spine" v-bind="{ book, width, scale, titleSize }" :flat="out < 1" />
-    <div class="side back" :style="{ '--drawing': drawing }">
+    <div class="side back" :style="{ '--drawing': drawing, '--book': colors.ground, '--on-book': colors.ink }">
       <BookBack
         v-if="atGoogle?.summary && atGoogle.summaryId"
         :title="book.title"
@@ -80,6 +82,7 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
         :google-id="atGoogle.summaryId"
         :layout="layout"
         :labelled="Boolean(drawing)"
+        :font="fontOf(book.cover)"
         @reached="emit('showBack')"
       />
     </div>

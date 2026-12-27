@@ -1,15 +1,15 @@
 <script setup lang="ts">
-// The book in the box, which shows the new cover from the front and both sides.
+// A book that shows a new cover from the front and both sides, in the box or after it was made.
 import { computed } from 'vue'
 import type { Book } from '../../../shared/books.ts'
-import type { UnboxedCover } from '../../../shared/shop.ts'
+import type { BoughtCover } from '../../../shared/shop.ts'
 import { colorsOf } from '../covers.ts'
 import { bookWidth } from '../shelf.ts'
 import BookFront from './BookFront.vue'
 import RoundSpine from './RoundSpine.vue'
 
 const { cover, title = '', author = '' } = defineProps<{
-  cover: UnboxedCover
+  cover: BoughtCover
   /** Without them, there is no label on it. */
   title?: string
   author?: string

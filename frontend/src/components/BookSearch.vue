@@ -81,6 +81,8 @@ defineExpose({
     searched = ''
     void search(true)
   },
+  /** Searches for the text that is there already. */
+  search: () => search(),
 })
 
 const withoutHyphens = (text: string) => text.replace(/[\s-]/g, '')

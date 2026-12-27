@@ -15,6 +15,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
 import type { DecorationKind, DecorationPlace } from '../../shared/decorations.ts'
+import type { Design } from '../../shared/designs.ts'
 import type { Dog } from '../../shared/dog.ts'
 import type { NotificationKind } from '../../shared/friends.ts'
 import { firstColor, type Pose, type ShelfType, type SoldType } from '../../shared/shelf.ts'
@@ -118,8 +119,8 @@ export const books = pgTable(
   (table) => [index('books_owner_id_index').on(table.ownerId)],
 )
 
-// The covers that the users have unboxed. Each user gets a pattern only once, and only one cover can be on a book. The
-// book itself keeps its original cover, so it shows that one again as soon as the other one is gone.
+// The covers that the users have unboxed or made. Each user gets a pattern only once, and only one cover can be on a
+// book. The book itself keeps its original cover, so it shows that one again as soon as the other one is gone.
 export const covers = pgTable(
   'covers',
   {
@@ -127,14 +128,19 @@ export const covers = pgTable(
     ownerId: integer('owner_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    // An id from shared/patterns.ts.
-    pattern: text('pattern').notNull(),
+    // An id from shared/patterns.ts, only for an unboxed cover.
+    pattern: text('pattern'),
+    // Only for a cover that the user has made. It is always checked before it is saved, see shared/designs.ts.
+    design: jsonb('design').$type<Design>(),
     // Always a book of the same user. Without one, the cover is only in their collection.
     bookId: integer('book_id')
       .unique()
       .references(() => books.id, { onDelete: 'set null' }),
   },
-  (table) => [uniqueIndex('covers_unique').on(table.ownerId, table.pattern)],
+  (table) => [
+    uniqueIndex('covers_unique').on(table.ownerId, table.pattern),
+    check('covers_one_kind', sql`num_nonnulls(${table.pattern}, ${table.design}) = 1`),
+  ],
 )
 
 // The plant pots and cacti that the users have bought. Without a place, they are put away.

@@ -5,7 +5,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowR
 import type { FormErrors } from '../../../shared/accounts.ts'
 import { prices, tooFewCoins, type OwnCover } from '../../../shared/shop.ts'
 import { formatCoins } from '../coins.ts'
-import { collection, glowOf, loadPatterns, patternCount, patternOf, unboxCover } from '../covers.ts'
+import { glowOf, isAllUnboxed, loadPatterns, patternCount, patternOf, unboxCover, unboxedCount } from '../covers.ts'
 import { isCalm, isPhone } from '../device.ts'
 import { useDialog } from '../dialog.ts'
 import { useSending } from '../sending.ts'
@@ -249,8 +249,8 @@ const using = reactive(useSending(async () => use!(cover.value!)))
           <p v-else-if="state === 'pulling'">Drag the book out</p>
           <template v-else-if="state === 'out'">
             <p>
-              <template v-if="collection && patternCount">
-                {{ formatCoins(collection.length) }} of {{ formatCoins(patternCount) }} unboxed
+              <template v-if="unboxedCount !== undefined && patternCount">
+                {{ formatCoins(unboxedCount) }} of {{ formatCoins(patternCount) }} unboxed
               </template>
             </p>
             <template v-if="book">
@@ -266,7 +266,7 @@ const using = reactive(useSending(async () => use!(cover.value!)))
                 <PriceButton
                   variant="outlined"
                   :price="prices.cover"
-                  :disabled="collection?.length === patternCount"
+                  :disabled="isAllUnboxed"
                   @click="emit('again')"
                 >
                   Unbox another

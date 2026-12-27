@@ -1118,10 +1118,10 @@ Four choices are still open and are made during this step:
 
 ### Step 29: Create a cover
 
-- [ ] Add the page “Create a cover” with shapes, colors, fonts, the label and undo
-- [ ] Save finished covers as JSON, checked and paid for in the backend
-- [ ] Show own covers in “Change cover”, on the shelf and on the book
-- [ ] Add the button “Create a cover” to the form for typing in a book and to “Change cover”
+- [x] Add the page “Create a cover” with shapes, colors, fonts, the label and undo
+- [x] Save finished covers as JSON, checked and paid for in the backend
+- [x] Show own covers in “Change cover”, on the shelf and on the book
+- [x] Add the button “Create a cover” to the form for typing in a book and to “Change cover”
 
 **Gets:** Own covers, without the points about the animation; from Books, “Covers and books without one”; `design/cover-maker`
 

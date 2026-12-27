@@ -10,7 +10,7 @@
 
 type Colors = [string, string, string, string, string]
 
-interface Colorway {
+export interface Colorway {
   id: string
   name: string
   colors: Colors
@@ -39,14 +39,14 @@ export type CoverPart = 'front' | 'spine' | 'back'
 
 /** Measures of a cover in drawing units. The spine is as wide as the book is thick. */
 export const coverHeight = 240
-const coverWidth = 160
+export const coverWidth = 160
 
 /** Every style comes in 6 variants: 3 sizes, each in 2 arrangements. */
 const variants = 6
 const sizes = [1, 0.72, 1.4]
 
 /* id, name, ground color, four colors on it */
-const colorways: Colorway[] = ([
+export const colorways: Colorway[] = ([
   ['apricot', 'Apricot', '#FFE3C7', '#E4572E', '#17405C', '#F3A712', '#6F9A78'],
   ['harbor', 'Harbor', '#12344D', '#F2E8CF', '#F26B4E', '#6FB7C8', '#F4B942'],
   ['forest', 'Forest', '#173B2F', '#E9DCC0', '#D98E32', '#7FB08A', '#C8553D'],
@@ -102,7 +102,7 @@ function light(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }) as [number, number, number]
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
-function contrast(a: string, b: string): number { const [x, y] = [light(a), light(b)].sort((p, q) => q - p) as [number, number]; return (x + 0.05) / (y + 0.05); }
+export function contrast(a: string, b: string): number { const [x, y] = [light(a), light(b)].sort((p, q) => q - p) as [number, number]; return (x + 0.05) / (y + 0.05); }
 function hue(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number], top = Math.max(r, g, b), d = top - Math.min(r, g, b) || 1
   return mod(60 * (top === r ? (g - b) / d : top === g ? 2 + (b - r) / d : 4 + (r - g) / d), 360)

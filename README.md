@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, borrow books from them, lend them yours and give them back, see how they rated the same books, earn coins, win more on a daily wheel of fortune, and spend them on random covers for your books, more shelf space, plant pots and cacti, a dog, and other kinds of shelves.
+**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, borrow books from them, lend them yours and give them back, see how they rated the same books, earn coins, win more on a daily wheel of fortune, and spend them on random covers for your books, covers you make yourself, more shelf space, plant pots and cacti, a dog, and other kinds of shelves.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -83,6 +83,7 @@ The round button with the plus at the top right adds a book to your shelf or to 
   - The arrow at the top left leads back to your results.
 - **Type in a book:** "Type it in" lets you enter a book yourself. Title and author are required, the ISBN and the pages are not. If you searched for an ISBN, it is already filled in. It goes away when you search for something else, unless you changed it.
   - **Unbox a cover** gets you a random cover for the book, if you have enough coins, see "Shop". "Put it on the book" shows it in the form with your title and author. You never need one to add the book.
+  - **Create a cover** opens a page on which you make the cover yourself, see "Creating a cover". Afterwards, or when you go back, the form is open again with everything you have typed.
   - If you close the form without adding the book, or click **Remove**, the cover stays among your covers.
 - **Shelf or wishlist:** The switch below the details decides where the book goes. It starts with "Shelf". For the wishlist, there are no own details to fill in, and your wishlist opens afterwards with the new book at the top.
 - **Your own details:** For each book on your shelf, you can save if you own it, how many times you have read it (up to 99), a rating with 1 to 5 stars and a comment with up to 500 characters. All of them are optional.
@@ -112,7 +113,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
   - Books with more pages are thicker. Everything below about 60 pages has the same smallest size, and everything above about 570 pages the same largest one. Books without a number of pages are drawn as if they had 200.
   - Each book gets a random height when you add it and keeps it.
   - Long titles are a little smaller. If a title still doesn't fit, it ends with three dots.
-  - With an unboxed cover, the spine shows its pattern, and the title is on a small label.
+  - With an unboxed cover, the spine shows its pattern, and the title is on a small label. With an own cover, the spine and the title look the way you made them.
 - **Lent and borrowed books:** A book you have lent stays in its place, but looks faded. A book you have borrowed has a purple border. They are described under "Borrowing books".
 - **Move a book:** Drag it with the mouse to any place on the shelf, also into another section. A dashed outline shows where it will land. On phones, hold a book for a moment to pick it up. A normal swipe moves the view, also when it starts on a book.
   - Books never overlap. If you drop a book into a row, the others slide aside and keep their order.
@@ -223,7 +224,7 @@ You can ask your friends for the books on their shelves and lend them your own o
 - **Keep a book you gave back:** Right after that, the app asks the borrower below the book: "Keep it on your shelf as 'read, but not owned'?" If the owner marked it, you find the question when you open the book on your shelf. It waits there until you answer it.
   - **Keep it** makes it a book of your own that is marked as "Not owned", with your rating, your comment, your quotes and your notes. If you haven't filled in how many times you have read it, it counts as read once. You can change all of it with **Edit**, and later changes by the owner no longer reach it.
   - **Remove it** takes the book off your shelf.
-  - An unboxed cover stays with its owner. The copy on your shelf has the original cover of the book.
+  - An unboxed or own cover stays with its owner. The copy on your shelf has the original cover of the book.
   - Until you answer, the book stays in its place without the purple border, and you can move it. You can't edit it or write in it, your notes are hidden, and it counts for the limit of your shelf.
   - Your notes stay saved in both cases, and nobody else can see them. They are there again when you borrow the same book once more.
 - **Deleted accounts:** If the account of the borrower is deleted, the book is back on the shelf of its owner. If the account of the owner is deleted, the book disappears from the shelf of the borrower. The other one gets a notification with the title of the book, but without a name.
@@ -240,7 +241,7 @@ Notes: There is no message with a request and no date for giving a book back. An
   - You always see the whole cover. If its picture has another shape than the book, the rest has the color of the book.
   - Without a picture of the cover, or until it is loaded, you see a plain cover in the color of the book with its title and author.
 - **Turn it around:** Drag the closed book with the mouse or a finger to turn it in every direction and see its spine, its back and its pages. When you let go, it keeps spinning for a moment. On a keyboard, the arrow keys turn it.
-- **Summary:** If Google Books has a summary of the book, it is on the back of the book, with the Google logo and a link to the book at Google Books. Without a summary, the back only has the color of the book. On an unboxed cover, the summary is on a label in the middle of the pattern.
+- **Summary:** If Google Books has a summary of the book, it is on the back of the book, with the Google logo and a link to the book at Google Books. Without a summary, the back only has the color of the book. On an unboxed cover, the summary is on a label in the middle of the pattern. On an own cover, it is at the top and in the font of the cover.
   - If the summary is too long, its letters get smaller first. If it still doesn't fit, it ends with "…", and you can read the rest behind the link.
   - If your edition has no summary, the one of another edition with the same title and author is shown. The link then leads to that edition.
   - On a keyboard, press Tab to reach the link. The book turns to its back by itself.
@@ -272,15 +273,35 @@ Notes: There is no message with a request and no date for giving a book back. An
 - **Edit a book:** On your own shelf, the button **Edit** below the closed book opens the same fields as for adding a book. "Save" changes the book and puts it back on the shelf. For a borrowed book, there are only your own details.
   - If you enter another ISBN, the app looks for the cover again, and the color of the book changes with it. Otherwise both stay as they are.
   - With more pages, the book gets thicker. It stays at its place, and the books next to it slide aside. Books that lie on it move up. If only your plant pots and cacti leave no room for that, the app asks you to put one away first.
-- **Change cover:** On your own shelf, this button below the closed book shows the original cover of the book and all covers you have unboxed. The current one has a purple frame. Click another one to put it on the book, which then turns around once to show it. This is free and works as often as you like.
+- **Change cover:** On your own shelf, this button below the closed book shows the original cover of the book and all covers you have unboxed or made. The current one has a purple frame. Click another one to put it on the book, which then turns around once to show it. This is free and works as often as you like.
   - The title and the author are on a label on the front and the spine.
   - Each cover is on one book at a time. If it is on another one, you see "On" and the title of that book below it. Choose it anyway, and it moves here, while the other book gets its original cover back.
   - **Unbox a new cover** gets you a random one, see "Shop". Then you choose between "Put it on the book" and "Keep for later".
+  - **Create a cover** lets you make one yourself, see "Creating a cover".
   - The button is missing for books you have borrowed, and until you have answered whether you keep a book you gave back.
-- **Delete a book:** "Delete book" is at the bottom of the same fields. The app asks you once more before the book is gone for good. What lay or leaned on it falls down. While a book is lent, you can't delete it. An unboxed cover on it stays among your covers.
+- **Delete a book:** "Delete book" is at the bottom of the same fields. The app asks you once more before the book is gone for good. What lay or leaned on it falls down. While a book is lent, you can't delete it. An unboxed or own cover on it stays among your covers.
 - **Google Books:** If something about the book comes from Google Books, the link to it is below the closed book and on the first page.
 
 Notes: A quote or a note has up to 500 characters and needs a page number from 1 to 9999. Each book holds up to 200 quotes and 200 of your notes. If they can't be loaded, the page after the first one says so, and **Try again** loads them again. If Google Books can't be reached or its daily limit is used up, the back stays empty and the button for the preview is missing. Both are there again when you open the book later. The sound can't be turned off in the app. If your device is set to show less motion, the book opens and closes without animations.
+
+### Creating a cover
+
+You can make a cover yourself, on computers and phones. "Create a cover" is next to "Unbox a cover" when you type in a book, and in the window "Change cover" of each of your books. It costs 2,500 coins, which you only pay at the end.
+
+- **The page:** The cover lies flat in front of you: back, spine and front, as thick as your book. The buttons above it switch between the three parts, or just click a part. Phones show one part at a time.
+- **Colors:** Each part has its own color. Choose one of 24, or mix any other with the round button at the end.
+- **Shapes:** There are 40, such as flowers, fish and mountains. Each part has room for 5. Click a shape to add it, and drag it to where you want it.
+  - The round button with the arrows makes it larger or smaller and turns it, and the one with the X removes it. Next to the cover, you can also change its size, its angle and its colors, and bring it to the front.
+- **Title:** The title and the author are on a label on the front. Drag it to another place, or make it larger or smaller. It always stays completely on the cover. The title on the spine and the summary on the back get their places by themselves.
+  - A long title gets smaller letters. If the summary is still too long then, it ends with "…".
+- **Font:** One of 14 fonts for all texts on the cover.
+- **Undo:** The round arrow takes back your last changes, one after the other. "Start empty" removes everything, which you can also take back.
+- **Keyboard:** Go to the cover with Tab. Enter picks the next shape or the title, the arrow keys move it, faster with Shift, Delete removes a shape, and Esc lets go.
+- **Make this cover:** The button is gray while you don't have enough coins. Then you see your new cover, and choose between "Put it on the book" and "Keep for later".
+  - Like an unboxed cover, it can go on any of your books for free, one at a time. It shows the title, author and summary of the book it is on.
+- **Go back:** The arrow at the top left leads back without a new cover. Your design stays in this browser until you make the cover, so you can go on another time.
+
+Notes: A finished cover can't be changed any more. If the connection breaks while you make it, look at your coins before you try again: if they are gone, the new cover is already in "Change cover".
 
 ### Coins
 
@@ -326,6 +347,7 @@ Click your coins at the top right to open the shop. It is there on every shelf y
   - You only pay when you open the box. If you close the window before, you keep your coins.
   - There are 6,048 different covers. You never get the same one twice, and the card in the shop shows how many you have already.
   - Afterwards, "Unbox another" brings the next box, and "Done" closes the window. How you put a cover on a book is described under "Opening a book".
+  - You can also make a cover yourself for 2,500 coins, but not in the shop. See "Creating a cover".
 - **Wheel spin:** The wheel of fortune opens right away with one more spin. You keep it until you use it, like a respin.
 - **More shelf space:** Your shelf gets one more section on the right, with room for 25 more books, and the view moves there. You can buy as many as you like. All books stay where they are.
   - Books that had no place on a full shelf, for example borrowed ones, get one now.
@@ -402,7 +424,7 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 - **Likes:** The database contains who likes which quote. Everybody who can open the book sees the usernames and profile pictures of all who like a quote, also of people they are not friends with. A like that you take back is deleted at once, and all of them are deleted together with the quote or your account.
 - **Friends and notifications:** The database contains your friend code, who your friends are, the open friend requests and your notifications. Whoever enters your code sees your username, and your friends and everybody you sent a request to also see your profile picture. Your code is only shown to you. A declined request and a removed friend are deleted from the database at once, and all of it is deleted together with your account.
 - **Borrowing:** The database contains the open requests for books, who has borrowed which book, and the borrower's own rating, comment, number of times read and place on the shelf for it. When a book is given back, this entry is deleted. The borrower then has a copy of the book with their own details, and until they have answered whether they keep it, the database knows which book it was. Only the owner of a book sees who has asked for it. Friends who visit one of the two shelves see that a book is lent or borrowed, but the app doesn't send them the name of the other person. The friends of the borrower see the book there with the details and rating of the borrower, not with those of the owner. A request that is taken back or answered is deleted at once. The notifications about it keep the title of the book, also when the book itself is deleted later. All of it is deleted together with your account. Only the notification that a book is back or gone for this reason stays with the other person, with the title and without your name.
-- **Unboxed covers:** The database contains which covers you have unboxed and which book each of them is on. Everybody who can see the book sees its cover, but nobody else sees the others. A cover stays when you delete the book it is on, and all of them are deleted together with your account.
+- **Unboxed and own covers:** The database contains which covers you have unboxed, the colors, shapes and font of those you have made, and which book each of them is on. Everybody who can see the book sees its cover, but nobody else sees the others. A cover stays when you delete the book it is on, and all of them are deleted together with your account.
 - **Your shelf:** The database contains how many sections your shelf has, which kinds of shelves you own, which one you use, the color of the plastic shelf, your plant pots and cacti with their places, and whether you have a dog, where its bed is and if it is put away. What the dog does and who pets it is not saved. Your friends see your shelf as it is, but not what else you own or have put away. All of it is deleted together with your account.
 - **Coins:** The database contains how many coins you have, but not what you have spent them on. It also remembers the title, author and ISBN of each book that you have added, read, rated or lent, and to which friend you lent it, so that a book earns its coins only once. This stays when you delete the book. Nobody else can see any of it. What belongs to a friend is deleted together with their account, and all of it together with yours.
 - **Wheel of fortune:** The database contains the day of your last free spin and how many respins you have left. Your prizes are only saved as coins and respins, not one by one. Your browser sends the name of its time zone, such as "Europe/Berlin", so that the app knows when it is midnight for you. The time zone itself is not saved. Nobody else can see any of this, and it is deleted together with your account.
@@ -411,6 +433,7 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
   - Only when you click "Google Preview", your browser connects to Google itself and loads Google's viewer. Google then sees your internet address and which book you look at, as with any website you visit. The viewer runs in a separate frame, where it can't reach your shelf or your login.
 - **Camera:** Your browser reads the barcode itself, with a program (https://www.npmjs.com/package/barcode-detector) that is part of the app and not an outside service. The picture is never sent or saved, only the ISBN is searched for as if you had typed it in.
 - **Covers:** Your browser loads the pictures straight from Open Library and Google Books, so these services see your internet address then, as with any website you visit. Open Library passes this on to the Internet Archive (https://archive.org), where its covers are stored.
+- **Cover you are working on:** Until you make the cover, it is only saved in your browser, separately for each user. Nobody else sees it. Afterwards your browser forgets it.
 - **Logins:** Your browser keeps a cookie that is only used for your login. The database knows how long it is valid.
 - **Reset links:** The database only holds a hash of each link, which nobody can turn back into the link, and how long it is valid. It is deleted when the link is used, replaced or too old.
 - **Internet addresses:** The address you sign up from is saved for about an hour, only for the limit of new accounts and without a link to your account. The limits for wrong passwords and wrong friend codes save nothing in the database.

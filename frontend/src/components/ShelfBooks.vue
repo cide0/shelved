@@ -317,7 +317,11 @@ watch(
 )
 
 const elementOf = (id: number) => list.value!.children[items.value.findIndex(({ book }) => book.id === id)]!
-const titleSizeOf = (id: number) => parseFloat(getComputedStyle(elementOf(id).querySelector('.title')!).fontSize)
+/** Own covers have no such title, as the one on them always has the same size compared to the book. */
+function titleSizeOf(id: number): number {
+  const title = elementOf(id).querySelector('.title')
+  return title ? parseFloat(getComputedStyle(title).fontSize) : 14
+}
 
 function takeOut({ book: { id } }: Standing, byKeyboard = false) {
   if (!screen.value) return
@@ -497,6 +501,13 @@ defineExpose({
   tap,
   changeView,
   letGo,
+  /** For a book that the user has left for another page. It may be on a part of the shelf that is not on the screen. */
+  takeOutAgain(id: number) {
+    const item = itemWith(id)
+    if (!item) return
+    area?.reveal(item.pose)
+    takeOut(item)
+  },
   /** Whether something is in the user's hand. */
   held: isBusy,
 })

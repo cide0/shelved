@@ -7,6 +7,10 @@ export default defineConfig({
     vue({ template: { compilerOptions: { isCustomElement: (tag) => tag === 'altcha-widget' } } }),
   ],
   cacheDir: '/tmp/vite',
+  build: {
+    // The small fonts would otherwise be loaded with every own cover, and not only when a text needs them.
+    assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
+  },
   server: {
     host: true,
     port: 3000,

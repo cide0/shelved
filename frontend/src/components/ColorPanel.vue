@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Mixes a color for the plastic shelf, while the shelf next to it shows it. It is no window of its own: the shelf can
 // still be moved and zoomed.
-import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef } from 'vue'
+import { nextTick, onMounted, onUnmounted, useId, useTemplateRef } from 'vue'
 import { readyColors } from '../../../shared/shelf.ts'
-import { mix, partsOf } from '../mixing.ts'
 import AppButton from './AppButton.vue'
+import ColorField from './ColorField.vue'
 import IconButton from './IconButton.vue'
 
 const color = defineModel<string>({ required: true })
@@ -14,56 +14,6 @@ const emit = defineEmits<{
   /** The old color comes back. */
   close: []
 }>()
-
-/** Gray colors say nothing about the hue, and black ones nothing about the saturation, so they are kept here. */
-const parts = ref(partsOf(color.value))
-function change(next: Partial<typeof parts.value>) {
-  parts.value = { ...parts.value, ...next }
-  color.value = mix(parts.value)
-}
-function choose(ready: string) {
-  parts.value = partsOf(ready)
-  color.value = ready
-}
-
-const limit = (value: number) => Math.min(1, Math.max(0, value))
-const shade = useTemplateRef('shade')
-function point({ clientX, clientY, buttons }: PointerEvent) {
-  if (!buttons) return
-  const { left, top, width, height } = shade.value!.getBoundingClientRect()
-  change({ saturation: limit((clientX - left) / width), brightness: 1 - limit((clientY - top) / height) })
-}
-function press(event: PointerEvent) {
-  shade.value!.setPointerCapture(event.pointerId)
-  point(event)
-}
-
-const steps: Record<string, [saturation: number, brightness: number]> = {
-  ArrowLeft: [-0.05, 0],
-  ArrowRight: [0.05, 0],
-  ArrowUp: [0, 0.05],
-  ArrowDown: [0, -0.05],
-}
-function step(event: KeyboardEvent) {
-  const way = steps[event.key]
-  if (!way) return
-  event.preventDefault()
-  const { saturation, brightness } = parts.value
-  change({ saturation: limit(saturation + way[0]), brightness: limit(brightness + way[1]) })
-}
-
-/** Turning a gray or black shelf to another color shows that color. */
-function turn(event: Event) {
-  const { saturation, brightness } = parts.value
-  change({
-    hue: Number((event.target as HTMLInputElement).value),
-    saturation: saturation < 0.05 ? 0.7 : saturation,
-    brightness: brightness < 0.2 ? 0.9 : brightness,
-  })
-}
-
-const percent = (value: number) => Math.round(value * 100)
-const shadeText = computed(() => `${percent(parts.value.saturation)}% strong, ${percent(parts.value.brightness)}% bright`)
 
 /** Esc belongs to a window on top of the page or to the search first. */
 function pressEsc(event: KeyboardEvent) {
@@ -91,7 +41,6 @@ onUnmounted(() => {
     role="dialog"
     :aria-labelledby="titleId"
     tabindex="-1"
-    :style="{ '--chosen': color, '--turn': parts.hue }"
   >
     <header>
       <h2 :id="titleId">Shelf color</h2>
@@ -101,23 +50,7 @@ onUnmounted(() => {
         </svg>
       </IconButton>
     </header>
-    <div
-      ref="shade"
-      class="shade"
-      role="slider"
-      tabindex="0"
-      aria-label="Shade"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      :aria-valuenow="percent(parts.brightness)"
-      :aria-valuetext="shadeText"
-      @pointerdown="press"
-      @pointermove="point"
-      @keydown="step"
-    >
-      <i :style="{ left: `${parts.saturation * 100}%`, top: `${100 - parts.brightness * 100}%` }" />
-    </div>
-    <input type="range" min="0" max="359" aria-label="Color" :value="Math.round(parts.hue)" @input="turn" />
+    <ColorField v-model="color" />
     <div class="ready" role="group" aria-label="Ready colors">
       <button
         v-for="ready in readyColors"
@@ -126,7 +59,7 @@ onUnmounted(() => {
         :aria-label="ready.name"
         :aria-pressed="ready.color === color"
         :style="{ background: ready.color }"
-        @click="choose(ready.color)"
+        @click="color = ready.color"
       />
     </div>
     <AppButton class="done" @click="emit('done')">Done</AppButton>
@@ -160,60 +93,6 @@ h2 {
   font-size: 1.25rem;
   font-weight: 800;
   letter-spacing: -0.01em;
-}
-
-.shade {
-  position: relative;
-  height: 120px;
-  border-radius: 8px;
-  background:
-    linear-gradient(transparent, var(--color-shadow)),
-    linear-gradient(90deg, var(--color-text), transparent),
-    hsl(from var(--color-hue) var(--turn) s l);
-  cursor: crosshair;
-  touch-action: none;
-}
-
-.shade i {
-  position: absolute;
-  width: 24px;
-  height: 24px;
-  margin: -12px;
-  border-radius: 50%;
-  background: var(--chosen);
-  box-shadow:
-    0 0 0 3px var(--color-text),
-    0 2px 8px color-mix(in srgb, var(--color-shadow) 70%, transparent);
-}
-
-input {
-  width: 100%;
-  height: 24px;
-  margin: 0;
-  appearance: none;
-  background: linear-gradient(90deg in hsl longer hue, var(--color-hue), var(--color-hue));
-  border-radius: 12px;
-  cursor: pointer;
-  touch-action: none;
-}
-
-/* A list of both would be left out by each browser, as it only knows one of them. */
-input::-webkit-slider-thumb {
-  width: 28px;
-  height: 28px;
-  appearance: none;
-  background: var(--color-text);
-  border-radius: 50%;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-shadow) 60%, transparent);
-}
-
-input::-moz-range-thumb {
-  width: 28px;
-  height: 28px;
-  border: 0;
-  background: var(--color-text);
-  border-radius: 50%;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-shadow) 60%, transparent);
 }
 
 .ready {
@@ -252,8 +131,6 @@ input::-moz-range-thumb {
     0 0 0 5px var(--color-accent);
 }
 
-.shade:focus-visible,
-input:focus-visible,
 .ready button:focus-visible {
   outline: 2px solid var(--color-text);
   outline-offset: 4px;
@@ -274,10 +151,6 @@ input:focus-visible,
     gap: 10px;
   }
 
-  .shade {
-    height: 60px;
-  }
-
   .done {
     min-height: 44px;
   }
@@ -287,11 +160,6 @@ input:focus-visible,
   section {
     width: 300px;
     justify-content: space-between;
-  }
-
-  .shade {
-    min-height: 40px;
-    flex: 0 1 120px;
   }
 }
 </style>
