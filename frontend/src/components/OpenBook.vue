@@ -150,7 +150,10 @@ const out = ref(0)
 const arrived = ref(0)
 /** How the user has zoomed in on it. Everything else that moves the book knows nothing of this. */
 const closeUp = shallowRef(wholeBook)
-/** The size for which it is drawn. Drawing it takes time, so while the user zooms, it is only stretched. */
+/**
+ * The size for which it is drawn, always a whole number, so that everything stays at whole pixels. Drawing it takes
+ * time, so while the user zooms, it is only stretched.
+ */
 const detail = ref(1)
 let sharpening: ReturnType<typeof setTimeout> | undefined
 watch(
@@ -158,7 +161,7 @@ watch(
   (scale) => {
     clearTimeout(sharpening)
     if (scale === 1) detail.value = 1
-    else sharpening = setTimeout(() => (detail.value = scale), 200)
+    else sharpening = setTimeout(() => (detail.value = Math.ceil(scale)), 200)
   },
 )
 onUnmounted(() => clearTimeout(sharpening))
@@ -194,7 +197,7 @@ const focusOn = async (element: () => HTMLElement | null | undefined) => {
   const target = (usesKeyboard && element()) || dialog.value
   target?.focus({ preventScroll: true })
 }
-const front = (): HTMLElement | undefined => closedBook.value?.front?.$el
+const front = (): HTMLElement | undefined => closedBook.value?.front ?? undefined
 
 function fly(part: number) {
   const spot = spotOf(item.pose, item.height, screen)

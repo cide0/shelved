@@ -43,7 +43,7 @@ const strips = computed(() =>
           <BookSpine
             v-bind="{ book, width, scale }"
             class="part"
-            :style="{ left: `${-strip.x}px`, height: '100%' }"
+            :style="{ transform: `scale(var(--detail, 1)) translateX(${-strip.x}px)` }"
           />
         </div>
         <div
@@ -88,9 +88,13 @@ const strips = computed(() =>
   box-shadow: none;
 }
 
+/* Laid out as without zooming, see ClosedBook. */
 .part {
   position: absolute;
   top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  zoom: calc(1 / var(--detail, 1));
 }
 
 .inside {

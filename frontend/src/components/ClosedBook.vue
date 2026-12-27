@@ -79,31 +79,30 @@ const place = computed(() => {
     }"
     @click="emit('open')"
   >
-    <BookFront
+    <div
       ref="front"
       class="side front"
-      :book="book"
-      :picture="picture"
-      :loading="loading"
-      :shape="shape"
       role="button"
       tabindex="0"
       :aria-label="`Open ${book.title}`"
       @keydown.enter.prevent="!$event.repeat && emit('open')"
       @keydown.space.prevent="!$event.repeat && emit('open')"
-    />
+    >
+      <BookFront class="drawn" v-bind="{ book, picture, loading, shape }" />
+    </div>
     <RoundSpine class="spine" v-bind="{ book, width, scale }" :flat="out < 1" />
     <div class="side back" :style="{ '--drawing': drawing, '--book': colors.ground, '--on-book': colors.ink }">
-      <BookBack
-        v-if="atGoogle?.summary && atGoogle.summaryId"
-        :title="book.title"
-        :summary="atGoogle.summary"
-        :google-id="atGoogle.summaryId"
-        :layout="layout"
-        :labelled="Boolean(drawing)"
-        :font="fontOf(book.cover)"
-        @reached="emit('showBack')"
-      />
+      <div v-if="atGoogle?.summary && atGoogle.summaryId" class="drawn">
+        <BookBack
+          :title="book.title"
+          :summary="atGoogle.summary"
+          :google-id="atGoogle.summaryId"
+          :layout="layout"
+          :labelled="Boolean(drawing)"
+          :font="fontOf(book.cover)"
+          @reached="emit('showBack')"
+        />
+      </div>
     </div>
     <div class="side inside-front" />
     <div class="side inside-back" />
@@ -143,6 +142,19 @@ const place = computed(() => {
   backface-visibility: hidden;
 }
 
+/* Everything with a text. It is laid out as without zooming and only then enlarged, which stays just as sharp.
+   Browsers round the places of the letters for every size, so a text of another size would jump. */
+.drawn {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--width);
+  height: var(--height);
+  transform: scale(var(--detail));
+  transform-origin: 0 0;
+  zoom: calc(1 / var(--detail));
+}
+
 .pulling .side {
   visibility: hidden;
 }
@@ -157,8 +169,10 @@ const place = computed(() => {
   opacity: var(--opacity);
 }
 
-.front {
+.side.front {
+  border-radius: 0 4px 4px 0;
   inset: 0;
+  outline: none;
   transform: translateZ(var(--half));
 }
 
@@ -178,11 +192,7 @@ const place = computed(() => {
   transform: rotateY(180deg) translateZ(var(--half));
 }
 
-.front {
-  outline: none;
-}
-
-.front:focus-visible,
+.side.front:focus-visible,
 .front:focus-visible ~ .back {
   outline: 3px solid var(--color-accent);
   outline-offset: 2px;
