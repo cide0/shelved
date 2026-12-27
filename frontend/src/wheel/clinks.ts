@@ -1,5 +1,5 @@
 // The sounds of coins.
-import { startAudio } from '../audio.ts'
+import { runningAudio } from '../audio.ts'
 import { fadingVolume, fillWithNoise, outputOf } from './sounds.ts'
 
 const between = (min: number, max: number) => min + Math.random() * (max - min)
@@ -101,7 +101,7 @@ function clinkAt(context: AudioContext, start: number, loudness: number) {
 
 /** Two coins, for users who don't see the others fly. */
 export function clinkTwice() {
-  const context = startAudio()
+  const context = runningAudio()
   if (!context) return
   clinkAt(context, context.currentTime, 1)
   clinkAt(context, context.currentTime + 0.12, 0.6)
@@ -118,7 +118,7 @@ function soundTime(context: AudioContext, time: number): number {
 
 /** Clinks for coins that will land at these times, but not for all of them if there are more coins than clinks. */
 export async function clinkLandings(landings: number[], count: number) {
-  const context = startAudio()
+  const context = runningAudio()
   if (!context) return
   const sorted = [...landings].sort((a, b) => a - b)
   const times: number[] = []
@@ -133,11 +133,11 @@ export async function clinkLandings(landings: number[], count: number) {
   for (const time of times) clinkAt(context, soundTime(context, time), loudness)
 }
 
-/** Coins that spill out of the wheel. */
-export function spill() {
-  const context = startAudio()
+/** Coins that spill out. */
+export function spill(count: number) {
+  const context = runningAudio()
   if (!context) return
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < count; i++) {
     const start = context.currentTime + i * 0.035 + Math.random() * 0.02
     strike(context, coinOutput(context), start, between(2350, 3600), between(0.3, 0.45))
   }

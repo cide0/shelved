@@ -31,7 +31,7 @@ function showSpin() {
 </script>
 
 <template>
-  <!-- The coins from the wheel fly to it. -->
+  <!-- New coins fly to it. -->
   <button
     v-if="balance !== undefined"
     ref="shown"

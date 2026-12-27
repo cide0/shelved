@@ -1,16 +1,17 @@
 import { computed, ref, watch } from 'vue'
 import type { FormErrors } from '../../shared/accounts.ts'
 import type { Bought } from '../../shared/shop.ts'
+import { startAudio } from './audio.ts'
 import { call, user } from './session.ts'
 
 /** How many coins the user has, as soon as the backend has said it. */
 export const coins = ref<number>()
-/** Won coins that are saved already, but still on their way to the balance. */
+/** Coins that are saved already, but still on their way to the balance. */
 const flying = ref(0)
 /** What the menu bar shows. */
 export const balance = computed(() => (coins.value === undefined ? undefined : coins.value - flying.value))
 
-/** From the answer of the wheel until the last won coin has landed. */
+/** From the answer of the backend until the last new coin has landed. */
 export const coinsFlying = computed(() => flying.value > 0)
 
 export const formatCoins = (amount: number) => amount.toLocaleString('en-US')
@@ -24,6 +25,28 @@ watch(
   },
   { flush: 'sync' },
 )
+
+/** Where the user has last clicked. It is not known for keys, and then the coins start in the middle of the screen. */
+let pressed: { x: number; y: number } | undefined
+window.addEventListener('pointerdown', ({ clientX, clientY }) => (pressed = { x: clientX, y: clientY }), true)
+window.addEventListener('keydown', () => (pressed = undefined), true)
+/** Where the user has done what the next answer may pay for. */
+let place: typeof pressed
+
+/** Takes over a balance from the backend. If it is higher than the last one, the difference flies to it. */
+function receive(now: number) {
+  const gain = now - (coins.value ?? now)
+  if (gain > 0) {
+    flying.value += gain
+    // It is large, so it is only loaded when something flies. Without it, the coins are just there.
+    const from = place
+    import('./wheel/flyingCoins.ts').then(
+      ({ flyEarned }) => flyEarned(gain, from),
+      () => landCoins(gain),
+    )
+  }
+  coins.value = now
+}
 
 let asking = false
 let again = false
@@ -41,14 +64,23 @@ export async function loadCoins() {
     const asker = user.value?.id
     const before = changes
     await call<{ coins: number }>('/me/coins', undefined, (answer) => {
-      if (user.value?.id === asker && !held && before === changes) coins.value = answer.coins
+      if (user.value?.id === asker && !held && before === changes) receive(answer.coins)
     })
   } while (again)
   asking = false
+  place = undefined
 }
 
 /** For every request that can change the balance. It also looks after a failed one, as only its answer may be lost. */
-export const earning = <Answer>(request: Promise<Answer>): Promise<Answer> => request.finally(() => void loadCoins())
+export const earning = <Answer>(request: Promise<Answer>): Promise<Answer> => {
+  const from = pressed
+  // Now, as some browsers only allow sounds right after the click.
+  startAudio()
+  return request.finally(() => {
+    place = from
+    void loadCoins()
+  })
+}
 
 /** Whether it is enough for a price. Coins that are still flying don't count yet. */
 export const canPay = (price: number) => (balance.value ?? 0) >= price
@@ -78,10 +110,12 @@ export function releaseBalance(after?: { coins: number; win: number }) {
   held = false
   changes++
   if (after) {
+    // Something else may have been earned in the meantime.
+    receive(after.coins - after.win)
     coins.value = after.coins
     flying.value += after.win
   }
-  // Something else may have been earned in the meantime.
+  // The same without an answer of the wheel.
   void loadCoins()
 }
 

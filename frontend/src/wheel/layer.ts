@@ -4,6 +4,10 @@ import './layer.css'
 /** Everything that flies over the page and the open overlay. */
 let layer: HTMLElement | undefined
 const running = new Set<Promise<unknown>>()
+/** The overlays that were already open when the layer came to the front. */
+let below: Element[] = []
+
+const openDialogs = () => [...document.querySelectorAll('dialog[open]')]
 
 /** Brings the layer to the front, also over an overlay that was opened later. */
 export function raiseLayer(): HTMLElement {
@@ -16,7 +20,13 @@ export function raiseLayer(): HTMLElement {
   // A popover closes when it moves, and opens again as the newest one.
   document.body.append(layer)
   layer.showPopover?.()
+  below = openDialogs()
   return layer
+}
+
+/** For everything that still flies when another overlay opens. */
+export function stayOnTop() {
+  if (openDialogs().some((dialog) => !below.includes(dialog))) raiseLayer()
 }
 
 export function track<Result>(effect: Promise<Result>): Promise<Result> {

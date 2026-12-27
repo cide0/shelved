@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book, BookForm } from '../../shared/books.ts'
 import { addBook, deleteBook, editBook, saveMoves, saveOpinion } from './books.ts'
 import { giveBack, keepReturned, removeReturned } from './borrowing.ts'
-import { coins, loadCoins } from './coins.ts'
+import { coins, loadCoins, releaseBalance } from './coins.ts'
 import MenuBar from './components/MenuBar.vue'
 import { addDialogs } from './components/testDialog.ts'
 import { createTestRouter } from './components/testRouter.ts'
@@ -37,7 +37,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const show = () => mount(MenuBar, { global: { plugins: [createTestRouter()] }, slots: { default: '<button>Add</button>' } })
+const show = () =>
+  mount(MenuBar, { attachTo: document.body, global: { plugins: [createTestRouter()] }, slots: { default: '<button>Add</button>' } })
+/** The code that lets coins fly is only loaded when it is needed. */
+async function flightLoaded() {
+  await flushPromises()
+  await import('./wheel/flyingCoins.ts')
+  await flushPromises()
+}
 async function showBalance() {
   const bar = show()
   await flushPromises()
@@ -45,7 +52,7 @@ async function showBalance() {
   async function earn(newBalance: number) {
     balance = newBalance
     await loadCoins()
-    await flushPromises()
+    await flightLoaded()
   }
   return { button, icon: button.get('svg').element as unknown as SVGElement, earn }
 }
@@ -113,6 +120,7 @@ describe('the balance in the menu bar', () => {
     await flushPromises()
     balance = 1500
     await vi.advanceTimersByTimeAsync(60_000)
+    await flightLoaded()
     expect(bar.get('[data-balance]').text()).toBe('Shop, you have 1,500 coins')
   })
 })
@@ -180,4 +188,112 @@ it.each<[name: string, isEarning: boolean, act: () => Promise<unknown>]>([
   await act()
   await flushPromises()
   expect(asked()).toBe(isEarning ? 1 : 0)
+})
+
+// The last ones here, as the canvas is kept once there is one.
+describe('coins that fly to the balance', () => {
+  const label = () => document.querySelector<HTMLElement>('.wheel-effects .amount')
+  const labelPlace = () => [label()!.textContent, label()!.style.left, label()!.style.top]
+  const press = (clientX: number, clientY: number) => window.dispatchEvent(new MouseEvent('pointerdown', { clientX, clientY }))
+  const text = (button: { text: () => string }) => button.text().replace('Shop, you have ', '')
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(800)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(600)
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+      const nothing = () => {}
+      const createRadialGradient = () => ({ addColorStop: nothing })
+      return { canvas: this, createRadialGradient, setTransform: nothing, clearRect: nothing, fillRect: nothing, drawImage: nothing } as never
+    })
+    // The amount stays for the whole flight.
+    animate.mockImplementation(() => ({ finished: new Promise((resolve) => setTimeout(resolve, 1600)) }))
+    fetchMock.mockImplementation(async (called: string) => Response.json(called === path ? { coins: balance } : { count: 0 }))
+  })
+  afterEach(async () => {
+    await vi.advanceTimersByTimeAsync(5000)
+    animate.mockReset()
+    vi.restoreAllMocks()
+  })
+
+  it('start where the user has clicked, and are counted one by one', async () => {
+    const { button } = await showBalance()
+    press(300, 400)
+    balance = 1200
+    await saveEntry(1, 'quote', undefined, page, use)
+    // The user goes on while the balance is on its way.
+    press(10, 10)
+    await flightLoaded()
+    expect(labelPlace()).toEqual(['+200', '300px', '400px'])
+    expect(text(button)).toBe('1,000 coins')
+    const seen = new Set<string>()
+    for (let i = 0; i < 300; i++) {
+      await vi.advanceTimersByTimeAsync(10)
+      seen.add(text(button))
+    }
+    // Six coins at most, even if they are found one at a time.
+    expect(seen.size).toBeGreaterThan(3)
+    expect(seen.size).toBeLessThanOrEqual(7)
+    expect([...seen].at(-1)).toBe('1,200 coins')
+    // The copy of the balance fades away last.
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(document.querySelector('.wheel-effects')).toBeNull()
+    await loadCoins()
+    await flightLoaded()
+    expect(label()).toBeNull()
+    expect(text(button)).toBe('1,200 coins')
+  })
+
+  it('start in the middle of the screen if a friend has brought them, or after a key', async () => {
+    const { earn } = await showBalance()
+    press(300, 400)
+    await earn(1500)
+    expect(labelPlace()).toEqual(['+500', '400px', '300px'])
+    await vi.advanceTimersByTimeAsync(5000)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    balance = 2000
+    await addBook(form, use)
+    await flightLoaded()
+    expect(labelPlace()).toEqual(['+500', '400px', '300px'])
+  })
+
+  it('are never more than the amount, and show all of it at the edge of the screen', async () => {
+    const { button } = await showBalance()
+    press(799, 2)
+    balance = 1002
+    await addBook(form, use)
+    await flightLoaded()
+    expect(labelPlace()).toEqual(['+2', '740px', '60px'])
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(text(button)).toBe('1,002 coins')
+  })
+
+  it('stay above an overlay that opens in the meantime', async () => {
+    const { earn } = await showBalance()
+    await earn(1500)
+    const dialog = document.createElement('dialog')
+    dialog.open = true
+    document.body.append(dialog)
+    expect(document.body.lastElementChild).toBe(dialog)
+    await vi.advanceTimersByTimeAsync(50)
+    expect(document.body.lastElementChild!.className).toBe('wheel-effects')
+    dialog.remove()
+  })
+
+  it('don’t fly for the first balance or for less', async () => {
+    const { button, earn } = await showBalance()
+    await earn(700)
+    expect(label()).toBeNull()
+    expect(text(button)).toBe('700 coins')
+  })
+
+  it('also fly for what was earned while the wheel was asked, but without the win', async () => {
+    const { button } = await showBalance()
+    balance = 1700
+    releaseBalance({ coins: 1700, win: 500 })
+    await flightLoaded()
+    expect(label()!.textContent).toBe('+200')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(text(button)).toBe('1,200 coins')
+  })
 })

@@ -94,6 +94,11 @@ const show = async () => {
 }
 const balance = (bar: VueWrapper) => bar.get('[data-balance]').text().replace('Shop, you have ', '')
 const button = (bar: VueWrapper) => bar.get('button[aria-label="Wheel of Fortune"]')
+/** The code that lets other coins fly is only loaded when they are there. */
+const flightLoaded = async () => {
+  await import('./wheel/flyingCoins.ts')
+  await flushPromises()
+}
 const texts = (overlay: VueWrapper) => [overlay.get('.count').text(), overlay.get('.result').text()]
 
 describe('the fields', () => {
@@ -117,7 +122,7 @@ describe('the fields', () => {
 })
 
 describe('the button in the menu bar', () => {
-  it('is to the right of the balance and glows while any spin is waiting', async () => {
+  it('is to the right of the balance and has a border while any spin is waiting', async () => {
     const bar = await showBar()
     expect(bar.get('[data-balance]').element.nextElementSibling).toBe(button(bar).element)
     expect(button(bar).classes()).toContain('ready')
@@ -235,12 +240,13 @@ describe('a spin', () => {
     expect(balance(bar)).toBe(newBalance)
   })
 
-  it('shows at once what was earned elsewhere in the meantime', async () => {
+  it('counts what was earned elsewhere in the meantime on its own', async () => {
     const { bar, wheel } = await show()
     await wheel.trigger('click')
     await answer!()
     state.coins += 200
     await loadCoins()
+    await flightLoaded()
     expect(balance(bar)).toBe('1,200 coins')
     await draw(7500)
     expect(balance(bar)).toBe('1,700 coins')
@@ -314,6 +320,7 @@ describe('an error', () => {
     const { bar, overlay, wheel } = await show()
     await wheel.trigger('click')
     await answer!(new Response('', { status: 502 }))
+    await flightLoaded()
     expect(overlay.get('[role=alert]').text()).toBe('Something went wrong. Try again in a moment.')
     expect(overlay.get('.count').text()).toBe('0')
     expect(balance(bar)).toBe('1,500 coins')

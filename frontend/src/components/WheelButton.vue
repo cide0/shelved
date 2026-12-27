@@ -64,22 +64,14 @@ p {
   color: var(--color-danger);
 }
 
-/* Also without any movement, a spin that is waiting can be seen. */
+/* An inner shadow as the border, so that the button keeps its size and the focus frame stays free. */
 .ready {
-  box-shadow:
-    0 0 0 1px var(--color-purple-300),
-    0 0 6px color-mix(in srgb, var(--color-purple-400) 80%, transparent),
-    0 0 14px color-mix(in srgb, var(--color-purple-500) 55%, transparent),
-    inset 0 0 6px color-mix(in srgb, var(--color-purple-400) 45%, transparent);
+  box-shadow: inset 0 0 0 2px var(--color-accent);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   g {
     transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.3, 1.2);
-  }
-
-  .ready {
-    animation: glow 2s ease-in-out infinite;
   }
 
   .ready g {
@@ -90,16 +82,6 @@ p {
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .wheel:hover g {
     transform: rotate(60deg);
-  }
-}
-
-@keyframes glow {
-  50% {
-    box-shadow:
-      0 0 0 1px var(--color-purple-100),
-      0 0 9px var(--color-purple-300),
-      0 0 22px color-mix(in srgb, var(--color-purple-400) 75%, transparent),
-      inset 0 0 8px color-mix(in srgb, var(--color-purple-300) 60%, transparent);
   }
 }
 
