@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // The shelf without its books: the first part, and at its right end the sections that the user has bought. The
 // compartments between the boards are open at the back. What stands on it comes from outside.
+// Everybody sees it from its upper left corner. So only the left sides of the posts are visible, and not that of the first
+// one, which is right in front of the viewer.
 import { shelf, shelfWidth, type ShelfLook } from '../../../shared/shelf.ts'
 
 defineProps<ShelfLook & {
@@ -39,10 +41,9 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
           :class="{ arriving: isExtended && part === sections }"
           :style="{ width: partWidth(part) }"
         >
+          <div class="side" :style="cut([100, 60], part)" />
           <template v-for="{ board, top } in compartments" :key="board[0]">
             <div class="compartment">
-              <div class="side" />
-              <div class="side right" />
               <div class="top" :style="cut(top, part)" />
             </div>
             <div class="board" :style="cut(board, part)" />
@@ -106,6 +107,8 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
 .board {
   position: relative;
   height: 22px;
+  /* The round ends are behind the posts, where they leave no gap. Only those of the lid stick out. */
+  margin: 0 -8px;
   border-radius: 2px;
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--shine) 65%, transparent),
@@ -128,17 +131,19 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
 .lid {
   z-index: 1;
   height: 26px;
-  margin: 0 -8px;
 }
 
 .frame {
   display: flex;
+  /* The posts are in front of the boards, but not in front of what stands on them. */
+  isolation: isolate;
 }
 
 .post {
+  z-index: 1;
   width: 24px;
   flex: none;
-  margin-bottom: -16px;
+  margin-bottom: -24px;
   border-radius: 0 0 3px 3px;
   box-shadow:
     inset 1px 0 0 color-mix(in srgb, var(--shine) 50%, transparent),
@@ -157,6 +162,7 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
 }
 
 .compartments {
+  position: relative;
   flex: none;
 }
 
@@ -165,21 +171,21 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
   height: 172px;
 }
 
-/* The inner sides of the posts and the top of the board, seen from the front and in the shade. */
+/*
+ * The side of the post at the right end and the top of the board, both in the shade. Everything runs 14 to the left and
+ * 18 up on its way to the back.
+ */
 .side {
   --dim: color-mix(in srgb, var(--deep-shade) 52%, transparent);
   --in-shade: linear-gradient(var(--dim), var(--dim));
 
   position: absolute;
   top: 0;
-  bottom: 0;
-  left: 0;
-  width: 14px;
-}
-
-.right {
   right: 0;
-  left: auto;
+  /* Behind the boards and down to the floor, where it ends a little above the round corner of the post. */
+  bottom: -22px;
+  width: 14px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - 18px));
 }
 
 .top {
@@ -190,15 +196,18 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
 
   position: absolute;
   right: 0;
-  bottom: 0;
+  /* The last pixel is behind the edge of the board, or a dark line would show between them at some sizes. */
+  bottom: -1px;
   left: 0;
-  height: 18px;
-  clip-path: polygon(0 100%, 14px 0, calc(100% - 14px) 0, 100% 100%);
+  height: 19px;
+  clip-path: polygon(0 100%, 0 0, calc(100% - 14px) 0, 100% 18px, 100% 100%);
 }
 
 /* Plastic lets some light through. */
 .plastic .side {
   --dim: color-mix(in srgb, var(--color-shadow) 32%, transparent);
+
+  bottom: -20px;
 }
 
 .plastic .top {
@@ -224,7 +233,7 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
 /* The shadow on the floor. */
 .floor {
   height: 22px;
-  margin: 6px -8px 0;
+  margin: 14px -8px -8px;
   background: radial-gradient(
     closest-side,
     color-mix(in srgb, var(--color-shadow) 65%, transparent),

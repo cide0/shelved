@@ -43,17 +43,18 @@ defineProps<{
   position: relative;
   width: 132px;
   height: 84px;
+  isolation: isolate;
 }
 
 .more .shelf {
   width: 84px;
 }
 
-/* First the two posts, then the three boards. */
+/* First the two posts, then the three boards. The round ends of the lower two are behind the posts. */
 i {
   position: absolute;
-  right: 12px;
-  left: 12px;
+  right: 8px;
+  left: 8px;
   height: 8px;
   background: linear-gradient(var(--stain), var(--stain)), url('../assets/oak.jpg') 0 0 / 240px;
   border-radius: 1px;
@@ -69,6 +70,10 @@ i:nth-child(-n + 2) {
   width: 9px;
   height: auto;
   background-image: linear-gradient(var(--stain), var(--stain)), url('../assets/oak-upright.jpg');
+}
+
+i:nth-child(-n + 3) {
+  z-index: 1;
 }
 
 i:nth-child(2) {
