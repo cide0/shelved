@@ -200,7 +200,7 @@ describe('the page', () => {
     expect(all('.tabs button').map(textOf)).toEqual(['Back 0/5', 'Spine 0/5', 'Front 0/5'])
     expect(labelOn('front')).toBe('Title Author')
     expect(button('Undo')!.disabled).toBe(true)
-    expect(all('.shapes button')).toHaveLength(40)
+    expect(all('.shapes button')).toHaveLength(50)
     expect(textOf(one('.balance'))).toBe('You have 12,500 coins')
   })
 

@@ -294,7 +294,7 @@ You can make a cover yourself, on computers and phones. "Create cover" is in the
 
 - **The page:** The cover lies flat in front of you: back, spine and front, as thick as your book. You start with the back, as it is the furthest to the left. The buttons above the cover switch between the three parts, or just click a part. Phones show one part at a time.
 - **Colors:** Each part has its own color. Choose one of 24, or mix any other with the round button at the end.
-- **Shapes:** There are 40, such as flowers, fish and mountains. Each part has room for 5. Click a shape to add it, and drag it to where you want it.
+- **Shapes:** There are 50, such as a heart, flowers, a cat and an open book. Each part has room for 5. Click a shape to add it, and drag it to where you want it.
   - The round button with the arrows makes it larger or smaller and turns it, and the one with the X removes it. Next to the cover, you can also change its size, its angle and its colors, and bring it to the front.
 - **Title:** The title and the author are on a label on the front. Drag it to another place, or make it larger or smaller. It always stays completely on the cover. The title on the spine and the summary on the back get their places by themselves. Both are right on the design, without a label. The color of the title on the spine changes with the colors and shapes behind it, so that you can always read it.
   - A long title gets smaller letters. If the summary is still too long then, it ends with "…".

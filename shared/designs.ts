@@ -1,9 +1,9 @@
 // Covers that users make themselves. The front, the spine and the back each have a base color and up to 5 shapes on it.
-// The shapes are the motifs of the random patterns, so both kinds of covers look like one family.
+// Most shapes are the motifs of the random patterns, so both kinds of covers look like one family.
 //
 // The app saves a cover as a small object and never as a picture. The title, the author and the summary are not part of
 // it, as they belong to the book. New shapes and fonts can be added at any time, but the ids of the existing ones, and how
-// they look, must stay as they are. The original is design/cover-maker/parts.js.
+// they look, must stay as they are. The original is design/cover-maker/parts.js, which has the first 40 shapes.
 //
 // No page code in here, as the backend checks the designs with it. What needs a browser, such as measuring a text, is in
 // frontend/src/designs. The colors belong to the covers, so they are here and not in colors.css.
@@ -91,6 +91,7 @@ const slice = (half: boolean, a: string, b: string) => {
 
 /* id, name, draw(a, b, base): the two colors of the shape and the base color of the part, for gaps */
 const shapeList: [string, string, Shape['draw']][] = [
+  ['love', 'Heart', (a) => path('M0 20C-8 13 -22 4.500 -22 -8A11.300 11.300 0 0 1 0 -11.500A11.300 11.300 0 0 1 22 -8C22 4.500 8 13 0 20z', a)],
   ['daisy', 'Daisy', (a, b) => petals(11, 20, 3.6, a) + circle(0, 0, 6, b)],
   ['blossom', 'Blossom', (a, b) => petals(5, 20, 8.6, a) + circle(0, 0, 5.8, b)],
   ['tulip', 'Tulip', (a, b) => line('M0 24Q3 8 0 -4', b, 2) + leafAt(1, 18, 32, 18, 4, b) + leafAt(1, 18, -30, 15, 4, b) + many(5, (n) => leafAt(0, -2, n * 28 - 56, 20, 6, a))],
@@ -104,12 +105,21 @@ const shapeList: [string, string, Shape['draw']][] = [
   ['orange', 'Orange slice', (a, b) => slice(false, a, b)],
   ['orange-half', 'Half a slice', (a, b) => `<g transform="translate(0 8)">${slice(true, a, b)}</g>`],
   ['fish', 'Fish', (a, b, g) => path('M22 0C13 -12 -5 -10.500 -13 -2L-23 -10Q-19.500 0 -23 10L-13 2C-5 10.500 13 12 22 0z', a) + line('M-4 -6Q0 0 -4 6M2.500 -8Q6.500 0 2.500 8', b, 2.4) + circle(15, -2.2, 1.9, g)],
+  ['butterfly', 'Butterfly', (a, b) => many(2, (n) => `<g transform="scale(${n ? -1 : 1} 1)">${path('M1 -3C5 -17 16 -24 23 -20C28 -15 22 1 1 2z', a) + path('M1 0C12 0 20 5 18 13C15 21 5 18 1 5z', a) + circle(16.5, -12.5, 3.2, b) + circle(11.5, 9.5, 2.3, b) + line('M0 -9Q2 -17 7 -20', b, 1.5)}</g>`) + path('M0 -11C3.200 -11 3 -4 2.200 3L0 16L-2.200 3C-3 -4 -3.200 -11 0 -11z', b)],
+  ['cat', 'Cat', (a, b, g) => path('M-19 -21C-18 -23 -16 -23 -14.500 -21.500L-6.500 -14.500Q0 -16 6.500 -14.500L14.500 -21.500C16 -23 18 -23 19 -21C21 -14 21 -7 20.500 0C20 12 11 18 0 18S-20 12 -20.500 0C-21 -7 -21 -14 -19 -21z', a) + path('M-16.500 -17.500L-10.500 -12Q-14 -10 -16.300 -7z', b) + path('M16.500 -17.500L10.500 -12Q14 -10 16.300 -7z', b) + circle(-8.5, -1, 2.6, g) + circle(8.5, -1, 2.6, g) + path('M-3.200 5H3.200L0 8.800z', b) + line('M0 8Q-1 12 -5 11.500M0 8Q1 12 5 11.500', g, 1.5)],
   ['moon', 'Moon', (a, b) => path('M7 -20A20.500 20.500 0 1 0 19 9A17 17 0 0 1 7 -20z', a) + path(star(6, 14, -9), b)],
   ['star', 'Star', (a) => path(star(22), a)],
   ['stars', 'Three stars', (a, b) => path(star(15, -5, 3), a) + path(star(8, 13, -12), b) + path(star(6, 13, 14), a)],
   ['sun', 'Sun', (a, b) => many(12, (n) => turned(n * 30, path('M-2.800 -15L0 -23L2.800 -15z', b))) + circle(0, 0, 13, a)],
+  ['cloud', 'Cloud', (a, b) => path('M3 1A6 6 0 0 1 5 -11A9.500 9.500 0 0 1 22 -10A5.700 5.700 0 0 1 22 1z', b) + path('M-16 16A9 9 0 0 1 -17.500 -1.900A12.500 12.500 0 0 1 6.500 -5A10.600 10.600 0 0 1 14 16z', a)],
+  ['bolt', 'Lightning', (a) => path('M6 -26L-15 4H-2.500L-7 26L15 -6H2z', a)],
   ['mountains', 'Mountains', (a, b, g) => path('M-30 16L-12 -14L6 16z', b) + path('M-10 16L10 -20L30 16z', a) + path('M10 -20L16.100 -9L12.500 -11.500L10 -8L7 -11.500L3.900 -9z', g)],
   ['wave', 'Waves', (a, b) => ([[-9, a], [0, b], [9, a]] as const).map(([y, f]) => line(`M-26 ${y}q6.500 -9 13 0t13 0t13 0t13 0`, f, 4)).join('')],
+  ['book', 'Open book', (a, b, g) => path('M-27 -11H27V17H4Q0 21 -4 17H-27z', b) + path('M0 -11C-6 -17 -17 -17.500 -24 -15V12C-17 9.500 -6 10 0 16C6 10 17 9.500 24 12V-15C17 -17.500 6 -17 0 -11z', a) + line('M0 -10V14.500', g, 1.6) + line([-9, -3, 3].map((y) => `M-19 ${y}Q-11 ${y - 1.5} -5 ${y + 2}M19 ${y}Q11 ${y - 1.5} 5 ${y + 2}`).join(''), b, 1.6)],
+  ['feather', 'Feather', (a, b, g) => path('M-7 15C-15 4 -9 -17 11 -27C16 -13 13 5 -2 15z', a) + path('M-13 0L-3.500 3L-12.300 3.500zM13.300 -8L3 -6L12.300 -4.500zM9.500 3L-1 5.500L7.300 6.200z', g) + line('M-10 27Q-6 6 7 -18', b, 1.8)],
+  ['key', 'Key', (a, b) => path('M0 -27A10.500 10.500 0 0 1 0 -6A10.500 10.500 0 0 1 0 -27zM0 -21.500A5 5 0 0 0 0 -11.500A5 5 0 0 0 0 -21.500z', a) + path('M-2.500 -7H2.500V10H11V15H7.500V18H11V23H2.500V26H-2.500z', a) + path('M-5.500 -5.500H5.500V-1.500H-5.500z', b)],
+  ['crown', 'Crown', (a, b) => path('M-21 -10L-10.500 1L0 -16L10.500 1L21 -10L17.500 18H-17.500z', a) + circle(-21, -11, 3.4, b) + circle(0, -17.5, 3.8, b) + circle(21, -11, 3.4, b) + path('M-17.300 9.500H17.300L16.800 13.500H-16.800z', b)],
+  ['cup', 'Cup', (a, b) => line('M12 -2H15A5.500 5.500 0 0 1 15 9H10', a, 3.2) + path('M-17 -6H13V4C13 13 7 17 -2 17S-17 13 -17 4z', a) + path('M-21 19H17Q15 23 11 23H-15Q-19 23 -21 19z', b) + line('M-8 -11Q-11 -15 -8 -18.500T-8 -26M3 -11Q0 -15 3 -18.500T3 -26', b, 2.4)],
   ['rainbow', 'Arch', (a, b, g) => ([[21, a], [15.5, g], [13.5, b], [8, g], [6, a]] as const).map(([r, f]) => path(`M${-r} 19V-1A${r} ${r} 0 0 1 ${r} -1V19z`, f)).join('')],
   ['ripple', 'Rings', (a, b) => ring(19, a, 4) + ring(10.5, b, 4) + circle(0, 0, 4, a)],
   ['dot', 'Dot', (a) => circle(0, 0, 18, a)],

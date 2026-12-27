@@ -22,18 +22,26 @@ const design = (more: Partial<Design> = {}): Design => ({ ...emptyDesign(), ...m
 const withShape = (change: object, part: 'front' | 'spine' | 'back' = 'front') =>
   design({ [part]: { base: '#12344D', items: [{ ...daisy, ...change }] } })
 
+/** Those that are not in the original file. */
+const newer = ['love', 'butterfly', 'cat', 'cloud', 'bolt', 'book', 'feather', 'key', 'crown', 'cup']
+
 describe('the shapes', () => {
   it('look exactly like those of the design', () => {
     // Made with the original file, design/cover-maker/parts.js, which is not in the container that runs the tests.
     const hash = createHash('sha256')
-    for (const { id, draw } of shapes.slice(0, 40)) hash.update(id + draw('#111111', '#222222', '#333333'))
+    for (const { id, draw } of shapes.filter(({ id }) => !newer.includes(id))) hash.update(id + draw('#111111', '#222222', '#333333'))
     expect(hash.digest('hex').slice(0, 16)).toBe('07bff96f08fe0eb2')
-    expect(shapes).toHaveLength(40)
+    expect(shapes).toHaveLength(50)
+  })
+
+  it('all have their own id and name', () => {
+    expect(new Set(shapes.map(({ id }) => id)).size).toBe(shapes.length)
+    expect(new Set(shapes.map(({ name }) => name)).size).toBe(shapes.length)
   })
 
   it('know if they have a second color', () => {
     expect(shapes.filter((shape) => !hasSecondColor(shape)).map(({ id }) => id)).toEqual([
-      'fern', 'star', 'dot', 'dots', 'half', 'square', 'stripe', 'triangle', 'triangle-line', 'heart', 'squiggle', 'plus', 'brush',
+      'love', 'fern', 'star', 'bolt', 'dot', 'dots', 'half', 'square', 'stripe', 'triangle', 'triangle-line', 'heart', 'squiggle', 'plus', 'brush',
     ])
   })
 
@@ -85,6 +93,16 @@ describe('the check of a design', () => {
       label: { x: 58.5, y: 0, s: 1.345 },
     })
     expect(readDesign(JSON.parse(JSON.stringify(full)))).toEqual(full)
+  })
+
+  it('takes every shape on every part, and draws it', () => {
+    for (const { id, draw } of shapes) {
+      for (const part of ['front', 'spine', 'back'] as const) {
+        const wanted = withShape({ id, x: 20 }, part)
+        expect(readDesign(wanted)).toEqual(wanted)
+        expect(designSvg(wanted, part, plainSpine)).toContain(draw(daisy.a, daisy.b, '#12344D'))
+      }
+    }
   })
 
   it('has room for shapes at both edges of the thickest and lowest book', () => {
