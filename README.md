@@ -271,7 +271,7 @@ Notes: There is no message with a request and no date for giving a book back. An
   - If you turn your phone or change the size of the window, the pages are filled again, and the quote or note you were reading stays open.
   - If a very long text doesn't fit on a page, for example on a phone held sideways, its letters get a little smaller. If that is not enough, you can scroll the page.
 - **Turn the pages:** Click the arrow on the edge of a page, drag the page with the mouse, or use the left and right arrow keys. You hear a page of a real book being turned.
-  - Computers show two pages side by side, phones one at a time. There, you swipe or tap the edge. The page follows your mouse or finger, and falls back if you let go too early.
+  - Computers show two pages side by side, phones one at a time. There, you swipe or tap the edge. The page follows your mouse or finger, with its shadow below it, and falls back if you let go too early.
   - Turning back from the first page, by dragging or with the left arrow key, closes the cover.
 - **Put it back:** The X at the top right, a click next to the book or the Esc key brings the book back to exactly the same place on your shelf, also while it is still moving.
 - **Edit a book:** On your own shelf, the button **Edit** below the closed book opens the same fields as for adding a book. "Save" changes the book, which stays in front of you and shows what is new. For a borrowed book, there are only your own details.

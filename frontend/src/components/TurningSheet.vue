@@ -14,6 +14,8 @@ const { width, part, stiff, single } = defineProps<{
 }>()
 
 const strips = computed(() => (stiff ? [coverStrip(part)] : pageStrips(width, part)))
+/** Strips are a little wider than their share, so that nothing shows between them. */
+const overlap = computed(() => (stiff ? 0 : 1.6))
 const stripWidth = computed(() => width / strips.value.length)
 const opacity = computed(() => (single ? Math.min(1, (1 - part) / 0.3) : 1))
 </script>
@@ -28,14 +30,14 @@ const opacity = computed(() => (single ? Math.min(1, (1 - part) / 0.3) : 1))
       :style="{
         width: `${stripWidth}px`,
         transform: `translate3d(${x}px, 0, ${z}px) rotateY(${angle}deg)`,
-        '--overlap': stiff ? '0px' : '1.6px',
+        '--overlap': `${overlap}px`,
       }"
     >
       <div class="side" :style="{ opacity, '--from': left * 0.3, '--to': right * 0.3 }">
         <div class="content" :style="{ left: `${-i * stripWidth}px` }"><slot name="front" /></div>
       </div>
       <div class="side back" :style="{ opacity, '--from': right * 0.18, '--to': left * 0.18 }">
-        <div class="content" :style="{ left: `${stiff ? 0 : (i + 1) * stripWidth - width + 0.8}px` }">
+        <div class="content" :style="{ left: `${stiff ? 0 : (i + 1) * stripWidth - width + overlap}px` }">
           <slot name="back" />
         </div>
       </div>

@@ -15,7 +15,7 @@ import {
   type Page,
 } from './pages.ts'
 import { between, combine, degreesBetween, toCss, turnAround, turnSideways, type Rotation } from './rotation.ts'
-import { coverStrip, pageStrips, shadows } from './sheet.ts'
+import { coveredByCover, coverStrip, pageStrips, shadows } from './sheet.ts'
 import { cutText, lengthOf } from './summary.ts'
 import { bulgeOf, pagesOutline, spineArc, spineStrips } from './spineArc.ts'
 
@@ -102,11 +102,33 @@ describe('a turning page', () => {
     })
   })
 
-  it('throws its shadow only to the side above which it is', () => {
-    expect(shadows(0.2)).toEqual({ left: 0, right: expect.any(Number) })
-    expect(shadows(0.9)).toEqual({ left: expect.any(Number), right: 0 })
-    expect(shadows(0).right).toBe(0)
+  it('takes its shadow along from the right to the left', () => {
+    const [start, middle, end] = [shadows(0.1), shadows(0.5, true), shadows(0.95)]
+    expect(start.left.reach).toBe(0)
+    expect(start.right.reach).toBeGreaterThan(0.9)
     expect(coverStrip(0.5).angle).toBe(-90)
+    expect(middle.left.reach).toBeCloseTo(middle.right.reach)
+    expect(middle.left.strength).toBe(1)
+    expect(end.left.reach).toBeGreaterThan(0.9)
+    expect(end.right.reach).toBe(0)
+  })
+
+  it.each([false, true])('has a shadow that never jumps, and none when it lies still (the cover: %s)', (stiff) => {
+    const steps = Array.from({ length: 1001 }, (_, i) => shadows(i / 1000, stiff))
+    for (const { left, right } of [steps[0]!, steps[1000]!]) {
+      expect(left.strength).toBeCloseTo(0)
+      expect(right.strength).toBeCloseTo(0)
+    }
+    steps.slice(1).forEach((step, i) => {
+      for (const side of ['left', 'right'] as const) {
+        expect(Math.abs(step[side].strength - steps[i]![side].strength)).toBeLessThan(0.01)
+        expect(Math.abs(step[side].reach - steps[i]![side].reach)).toBeLessThan(0.01)
+      }
+    })
+  })
+
+  it('has a cover that is above the left side from the middle on', () => {
+    expect([0, 0.5, 1].map(coveredByCover).map((part) => Math.round(part * 100) / 100)).toEqual([0, 0, 1])
   })
 })
 

@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import type { Rating } from '../../../shared/friends.ts'
 import { lastSpread, leftPage, rightPage, type Page, type PageEvents } from '../opening/pages.ts'
-import { shadows } from '../opening/sheet.ts'
+import { coveredByCover, shadows, type Shadow } from '../opening/sheet.ts'
 import type { Layout } from '../opening/layout.ts'
 import BookFront from './BookFront.vue'
 import BookPage from './BookPage.vue'
@@ -59,7 +59,13 @@ const listeners: { [Name in keyof PageEvents]: (...values: PageEvents[Name]) => 
   retry: () => emit('retry'),
 }
 
-const shade = computed(() => shadows(cover < 1 ? cover : turned.value))
+const shade = computed(() => (cover < 1 ? shadows(cover, true) : shadows(turned.value)))
+const shadowOf = ({ strength, reach }: Shadow) => ({ '--shade': strength, '--reach': `${reach * 100}%` })
+/** The shadow of the whole book on what is behind it. It grows with the cover, as the closed book has none. */
+const behind = computed(() => ({
+  opacity: cover,
+  '--opened': single.value ? 0 : coveredByCover(cover),
+}))
 // The closed book is in the middle of the screen, and so is the fold of the open one.
 const moved = computed(() => (single.value ? 0 : (layout.width / 2) * cover))
 /** On phones, the spine folds away under the page. */
@@ -74,10 +80,11 @@ const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, 
     </div>
   </div>
   <div class="spread" :style="{ transform: `translateX(${moved}px)` }">
-    <div v-if="!single && cover === 1" class="half left" :style="{ '--shade': shade.left }">
+    <div class="behind" :style="behind" />
+    <div v-if="!single && cover === 1" class="half left" :style="shadowOf(shade.left)">
       <BookPage v-model:size="textSize" :book="book" :ratings="ratings" v-bind="left(spread)" v-on="listeners" />
     </div>
-    <div class="half right" :style="{ '--shade': shade.right }">
+    <div class="half right" :style="shadowOf(shade.right)">
       <BookPage
         v-model:size="textSize"
         :book="book"
@@ -134,9 +141,6 @@ const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, 
 }
 
 .half {
-  --brown: hsl(from var(--color-oak-dark) h 58% 7% / 0.75);
-  --light-brown: hsl(from var(--color-oak-dark) h 58% 7% / 0.1);
-
   position: absolute;
   inset: 0;
 }
@@ -145,12 +149,20 @@ const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, 
   transform: translateX(-100%);
 }
 
+/* One for both sides and below them. If each side had its own, the one of the right side would lie on the left page. */
+.behind {
+  position: absolute;
+  border-radius: 8px;
+  box-shadow: 0 22px 50px color-mix(in srgb, var(--color-shadow) 55%, transparent);
+  inset: -7px -8px -7px calc((var(--width) + 8px) * -1 * var(--opened));
+  pointer-events: none;
+}
+
 /* The cover below the pages. */
 .half::before {
   position: absolute;
   border-radius: 0 8px 8px 0;
   background: var(--book);
-  box-shadow: 0 22px 50px color-mix(in srgb, var(--color-shadow) 55%, transparent);
   content: '';
   inset: -7px -8px -7px 0;
 }
@@ -162,8 +174,16 @@ const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, 
 
 /* The shadow of a turning page. */
 .half::after {
+  --brown: hsl(from var(--color-oak-dark) h 58% 7%);
+
   position: absolute;
-  background: linear-gradient(90deg, var(--brown), var(--light-brown) 75%);
+  background: linear-gradient(
+    var(--to, 90deg),
+    hsl(from var(--brown) h s l / 0.4),
+    hsl(from var(--brown) h s l / 0.32) calc(var(--reach) * 0.35),
+    hsl(from var(--brown) h s l / 0.12) calc(var(--reach) * 0.72),
+    hsl(from var(--brown) h s l / 0) var(--reach)
+  );
   content: '';
   inset: 0;
   opacity: var(--shade);
@@ -171,6 +191,6 @@ const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, 
 }
 
 .half.left::after {
-  background: linear-gradient(270deg, var(--brown), var(--light-brown) 75%);
+  --to: 270deg;
 }
 </style>
