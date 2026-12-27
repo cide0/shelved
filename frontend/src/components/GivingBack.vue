@@ -56,12 +56,12 @@ const id = useId()
       :aria-labelledby="id"
       @keydown.enter="$event.repeat && $event.preventDefault()"
     >
-      <p :id="id">Keep it on your shelf as ‘read, but not owned’?</p>
+      <p :id="id"><span>Keep it on your shelf as ‘read, but not owned’?</span></p>
       <AppButton @click="send('keep')">Keep it</AppButton>
       <AppButton variant="outlined" @click="send('remove')">Remove it</AppButton>
     </div>
     <AppButton v-else @click="send('give back')">Given back</AppButton>
-    <p v-if="sending.errors.form" class="error" role="alert">{{ sending.errors.form }}</p>
+    <p v-if="sending.errors.form" class="error" role="alert"><span>{{ sending.errors.form }}</span></p>
   </div>
 </template>
 
@@ -78,6 +78,11 @@ p {
   font-weight: 600;
   line-height: 1.25;
   text-wrap: balance;
+}
+
+/* Only as wide as the text, for the background that it gets on a zoomed book. */
+p > span {
+  display: inline-block;
 }
 
 /* Below everything else. */

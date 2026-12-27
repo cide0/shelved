@@ -28,7 +28,7 @@ async function send() {
     <AppButton :variant="isAsked ? 'outlined' : 'accent'" :disabled="isBlocked" @click="send">
       {{ isAsked ? 'Take back request' : 'Request to borrow' }}
     </AppButton>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="error" class="error" role="alert"><span>{{ error }}</span></p>
   </div>
 </template>
 
@@ -53,5 +53,10 @@ p {
   font-size: 0.875rem;
   line-height: 1.2;
   text-align: center;
+}
+
+/* Only as wide as the text, for the background that it gets on a zoomed book. */
+p > span {
+  display: inline-block;
 }
 </style>

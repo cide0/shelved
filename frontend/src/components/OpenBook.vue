@@ -838,6 +838,8 @@ path {
 }
 
 .below {
+  --behind: transparent;
+
   position: absolute;
   top: var(--below);
   right: 0;
@@ -849,33 +851,43 @@ path {
   gap: 8px;
   line-height: 1.4;
   pointer-events: none;
-  /* Its background is behind it, but not behind the book. */
-  isolation: isolate;
   text-align: center;
 }
 
-/* Keeps everything readable when a zoomed book is behind it. */
-.below::before {
-  position: absolute;
-  z-index: -1;
-  background: linear-gradient(
-    transparent,
-    color-mix(in srgb, var(--color-background) 88%, transparent) 36px,
-    var(--color-background)
-  );
-  content: '';
-  /* Down to the end of the screen, wherever that is. */
-  inset: -24px 0 -100vh;
-  opacity: 0;
-  transition: opacity 0.2s;
+/* A zoomed book is behind the controls. Then everything without a background of its own gets a small one, so that it
+   can be read on every cover, and the rest of the book stays as it is. */
+.covering {
+  --behind: var(--color-surface-raised);
 }
 
-.covering::before {
-  opacity: 1;
+.below > p,
+.loan,
+.buttons :deep(:is(.note, p > span)) {
+  border-radius: 14px;
+  background: var(--behind);
+  /* Around it, as nothing should move while the user zooms. */
+  box-shadow:
+    -8px 0 0 var(--around, 4px) var(--behind),
+    8px 0 0 var(--around, 4px) var(--behind);
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s;
+}
+
+/* It is already as high as the buttons, and the picture in it has corners. */
+.buttons :deep(.note) {
+  border-radius: 8px;
+  --around: 0px;
+}
+
+.buttons :deep(.outlined:enabled:not(:active)) {
+  background: var(--behind);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .below::before {
+  .below > p,
+  .loan,
+  .buttons :deep(:is(.note, p > span)) {
     transition: none;
   }
 }
@@ -923,7 +935,7 @@ path {
 }
 
 .flat > p {
-  padding-right: 12px;
+  margin: 0 14px 0 8px;
 }
 
 .loan {
@@ -934,8 +946,8 @@ path {
 
 .flat .loan {
   max-width: 40%;
-  margin: 0;
-  padding: 0 0 0 12px;
+  margin: 0 0 0 14px;
+  padding: 0;
 }
 
 /* Who has the book is more important than this text, if there is little room. So are a question and what went wrong. */
