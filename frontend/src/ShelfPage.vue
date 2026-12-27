@@ -14,10 +14,10 @@ import GiftIcon from './components/GiftIcon.vue'
 import IconButton from './components/IconButton.vue'
 import InputField from './components/InputField.vue'
 import MenuBar from './components/MenuBar.vue'
-import PodiumIcon from './components/PodiumIcon.vue'
 import SearchIcon from './components/SearchIcon.vue'
 import ShelfBooks from './components/ShelfBooks.vue'
 import ShelfFrame from './components/ShelfFrame.vue'
+import StarIcon from './components/StarIcon.vue'
 import TopBooksOverlay from './components/TopBooksOverlay.vue'
 import UserPicture from './components/UserPicture.vue'
 import WishlistOverlay from './components/WishlistOverlay.vue'
@@ -454,7 +454,7 @@ function press(event: PointerEvent) {
             :label="owner ? `${owner.username}’s top 5 books` : 'Your top 5 books'"
             @click="openTop"
           >
-            <PodiumIcon />
+            <StarIcon />
           </IconButton>
           <form class="search" role="search" @submit.prevent="submitSearch">
             <InputField
