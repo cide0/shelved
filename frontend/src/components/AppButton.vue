@@ -17,10 +17,10 @@ button {
   font-weight: 700;
   line-height: 1.2;
   cursor: pointer;
+  /* Only the colors change, here and in all other buttons: with another size, the letters would jump. */
   transition:
     background-color 0.15s,
-    border-color 0.15s,
-    scale 0.15s;
+    border-color 0.15s;
 }
 
 .accent {
@@ -43,10 +43,6 @@ button {
 }
 
 @media (hover: hover) {
-  button:hover {
-    scale: 1.03;
-  }
-
   .accent:enabled:hover {
     border-color: color-mix(in srgb, var(--color-accent), var(--color-text) 20%);
     background: color-mix(in srgb, var(--color-accent), var(--color-text) 20%);
@@ -63,10 +59,6 @@ button {
   .danger:enabled:hover {
     background: color-mix(in srgb, var(--color-danger) 12%, transparent);
   }
-}
-
-button:active {
-  scale: 0.98;
 }
 
 .accent:enabled:active {
@@ -88,17 +80,11 @@ button:disabled {
   background: var(--color-surface-hover);
   color: var(--color-text-muted);
   cursor: not-allowed;
-  scale: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   button {
     transition: none;
-  }
-
-  button:hover,
-  button:active {
-    scale: none;
   }
 }
 </style>

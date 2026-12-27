@@ -79,7 +79,7 @@ describe('the balance in the menu bar', () => {
     await earn(1500)
     expect(button.text()).toBe('Shop, you have 1,500 coins')
     await vi.advanceTimersByTimeAsync(80)
-    // Pointing at the button moves nothing meanwhile.
+    // Pointing at the button changes nothing meanwhile.
     expect(button.classes()).toContain('still')
     expect(icon.style.filter).toContain('drop-shadow')
     expect(Number(icon.style.scale)).toBeGreaterThan(1)

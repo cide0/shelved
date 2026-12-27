@@ -176,13 +176,11 @@ p {
   }
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .picture {
-    transition: translate 0.15s;
-  }
-
-  li button:hover .picture {
-    translate: 0 -3px;
+/* A frame, as the title on the cover should not move. */
+@media (hover: hover) {
+  li button:hover:not([aria-pressed='true'], :focus-visible) .picture {
+    outline: 2px solid var(--color-border);
+    outline-offset: 3px;
   }
 }
 </style>

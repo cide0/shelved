@@ -60,34 +60,26 @@ button {
   border-radius: 24px;
   color: inherit;
   cursor: pointer;
-  transition:
-    background-color 0.15s,
-    scale 0.15s;
+  transition: background-color 0.15s;
 }
 
 .content {
   gap: 10px;
 }
 
-/* While coins arrive, only the coin in it moves. */
+/* While coins arrive, only the coin in it reacts. */
 button:active:not(.still) {
   background: color-mix(in srgb, var(--color-surface-hover), var(--color-text) 10%);
-  scale: 0.98;
 }
 
 @media (hover: hover) {
   button:hover:not(.still) {
     background: color-mix(in srgb, var(--color-surface-hover), var(--color-text) 10%);
   }
-
-  button:hover:not(:active, .still) {
-    scale: 1.03;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   button {
-    scale: none !important;
     transition: none;
   }
 }

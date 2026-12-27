@@ -555,6 +555,12 @@ form {
   .choose:hover .frame {
     background: color-mix(in srgb, var(--color-accent) 20%, transparent);
   }
+
+  /* The same frame as in CoversOverlay.vue. */
+  .choices button:hover:not(:focus-visible) .cover {
+    outline: 2px solid var(--color-border);
+    outline-offset: 3px;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -572,16 +578,6 @@ form {
 
   .choose .frame {
     transition: background-color 0.15s;
-  }
-}
-
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .choices .cover {
-    transition: translate 0.15s;
-  }
-
-  .choices button:hover .cover {
-    translate: 0 -3px;
   }
 }
 

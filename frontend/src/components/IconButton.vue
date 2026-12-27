@@ -21,9 +21,7 @@ button {
   border-radius: 50%;
   cursor: pointer;
   place-items: center;
-  transition:
-    background-color 0.15s,
-    scale 0.15s;
+  transition: background-color 0.15s;
 }
 
 /* The red icon says enough, so the button itself looks like the others. */
@@ -43,10 +41,6 @@ button {
 }
 
 @media (hover: hover) {
-  button:hover {
-    scale: 1.04;
-  }
-
   .neutral:hover,
   .danger:hover {
     background: var(--color-surface-hover);
@@ -55,10 +49,6 @@ button {
   .accent:hover {
     background: color-mix(in srgb, var(--color-accent), var(--color-text) 20%);
   }
-}
-
-button:active {
-  scale: 0.96;
 }
 
 .neutral:active,
@@ -73,11 +63,6 @@ button:active {
 @media (prefers-reduced-motion: reduce) {
   button {
     transition: none;
-  }
-
-  button:hover,
-  button:active {
-    scale: none;
   }
 }
 </style>
