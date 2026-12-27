@@ -1,4 +1,4 @@
-// Books next to plant pots and cacti, which are as solid as the posts of the shelf.
+// Books next to decorations, which are as solid as the posts of the shelf.
 import { describe, expect, it } from 'vitest'
 import type { Decoration } from '../../../shared/decorations.ts'
 import { bayAt, bayWith, type Pose } from '../../../shared/shelf.ts'

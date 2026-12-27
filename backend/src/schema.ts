@@ -146,7 +146,7 @@ export const covers = pgTable(
   ],
 )
 
-// The plant pots and cacti that the users have bought. Without a place, they are put away.
+// The decorations from the shop that the users have bought. Without a place, they are put away.
 export const decorations = pgTable(
   'decorations',
   {

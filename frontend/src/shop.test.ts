@@ -179,7 +179,8 @@ describe('the shop', () => {
     expect(title()).toBe('Shop')
     expect(balances()).toEqual(['12,500 coins', '12,500 coins'])
     expect(all('dialog h3').map(textOf)).toEqual([
-      'Random cover', 'Wheel spin', 'More shelf space', 'Plant pot', 'Cactus', 'Wiener dog', 'Dark wooden shelf', 'Plastic shelf',
+      'Random cover', 'Wheel spin', 'More shelf space', 'Plant pot', 'Cactus', 'Fireplace', 'Wiener dog',
+      'Dark wooden shelf', 'Plastic shelf',
     ])
     expect(textOf(one('dialog .covers p'))).toBe('1 of 6,048 unboxed')
     expect(button('Random cover, 1,000 coins')!.disabled).toBe(false)

@@ -195,6 +195,14 @@ describe('decorations', () => {
     expect(await db.$count(decorations)).toBe(1)
   })
 
+  it('have their own prices and widths', async () => {
+    const { status, body } = await send(mira, 'POST', 'shelf/decorations', { kind: 'fireplace' })
+    expect([status, body.coins]).toEqual([200, 5000])
+    const [{ id }] = body.shelf.decorations
+    expect(await move([{ id, place: { bay: 0, x: 34 + 77 } }])).toBe(204)
+    expect(await move([{ id, place: { bay: 0, x: 34 + 76 } }])).toBe(400)
+  })
+
   it.each([undefined, {}, { kind: 'dog' }, { kind: ['plant'] }, { kind: null }, { kind: 'toString' }])('can’t be bought with %o', async (fields) => {
     expect((await send(mira, 'POST', 'shelf/decorations', fields)).status).toBe(400)
     expect(await coinsOf(mira)).toBe(10_000)

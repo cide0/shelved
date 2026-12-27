@@ -2,7 +2,18 @@
 import type { Design } from './designs.ts'
 
 /** In coins. */
-export const prices = { cover: 1000, design: 2500, spin: 3000, section: 2000, dark: 2000, plastic: 3000, plant: 2000, cactus: 2000, dog: 10_000 }
+export const prices = {
+  cover: 1000,
+  design: 2500,
+  spin: 3000,
+  section: 2000,
+  dark: 2000,
+  plastic: 3000,
+  plant: 2000,
+  cactus: 2000,
+  fireplace: 5000,
+  dog: 10_000,
+}
 
 export const tooFewCoins = 'You don’t have enough coins.'
 

@@ -1,4 +1,4 @@
-// Plant pots and cacti: buying and placing them, moving them, and putting them away again.
+// The decorations from the shop: buying and placing them, moving them, and putting them away again.
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '../../shared/books.ts'

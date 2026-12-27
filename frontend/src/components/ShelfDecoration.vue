@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A plant pot or a cactus at its place on the shelf.
+// A decoration from the shop at its place on the shelf.
 import { computed } from 'vue'
 import { decorationNames } from '../../../shared/decorations.ts'
 import type { Pose } from '../../../shared/shelf.ts'
