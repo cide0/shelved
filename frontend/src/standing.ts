@@ -1,12 +1,12 @@
 // The books with their places on the shelf, and where those go that have none yet.
-import type { Book } from '../../shared/books.ts'
-import type { Pose } from '../../shared/shelf.ts'
+import { bookHeights, type Book } from '../../shared/books.ts'
+import { bayAt, bayWith, withHeight, type Pose } from '../../shared/shelf.ts'
 import { corners, isSamePose, overlaps, type Item } from './arrange/geometry.ts'
 import { makeRoom } from './arrange/newBooks.ts'
-import { closest, closestFree } from './arrange/place.ts'
+import { closest, closestFree, place } from './arrange/place.ts'
 import { makeRoomFor } from './arrange/resize.ts'
 import { settle } from './arrange/settle.ts'
-import { gap, isBlocked, sectionsOf, stretchesOf, type Moves, type Space, type Stretch } from './arrange/space.ts'
+import { gap, inside, isBlocked, sectionsOf, stretchAt, stretchesOf, type Moves, type Space, type Stretch } from './arrange/space.ts'
 import { bookWidth } from './shelf.ts'
 
 /** A book that has a place on the shelf. */
@@ -45,9 +45,16 @@ export function findPlaces(books: Book[], space: Space): Poses {
   const isTaken = (item: Item) =>
     isBlocked(space, item) ||
     items.some((other) => overlaps(corners(item, item.pose), corners(other, other.pose)))
+  /** A book that is higher now than when it got its place may be partly in a post, a board or the ceiling. */
+  function slideIn(book: Book, pose: Pose): Pose {
+    const next = inside(standAt(book, pose), pose, bayWith(bayAt(pose)))
+    return Math.hypot(next.x - pose.x, next.y - pose.y) > 1.5 ? next : pose
+  }
   for (const book of books) {
-    // Two books, or a book and a decoration, can only be in the same place if the shelf was changed in two windows at once.
-    if (book.pose && !isTaken(standAt(book, book.pose))) add(book, book.pose)
+    // Two books, or a book and a decoration, can only be in the same place if the shelf was changed in two windows at
+    // once, or if a book got the height of its cover.
+    const pose = book.pose && slideIn(book, book.pose)
+    if (pose && !isTaken(standAt(book, pose))) add(book, pose)
     else homeless.push(book)
   }
 
@@ -61,7 +68,14 @@ export function findPlaces(books: Book[], space: Space): Poses {
     }
   }
 
-  const isEmpty = !items.length
+  /** For a book that had a place: as close to it as possible, and in the same compartment. */
+  function nearby(item: Standing) {
+    const moves = place(item, item.pose, items, space)
+    if (moves?.size === 1) return moves
+    return closestFree(item, item.pose, items, space, [stretchAt(space, item.pose)]) ?? moves
+  }
+
+  const isEmpty = books.every(({ pose }) => !pose)
   const all = stretchesOf(space)
   const start = topLeft(all[0]!)
   let x = start.x
@@ -78,8 +92,12 @@ export function findPlaces(books: Book[], space: Space): Poses {
         continue
       }
     }
-    const item = standAt(book, start)
-    const moves = freePlace(item) ?? closest(item, item.pose, items, space) ?? makeRoom(item, items, space)
+    const item = standAt(book, book.pose ?? start)
+    const moves =
+      (book.pose && nearby(item)) ??
+      freePlace(item) ??
+      closest(item, start, items, space) ??
+      makeRoom(item, items, space)
     if (!moves) continue
     const settled = settle([...items, item], space, moves)
     items = [...items, item].map((item) => ({ ...item, pose: settled.get(item) ?? item.pose }))
@@ -105,24 +123,36 @@ export function crowdedOut(books: Book[], space: Space): Set<number> {
 
 /** Whether only the decorations leave no room for one more book with this many pages. */
 export function isCrowdedFor(pages: number | null, books: Book[], space: Space): boolean {
-  // Its height is not known yet. The highest one is 152.
-  const book = { id: 0, pages, height: 152, pose: null } as Book
+  // Its height is not known yet.
+  const book = { id: 0, pages, height: bookHeights.max, pose: null } as Book
   return crowdedOut([...books, book], space).has(book.id)
 }
 
-/** Returns nothing if there is no room for the edited book, as it may be thicker now. */
-function movesAfterEdit(books: Book[], edited: Book, space: Space): Moves<Standing> | undefined {
-  const items = standingBooks(books.map((book) => (book.id === edited.id ? edited : book)))
-  const item = items.find(({ book }) => book === edited)
+/** The edited book in its old place, on which it still stands if it is higher or lower now. */
+function inOldPlace(books: Book[], edited: Book): { old?: Book; book: Book } {
   const old = books.find(({ id }) => id === edited.id)
-  const oldWidth = old && bookWidth(old.pages)
-  if (!item || !oldWidth || oldWidth === item.width) return new Map()
-  return makeRoomFor(item, oldWidth, items, space)
+  const growth = old ? edited.height - old.height : 0
+  return { old, book: edited.pose && growth ? { ...edited, pose: withHeight(edited.pose, growth) } : edited }
+}
+
+/** Returns nothing if there is no room for the edited book, as it may be thicker or higher now. */
+function movesAfterEdit(books: Book[], edited: Book, space: Space): Moves<Standing> | undefined {
+  const { old, book: changed } = inOldPlace(books, edited)
+  const items = standingBooks(books.map((book) => (book.id === edited.id ? changed : book)))
+  const item = items.find(({ book }) => book === changed)
+  if (!item || !old) return new Map()
+  const before = { width: bookWidth(old.pages), height: old.height }
+  if (before.width === item.width && before.height === item.height) return new Map()
+  return makeRoomFor(item, before, items, space)
 }
 
 /** The new places after a book was edited. */
-export const placesAfterEdit = (books: Book[], edited: Book, space: Space): Poses =>
-  posesOf(movesAfterEdit(books, edited, space) ?? new Map())
+export function placesAfterEdit(books: Book[], edited: Book, space: Space): Poses {
+  const { book } = inOldPlace(books, edited)
+  const poses = posesOf(movesAfterEdit(books, edited, space) ?? new Map())
+  if (book.pose && book !== edited && !poses.has(book.id)) poses.set(book.id, book.pose)
+  return poses
+}
 
 /** Whether only the decorations leave no room for the edited book. */
 export const isCrowdedAfterEdit = (books: Book[], edited: Book, space: Space): boolean =>

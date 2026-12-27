@@ -14,7 +14,7 @@ const plain = ['#F1EFF6', '#7A5BD0', '#CFCADB', '#5A5568', '#B69CFF', '#8F8A9E']
 
 export const plainColors = (): SpineColors => withText(plain[randomInt(plain.length)]!)
 
-/** Expects the pixels of a cover from readPixels. */
+/** Expects the pixels of a cover from openCover. */
 export function coverColors(pixels: Uint8ClampedArray): SpineColors {
   // Only the colored pixels, as white, gray and black ones would be mixed into a small colored object.
   const colored: number[] = []

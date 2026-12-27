@@ -85,7 +85,7 @@ describe('the shelf of a friend', () => {
     const own = (await send('GET', 'books', undefined, mira.cookie)).body.books
     expect(body.books).toEqual(own)
     expect(Object.keys(body.books[0]).sort()).toEqual([
-      'author', 'comment', 'coverUrl', 'googleId', 'height', 'id', 'isbn', 'owned', 'pages', 'pose', 'rating',
+      'author', 'comment', 'coverSize', 'coverUrl', 'googleId', 'height', 'id', 'isbn', 'owned', 'pages', 'pose', 'rating',
       'spineColor', 'textColor', 'timesRead', 'title',
     ])
     // It works in both directions.

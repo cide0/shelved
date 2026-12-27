@@ -22,7 +22,7 @@ const { book, wear } = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; unbox: [] }>()
 
-const picture = useLoadedPicture(() => book.coverUrl)
+const { loaded: picture, loading: pictureLoading } = useLoadedPicture(() => book.coverUrl)
 const current = book.cover?.id ?? null
 
 const loading = reactive(useSending(loadCollection))
@@ -62,7 +62,7 @@ const problem = computed(() => creating.errors.form ?? wearing.errors.form ?? lo
     <ul>
       <li v-for="cover in covers" :key="cover.id ?? 'original'">
         <button type="button" :aria-pressed="cover.id === current" @click="$event.detail > 1 || choose(cover.id)">
-          <CoverPicture class="picture" :book="cover.book" :picture="picture" />
+          <CoverPicture class="picture" :book="cover.book" :picture="picture" :loading="pictureLoading" />
           <span class="name">{{ cover.name }}</span>
           <small v-if="cover.on">On {{ cover.on }}</small>
         </button>

@@ -65,6 +65,7 @@ const form = { title: 'Momo', author: 'Michael Ende', isbn: '978-3-522-20210-7',
 const cover = {
   url: 'https://covers.openlibrary.org/b/id/1-L.jpg',
   googleId: 'XvApAQAAMAAJ',
+  coverSize: { width: 330, height: 500 },
   spineColor: '#A31C0E',
   textColor: '#FFFFFF',
 }
@@ -253,18 +254,17 @@ describe('putting a wish on the shelf', () => {
       isbn: '9783522202107',
       pages: 304,
       coverUrl: cover.url,
+      coverSize: cover.coverSize,
       googleId: cover.googleId,
       spineColor: cover.spineColor,
       textColor: cover.textColor,
-      height: expect.any(Number),
+      height: 139,
       pose: null,
       owned: true,
       timesRead: 0,
       rating: null,
       comment: '',
     })
-    expect(body.height).toBeGreaterThanOrEqual(110)
-    expect(body.height).toBeLessThanOrEqual(152)
     expect(findCover).not.toHaveBeenCalled()
     expect((await send('GET', 'books')).body.books).toEqual([body])
     expect((await list()).map(({ id }) => id)).toEqual([other])

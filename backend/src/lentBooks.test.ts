@@ -88,7 +88,7 @@ const gone = { status: 404, body: { errors: { form: 'This book is no longer on y
 
 describe('a lent book', () => {
   it('is on both shelves, on each with the details and the place of its user', async () => {
-    const same = { id: book, title: 'Momo', author: 'Michael Ende', isbn: null, googleId: null, coverUrl: null, ...look }
+    const same = { id: book, title: 'Momo', author: 'Michael Ende', isbn: null, googleId: null, coverUrl: null, coverSize: null, ...look }
     const lent = { ...same, ...owners, owned: true, loan: { kind: 'lent', person: jonas.person } }
     expect(await shelfOf(mira)).toEqual([lent])
     const borrowed = { ...same, pages: 300, owned: false, timesRead: 0, rating: null, comment: '', pose: null }

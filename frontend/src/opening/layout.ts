@@ -1,4 +1,5 @@
 // The size of a book that is taken off the shelf, and its way to the middle of the screen.
+import type { CoverSize } from '../../../shared/books.ts'
 import type { Pose } from '../../../shared/shelf.ts'
 import type { OnScreen } from '../shelf.ts'
 import { combine, toCss, turnAround, turnSideways, type Rotation } from './rotation.ts'
@@ -9,8 +10,10 @@ export interface Layout {
   single: boolean
   /** A phone that is held sideways. */
   low: boolean
-  /** Of a page, and so also of the cover. */
+  /** Of the cover, and usually also of a page. */
   width: number
+  /** Pages are wider than a slim cover if nobody could read on them otherwise. */
+  pageWidth: number
   height: number
   /** The middle of the open book on the screen. */
   x: number
@@ -28,7 +31,20 @@ export interface Layout {
   below: number
 }
 
-export function layoutFor(screenWidth: number, screenHeight: number): Layout {
+/** Covers outside of these shapes get stripes in the color of the book, as nobody could read on such pages. */
+const shapes = { min: 0.55, max: 1 }
+/** Narrower pages have no room for the buttons of a quote. */
+const minPageWidth = 288
+/** How many pixels of the screen one of the picture may get before it looks blurry. */
+const enlarged = 1.25
+/** But the title on a very small picture should still be readable. */
+const minCoverWidth = 200
+
+/**
+ * With the size of a `cover`, the book has the same shape. If the picture is too small for the screen, the closed book
+ * is smaller too. The pages are still as large as they can be.
+ */
+export function layoutFor(screenWidth: number, screenHeight: number, cover?: CoverSize | null): Layout {
   const low = screenHeight < 500
   const single = low || screenWidth < 760
   let width: number
@@ -47,26 +63,44 @@ export function layoutFor(screenWidth: number, screenHeight: number): Layout {
     height = Math.min(screenHeight - 120, width * 1.46)
     width = Math.min(width, height * 0.74)
   }
+  const usualWidth = width
+  if (cover) {
+    const shape = Math.min(shapes.max, Math.max(shapes.min, cover.width / cover.height))
+    // A slim cover may be higher than other books, as far as there is room.
+    if (!low) height = single ? screenHeight - 168 : screenHeight - 120
+    width = Math.min(width, height * shape)
+    height = width / shape
+  }
+  // The pages on a phone that is held sideways are so low that they need all of the width.
+  const pageWidth = Math.round(Math.max(width, low ? usualWidth : Math.min(usualWidth, minPageWidth)))
   width = Math.round(width)
   height = Math.round(height)
   // Small phones need the space for up to three rows below it.
-  const closedSize = low ? 0.74 : single && screenHeight < 700 ? 0.8 : 0.86
+  const largest = low ? 0.74 : single && screenHeight < 700 ? 0.8 : 0.86
+  const closedSize = cover ? Math.min(largest, Math.max(minCoverWidth, cover.width * enlarged) / width) : largest
   const lift = low ? -36 : -28
   return {
     single,
     low,
     width,
+    pageWidth,
     height,
     x: screenWidth / 2,
     y,
     // The sizes of both texts are in BookFront.
     titleLines: Math.floor((height * 0.86 - width * 0.14) / (width * 0.114)),
     padding: single ? 26 : 38,
-    span: single ? width / 2 : width,
+    span: single ? pageWidth / 2 : pageWidth,
     closedSize,
     lift,
     below: y + lift + (height * closedSize) / 2 + 26,
   }
+}
+
+/** The same when the book is as wide as its cover (0), as its pages (1), or in between. */
+export function widened(layout: Layout, part: number): Layout {
+  const { width, pageWidth } = layout
+  return part && width !== pageWidth ? { ...layout, width: width + (pageWidth - width) * part } : layout
 }
 
 /** A closed book is turned by this many degrees, so that a part of its spine stays visible. */

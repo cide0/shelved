@@ -7,10 +7,16 @@ import { loadJson } from './outside.ts'
 export const isGoogleId = (value: unknown): value is string =>
   typeof value === 'string' && /^[\w-]{12}$/.test(value)
 
-// The address that Google gives for a small cover, without the parts for its own statistics. Larger
-// covers only have an address that stops working after a while.
+// The address that Google gives for a small cover, without the parts for its own statistics. It is only 128 pixels wide.
 const coverUrl = (id: string) =>
   `https://books.google.com/books/content?id=${id}&printsec=frontcover&img=1&zoom=1`
+
+/**
+ * The same cover with a width of 575 pixels, or nothing if this is no address from above. Google does not have it for all
+ * books, and doesn't say so. The larger addresses that it gives itself stop working after a while.
+ */
+export const largeCoverUrl = (url: string): string | undefined =>
+  /^https:\/\/books\.google\.com\/books\/content\?.*&zoom=1$/.test(url) ? url.replace(/1$/, '3') : undefined
 
 /** Returns nothing when there is no key, and throws when Google does not answer. */
 export async function searchGoogle(text: string, signal?: AbortSignal): Promise<FoundBook[] | undefined> {

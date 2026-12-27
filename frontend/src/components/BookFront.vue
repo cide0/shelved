@@ -1,16 +1,19 @@
 <script setup lang="ts">
-// The front of a book that is taken off the shelf. Without a picture, it is a plain cover in its color. An unboxed or
-// own cover goes before both.
+// The front of a book that is taken off the shelf. Without a picture, it is a plain cover in its color, and a
+// circle turns on it while the picture is on its way. An unboxed or own cover goes before both.
 import { computed } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import { drawingOf, letteringOf, type Covered } from '../covers.ts'
 import CoverLabel from './CoverLabel.vue'
 import CoverLettering from './CoverLettering.vue'
+import SearchingIcon from './SearchingIcon.vue'
 
 const { book, shape } = defineProps<{
   book: Covered & Pick<Book, 'title' | 'author'>
   /** The address of the cover if it is loaded. */
   picture?: string
+  /** Whether the picture is still on its way. */
+  loading?: boolean
   /** Its width divided by its height. */
   shape?: number
 }>()
@@ -24,6 +27,10 @@ const lettering = computed(() => letteringOf(book, 'front'))
     <CoverLettering v-if="lettering" :lettering="lettering" />
     <CoverLabel v-else-if="drawing && book.title" :title="book.title" :author="book.author" />
     <img v-else-if="picture && !drawing" :src="picture" alt="" decoding="sync" draggable="false" />
+    <div v-else-if="loading && !drawing" class="loading">
+      <SearchingIcon class="icon" />
+      <span>Loading cover…</span>
+    </div>
     <template v-else-if="!drawing">
       <strong>{{ book.title }}</strong>
       <small>{{ book.author }}</small>
@@ -67,6 +74,31 @@ small {
   font-weight: 600;
   line-height: 1.4;
   -webkit-line-clamp: 2;
+}
+
+.loading {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--width) * 0.05);
+  font-weight: 600;
+  gap: 0.9em;
+  inset: 0;
+  transition: opacity 0.2s 0.15s;
+}
+
+/* Only after a moment, as most covers are there at once. */
+@starting-style {
+  .loading {
+    opacity: 0;
+  }
+}
+
+.icon {
+  width: calc(var(--width) * 0.13);
+  height: auto;
 }
 
 /* Always the whole cover. What it leaves free has the color of the book. */

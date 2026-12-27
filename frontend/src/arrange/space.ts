@@ -97,7 +97,7 @@ export function isBlocked(space: Space, item: Item): boolean {
 }
 
 /** Moves a book into a stretch, as far as it sticks out. */
-export function inside(size: Size, pose: Pose, walls: Stretch): Pose {
+export function inside(size: Size, pose: Pose, walls: Bay): Pose {
   const { left, right, top, bottom } = bounds(corners(size, pose))
   const { x, y } = pose
   return {

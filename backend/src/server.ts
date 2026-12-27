@@ -2,6 +2,7 @@ import type { Server } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { createAdmin, deleteOldSignUps } from './accounts.ts'
 import { createApp } from './app.ts'
+import { measureCovers } from './coverSizes.ts'
 import {
   applyMigrations,
   createDatabase,
@@ -68,3 +69,6 @@ server = app.listen(port, (error) => {
   if (error) throw error
   console.log(`The backend is listening on port ${port}`)
 })
+
+// Nobody waits for this, as it loads pictures from other services.
+measureCovers(db).catch((error) => console.error('The covers could not be measured.', withoutValues(error)))

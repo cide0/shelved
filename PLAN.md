@@ -158,7 +158,7 @@ Railway watches `main`. Each push builds the app from its Dockerfile and deploys
 - Small flat cover pictures, for example in search results and in the shop, show a narrow curved edge on the left where the spine is.
 - The page count sets how thick the spine is. Very thin and very thick books stop at a smallest and a largest size, so titles stay readable and 50 books always fit side by side.
 - Books without a page count are drawn as if they had 200 pages.
-- Each book gets a random height, so the heights vary. The height is chosen once when the book is added and saved with it, so it never changes.
+- The height of a book fits its original cover. Books without one get a random height, so the heights vary. It is chosen once when the book is added and saved with it, and only changes with the original cover.
 - At the start, a shelf holds up to 50 books. Borrowed books count too, as long as they are on the user’s shelf. Users can buy more space in the shop later.
 - A shelf can go above its limit only through books the user requested before it was full. See “Lending and borrowing”.
 - Hovering over a book highlights it a little and shows the title and author just below the book. For all books on the same board this info appears at the same height, so it does not jump between books of different sizes. The same goes for the first tap on phones.

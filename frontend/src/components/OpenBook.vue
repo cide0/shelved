@@ -23,6 +23,7 @@ import {
   placingBetween,
   restRotation,
   spotOf,
+  widened,
   type Placing,
 } from '../opening/layout.ts'
 import {
@@ -88,11 +89,18 @@ const emit = defineEmits<{
 
 const { animate, keepMoving } = useAnimations()
 // Also below an unboxed cover, so that it is there at once when the user wants it back.
-const original = useLoadedPicture(() => item.book.coverUrl)
+const { loaded: original, loading } = useLoadedPicture(() => item.book.coverUrl)
 const picture = computed(() => (item.book.cover ? undefined : original.value))
 const colors = computed(() => colorsOf(item.book))
 
-const layout = shallowRef(layoutFor(window.innerWidth, window.innerHeight))
+/** The book has the shape of its original cover, as long as it shows that one. */
+const fittingLayout = () =>
+  layoutFor(window.innerWidth, window.innerHeight, item.book.cover ? undefined : item.book.coverSize)
+const layout = shallowRef(fittingLayout())
+/** How far the closed book has the width of its pages, which it needs before it opens. */
+const widening = ref(0)
+const closedLayout = computed(() => widened(layout.value, widening.value))
+const openLayout = computed(() => widened(layout.value, 1))
 const scale = computed(() => layout.value.height / item.book.height)
 const thickness = computed(() => item.width * scale.value)
 
@@ -196,15 +204,17 @@ async function putBack(from = 1) {
   emit('close')
 }
 
-/** Turns the closed book the shortest way. */
-async function straighten(to: Placing, isOver?: () => boolean) {
+/** Turns the closed book the shortest way, and gives it the width of its cover, or with 1 the one of its pages. */
+async function straighten(to: Placing, isOver?: () => boolean, width: 0 | 1 = 0) {
   const from = placing.value
+  const before = widening.value
   const degrees = degreesBetween(from.rotation, to.rotation)
   await animate(
     240 + degrees * 2.2,
     (part) => {
       const eased = ease(part)
       placing.value = placingBetween(from, to, eased, between(from.rotation, to.rotation, eased))
+      widening.value = before + (width - before) * eased
     },
     isOver,
   )
@@ -221,7 +231,7 @@ const open = () =>
   act(async () => {
     state.value = 'moving'
     spinning = undefined
-    await straighten(frontPlacing(layout.value, thickness.value), () => wantsToLeave)
+    await straighten(frontPlacing(layout.value, thickness.value), () => wantsToLeave, 1)
     if (wantsToLeave) return
     position.value = 0
     isSpread.value = true
@@ -242,6 +252,7 @@ async function shut() {
   await animate(260, (part) => {
     const eased = ease(part)
     placing.value = placingBetween(front, rest, eased, between(front.rotation, rest.rotation, eased))
+    widening.value = 1 - eased
   })
 }
 
@@ -345,7 +356,7 @@ const { listeners, filterClick } = useGestures({
     busy = false
     void act(() => turnTo(held.spread + (isDone ? held.direction : 0)))
   },
-  width: () => layout.value.width,
+  width: () => openLayout.value.width,
 })
 
 /** The second click of a double click on the shelf does not send the book back. */
@@ -384,9 +395,9 @@ function press(event: KeyboardEvent) {
 /** What the user is reading, until they turn the page. It stays open when the pages are filled anew. */
 let bookmark: Bookmark | undefined
 
-/** The window has another size. While something moves, this has to wait. */
+/** The window or the cover has another size. While something moves, this has to wait. */
 function measure() {
-  const next = layoutFor(window.innerWidth, window.innerHeight)
+  const next = fittingLayout()
   if (busy || JSON.stringify(next) === JSON.stringify(layout.value)) return
   // This is only the keyboard of a phone.
   if (writing.value && next.x === layout.value.x) return
@@ -432,6 +443,8 @@ const changingCover = ref(false)
 async function showCovered(book: Book) {
   await closeWindow()
   emit('edited', book)
+  await nextTick()
+  measure()
   spinning = undefined
   await act(async () => {
     const turned = (part: number) => combine(turnSideways(360 * (ease(part) - 1)), restRotation)
@@ -563,7 +576,7 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
     :style="{
       '--book': colors.ground,
       '--on-book': colors.ink,
-      '--width': `${layout.width}px`,
+      '--width': `${isSpread ? openLayout.width : closedLayout.width}px`,
       '--height': `${layout.height}px`,
       '--x': `${layout.x}px`,
       '--y': `${layout.y}px`,
@@ -582,13 +595,14 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
     @click.self="clickBeside"
     @dragstart.prevent
   >
-    <EntriesFiller v-if="entries" :entries="entries" :layout="layout" :rights="rights" @filled="sections = $event" />
+    <EntriesFiller v-if="entries" :entries="entries" :layout="openLayout" :rights="rights" @filled="sections = $event" />
     <div class="dark" :style="{ opacity: arrived }" @click="clickBeside" />
     <BookSpread
       v-if="isSpread"
       v-model:text-size="textSize"
       :book="item.book"
-      v-bind="{ pages, ratings, picture, titleSize, scale, layout, cover, position }"
+      v-bind="{ pages, ratings, picture, loading, titleSize, scale, cover, position }"
+      :layout="openLayout"
       :width="item.width"
       @turn="turn"
       @write="write"
@@ -602,7 +616,8 @@ const origin = computed(() => `${layout.value.x + placing.value.x}px ${layout.va
       v-else
       ref="closedBook"
       :book="item.book"
-      v-bind="{ picture, atGoogle, layout, titleSize, scale, placing, out }"
+      v-bind="{ picture, loading, atGoogle, titleSize, scale, placing, out }"
+      :layout="closedLayout"
       :width="item.width"
       :brightness="shelfBrightness"
       :opacity="shelfOpacity"

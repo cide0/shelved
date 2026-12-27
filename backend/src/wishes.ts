@@ -67,8 +67,8 @@ export const shelveWish = (db: Database, owner: number, id: number): Promise<Boo
     // Locked too, as it could be deleted in another window at the same moment.
     const [wish] = await tx.select().from(wishes).where(isOwn(owner, id)).for('update')
     if (!wish) return 'gone'
-    const { title, author, isbn, pages, googleId, coverUrl, spineColor, textColor } = wish
-    const details = { title, author, isbn, pages, googleId, coverUrl, spineColor, textColor }
+    const { title, author, isbn, pages, googleId, coverUrl, coverSize, spineColor, textColor } = wish
+    const details = { title, author, isbn, pages, googleId, coverUrl, coverSize, spineColor, textColor }
     const book = await insertBook(tx, owner, { ...details, ...noOwnDetails })
     if (!book) return 'full'
     await tx.delete(wishes).where(isOwn(owner, id))

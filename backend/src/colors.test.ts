@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { coverColors, plainColors } from './colors.ts'
-import { readPixels } from './pictures.ts'
+import { openCover } from './pictures.ts'
 
 /** A picture of stripes, each with a color and its share of the height. */
 async function cover(...stripes: [string, number][]) {
@@ -15,7 +15,7 @@ async function cover(...stripes: [string, number][]) {
     .composite(parts)
     .png()
     .toBuffer()
-  return coverColors((await readPixels(file))!)
+  return coverColors((await openCover(file))!.pixels)
 }
 
 /** Whether two colors look the same. */

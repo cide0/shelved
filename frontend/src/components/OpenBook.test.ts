@@ -25,6 +25,7 @@ const book = (id: number, more: Partial<Book> = {}): Book => ({
   rating: null,
   comment: '',
   coverUrl: null,
+  coverSize: null,
   spineColor: '#7A5BD0',
   textColor: '#FFFFFF',
   height: 140,
@@ -175,6 +176,52 @@ describe('a book that is taken off the shelf', () => {
     document.body.innerHTML = ''
     await takeOut()
     expect(document.querySelector('dialog a')).toBeNull()
+  })
+})
+
+describe('the picture of the cover', () => {
+  let pictures: { src: string; onload: () => void; onerror: () => void }[]
+  beforeEach(() => {
+    pictures = []
+    // For the drawing of the unboxed cover.
+    URL.createObjectURL = () => 'blob:drawing'
+    vi.stubGlobal('Image', class {
+      src = ''
+      onload = () => {}
+      onerror = () => {}
+      constructor() {
+        pictures.push(this)
+      }
+    })
+  })
+  const coverUrl = 'https://covers.example/1.jpg'
+  const front = () => document.querySelector<HTMLElement>('dialog .front')!
+  const sizeOfBook = () => ['--width', '--height'].map((name) => parseFloat(dialog()!.style.getPropertyValue(name)))
+
+  it('is announced on the book until it is there', async () => {
+    await takeOut({ coverUrl })
+    expect(front().textContent).toBe('Loading cover…')
+    expect(front().querySelector('img')).toBeNull()
+    pictures[0]!.onload()
+    await flushPromises()
+    expect(front().textContent).toBe('')
+    expect(front().querySelector('img')!.getAttribute('src')).toBe(coverUrl)
+  })
+
+  it('leaves the title on the book if it can’t be loaded', async () => {
+    await takeOut({ coverUrl })
+    pictures[0]!.onerror()
+    await flushPromises()
+    expect(front().textContent).toBe('Book 1Michael Ende')
+  })
+
+  it('gives the book its shape, but not below an unboxed cover', async () => {
+    await takeOut({ coverUrl, coverSize: { width: 500, height: 500 } })
+    expect(sizeOfBook()).toEqual([500, 500])
+    await press('Escape')
+    document.body.innerHTML = ''
+    await takeOut({ coverUrl, coverSize: { width: 500, height: 500 }, cover: { id: 1, pattern: 'plaid-cherry-1' } })
+    expect(sizeOfBook()).toEqual([500, 730])
   })
 })
 

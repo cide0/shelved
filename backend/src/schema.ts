@@ -14,6 +14,7 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
+import type { CoverSize } from '../../shared/books.ts'
 import type { DecorationKind, DecorationPlace } from '../../shared/decorations.ts'
 import type { Design } from '../../shared/designs.ts'
 import type { Dog } from '../../shared/dog.ts'
@@ -86,6 +87,8 @@ const bookDetails = {
   pages: integer('pages'),
   // The address at Open Library or Google Books. The picture itself is never saved.
   coverUrl: text('cover_url'),
+  // How many pixels it has. Empty without a cover, or until coverSizes.ts has measured it.
+  coverSize: jsonb('cover_size').$type<CoverSize>(),
   // Only for books whose details or cover come from Google Books, as they need a link to it.
   googleId: text('google_id'),
   // Colors like #7A5BD0.
@@ -102,7 +105,7 @@ export const books = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     ...bookDetails,
-    // Random, and chosen only once.
+    // From the size of the original cover. Without one, it is random and chosen only once.
     height: integer('height').notNull(),
     // The place on the shelf. The browser works it out, so it is empty until then.
     pose: jsonb('pose').$type<Pose>(),

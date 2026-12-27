@@ -7,6 +7,8 @@ import BookFront from './BookFront.vue'
 defineProps<{
   book: Covered & Pick<Book, 'title' | 'author' | 'spineColor' | 'textColor'>
   picture?: string
+  /** Whether the picture is still on its way. */
+  loading?: boolean
 }>()
 </script>
 
@@ -17,6 +19,7 @@ defineProps<{
       class="front"
       :book="book"
       :picture="picture"
+      :loading="loading"
       :style="{ '--book': colorsOf(book).ground, '--on-book': colorsOf(book).ink }"
     />
   </span>

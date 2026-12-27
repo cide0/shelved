@@ -13,6 +13,8 @@ import RoundSpine from './RoundSpine.vue'
 const { book, layout, width, scale, out } = defineProps<{
   book: Book
   picture?: string
+  /** Whether the picture is still on its way. */
+  loading?: boolean
   /** As soon as it is known. */
   atGoogle?: AtGoogle
   layout: Layout
@@ -66,6 +68,7 @@ const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
       class="side front"
       :book="book"
       :picture="picture"
+      :loading="loading"
       :shape="shape"
       role="button"
       tabindex="0"

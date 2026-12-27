@@ -1,5 +1,6 @@
 // Opens all pictures that come from outside: profile pictures and covers of books.
 import sharp from 'sharp'
+import type { CoverSize } from '../../shared/books.ts'
 
 // The content decides which format a file has. Only these three can be opened: the others are rare or
 // can do more than show pixels, such as SVG.
@@ -26,8 +27,15 @@ function inTurn<Result>(open: () => Promise<Result>): Promise<Result> {
 /** Returns the picture as a small square WebP, or the text that says why the file cannot be used. */
 export const shrinkPicture = (file: Buffer): Promise<Buffer | string> => inTurn(() => shrink(file))
 
-/** Returns the pixels of a much smaller version of a cover, or nothing when the file is no cover. */
-export const readPixels = (file: Buffer): Promise<Uint8ClampedArray | undefined> =>
+export interface OpenedCover {
+  /** Those of a much smaller version of it. */
+  pixels: Uint8ClampedArray
+  /** Of the picture itself. */
+  size: CoverSize
+}
+
+/** Returns nothing when the file is no cover. */
+export const openCover = (file: Buffer): Promise<OpenedCover | undefined> =>
   inTurn(async () => {
     try {
       const { width, height } = await sharp(file, { limitInputPixels: maxPixels }).metadata()
@@ -41,10 +49,28 @@ export const readPixels = (file: Buffer): Promise<Uint8ClampedArray | undefined>
         .raw()
         .timeout({ seconds: 10 })
         .toBuffer()
-      return new Uint8ClampedArray(pixels)
+      return { pixels: new Uint8ClampedArray(pixels), size: { width, height } }
     } catch {
       return
     }
+  })
+
+/** Whether two files show the same, no matter how large they are. Expects that both can be opened. */
+export const showTheSame = (one: Buffer, other: Buffer): Promise<boolean> =>
+  inTurn(async () => {
+    const [a, b] = await Promise.all(
+      [one, other].map((file) =>
+        sharp(file, { limitInputPixels: maxPixels })
+          .resize(16, 24, { fit: 'fill' })
+          .flatten({ background: 'white' })
+          .greyscale()
+          .raw()
+          .timeout({ seconds: 10 })
+          .toBuffer(),
+      ),
+    )
+    const difference = a!.reduce((sum, value, i) => sum + Math.abs(value - b![i]!), 0) / a!.length
+    return difference < 20
   })
 
 async function shrink(file: Buffer): Promise<Buffer | string> {

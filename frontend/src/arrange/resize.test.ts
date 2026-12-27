@@ -11,7 +11,7 @@ const lying = (x: number, bottom: number, width = 40): Item => ({ width, height:
 /** Gives one of the books another thickness, and returns all of them afterwards. */
 function resize(items: Item[], index: number, width: number): Item[] {
   const changed = items.map((item, i) => (i === index ? { ...item, width } : item))
-  const moves = makeRoomFor(changed[index]!, items[index]!.width, changed, 0)
+  const moves = makeRoomFor(changed[index]!, items[index]!, changed, 0)
   expect(moves).toBeDefined()
   return changed.map((item) => ({ ...item, pose: moves!.get(item) ?? item.pose }))
 }
@@ -83,7 +83,7 @@ describe('a book with another thickness', () => {
         const width = Math.round(random(20, 56))
         const angle = [0, 0, 0, 90, -90, 15][Math.floor(random(0, 6))]!
         const item = { width, height: Math.round(random(110, 152)), pose: { x: random(70, 1000), y: [100, 300, 500][i % 3]!, angle } }
-        const moves = makeRoomFor(item, width, [...items, item], 0)
+        const moves = makeRoomFor(item, item, [...items, item], 0)
         if (moves) items = [...items, item].map((other) => ({ ...other, pose: moves.get(other) ?? other.pose }))
       }
       if (countProblems(items)) continue

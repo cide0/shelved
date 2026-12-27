@@ -123,8 +123,8 @@ const oldOf = ({ id, returnedFrom }: Book) =>
   books.value.find((old) => old.id === id) ?? books.value.find((old) => old.id === returnedFrom)
 
 /**
- * Takes over everything but the places, as the last moves may not be saved yet. Only a book with another number
- * of pages gets the place that belongs to it.
+ * Takes over everything but the places, as the last moves may not be saved yet. Only a book with another
+ * size gets the place that belongs to it.
  */
 function keepPlaces(list: Book[]): Book[] {
   const renamed: Poses = new Map()
@@ -132,7 +132,7 @@ function keepPlaces(list: Book[]): Book[] {
     const old = oldOf(book)
     // The same book may have been borrowed again, and is there twice then.
     const isOther = old?.id !== book.id && list.some(({ id }) => id === old?.id)
-    if (!old || isOther || old.pages !== book.pages) return book
+    if (!old || isOther || old.pages !== book.pages || old.height !== book.height) return book
     if (old.id !== book.id && old.pose) renamed.set(book.id, old.pose)
     return { ...book, pose: old.pose }
   })

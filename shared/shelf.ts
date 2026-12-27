@@ -33,6 +33,15 @@ export const baysOf = (part: number): number[] => allBays(0).map((bay) => part *
 /** The row of a compartment, 0 is at the top. */
 export const rowOf = (bay: number): number => bay % rows
 
+/** Where a book is after it got another height. Its lower end stays where it is, however the book is turned. */
+export function withHeight({ x, y, angle }: Pose, growth: number): Pose {
+  const radians = (angle * Math.PI) / 180
+  // Lying books grow on both sides.
+  const lower = Math.abs(Math.cos(radians)) < 1e-3 ? 0 : Math.sign(Math.cos(radians))
+  const way = (lower * growth) / 2
+  return { x: x + way * Math.sin(radians), y: y - way * Math.cos(radians), angle }
+}
+
 /** A compartment, which no book can leave without being carried: its inner sides, its ceiling and its board. */
 export interface Bay {
   left: number

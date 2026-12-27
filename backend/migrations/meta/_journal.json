@@ -134,6 +134,13 @@
       "when": 1798365931118,
       "tag": "0018_own_covers",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798384326462,
+      "tag": "0019_cover_sizes",
+      "breakpoints": true
     }
   ]
 }

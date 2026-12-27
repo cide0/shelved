@@ -51,6 +51,7 @@ const book = (id: number, more: Partial<Book> = {}): Book => ({
   rating: null,
   comment: '',
   coverUrl: null,
+  coverSize: null,
   spineColor: '#7A5BD0',
   textColor: '#FFFFFF',
   height: 140,

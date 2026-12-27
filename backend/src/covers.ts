@@ -1,14 +1,18 @@
 // Finds the cover of a book at Open Library, and otherwise at Google Books. No address of a picture
 // ever comes from a browser.
 import { setTimeout as sleep } from 'node:timers/promises'
-import type { Cover } from '../../shared/books.ts'
+import type { Cover, CoverSize } from '../../shared/books.ts'
 import { coverColors, type SpineColors } from './colors.ts'
-import { findGoogleCover } from './google.ts'
+import { findGoogleCover, largeCoverUrl } from './google.ts'
 import { createMemory } from './memory.ts'
 import { loadFile, loadJson } from './outside.ts'
-import { readPixels } from './pictures.ts'
+import { openCover, showTheSame } from './pictures.ts'
 
-export interface FoundCover extends Cover, SpineColors {}
+interface LoadedCover extends SpineColors {
+  url: string
+  coverSize: CoverSize
+}
+export type FoundCover = Cover & LoadedCover
 
 // Open Library: https://openlibrary.org/developers/api and https://openlibrary.org/dev/docs/api/covers
 
@@ -75,8 +79,8 @@ async function searchCover(isbn: string | null, googleId: string | null, failed:
   for (const find of [() => findOpenLibraryCover(isbn), () => findGoogleCover(isbn, googleId)]) {
     try {
       const cover = await find()
-      const colors = cover && (await loadColors(cover.url))
-      if (colors) return { ...cover, ...colors }
+      const loaded = cover && (await loadCover(cover.url))
+      if (loaded) return { ...cover, ...loaded }
     } catch (error) {
       console.error(`A cover could not be loaded: ${(error as Error).message}`)
       // Another try may work later.
@@ -85,9 +89,27 @@ async function searchCover(isbn: string | null, googleId: string | null, failed:
   }
 }
 
-/** Loads the picture only for this moment. Returns nothing when it is no real cover. */
-async function loadColors(url: string): Promise<SpineColors | undefined> {
-  const hosts = ['covers.openlibrary.org', 'archive.org', '.archive.org', 'books.google.com']
-  const pixels = await readPixels(await loadFile(url, { hosts, maxSize: 5_000_000 }))
-  return pixels && coverColors(pixels)
+const hosts = ['covers.openlibrary.org', 'archive.org', '.archive.org', 'books.google.com']
+const load = (url: string) => loadFile(url, { hosts, maxSize: 5_000_000 })
+
+/**
+ * Loads the picture only for this moment, to find out its size and its colors. The address is the one of the sharpest
+ * version. Returns nothing when it is no real cover, and throws when it can't be reached.
+ */
+export async function loadCover(url: string): Promise<LoadedCover | undefined> {
+  const largeUrl = largeCoverUrl(url)
+  const [file, largeFile] = await Promise.all([load(url), largeUrl && load(largeUrl).catch(() => undefined)])
+  const cover = await openCover(file)
+  if (!cover) return
+  const colors = coverColors(cover.pixels)
+  const large = largeFile && (await openCover(largeFile))
+  // For some books, Google only has the small one, and answers with a part of any page instead.
+  if (large && isSameShape(large.size, cover.size) && (await showTheSame(file, largeFile))) {
+    return { url: largeUrl!, coverSize: large.size, ...colors }
+  }
+  return { url, coverSize: cover.size, ...colors }
 }
+
+/** The small ones of Google are sometimes cut a little differently. */
+const isSameShape = (one: CoverSize, other: CoverSize) =>
+  Math.abs((one.width * other.height) / (one.height * other.width) - 1) < 0.12

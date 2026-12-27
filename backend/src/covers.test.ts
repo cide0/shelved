@@ -1,5 +1,5 @@
 import sharp from 'sharp'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as Covers from './covers.ts'
 
 let covers: typeof Covers
@@ -29,6 +29,7 @@ const inOpenLibrary = (...isbns: string[]) => () =>
   )
 const large = 'https://covers.openlibrary.org/b/id/10565554-L.jpg'
 const googleUrl = 'https://books.google.com/books/content?id=-Ff2DwAAQBAJ&printsec=frontcover&img=1&zoom=1'
+const googleLargeUrl = googleUrl.replace('zoom=1', 'zoom=3')
 const atGoogle = () => Response.json({ volumeInfo: { imageLinks: { thumbnail: 'x' } } })
 
 beforeEach(async () => {
@@ -82,6 +83,7 @@ it('takes the cover of Open Library first, with its colors', async () => {
   google = atGoogle
   expect(await covers.findCover(isbn, '-Ff2DwAAQBAJ')).toEqual({
     url: large,
+    coverSize: { width: 128, height: 200 },
     googleId: null,
     spineColor: expect.stringMatching(/^#A[0-9A-F]1[0-9A-F]0[0-9A-F]$/),
     textColor: '#FFFFFF',
@@ -126,4 +128,46 @@ it.each([1, 9])('does not take a picture that is only %s pixels high', async (he
   openLibrary = inOpenLibrary(isbn)
   files[large] = () => new Response(new Uint8Array(tiny))
   expect(await covers.findCover(isbn, null)).toBeUndefined()
+})
+
+describe('the larger picture of Google', () => {
+  /** A cover with a dark lower half, or a page with only a little text. */
+  const draw = (width: number, height: number, isCover = true) =>
+    sharp({ create: { width, height, channels: 3, background: isCover ? '#A31C0E' : 'white' } })
+      .composite([
+        {
+          input: { create: { width, height: Math.round(height / (isCover ? 2 : 9)), channels: 3, background: 'black' } },
+          gravity: 'south',
+        },
+      ])
+      .png()
+      .toBuffer()
+  const answer = async (picture: Promise<Buffer>) => {
+    const bytes = new Uint8Array(await picture)
+    return () => new Response(bytes)
+  }
+
+  beforeEach(async () => {
+    google = atGoogle
+    files[googleUrl] = await answer(draw(128, 197))
+  })
+  const find = () => covers.findCover(null, '-Ff2DwAAQBAJ')
+
+  it('is taken if it is there, also if it is cut a little differently', async () => {
+    files[googleLargeUrl] = await answer(draw(575, 840))
+    expect(await find()).toMatchObject({ url: googleLargeUrl, coverSize: { width: 575, height: 840 } })
+  })
+
+  it.each([
+    ['a part of a page', 575, 92],
+    ['another page', 575, 885],
+  ])('is not taken if it is %s', async (_what, width, height) => {
+    files[googleLargeUrl] = await answer(draw(width, height, false))
+    expect(await find()).toMatchObject({ url: googleUrl, coverSize: { width: 128, height: 197 } })
+  })
+
+  it('is not needed', async () => {
+    files[googleLargeUrl] = () => new Response(null, { status: 500 })
+    expect(await find()).toMatchObject({ url: googleUrl })
+  })
 })

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from '../../shared/books.ts'
-import type { Pose } from '../../shared/shelf.ts'
+import { withHeight, type Pose } from '../../shared/shelf.ts'
+import { corners, overlaps } from './arrange/geometry.ts'
 import { spaceWith } from './decorating.ts'
-import { applyPoses, crowdedOut, findPlaces, isCrowdedAfterEdit, isCrowdedFor, standingBooks } from './standing.ts'
+import { applyPoses, crowdedOut, findPlaces, isCrowdedAfterEdit, isCrowdedFor, placesAfterEdit, standingBooks } from './standing.ts'
 
 const books = (count: number, pose: (id: number) => Pose | null = () => null) =>
   Array.from({ length: count }, (_, id) => ({ id, pages: 9999, height: 110 + (id % 40), pose: pose(id) }) as Book)
@@ -40,6 +41,64 @@ it('repairs a shelf that was changed in two windows at once', () => {
   const poses = findPlaces(books(3, (id) => (id < 2 ? { x: 300, y: 191 - 55, angle: 0 } : { x: 800, y: 100, angle: 0 })), 0)
   expect([...poses.keys()].sort()).toEqual([1, 2])
   expect(poses.get(2)).toEqual({ x: 800, y: 191 - 56, angle: 0 })
+})
+
+describe('books that got the height of their cover', () => {
+  const edited = (list: Book[], id: number, height: number) => {
+    const book = { ...list[id]!, height }
+    const next = list.map((other) => (other.id === id ? book : other))
+    return applyPoses(next, placesAfterEdit(list, book, 0))
+  }
+  const bottomOf = ({ pose, height }: Book) => pose!.y + height / 2
+  const countOverlaps = (list: Book[]) => {
+    const shapes = standingBooks(list).map((item) => corners(item, item.pose))
+    return shapes.flatMap((shape, i) => shapes.slice(i + 1).filter((other) => overlaps(shape, other))).length
+  }
+
+  it('still stand on the board, and everything else stays', () => {
+    const list = applyPoses(books(5), findPlaces(books(5), 0))
+    for (const height of [110, 152]) {
+      const after = edited(list, 2, height)
+      expect(after.map(bottomOf)).toEqual(Array(5).fill(191))
+      expect(after.map(({ pose }) => pose!.x)).toEqual(list.map(({ pose }) => pose!.x))
+    }
+  })
+
+  it('make room when they lie next to others', () => {
+    const lying = { id: 0, pages: 200, height: 110, pose: { x: 300, y: 176, angle: 90 } } as Book
+    const next = { id: 1, pages: 200, height: 140, pose: { x: 372, y: 121, angle: 0 } } as Book
+    const after = edited([lying, next], 0, 152)
+    expect(countOverlaps(after)).toBe(0)
+    expect(findPlaces(after, 0).size).toBe(0)
+  })
+
+  it('still lean on the post after they grew', () => {
+    const pose = { x: 999.3768798006345, y: 317.33210815081407, angle: 36.51743463167912 }
+    const old = { id: 0, pages: 301, height: 141, pose } as Book
+    expect(findPlaces([old], 0).size).toBe(0)
+    for (const height of [110, 146, 152]) {
+      const grown = { ...old, height, pose: withHeight(pose, height - 141) }
+      const [after] = applyPoses([grown], findPlaces([grown], 0))
+      expect(Math.abs(after!.pose!.angle - pose.angle)).toBeLessThan(15)
+      expect(Math.abs(after!.pose!.x - pose.x)).toBeLessThan(20)
+      expect(Math.abs(after!.pose!.y - pose.y)).toBeLessThan(20)
+      expect(findPlaces([after!], 0).size).toBe(0)
+    }
+  })
+
+  it('stay close to their place if the backend has changed the height', () => {
+    // The first one lies too close to the next one now, and the last one is partly in the post.
+    const list = [
+      { id: 0, pages: 200, height: 152, pose: { x: 300, y: 176, angle: 90 } },
+      { id: 1, pages: 200, height: 140, pose: { x: 384, y: 121, angle: 0 } },
+      { id: 2, pages: 200, height: 152, pose: { x: 990, y: 564, angle: 90 } },
+    ] as Book[]
+    const after = applyPoses(list, findPlaces(list, 0))
+    expect(countOverlaps(after)).toBe(0)
+    for (const [i, { pose }] of after.entries()) expect(Math.abs(pose!.x - list[i]!.pose!.x)).toBeLessThan(30)
+    expect(after[2]!.pose!.x + 76).toBeLessThanOrEqual(1056)
+    expect(findPlaces(after, 0).size).toBe(0)
+  })
 })
 
 describe('with more sections', () => {

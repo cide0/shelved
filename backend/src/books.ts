@@ -1,6 +1,8 @@
 import { randomInt } from 'node:crypto'
 import { and, asc, desc, eq, exists, getTableColumns, isNotNull, isNull, or } from 'drizzle-orm'
 import {
+  bookHeights,
+  heightFor,
   maxBooks,
   type Book,
   type BookDetails,
@@ -79,6 +81,7 @@ function colorsOf(cover: FoundCover | null | undefined): SpineColors {
 export const lookOf = ({ googleId }: BookDetails, cover: FoundCover | null | undefined) => ({
   googleId: googleId ?? cover?.googleId ?? null,
   coverUrl: cover?.url ?? null,
+  coverSize: cover?.coverSize ?? null,
   ...colorsOf(cover),
 })
 
@@ -124,6 +127,8 @@ export const isShelfFull = async (db: Database, owner: number): Promise<boolean>
   (await db.$count(books, eq(ownerId, owner))) + (await db.$count(loans, eq(borrowerId, owner))) >=
   maxBooks(await countSections(db, owner))
 
+const randomHeight = () => randomInt(bookHeights.min, bookHeights.max + 1)
+
 /** Expects that the user is locked, and pays them. Returns nothing if the shelf is full. */
 export async function insertBook(
   tx: Database,
@@ -133,8 +138,7 @@ export async function insertBook(
   if (await isShelfFull(tx, owner)) return
   const [added] = await tx
     .insert(books)
-    // The height is in the pixels of the shelf, where a compartment is 172 high.
-    .values({ ...book, ownerId: owner, height: randomInt(110, 153) })
+    .values({ ...book, ownerId: owner, height: book.coverSize ? heightFor(book.coverSize) : randomHeight() })
     .returning(bookFields)
   await earn(tx, owner, 'added', added!)
   // Whoever has already read it earns nothing for that, also not later.
@@ -247,7 +251,10 @@ export async function changeBook(
   details: BookDetails & OwnDetails,
   cover?: FoundCover | null,
 ): Promise<Book | LentTo | undefined> {
-  const newLook = cover !== undefined && lookOf(details, cover)
+  const newLook = cover !== undefined && {
+    ...lookOf(details, cover),
+    ...(cover && { height: heightFor(cover.coverSize) }),
+  }
   return db.transaction(async (tx) => {
     await lockUser(tx, owner)
     const found = await lockBook(tx, owner, id)
@@ -266,8 +273,8 @@ export async function changeBook(
     const [cover] = await tx.select(coverFields).from(covers).where(eq(covers.bookId, id))
     const shown = { ...book!, ...(cover && { cover: showCover(cover) }) }
     if (!borrower) return shown
-    // It may be thicker now, so the browser of the borrower finds a new place for it.
-    if (details.pages !== old.pages) await tx.update(loans).set({ pose: null }).where(eq(bookId, id))
+    // It may have another size now, so the browser of the borrower finds a new place for it.
+    if (details.pages !== old.pages || book!.height !== old.height) await tx.update(loans).set({ pose: null }).where(eq(bookId, id))
     return { ...shown, loan: { kind: 'lent', person: borrower } }
   })
 }

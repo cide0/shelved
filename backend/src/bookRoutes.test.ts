@@ -68,6 +68,7 @@ const form = {
 const cover = {
   url: 'https://covers.openlibrary.org/b/id/1-L.jpg',
   googleId: null,
+  coverSize: { width: 330, height: 500 },
   spineColor: '#A31C0E',
   textColor: '#FFFFFF',
 }
@@ -93,10 +94,12 @@ describe('adding a book', () => {
       isbn: '9783522202107',
       pages: 304,
       coverUrl: cover.url,
+      coverSize: cover.coverSize,
       googleId: null,
       spineColor: '#A31C0E',
       textColor: '#FFFFFF',
-      height: expect.any(Number),
+      // 92 * 500 / 330
+      height: 139,
       pose: null,
       owned: true,
       timesRead: 2,
@@ -115,7 +118,7 @@ describe('adding a book', () => {
     expect(body).toMatchObject({ isbn: null, pages: null, rating: null, timesRead: 0, comment: '', owned: false })
   })
 
-  it('chooses a plain color without a cover, and always a random height', async () => {
+  it('chooses a plain color and a random height without a cover', async () => {
     const added: Book[] = []
     for (let i = 0; i < 40; i++) added.push((await add()).body)
     expect(added.every(({ coverUrl }) => coverUrl === null)).toBe(true)
@@ -328,9 +331,9 @@ describe('editing a book', () => {
     vi.mocked(findCover).mockResolvedValueOnce(cover)
     const { body } = await send('PUT', old.id, { isbn: '9783551551672' })
     expect(findCover).toHaveBeenLastCalledWith('9783551551672', null)
-    expect(body).toEqual({ ...old, isbn: '9783551551672', coverUrl: cover.url, googleId: null, spineColor: '#A31C0E', textColor: '#FFFFFF' })
+    expect(body).toEqual({ ...old, isbn: '9783551551672', coverUrl: cover.url, coverSize: cover.coverSize, height: 139, googleId: null, spineColor: '#A31C0E', textColor: '#FFFFFF' })
     // There is none for the next one, and the old one would be wrong.
-    expect((await send('PUT', old.id, {})).body).toMatchObject({ coverUrl: null, googleId: null })
+    expect((await send('PUT', old.id, {})).body).toMatchObject({ coverUrl: null, coverSize: null, googleId: null, height: 139 })
   })
 
   it('is still the same book at Google when it only had no ISBN before', async () => {

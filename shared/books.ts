@@ -33,6 +33,22 @@ export interface Cover {
   googleId: string | null
 }
 
+/** How many pixels the picture of a cover has. */
+export interface CoverSize {
+  width: number
+  height: number
+}
+
+/** The heights that a book can have, in the pixels of the shelf, where a compartment is 163 high. */
+export const bookHeights = { min: 110, max: 152 }
+
+/**
+ * How high a book with this cover is on the shelf. All of them are equally wide from the front, so a slim cover makes a
+ * high book, and a square one a low book.
+ */
+export const heightFor = ({ width, height }: CoverSize): number =>
+  Math.min(bookHeights.max, Math.max(bookHeights.min, Math.round((92 * height) / width)))
+
 /** A part of a text in which everything looks the same. A line break is "\n". */
 export interface TextPiece {
   text: string
@@ -91,10 +107,12 @@ export interface Loan {
 export interface Book extends BookDetails, OwnDetails {
   id: number
   coverUrl: string | null
+  /** Null without a cover, or as long as nobody has measured it. */
+  coverSize: CoverSize | null
   /** Colors like #7A5BD0. */
   spineColor: string
   textColor: string
-  /** On the shelf, in its pixels. */
+  /** On the shelf, in its pixels. It fits the original cover, or is random without one. */
   height: number
   /** Null until the browser has found a place for it. */
   pose: Pose | null

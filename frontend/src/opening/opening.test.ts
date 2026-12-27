@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Entry } from '../../../shared/entries.ts'
-import { closedPlacing, ease, flightAt, frontPlacing, layoutFor, spotOf } from './layout.ts'
+import { closedPlacing, ease, flightAt, frontPlacing, layoutFor, spotOf, widened } from './layout.ts'
 import {
   bookmarkAt,
   fillPages,
@@ -200,6 +200,38 @@ describe('the size of the book', () => {
     // The buttons are below the closed book, and still on the screen.
     expect(layout.below).toBeGreaterThan(layout.y + layout.lift + (layout.height * layout.closedSize) / 2)
     expect(layout.below + 48).toBeLessThan(height)
+  })
+})
+
+describe('the size of a book with a cover', () => {
+  const screens = [[1440, 900], [1920, 1080], [390, 844], [320, 568], [844, 390]] as const
+
+  it.each([[575, 863], [326, 500], [128, 197], [500, 500], [300, 545]])('has the shape of one with %s x %s pixels', (width, height) => {
+    for (const [x, y] of screens) {
+      const layout = layoutFor(x, y, { width, height })
+      expect(layout.width / layout.height).toBeCloseTo(width / height, 1)
+      expect(layout.y - layout.height / 2).toBeGreaterThan(0)
+      expect(layout.y + layout.height / 2).toBeLessThan(y)
+      expect(layout.below + 48).toBeLessThan(y)
+      // The closed book is never much larger than the picture.
+      expect(layout.width * layout.closedSize).toBeLessThanOrEqual(Math.max(200, width * 1.25) + 0.01)
+    }
+  })
+
+  it('has pages that are wide enough for quotes, also with a slim cover on a phone', () => {
+    const slim = { width: 128, height: 218 }
+    for (const [x, y] of screens) expect(layoutFor(x, y, slim).pageWidth).toBeGreaterThanOrEqual(288)
+    const sideways = layoutFor(844, 390, slim)
+    expect(sideways).toMatchObject({ width: 213, pageWidth: 480, span: 240 })
+    expect([0, 0.5, 1].map((part) => widened(sideways, part).width)).toEqual([213, 346.5, 480])
+    const large = layoutFor(1440, 900, slim)
+    expect(large.pageWidth).toBe(large.width)
+  })
+
+  it('stays readable with a very wide or slim one', () => {
+    expect(layoutFor(1440, 900, { width: 900, height: 300 })).toMatchObject({ width: 500, height: 500 })
+    const slim = layoutFor(1440, 900, { width: 100, height: 900 })
+    expect(slim.width / slim.height).toBeCloseTo(0.55, 1)
   })
 })
 

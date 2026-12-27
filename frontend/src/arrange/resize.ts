@@ -1,19 +1,24 @@
-// A book that has got another thickness, as its number of pages was changed.
+// A book that has got another thickness or height, as its number of pages or its cover was changed.
 import type { Pose } from '../../../shared/shelf.ts'
-import { bounds, corners, isLying, isStraight, overlaps, reach, type Item } from './geometry.ts'
+import { bounds, corners, isLying, isStraight, overlaps, reach, type Item, type Size } from './geometry.ts'
 import { makeRoom } from './newBooks.ts'
 import { closest, place } from './place.ts'
 import { push } from './push.ts'
 import { settle } from './settle.ts'
 import { fitsInto, inside, neighbors, stretchAt, type Moves, type Space } from './space.ts'
 
+/** The size that a book had until now. */
+type OldSize = Partial<Size>
+
 /**
- * Expects the book with its new width. It stays at its place, and the others slide aside or, on top of it,
+ * Expects the book with its new size. It stays at its place, and the others slide aside or, on top of it,
  * rise. Returns nothing if there is no room on the whole shelf.
  */
-export function makeRoomFor<T extends Item>(item: T, oldWidth: number, items: readonly T[], space: Space): Moves<T> | undefined {
+export function makeRoomFor<T extends Item>(item: T, old: OldSize, items: readonly T[], space: Space): Moves<T> | undefined {
   const moves =
-    stay(item, oldWidth, items, space) ??
+    (old.height === undefined || old.height === item.height
+      ? stay(item, old.width ?? item.width, items, space)
+      : place(item, item.pose, items, space)) ??
     closest(item, item.pose, items, space) ??
     closest(item, { ...item.pose, angle: 0 }, items, space) ??
     makeRoom(item, items, space)
