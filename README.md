@@ -109,7 +109,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
   - The X in the field or the Esc key ends the search. It also ends when you add a new book.
   - On phones, the field is below "Your shelf", or next to it when you hold the phone sideways.
 - **Your books:** You see their rounded spines, with the title from bottom to top.
-  - A new book stands in a free spot near the top left. It has a purple frame until you add the next one or reload the page. The view moves there if you can't see it. On a shelf with more sections, the first part fills up first. If no spot is wide enough, the other books slide together. If that is not enough either, the app stands up tilted and then lying books on one board, in the same order.
+  - A new book stands in a free spot near the top left. It has a purple frame until you add the next one or reload the page. The view shows the whole shelf again, so that you can see it. On a shelf with more sections, the first part fills up first. If no spot is wide enough, the other books slide together. If that is not enough either, the app stands up tilted and then lying books on one board, in the same order.
   - Books you added before you could arrange them stand in a row, in the order you added them.
   - Books with more pages are thicker. Everything below about 60 pages has the same smallest size, and everything above about 570 pages the same largest one. Books without a number of pages are drawn as if they had 200.
   - The height of a book fits its original cover: a slim cover makes a high book, and a square one a low book. It stays the same with an unboxed or own cover. Books without an original cover get a random height when you add them and keep it.
@@ -131,24 +131,24 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
   - Books stop in front of them, as at the side of the shelf. No book slides through them, lies on them or leans on them: a book you tilt towards one lies flat next to it.
   - Click or tap one to see its name and the button **Put away**. You can place it again for free in the shop.
   - If a borrowed book has no place because of them, a note on the shelf says "Put away a decoration to make room." The book gets its place as soon as there is room.
-- **Wiener dog:** The long-haired wiener dog from the shop lives in front of your shelf, which moves up a little to make room for its bed. It sleeps there, gets up now and then, walks around, looks at you and goes back to its bed.
-  - Click or tap the dog to pet it, also while it is walking. It wags its tail, and hearts come up. It goes on for as long as you hold it or stroke it with the mouse or your finger.
+- **Wiener dog:** The long-haired wiener dog from the shop lives in front of your shelf, which moves up a little to make room for its bed. It sleeps there until you click it. Then it jumps out, walks around, looks at you, goes back to its bed and sleeps until the next click.
+  - Click or tap the sleeping dog to wake it. While it is up, a click or tap pets it: it stops, wags its tail, and hearts come up. It goes on for as long as you hold it or stroke it with the mouse or your finger, also in its bed before it gets up.
   - Drag the bed to the left or right to move it, on phones too, where you don't have to hold it first. At the edge of the shelf area, the view moves along. If the dog is out for a walk, it finds its way to the new place.
-  - Click or tap the bed to give the dog a name with up to 30 characters, or to change it. An empty field takes the name away. **Put away** is there too. The dog goes with its bed and keeps its name, and you can place both again for free in the shop. While the dog is asleep, click the edge of the bed, as a click on the dog pets it.
+  - Click or tap the bed to give the dog a name with up to 30 characters, or to change it. An empty field takes the name away. **Put away** is there too. The dog goes with its bed and keeps its name, and you can place both again for free in the shop. While the dog is asleep, click the edge of the bed, as a click on the dog wakes it.
   - Move the mouse over the dog to see its name. On a touchscreen, it appears for a moment when you pet the dog. Your friends see it too.
   - A search makes both darker, like the rest of the shelf.
-  - The dog rests while a window or a book is open. If your device is set to reduce motion, it sleeps all the time, and you still see a heart when you pet it.
+  - The dog rests while a window or a book is open. If your device is set to reduce motion, it sleeps all the time, also after a click, and you still see a heart when you pet it.
 - **With the keyboard:** Press Tab until a book has a frame. Enter or the space bar opens it. The left and right arrow keys move it along the board, also into the next section, up and down to another board. On the round handle, left and right tilt the book.
   - The plant pots and cacti come after the books. The arrow keys move them to the next gaps, Enter opens the small window with "Put away", and Esc closes it.
-  - Then come the dog bed, which works the same way with the left and right arrow keys, and whose window also has the field for the name, and the dog, which shows its name. Enter pets it.
+  - Then come the dog bed, which works the same way with the left and right arrow keys, and whose window also has the field for the name, and the dog, which shows its name. Enter wakes or pets it.
 - **Title and author:** Move the mouse over a book to highlight it and to see its title and author. They appear just below the board, at the same height for all books on it, and have the same size at every zoom.
   - If there is no room below the board, they appear just above the highest book on it. If you have zoomed in so far that there is no room there either, they are at the bottom of the screen and cover a part of the books.
   - Where there is little room, long titles get wider instead of higher. If a title or an author still doesn't fit, it ends with three dots.
   - On phones, tap a book. It stays highlighted until you tap somewhere else or move the view. A second tap opens it. If you just miss a thin book, the closest one counts.
 - **Zoom:** Turn the mouse wheel or use two fingers on a trackpad. On phones, you pinch with two fingers. The place under the mouse or between your fingers stays where it is.
   - Only the shelf gets bigger, not the menu bar or the text.
-  - The page starts with the whole shelf in the middle. With more sections, it starts at the left end, in the same size as without them.
-  - You can zoom out until you see the whole shelf.
+  - The page always starts with the whole shelf in the middle, no matter how many sections it has.
+  - You can zoom out again until you see the whole shelf.
 - **Move the view:** When you don't see all of the shelf, hold the mouse button beside the books and drag, or swipe with one finger. You can't move further than to the edges of the shelf. In a low window, though, you may only see the inside of an empty compartment and no wood.
   - When you change the size of the window or turn your phone, the same part of the shelf stays in the middle.
 - **Profile button:** The round button at the top right shows your profile picture, or the first letter of your username. Its menu opens when you move the mouse over it, click it or tap it on phones.
@@ -169,7 +169,7 @@ You can visit the shelves of your friends. They look and work like your own shel
   - Instead of "Your shelf", you see the profile picture and the name of your friend, for example "Anna's shelf".
   - Each name is a normal link, so you can also open the shelf in a new tab.
 - **Their kind of shelf:** You see the shelf as your friend does, with its sections, its wood or its color, and with the plant pots and cacti on it. What else they have bought or put away stays hidden.
-- **Pet their dog:** If your friend has a wiener dog, it lives in front of the shelf here too. Click or tap it to pet it. If it has a name, you see it when you move the mouse over the dog or pet it with a finger. Only you see the petting, and the dog does something else on each screen. You can't move its bed.
+- **Pet their dog:** If your friend has a wiener dog, it lives in front of the shelf here too. Click or tap it to wake it or to pet it. If it has a name, you see it when you move the mouse over the dog or pet it with a finger. Only you see this, and the dog does something else on each screen. You can't move its bed.
 - **Look around:** Search, zoom, and the title and author of a book work as on your own shelf. The search only finds the books of your friend.
 - **Open a book:** You can take books off the shelf, turn them around, look inside and leaf through them. You see your friend's rating, comment and quotes, but never notes. This also works for books your friend has borrowed, even if you don't know their owner. How to like a quote and what the average rating means is described under "Opening a book".
 - **Borrow a book:** Next to the title and author of a book, and below the closed book, there is the button **Request to borrow**. It is described under "Borrowing books".
@@ -355,9 +355,9 @@ Click your coins at the top right to open the shop. It is there on every shelf y
   - Afterwards, "Unbox another" brings the next box, and "Done" closes the window. How you put a cover on a book is described under "Opening a book".
   - You can also make a cover yourself for 2,500 coins, but not in the shop. See "Creating a cover".
 - **Wheel spin:** The wheel of fortune opens right away with one more spin. You keep it until you use it, like a respin.
-- **More shelf space:** Your shelf gets one more section on the right, with room for 25 more books, and the view moves there. You can buy as many as you like. All books stay where they are.
+- **More shelf space:** Your shelf gets one more section on the right, with room for 25 more books, and the view shows the whole shelf with it. You can buy as many as you like. All books stay where they are.
   - Books that had no place on a full shelf, for example borrowed ones, get one now.
-- **Plant pot and Cactus:** You can buy as many as you like. The new one stands in the widest gap on your shelf, the view moves there, and you drag it to where you want it. See "Your shelf".
+- **Plant pot and Cactus:** You can buy as many as you like. The new one stands in the widest gap on your shelf, the view shows the whole shelf, and you drag it to where you want it. See "Your shelf".
   - If there is no gap that is wide enough, it is yours, but put away at first.
   - The card shows how many are on your shelf and how many you have put away, for example "1 placed, 1 put away". **Place it** puts one of them back on your shelf for free. **Put away** takes the one you bought last off your shelf, and the shop stays open.
 - **Wiener dog:** It comes with its own bed, which stands on the floor in front of your shelf right away. How you pet the dog, name it and move its bed is described under "Your shelf".

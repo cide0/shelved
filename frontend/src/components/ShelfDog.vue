@@ -9,8 +9,8 @@ import turnPicture from '../assets/dog-turn.webp'
 import { isCalm, isPhone } from '../device.ts'
 import { openWindows } from '../dialog.ts'
 import { createClock } from '../dog/clock.ts'
-import { createDog } from '../dog/life.ts'
-import { bedPoses, floorPoses, positionOf, sheets, type Sheet } from '../dog/pictures.ts'
+import { besideBed, createDog } from '../dog/life.ts'
+import { bedPoses, floorPoses, hopFits, positionOf, sheets, turnEnd, type Sheet } from '../dog/pictures.ts'
 import { followEdge, onScreen } from '../moving.ts'
 import DecorationBox from './DecorationBox.vue'
 import DogName from './DogName.vue'
@@ -80,11 +80,41 @@ function pet(event: PointerEvent) {
 const letGoOfDog = () => life.stroke(false)
 
 const isTurning = computed(() => dog.doing === 'turning')
+/** The picture before this one, if a part of it can still be seen. */
+const before = computed(() => (dog.fade ? dog.before : undefined))
+const unseen = 0.001
+/** First this picture appears on the one before, and then that one goes. The dog is never transparent in between. */
+const appearing = () => (before.value ? Math.max(unseen, Math.min(1, 2 - 2 * dog.fade)) : 1)
+const going = (sheet: 'floor' | 'turn') => (before.value?.sheet === sheet ? Math.min(1, 2 * dog.fade) : unseen)
+/** In the middle of the body, which stays where it is when the dog leans to the side. */
+const leanHeight = 60
 const size = ({ width, height }: Sheet) => ({ width: `${width}px`, height: `${height}px` })
 const picture = (sheet: Sheet, number: number) => ({
   backgroundSize: `${sheet.columns * 100}% ${sheet.rows * 100}%`,
   backgroundPosition: positionOf(sheet, number),
 })
+/** The pictures of the jump are drawn with the body of the dog where it is in the other ones. */
+function floorPicture(number: number) {
+  const fit = hopFits[number - floorPoses.hop]
+  return {
+    ...picture(sheets.floor, number),
+    transform:
+      fit &&
+      `translate(${fit.x}px, ${fit.y}px) rotate(${fit.turn}deg) matrix(1, 0, ${fit.lean / leanHeight}, 1, ${fit.lean}, 0)`,
+  }
+}
+const turnLayer = computed(() => ({
+  ...picture(sheets.turn, isTurning.value ? dog.picture : before.value?.sheet === 'turn' ? before.value.picture : 0),
+  opacity: isTurning.value ? 1 : going('turn'),
+}))
+const beforeLayer = computed(() => ({
+  ...floorPicture(before.value?.sheet === 'floor' ? before.value.picture : floorPoses.stand),
+  opacity: going('floor'),
+}))
+const nowLayer = computed(() => ({
+  ...floorPicture(isTurning.value ? floorPoses.stand : dog.picture),
+  opacity: isTurning.value ? unseen : appearing(),
+}))
 // All of them are moved in 3D, so that browsers don't draw the shelf again with every step.
 const bedStyle = computed(() => ({
   ...size(sheets.bed),
@@ -96,7 +126,11 @@ const dogStyle = computed(() => {
   return {
     ...size(sheet),
     bottom: `${(dog.inBed ? bedLane : lane) - sheet.base}px`,
-    transform: `translate3d(${dog.x - sheet.width / 2}px, ${-dog.y}px, 0) scaleX(${dog.facing})`,
+    // Around the place between its paws.
+    transformOrigin: `50% ${sheet.height - sheet.base}px`,
+    transform:
+      `translate3d(${dog.x - dog.lean - sheet.width / 2}px, ${-dog.y}px, 0) ` +
+      `matrix(1, 0, ${-dog.lean / leanHeight}, 1, 0, 0) rotate(${dog.pitch}deg) scale(${dog.facing}, ${dog.squash})`,
   }
 })
 /** Which outline of the dog can be clicked. */
@@ -236,6 +270,29 @@ function showName() {
 }
 onUnmounted(() => clearTimeout(hiding))
 
+/** How far it is above the dog, in the pixels of the screen. */
+const tagGap = 9
+/** How far the top of the dog is above the lower edge of the layer. */
+function topOfDog() {
+  if (dog.doing === 'sleeping') return 125
+  if (dog.inBed) {
+    // Step by step while it wakes up and stands up.
+    if (dog.picture < bedPoses.rise) return 125 + 9 * (dog.picture - bedPoses.wake)
+    return dog.picture < bedPoses.sleep ? 161 + 6.8 * (dog.picture - bedPoses.rise) : 161
+  }
+  // Its head or its tail is higher in a jump, and its tail in the middle of a turn.
+  if (dog.doing === 'hopping') return 145 + dog.y + 125 * Math.sin((Math.PI * Math.abs(dog.pitch)) / 180)
+  return dog.doing === 'turning' ? 145 + 30 * Math.sin((Math.PI * dog.picture) / turnEnd) : 145
+}
+/** On the floor, the name is closer to the head, as there is only the low back in the middle. */
+function towardsHead() {
+  if (dog.inBed) return 0
+  const turned = dog.doing === 'turning' ? Math.cos((Math.PI * dog.picture) / turnEnd) : 1
+  // It gets there while the dog jumps away from its bed.
+  const away = dog.doing === 'hopping' ? Math.min(1, Math.abs(dog.x - dog.bed) / besideBed) : 1
+  return 80 * dog.facing * turned * away
+}
+
 const tag = computed(() => {
   if (!isHovered.value && !isShown.value && focused.value !== 'dog') return
   if (!isLoaded.value || !area?.view || isResting || openWindows.value || asked.value || isDragging.value) return
@@ -247,9 +304,12 @@ const tag = computed(() => {
   // Only a dog that is walking gets out of sight.
   const half = 150 * scale
   if (x + half < edges.left || x - half > edges.right) return
-  // Above its head, with room for the hearts.
-  const height = dog.doing === 'sleeping' && !hearts.value.length ? 140 : 205 + dog.y
-  return { name: bed.name, x, y: top + (layer.value!.offsetTop - height) * scale, edges }
+  return {
+    name: bed.name,
+    x: x + towardsHead() * scale,
+    y: top + (layer.value!.offsetTop - topOfDog()) * scale - tagGap,
+    edges,
+  }
 })
 
 const isOnBed = ({ target }: PointerEvent) => target === holder.value
@@ -286,6 +346,12 @@ defineExpose({
         :aria-label="readOnly ? 'Dog bed' : undefined"
         :aria-hidden="!readOnly"
       />
+      <!-- It goes and uncovers the picture that comes after it. -->
+      <span
+        v-if="before?.sheet === 'bed'"
+        class="bed going"
+        :style="[bedStyle, picture(sheets.bed, before.picture), { opacity: dog.fade }]"
+      />
       <button
         v-if="!readOnly"
         ref="holder"
@@ -313,16 +379,10 @@ defineExpose({
         @click="!$event.detail && life.pet()"
       >
         <template v-if="!dog.inBed">
-          <span
-            class="picture"
-            :class="{ unseen: isTurning }"
-            :style="picture(sheets.floor, isTurning ? floorPoses.stand : dog.picture)"
-          />
-          <span
-            class="picture turn"
-            :class="{ unseen: !isTurning }"
-            :style="picture(sheets.turn, isTurning ? dog.picture : 0)"
-          />
+          <!-- All three are always drawn, so that the browser has them ready and the dog never blinks. -->
+          <span class="picture turn" :class="{ turned: !isTurning }" :style="turnLayer" />
+          <span class="picture" :style="beforeLayer" />
+          <span class="picture" :style="nowLayer" />
         </template>
         <span class="outline" @pointerdown="pet" @pointerenter="hover" @pointermove="hover" @pointerleave="isHovered = false" />
       </button>
@@ -390,12 +450,20 @@ button {
   pointer-events: none;
 }
 
-/* The front of the bed, which hides the paws of the dog when it gets in and out. */
+/* The front of the bed, which hides the paws of the dog when it gets in and out. Without its shadow, which is there already. */
 .rim {
   clip-path: polygon(
-    0% 50%, 13% 52%, 14% 59%, 17.6% 61.3%, 21.2% 63.3%, 24.8% 64.9%, 28.4% 66.2%, 32% 67.2%, 35.6% 68%, 39.2% 68.5%,
+    9% 51%, 13% 52%, 14% 59%, 17.6% 61.3%, 21.2% 63.3%, 24.8% 64.9%, 28.4% 66.2%, 32% 67.2%, 35.6% 68%, 39.2% 68.5%,
     42.8% 68.8%, 46.4% 69%, 53.6% 69%, 57.2% 68.8%, 60.8% 68.5%, 64.4% 68%, 68% 67.2%, 71.6% 66.2%, 75.2% 64.9%,
-    78.8% 63.3%, 82.4% 61.3%, 86% 59%, 87% 52%, 100% 50%, 100% 100%, 0% 100%
+    78.8% 63.3%, 82.4% 61.3%, 86% 59%, 87% 52%, 91% 51%, 91% 62%, 87% 69%, 79% 76%, 68% 81%,
+    50% 84%, 32% 81%, 21% 76%, 13% 69%, 9% 62%
+  );
+}
+
+/* Everything but the shadow of the bed, which would be darker with two of them. */
+.going {
+  clip-path: polygon(
+    0% 0%, 100% 0%, 100% 45%, 91% 62%, 87% 69%, 79% 76%, 68% 81%, 50% 84%, 32% 81%, 21% 76%, 13% 69%, 9% 62%, 0% 45%
   );
 }
 
@@ -423,15 +491,17 @@ button {
 
 .picture {
   background-image: url('../assets/dog.webp');
+  /* The place between the paws. */
+  transform-origin: 50% 171px;
 }
 
 .turn {
   background-image: url('../assets/dog-turn.webp');
 }
 
-/* Still drawn, so that the browser has the picture ready and the dog never blinks when it starts or ends a turn. */
-.unseen {
-  opacity: 0.001;
+/* The dog already looks to the other side, but this picture does not. */
+.turned {
+  transform: scaleX(-1);
 }
 
 .outline {

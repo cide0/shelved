@@ -97,7 +97,7 @@ describe('a book next to a decoration', () => {
   it('only lies down if there is room', () => {
     // 100 are free between the side of the shelf and the plant, and the book is 140 high.
     const items = [standing('a', 90)]
-    const tight = spaceWith(0, [plant(1, 44 + 100 + 57)])
+    const tight = spaceWith(0, [plant(1, 34 + 100 + 57)])
     expect(turn(items[0]!, 90, items, tight)).toBeUndefined()
     expect(turn(items[0]!, 90, items, space)).toBeDefined()
   })
@@ -133,7 +133,7 @@ describe('a decoration', () => {
   })
 
   it('first stands in the middle of the widest gap of the whole shelf', () => {
-    expect(widestPlace(gaps([standing('a', 64)], [plant(1, 600), plant(2, 500, 1)]))).toEqual({ bay: 2, x: 550 })
+    expect(widestPlace(gaps([standing('a', 64)], [plant(1, 600), plant(2, 500, 1)]))).toEqual({ bay: 2, x: 545 })
     expect(widestPlace([])).toBeUndefined()
   })
 
@@ -161,7 +161,7 @@ describe('a decoration', () => {
 it.each([0, 2])('nothing floats, overlaps or gets lost, whatever the user does (%i more sections)', (sections) => {
   let seed = 11
   const random = (max: number) => (seed = (seed * 16807) % 2147483647) % max
-  const anywhere = () => ({ x: 44 + random(1012 + 550 * sections), y: 28 + random(551) })
+  const anywhere = () => ({ x: 34 + random(1022 + 550 * sections), y: 28 + random(551) })
   let decorations: Decoration[] = Array.from({ length: 5 + 3 * sections }, (_, id) => ({ id, kind: id % 2 ? 'plant' : 'cactus', place: null }))
   let items: Named[] = []
   const moveDecoration = (id: number) => {
@@ -170,7 +170,7 @@ it.each([0, 2])('nothing floats, overlaps or gets lost, whatever the user does (
   }
   decorations.forEach(({ id }) => moveDecoration(id))
   for (let i = 0; i < 22; i++) {
-    const item = book(`${i}`, 44, 28, 0, 20 + random(37), 110 + random(43))
+    const item = book(`${i}`, 34, 28, 0, 20 + random(37), 110 + random(43))
     const space = spaceWith(sections, decorations)
     const moves = closest(item, item.pose, [...items, item], space)
     if (moves) items = apply([...items, item], settle([...items, item], space, moves))

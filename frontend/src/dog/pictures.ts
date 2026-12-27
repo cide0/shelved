@@ -24,7 +24,19 @@ export const floorPoses = { stand: 0, hop: 1, look: 4, near: 8, go: 12, walk: 16
  * after `stand`, and the last one right before `stand` in the other direction, also in the colors of the fur.
  */
 export const turnPictures = 84
+/** From this one on, it only straightens, so another picture of the dog can take over. */
+export const turnEnd = 74
 export const bedPoses = { empty: 0, wake: 1, rise: 6, sleep: 12, purr: 18 }
+
+/**
+ * How the three pictures of the jump have to be moved and turned, and how far they have to lean, so that the body is where
+ * it is in `stand`. With that, one can fade into the other, and the dog is turned as a whole.
+ */
+export const hopFits = [
+  { x: -14, y: 10, turn: 15, lean: 11 },
+  { x: -2, y: 6, turn: 3, lean: 0 },
+  { x: 8, y: 0, turn: -11, lean: -12 },
+]
 
 /** Where a picture is on its sheet. */
 export const positionOf = ({ columns, rows }: Sheet, picture: number) =>

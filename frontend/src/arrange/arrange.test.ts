@@ -212,7 +212,7 @@ describe('room for a new book', () => {
     ['tilted books', messy(40, 40, 60)],
     ['lying books', messy(90, 40, 142)],
   ])('is made by standing up %s on one board, in the same order', (_name, items) => {
-    const extra = book('new', 44, 28)
+    const extra = book('new', shelf.left, 28)
     const moves = makeRoom(extra, [...items, extra], 0)!
     const bay = bayAt(moves.get(extra)!)
     const inBay = items.filter(({ pose }) => bayAt(pose) === bay)
@@ -226,9 +226,9 @@ describe('room for a new book', () => {
 
   it('does not exist if all boards are full', () => {
     const items = shelf.bays.flatMap(({ board }, bay) =>
-      Array.from({ length: 24 }, (_, i) => book(`${bay}-${i}`, 64 + 42 * i, board - 70)),
+      Array.from({ length: 24 }, (_, i) => book(`${bay}-${i}`, shelf.left + 20 + 42 * i, board - 70)),
     )
-    const extra = book('new', 44, 28)
+    const extra = book('new', shelf.left, 28)
     expect(closest(extra, extra.pose, [...items, extra], 0)).toBeUndefined()
     expect(makeRoom(extra, [...items, extra], 0)).toBeUndefined()
   })
@@ -239,13 +239,13 @@ it.each([0, 2])('never lets books float or overlap, whatever the user does (%i m
   const random = (max: number) => (seed = (seed * 16807) % 2147483647) % max
   let items: Named[] = []
   for (let i = 0; i < 30; i++) {
-    const item = book(`${i}`, 44, 28, 0, 20 + random(37), 110 + random(43))
+    const item = book(`${i}`, shelf.left, 28, 0, 20 + random(37), 110 + random(43))
     items.push(item)
     items = apply(items, settle(items, sections, closest(item, item.pose, items, sections)))
   }
   for (let i = 0; i < 60; i++) {
     const item = items[random(items.length)]!
-    const pose = { x: 44 + random(1012 + 550 * sections), y: 28 + random(551), angle: [0, 90, -90, random(180) - 90][i % 4]! }
+    const pose = { x: shelf.left + random(1022 + 550 * sections), y: 28 + random(551), angle: [0, 90, -90, random(180) - 90][i % 4]! }
     const moves = place(item, pose, items, sections) ?? closest(item, pose, items, sections, 6)
     items = apply(items, settle(items, sections, moves))
     expectNoOverlaps(items)
@@ -257,12 +257,13 @@ it.each([0, 2])('never lets books float or overlap, whatever the user does (%i m
 })
 
 describe('the first part of the shelf', () => {
-  // Written down with the code from before there were sections. Nobody's books may move because of them.
+  // First written down with the code from before there were sections, and again when books could go closer to the post at
+  // the left. Nobody's books may move because of sections.
   const expected = [
-    [900, 121, 0], [185, 283, 90], [673, 566, 90], [380, 314, -9], [233, 334, 90], [194, 371, 90],
-    [330, 315, 0], [910, 509, 0], [1002, 519, 41], [986, 167, 90], [636, 175, -90], [795, 121, 0],
-    [259, 121, 0], [274, 509, 0], [629, 315, 0], [591, 315, 0], [164, 175, 90], [499, 367, 90],
-    [201, 509, 0], [657, 144, 90], [235, 509, 0], [411, 165, 90], [815, 553, 90], [365, 568, 90],
+    [900, 121, 0], [185, 283, 90], [673, 566, 90], [380, 314, -9], [233, 334, 90], [208, 371, 90],
+    [330, 315, 0], [910, 509, 0], [1002, 519, 41], [986, 167, 90], [645, 175, -90], [771, 121, 0],
+    [239, 121, 0], [264, 509, 0], [676, 315, 0], [638, 315, 0], [144, 175, 90], [522, 367, 90],
+    [191, 509, 0], [657, 144, 90], [225, 509, 0], [391, 165, 90], [815, 553, 90], [355, 568, 90],
   ]
 
   it.each([0, 1, 20])('works as it did before there were sections (%i of them)', (sections) => {
@@ -283,16 +284,29 @@ describe('the first part of the shelf', () => {
   })
 })
 
+describe('a book that leaned on the post at its left when it was saved', () => {
+  // Compartments started at 44 and 1104 until books could stand closer to the post. A leaning book goes 0.2 further.
+  it.each([0, 1060])('stays like that until it is moved (%i)', (part) => {
+    const size = { width: 40, height: 140 }
+    const { left, bottom } = bounds(corners(size, { x: 0, y: 0, angle: -35 }))
+    const items = [book('a', part + 43.8 - left, board - bottom, -35), standing('b', part + 300)]
+    expect(settle(items, 1).size).toBe(0)
+    expect(poseOf(letGo(items, items[1]!, { x: part + 400 }, 1), 'a')).toEqual(items[0]!.pose)
+    const after = letGo(items, items[0]!, { x: items[0]!.pose.x + 3 }, 1)
+    expect(bounds(corners(size, poseOf(after, 'a'))).left).toBeCloseTo(part + 34, 0)
+  })
+})
+
 describe('a post between two parts', () => {
-  // The inner sides of the first part and of the first section, which share the post at 1080.
+  // The ends of the first part and of the first section, which share the post at 1080.
   const [left, right] = [bayWith(0).right, bayWith(3).left]
 
-  it('is as far from the books as the other ones', () => {
-    expect([left, right]).toEqual([1056, 1104])
+  it('has books closer to its right side, like the other ones', () => {
+    expect([left, right]).toEqual([1056, 1094])
     expect(allBays(2).map((bay) => bayWith(bay)).filter((_, bay) => bay % 3 === 0)).toEqual([
-      { left: 44, right: 1056, ceiling: 28, board: 191 },
-      { left: 1104, right: 1606, ceiling: 28, board: 191 },
-      { left: 1654, right: 2156, ceiling: 28, board: 191 },
+      { left: 34, right: 1056, ceiling: 28, board: 191 },
+      { left: 1094, right: 1606, ceiling: 28, board: 191 },
+      { left: 1644, right: 2156, ceiling: 28, board: 191 },
     ])
   })
 

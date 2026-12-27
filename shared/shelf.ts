@@ -6,8 +6,11 @@ export const shelf = {
   /** The first part. Every section that the user buys makes the shelf longer at its right end. */
   width: 1100,
   sectionWidth: 550,
-  /** The inner sides of the posts of the first part. */
-  left: 44,
+  /**
+   * How far books can go in the first part. At the left, it is 2 from the post, as between two books. At the right, it is
+   * 12, as the inner side of that post can be seen behind them.
+   */
+  left: 34,
   right: 1056,
   /** The compartments from top to bottom, each with its ceiling and the board that carries the books. */
   bays: [
@@ -17,8 +20,10 @@ export const shelf = {
   ],
 }
 
-/** From the inner side of a post to its middle. Two parts next to each other share the post between them. */
+/** From the end of a compartment to the middle of the post there. Two parts next to each other share the post between them. */
 const toPost = 24
+/** From the middle of a post to the start of the compartment after it. */
+const fromPost = 14
 const firstPost = shelf.right + toPost
 const rows = shelf.bays.length
 
@@ -42,7 +47,7 @@ export function withHeight({ x, y, angle }: Pose, growth: number): Pose {
   return { x: x + way * Math.sin(radians), y: y - way * Math.cos(radians), angle }
 }
 
-/** A compartment, which no book can leave without being carried: its inner sides, its ceiling and its board. */
+/** A compartment, which no book can leave without being carried: how far it goes to both sides, its ceiling and its board. */
 export interface Bay {
   left: number
   right: number
@@ -53,7 +58,7 @@ export interface Bay {
 export function bayWith(bay: number): Bay {
   const part = Math.floor(bay / rows)
   const post = firstPost + shelf.sectionWidth * part
-  const left = part ? post - shelf.sectionWidth + toPost : shelf.left
+  const left = part ? post - shelf.sectionWidth + fromPost : shelf.left
   return { left, right: post - toPost, ...shelf.bays[rowOf(bay)]! }
 }
 

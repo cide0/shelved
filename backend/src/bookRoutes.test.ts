@@ -279,7 +279,7 @@ describe('moving books', () => {
   })
 
   it.each([
-    { x: 43 },
+    { x: 33 },
     { x: 1057 },
     { y: 27 },
     { y: 200 },

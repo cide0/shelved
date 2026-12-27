@@ -1,11 +1,14 @@
 // The whole shelf after a change: every book that has lost its support falls until it stands, leans or
 // lies again. No book floats.
 import { bayOnShelf, type Pose } from '../../../shared/shelf.ts'
-import { corners, isLying, isNear, isStraight, lowestCorner, overlaps, type Item } from './geometry.ts'
+import { bounds, corners, isLying, isNear, isStraight, lowestCorner, overlaps, type Item } from './geometry.ts'
 import { closest, place } from './place.ts'
 import { gap, neighbors, sectionsOf, spaceBelow, stretchAt, type Moves, type Space, type Stretch } from './space.ts'
 import { edgeOf, isBalanced, supportOf, tipOver } from './support.ts'
 import { fall, levelsBelow, needsDecoration, placeTilted } from './tilted.ts'
+
+/** Books once stopped this much further away from the post on their left. */
+const oldSpace = 10
 
 /** A copy of a book that can be moved while everything is still falling. */
 interface Piece<T> extends Item {
@@ -130,10 +133,17 @@ function settleStraight<T>(piece: Piece<T>, pieces: Piece<T>[], space: Space, he
   }
 }
 
-/** Returns whether anything has changed. */
-function settleTilted<T>(piece: Piece<T>, pieces: Piece<T>[], space: Space): boolean {
+/**
+ * Returns whether anything has changed. A book that was saved when it leaned on the old end of its compartment stays
+ * like that until it is moved.
+ */
+function settleTilted<T extends Item>(piece: Piece<T>, pieces: Piece<T>[], space: Space): boolean {
   const start = piece.pose
   const bay = stretchAt(space, start)
+  const oldLeft = bay.left + oldSpace
+  const isUnmoved = start === piece.item.pose
+  const isOld = isUnmoved && !bay.isLeftSoft && Math.abs(bounds(corners(piece, start)).left - oldLeft) < 0.5
+  const walls = isOld ? { ...bay, left: oldLeft } : bay
   const others = neighbors(pieces, piece, bay, space)
   const shapes = others.map(({ shape }) => shape)
   if (isBalanced(start, supportOf(corners(piece, start), bay, shapes, 1))) return false
@@ -149,13 +159,13 @@ function settleTilted<T>(piece: Piece<T>, pieces: Piece<T>[], space: Space): boo
       pose = moveOthers(piece, moves) ?? start
     }
   }
-  if (!isStraight(pose.angle)) pose = fall(piece, pose, bay, neighbors(pieces, piece, bay, space))
+  if (!isStraight(pose.angle)) pose = fall(piece, pose, walls, neighbors(pieces, piece, bay, space))
   const flat = pose.angle > 0 ? 90 : -90
   if (!isStraight(pose.angle) && Math.abs(flat - pose.angle) < 25) {
     // It is almost flat: make a little room, so that it really lies flat.
     pose = moveOthers(piece, place(piece, { ...pose, angle: flat }, pieces, space)) ?? pose
   }
-  if (!isStraight(pose.angle) && needsDecoration(piece, pose, bay, neighbors(pieces, piece, bay, space))) {
+  if (!isStraight(pose.angle) && needsDecoration(piece, pose, walls, neighbors(pieces, piece, bay, space))) {
     // Nothing leans against a decoration. It lies down next to it, or stands up if there is no room for that.
     const moves =
       place(piece, { ...pose, angle: flat }, pieces, space) ??

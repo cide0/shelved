@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The shelf without its books: the first part, and at its right end the sections that the user has bought. The
 // compartments between the boards are open at the back. What stands on it comes from outside.
-// Everybody sees it from its upper left corner. So only the left sides of the posts are visible, and not that of the first
-// one, which is right in front of the viewer.
+// Everybody sees it from above and stands in front of the first part. So the inner walls on both sides of that part are
+// visible, and only the left sides of all posts further to the right.
 import { shelf, shelfWidth, type ShelfLook } from '../../../shared/shelf.ts'
 
 defineProps<ShelfLook & {
@@ -41,6 +41,7 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
           :class="{ arriving: isExtended && part === sections }"
           :style="{ width: partWidth(part) }"
         >
+          <div v-if="!part" class="side left" :style="cut([180, 240], part)" />
           <div class="side" :style="cut([100, 60], part)" />
           <template v-for="{ board, top } in compartments" :key="board[0]">
             <div class="compartment">
@@ -173,7 +174,7 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
 
 /*
  * The side of the post at the right end and the top of the board, both in the shade. Everything runs 14 to the left and
- * 18 up on its way to the back.
+ * 18 up on its way to the back. Only at the left end of the shelf it runs to the right.
  */
 .side {
   --dim: color-mix(in srgb, var(--deep-shade) 52%, transparent);
@@ -186,6 +187,12 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
   bottom: -22px;
   width: 14px;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - 18px));
+}
+
+.left {
+  right: auto;
+  left: 0;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), 0 100%);
 }
 
 .top {
@@ -201,6 +208,10 @@ const partWidth = (part: number) => `${part ? shelf.sectionWidth - 24 : shelf.wi
   left: 0;
   height: 19px;
   clip-path: polygon(0 100%, 0 0, calc(100% - 14px) 0, 100% 18px, 100% 100%);
+}
+
+.left ~ .compartment .top {
+  clip-path: polygon(0 100%, 0 18px, 14px 0, calc(100% - 14px) 0, 100% 18px, 100% 100%);
 }
 
 /* Plastic lets some light through. */

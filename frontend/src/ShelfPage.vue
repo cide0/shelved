@@ -3,10 +3,8 @@ import { computed, nextTick, onUnmounted, provide, ref, shallowRef, useTemplateR
 import { RouterLink, useRouter } from 'vue-router'
 import type { FormErrors } from '../../shared/accounts.ts'
 import { maxBooks, type Book } from '../../shared/books.ts'
-import { decorationSizes } from '../../shared/decorations.ts'
-import { bedWidth } from '../../shared/dog.ts'
 import type { Person } from '../../shared/friends.ts'
-import { plainShelf, shelf, shelfWidth, type ShelfLook } from '../../shared/shelf.ts'
+import { plainShelf, type ShelfLook } from '../../shared/shelf.ts'
 import type { Wish } from '../../shared/wishes.ts'
 import { addedOnVisit, loadBooks, saveMoves } from './books.ts'
 import { loanNews, useBorrowing } from './borrowing.ts'
@@ -264,15 +262,13 @@ const arrived = ref<number | 'dog'>()
 async function placeDecoration(id: number) {
   const decoration = decorations.value.find((other) => other.id === id)
   if (!decoration) return
-  const { kind } = decoration
   const place = widestPlace(gapsAround(decoration, decorations.value, standingBooks(books.value), look.value.sections))
   if (!place) return say('There is not enough space on your shelf right now. You can place it later in the shop.', 4200)
   arrived.value = id
   moveDecorations(new Map([[id, place]]))
   say('Drag it to where you want it.', 4200)
   await nextTick()
-  const half = decorationSizes[kind].width / 2
-  area.value?.show(place.x - half, place.x + half)
+  area.value?.flyToStart()
 }
 
 /** A new one has its place already, and one that was put away gets its old one back. */
@@ -281,9 +277,9 @@ async function placeDog() {
   if (!known) return
   if (known.away) moveDog({ ...known, away: false })
   arrived.value = 'dog'
-  say(`${isPhone() ? 'Tap' : 'Click'} the dog to pet it.`, 4200)
+  say(`${isPhone() ? 'Tap' : 'Click'} the dog to wake it.`, 4200)
   await nextTick()
-  area.value?.show(known.x - bedWidth / 2, known.x + bedWidth / 2)
+  area.value?.flyToStart()
 }
 
 const sayPutAway = () => say('You can place it again in the shop.', 4200)
@@ -312,7 +308,7 @@ watch([shelfNews, loaded], async () => {
     isExtended.value = true
     say(`Your shelf now has room for ${maxBooks(sections)} books.`, 4200)
     await nextTick()
-    return area.value?.show(shelfWidth(sections - 1), shelfWidth(sections))
+    return area.value?.flyToStart()
   }
   if (news === 'type' && !isCalm()) frame.value?.$el.animate([{ opacity: 0.15 }, { opacity: 1 }], 450)
   if (type === 'plastic') tried.value = color
@@ -352,10 +348,8 @@ function showNew(book: Book) {
   search.value = ''
   changes++
   showBooks([...books.value, book])
-  // It may be somewhere else than where the user has zoomed in, or in one of the sections.
+  // It may be somewhere else than where the user has zoomed in.
   area.value?.showStart()
-  const { pose } = books.value.find(({ id }) => id === book.id)!
-  if (pose) area.value?.reveal(pose)
 }
 
 let isGone = false
@@ -456,7 +450,6 @@ function press(event: PointerEvent) {
       <ZoomArea
         ref="area"
         class="view"
-        :start-width="shelf.width"
         :grab="(...press) => Boolean(shelfBooks?.grab(...press))"
         :locked="Boolean(shelfBooks?.held)"
         @change="shelfBooks?.changeView()"
@@ -612,6 +605,8 @@ h1 {
 
 .count {
   position: relative;
+  /* The title is mostly small letters, and their middle is below the middle of its line. */
+  top: 2px;
   margin: 0;
   padding: 0 10px;
   border-radius: 13px;

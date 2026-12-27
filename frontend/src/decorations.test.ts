@@ -150,8 +150,8 @@ describe('a plant pot from the shop', () => {
     await click('Plant pot, 2,000 coins')
     expect(document.querySelector('dialog')).toBeNull()
     expect(sent).toEqual([['POST', '/api/shelf/decorations', { kind: 'plant' }]])
-    expect(shown()).toEqual([['Plant pot', 550]])
-    expect(placed).toEqual([[{ id: 50, place: { bay: 1, x: 550 } }]])
+    expect(shown()).toEqual([['Plant pot', 545]])
+    expect(placed).toEqual([[{ id: 50, place: { bay: 1, x: 545 } }]])
     expect(note()).toBe('Drag it to where you want it.')
     expect(button('Shop, you have 3,000 coins')).toBeDefined()
   })
@@ -164,7 +164,7 @@ describe('a plant pot from the shop', () => {
     expect(placed).toEqual([])
     page.unmount()
     await open()
-    expect(shown()).toEqual([['Cactus', 550]])
+    expect(shown()).toEqual([['Cactus', 545]])
   })
 
   it('waits in the shop if the shelf has no gap, and can be placed for free later', async () => {
@@ -409,7 +409,7 @@ describe('when only decorations leave no room for one more book', () => {
   })
   const poses = Array.from({ length: 49 }, (_, i) => {
     const [bay, index] = i < 15 ? [0, i] : i < 32 ? [1, i - 15] : [2, i - 32]
-    return { x: 72 + 58 * index, y: [191, 385, 579][bay]! - 70, angle: 0 }
+    return { x: 62 + 58 * index, y: [191, 385, 579][bay]! - 70, angle: 0 }
   })
 
   it('also not from the wishlist, where the wish stays', async () => {

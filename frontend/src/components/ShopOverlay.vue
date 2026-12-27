@@ -234,7 +234,7 @@ const types = computed(() => {
         <p v-if="task === 'dog' && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
       </section>
       <section v-for="{ type, name, isOwned, isUsed } in types" :key="type" class="item">
-        <div class="picture" :class="type" aria-hidden="true"><ShelfPicture :type="type" :color="color" /></div>
+        <div class="picture" aria-hidden="true"><ShelfPicture :type="type" :color="color" /></div>
         <div>
           <h3>{{ name }}</h3>
           <p v-if="type === 'plastic' && !isOwned">In any color you like</p>
@@ -413,11 +413,6 @@ p {
   flex: 1 1 auto;
   margin: 0;
   white-space: nowrap;
-}
-
-/* The dark wood is hard to see on the card, so there is some light behind it. */
-.picture.dark {
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-border) 45%, transparent), transparent);
 }
 
 .error {

@@ -1,12 +1,10 @@
 <script setup lang="ts">
-// Shows its content as a whole or the beginning of it, and lets the user zoom and move it with the mouse or the fingers.
+// Shows its content as a whole at the start, and lets the user zoom and move it with the mouse or the fingers.
 import { onMounted, onUnmounted, shallowRef, useTemplateRef } from 'vue'
 import { isCalm, isPhone } from '../device.ts'
-import { changeView, resizeView, startView, viewBetween, type Point, type Sizes, type View } from '../zoom.ts'
+import { changeView, resizeView, viewBetween, wholeView, type Point, type Sizes, type View } from '../zoom.ts'
 
-const { grab, locked, startWidth } = defineProps<{
-  /** How much of the content is shown at the start, from its left side. Without it, all of it. */
-  startWidth?: number
+const { grab, locked } = defineProps<{
   /**
    * Asked when a press starts to move or was `held` for a moment. If something was grabbed, the
    * pointer no longer belongs to the view.
@@ -37,11 +35,13 @@ function measure() {
     height: element.offsetHeight,
   })
   const old = sizes
-  const now = { room: size(area.value!), content: size(content.value!), startWidth }
+  const now = { room: size(area.value!), content: size(content.value!) }
   if (JSON.stringify(now) === JSON.stringify(old)) return
   sizes = now
+  // A flight ends at once where it was going.
+  const last = target ?? view.value
   stop()
-  view.value = view.value ? resizeView(view.value, old, sizes) : startView(sizes)
+  view.value = last ? resizeView(last, old, sizes) : wholeView(sizes)
   before &&= resizeView(before, old, sizes)
   emit('change')
 }
@@ -74,7 +74,8 @@ function fly(to: View, then?: () => void, time = 260) {
   const start = performance.now()
   const step = (now: number) => {
     const part = isCalm() ? 1 : Math.min(1, Math.max(0, (now - start) / time))
-    view.value = viewBetween(from, to, 1 - (1 - part) ** 3)
+    // Exactly there at the end, as the whole view is known by its scale.
+    view.value = part < 1 ? viewBetween(from, to, 1 - (1 - part) ** 3) : to
     if (part < 1) return void (flight = requestAnimationFrame(step))
     flight = target = undefined
     then?.()
@@ -180,19 +181,17 @@ defineExpose({
   showStart: () => {
     stop()
     before = undefined
-    if (view.value) view.value = startView(sizes)
+    if (view.value) view.value = wholeView(sizes)
     emit('change')
   },
-  /** Moves gently to a part of the content at the size of the start, also if it has just been added. */
-  show: (left: number, right: number) => {
+  /** The same, but gently, also if something has just been added to the content. */
+  flyToStart: () => {
     const from = view.value
     if (!from) return
     measure()
     before = undefined
     view.value = from
-    const start = startView(sizes)
-    const middle = start.x + ((left + right) / 2) * start.scale
-    fly(changeView(start, sizes, { x: middle, y: 0 }, { x: sizes.room.width / 2, y: 0 }), undefined, 600)
+    fly(wholeView(sizes), undefined, 600)
   },
   /** Does nothing while the view is flying. */
   moveBy: (x: number, y: number) => {

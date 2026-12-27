@@ -11,12 +11,12 @@ const books = (count: number, pose: (id: number) => Pose | null = () => null) =>
 it('puts books without a place in a neat row from left to right and top to bottom', () => {
   const poses = findPlaces(books(40), 0)
   expect(poses.size).toBe(40)
-  expect(poses.get(0)).toEqual({ x: 72, y: 191 - 55, angle: 0 })
-  expect(poses.get(1)!.x).toBe(130)
+  expect(poses.get(0)).toEqual({ x: 62, y: 191 - 55, angle: 0 })
+  expect(poses.get(1)!.x).toBe(120)
   // 17 of the widest books fit on a board.
   const bottoms = standingBooks(applyPoses(books(40), poses)).map(({ pose, height }) => pose.y + height / 2)
   expect(bottoms).toEqual([...Array(17).fill(191), ...Array(17).fill(385), ...Array(6).fill(579)])
-  expect(poses.get(17)!.x).toBe(72)
+  expect(poses.get(17)!.x).toBe(62)
 })
 
 it('leaves out what does not fit any longer', () => {
@@ -33,7 +33,7 @@ it('puts a new book into a free place without moving the others', () => {
   const added = { ...list[0]!, id: 3, pose: null }
   const poses = findPlaces([...list, added], 0)
   expect([...poses.keys()]).toEqual([3])
-  expect(poses.get(3)).toMatchObject({ x: 246, angle: 0 })
+  expect(poses.get(3)).toMatchObject({ x: 236, angle: 0 })
 })
 
 it('repairs a shelf that was changed in two windows at once', () => {
@@ -109,7 +109,7 @@ describe('with more sections', () => {
     const poses = findPlaces(books(75), 1)
     expect(poses.size).toBe(75)
     expect(poses.get(50)!.x).toBeLessThan(1056)
-    expect(poses.get(51)).toMatchObject({ x: 1104 + 28, y: 191 - 55 - 5.5 })
+    expect(poses.get(51)).toMatchObject({ x: 1094 + 28, y: 191 - 55 - 5.5 })
     expect(Math.max(...[...poses.values()].map(({ x }) => x))).toBeLessThan(1606)
   })
 
@@ -117,7 +117,7 @@ describe('with more sections', () => {
     expect(findPlaces([...list, added(100), added(101)], 0).size).toBe(0)
     const poses = findPlaces([...list, added(100), added(101)], 1)
     expect([...poses.keys()]).toEqual([100, 101])
-    expect([...poses.values()].map(({ x }) => x)).toEqual([1104 + 28, 1104 + 86])
+    expect([...poses.values()].map(({ x }) => x)).toEqual([1094 + 28, 1094 + 86])
   })
 
   it('takes a free place in the first part before one that is closer to the top left', () => {

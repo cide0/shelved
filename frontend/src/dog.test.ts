@@ -127,6 +127,8 @@ const bed = () => {
 }
 const hearts = () => document.querySelectorAll('.heart').length
 const isAwake = () => !find('.dog')!.classList.contains('sleeping')
+/** Out of its bed. */
+const isUp = () => Boolean(find('.dog .picture'))
 
 async function send(type: string, target: Element | null | undefined, x: number, more: PointerEventInit = {}) {
   const init = { bubbles: true, isPrimary: true, pointerId: 1, pointerType: 'mouse', buttons: type === 'pointerup' ? 0 : 1, clientX: 16 + x, clientY: 700 }
@@ -156,7 +158,7 @@ describe('in the shop', () => {
     expect(find('dialog')).toBeNull()
     expect(sent).toEqual([['POST', {}]])
     expect([bed(), find('.shelf')!.classList.contains('floored')]).toEqual([850, true])
-    expect(note()).toBe('Click the dog to pet it.')
+    expect(note()).toBe('Click the dog to wake it.')
     await openShop()
     expect(card()).toBe('Wiener dogPlaced Put away, Wiener dog')
   })
@@ -168,7 +170,7 @@ describe('in the shop', () => {
     expect(page.vm.$router.currentRoute.value.path).toBe('/')
     page.unmount()
     await open()
-    expect([bed(), note()]).toEqual([850, 'Click the dog to pet it.'])
+    expect([bed(), note()]).toEqual([850, 'Click the dog to wake it.'])
     expect(sent).toHaveLength(1)
   })
 
@@ -304,9 +306,24 @@ describe('the dog', () => {
     await vi.advanceTimersByTimeAsync(8000)
     expect([isAwake(), hearts() > 5]).toEqual([true, true])
     await send('pointerup', outline(), 900)
-    await vi.advanceTimersByTimeAsync(4000)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(isUp()).toBe(true)
+    await vi.advanceTimersByTimeAsync(80_000)
     expect(isAwake()).toBe(false)
     expect([find('.content')!.style.transform, box(), sent]).toEqual([view, null, []])
+  })
+
+  it('gets up after the Enter key, but not after a click on its bed', async () => {
+    fake()
+    await open()
+    await send('pointerdown', button('Dog bed'), 700)
+    await send('pointerup', button('Dog bed'), 700)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect([Boolean(box()), isAwake(), hearts()]).toEqual([true, false, 0])
+    await press('Escape')
+    button('Pet the dog')!.click()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect([isUp(), hearts()]).toEqual([true, 1])
   })
 
   it('takes a heart away again when it has come up', async () => {
@@ -435,6 +452,20 @@ describe('the name of the dog', () => {
     expect(tag()).toBeUndefined()
     await hover('pointerenter', { buttons: 1 })
     expect(tag()).toBeUndefined()
+  })
+
+  it('is right above the dog, also when it is petted, without room for the hearts', async () => {
+    rename('Waldi')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
+    await open()
+    await hover('pointerenter')
+    // How far its middle is to the right, and its lower edge above the floor.
+    const place = () => ['--x', '--y'].map((name) => parseFloat(find('.tag')!.style.getPropertyValue(name)))
+    expect(place()).toEqual([16 + 850, 8 - 125 - 9])
+    await send('pointerdown', outline(), 850)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(hearts()).toBeGreaterThan(0)
+    expect(place()).toEqual([16 + 850, 8 - 161 - 9])
   })
 
   it('is shown for a moment after a touch', async () => {

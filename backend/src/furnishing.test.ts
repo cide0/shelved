@@ -103,11 +103,11 @@ describe('more shelf space', () => {
   it('takes books only in the compartments that are there', async () => {
     const [book] = await fill(mira, 1)
     const move = async (x: number, y = 121) => (await send(mira, 'PUT', 'books/poses', [{ id: book!.id, x, y, angle: 0 }])).status
-    for (const x of [1200, 1080, 43, -500, 1e300]) expect(await move(x)).toBe(400)
+    for (const x of [1200, 1080, 33, -500, 1e300]) expect(await move(x)).toBe(400)
     await send(mira, 'POST', 'shelf/sections')
-    for (const x of [44, 1056, 1104, 1606]) expect(await move(x)).toBe(204)
+    for (const x of [34, 1056, 1094, 1606]) expect(await move(x)).toBe(204)
     // In the post between the parts, behind the end, and in a board.
-    for (const x of [1057, 1080, 1103, 1607, 1700]) expect(await move(x)).toBe(400)
+    for (const x of [1057, 1080, 1093, 1607, 1700]) expect(await move(x)).toBe(400)
     expect(await move(1200, 200)).toBe(400)
     expect((await send(mira, 'GET', 'books')).body.books[0].pose).toEqual({ x: 1606, y: 121, angle: 0 })
   })
@@ -213,16 +213,16 @@ describe('decorations', () => {
   it('only stand where all of them is inside a compartment that is there', async () => {
     const [plant, cactus] = [await buy('plant'), await buy('cactus')]
     const at = (id: number, bay: number, x: number) => move([{ id, place: { bay, x } }])
-    for (const x of [44 + 57, 1056 - 57]) expect(await at(plant, 0, x)).toBe(204)
-    for (const x of [44 + 56, 1056 - 56, -500, 1e300]) expect(await at(plant, 0, x)).toBe(400)
-    expect(await at(cactus, 1, 44 + 39)).toBe(204)
-    expect(await at(cactus, 1, 44 + 38)).toBe(400)
+    for (const x of [34 + 57, 1056 - 57]) expect(await at(plant, 0, x)).toBe(204)
+    for (const x of [34 + 56, 1056 - 56, -500, 1e300]) expect(await at(plant, 0, x)).toBe(400)
+    expect(await at(cactus, 1, 34 + 39)).toBe(204)
+    expect(await at(cactus, 1, 34 + 38)).toBe(400)
     expect(await at(plant, 3, 1300)).toBe(400)
     await send(mira, 'POST', 'shelf/sections')
-    for (const x of [1104 + 57, 1606 - 57]) expect(await at(plant, 3, x)).toBe(204)
-    for (const x of [1104 + 56, 1606 - 56, 500]) expect(await at(plant, 3, x)).toBe(400)
+    for (const x of [1094 + 57, 1606 - 57]) expect(await at(plant, 3, x)).toBe(204)
+    for (const x of [1094 + 56, 1606 - 56, 500]) expect(await at(plant, 3, x)).toBe(400)
     expect(await at(plant, 6, 1800)).toBe(400)
-    expect(await placesOf(mira)).toEqual([{ bay: 3, x: 1606 - 57 }, { bay: 1, x: 83 }])
+    expect(await placesOf(mira)).toEqual([{ bay: 3, x: 1606 - 57 }, { bay: 1, x: 73 }])
   })
 
   it.each<[string, (id: number) => unknown]>([

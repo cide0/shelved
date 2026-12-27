@@ -45,6 +45,8 @@ let state: { coins: number; respins: number; books: Book[]; covers: OwnCover[]; 
 let sent: [method: string, path: string, body: any][]
 /** Takes the place of the next answer to something that is sent. */
 let instead: (() => Response | Promise<Response>) | undefined
+/** Says that the size of the shelf has changed. */
+let resize: () => void
 
 /** What the backend does. */
 function answer(method: string, path: string, body: any): Response {
@@ -113,7 +115,9 @@ beforeEach(() => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      constructor(private callback: () => void) {}
+      constructor(private callback: () => void) {
+        resize = callback
+      }
       observe = () => this.callback()
       disconnect() {}
     },
@@ -471,13 +475,21 @@ const shown = () => {
 const card = (name: string) => textOf(all('dialog h3').find((heading) => textOf(heading) === name)!.closest('section'))
 const count = () => textOf(one('.count [aria-hidden]'))
 const note = () => textOf(one('.note'))
-const viewX = () => parseFloat(/translate\(([-\d.]+)px/.exec(one('.view .content')!.style.transform)![1]!)
-const flight = () => vi.waitFor(() => expect(viewX()).toBeLessThan(16))
+/** Where the shelf is in its area, and how big it is. */
+const view = () => one('.view .content')!.style.transform.match(/[\d.]+/g)!.map(Number)
+/** The whole shelf in the middle, after a flight. */
+const expectWhole = (width: number) =>
+  vi.waitFor(() => {
+    const [x, y, scale] = view()
+    expect(scale).toBeCloseTo(1100 / width)
+    expect(x).toBeCloseTo(16)
+    expect(y).toBeCloseTo((680 - 664 * scale!) / 2)
+  })
 
 describe('more shelf space', () => {
-  it('makes the shelf longer, closes the shop and shows the new section', async () => {
+  it('makes the shelf longer, closes the shop and shows all of it', async () => {
     await open()
-    expect([count(), shown()[2], viewX()]).toEqual(['2 / 50', 1, 16])
+    expect([count(), shown()[2], view()]).toEqual(['2 / 50', 1, [16, 8, 1]])
     await openShop()
     await click('More shelf space, 2,000 coins')
     expect(one('dialog')).toBeNull()
@@ -485,12 +497,13 @@ describe('more shelf space', () => {
     expect([count(), shown()[2]]).toEqual(['2 / 75', 2])
     expect(note()).toBe('Your shelf now has room for 75 books.')
     expect(balances()).toEqual(['10,500 coins'])
-    await flight()
-    // Its right end is as far from the side as the left one was before.
-    await vi.waitFor(() => expect(viewX()).toBeCloseTo(1132 - 16 - 1650))
+    await expectWhole(1650)
+    one('.view')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, clientX: 300, clientY: 300 }))
+    await settle()
+    expect(view()[2]).toBeGreaterThan(0.7)
     one('header a')!.click()
     await settle()
-    expect(viewX()).toBe(16)
+    await expectWhole(1650)
   })
 
   it('has places for books that had none', async () => {
@@ -503,11 +516,15 @@ describe('more shelf space', () => {
     expect(all('[aria-label="Books"] li')).toHaveLength(53)
   })
 
-  it('starts with the first part at the same size', async () => {
+  it('is visible as a whole at the start', async () => {
     state.shelf = { ...state.shelf, sections: 20 }
     await open()
     expect(shown()[2]).toBe(21)
-    expect(one('.view .content')!.style.transform).toBe('translate(16px, 8px) scale(1)')
+    // It was first measured before the backend has said how long it is.
+    expect(view()).toEqual([16, 8, 1])
+    resize()
+    await settle()
+    await expectWhole(12100)
     expect(count()).toBe('2 / 550')
     // All 550 books would get new styles with every step of the zoom.
     expect(one('.view .content')!.style.getPropertyValue('--scale')).toBe('')
@@ -525,7 +542,7 @@ describe('more shelf space', () => {
     await open()
     expect(shown()).toEqual(['oak', '#4FA3FF', 2])
     expect(note()).toBe('Your shelf now has room for 75 books.')
-    await flight()
+    await expectWhole(1650)
   })
 })
 

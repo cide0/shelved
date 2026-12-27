@@ -55,6 +55,12 @@ export function createClock() {
       await waitFor()
       return Math.min(60, now() - before)
     },
+    /** Whoever waits for a moment goes on right away. */
+    skip() {
+      if (!isRunning || waiting?.until === undefined) return
+      cancel()
+      finish()
+    },
     run,
     /** For good. Whoever still waits is never called again. */
     stop() {

@@ -136,8 +136,8 @@ async function open(id?: string) {
 }
 
 // In the middle of the first and the second book. They are 56 wide and 2 apart.
-const first = [10 + (44 + 28) / 2, 180] as const
-const second = [10 + (102 + 28) / 2, 180] as const
+const first = [10 + (34 + 28) / 2, 180] as const
+const second = [10 + (92 + 28) / 2, 180] as const
 
 describe('the mouse over a book', () => {
   it('highlights it and shows its title and author until it leaves', async () => {
@@ -265,7 +265,7 @@ describe('a tap', () => {
   it('counts where the finger went down', async () => {
     const { finger, lit } = await open()
     // Close to the right edge of the first book. It lifts over the second one.
-    const [x, y] = [10 + 98 / 2, 180]
+    const [x, y] = [10 + 88 / 2, 180]
     await finger('pointerdown', x, y)
     await finger('pointermove', x + 6, y)
     await finger('pointerup', x + 6, y)
@@ -305,7 +305,7 @@ describe('the places of the books', () => {
     await open()
     expect(saved).toHaveLength(1)
     expect(saved[0]).toHaveLength(18)
-    expect(saved[0]![17]).toMatchObject({ id: 17, x: 72, angle: 0 })
+    expect(saved[0]![17]).toMatchObject({ id: 17, x: 62, angle: 0 })
   })
 
   it('are saved one after the other, with the newest last', async () => {
@@ -319,7 +319,7 @@ describe('the places of the books', () => {
     finish()
     await flushPromises()
     expect(saved).toHaveLength(2)
-    expect(saved[1]).toEqual([expect.objectContaining({ id: 17, x: 96 })])
+    expect(saved[1]).toEqual([expect.objectContaining({ id: 17, x: 86 })])
   })
 
   it('are saved again if it did not work, and a message says so until then', async () => {
@@ -342,7 +342,7 @@ describe('moving a book', () => {
     [...document.querySelectorAll('button')].find((button) => button.textContent!.trim() === name)
   const handle = () => document.querySelector('.handle')
   // In the middle of the last book, and in the air above an empty place on the third board.
-  const last = [10 + 72 / 2, 100 + 310 / 2] as const
+  const last = [10 + 62 / 2, 100 + 310 / 2] as const
   const target = [250, 100 + 480 / 2] as const
 
   async function openForMouse() {
@@ -620,7 +620,7 @@ describe('the shelf of a friend', () => {
     const { page, finger } = await open('8')
     const places = () => items().map((item) => item.getAttribute('style'))
     const before = places()
-    const book = [10 + 72 / 2, 100 + 310 / 2] as const
+    const book = [10 + 62 / 2, 100 + 310 / 2] as const
     for (const pointerType of ['mouse', 'touch']) {
       await finger('pointerdown', ...book, { pointerType })
       await wait(400)
