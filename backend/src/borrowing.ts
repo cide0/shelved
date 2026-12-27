@@ -73,7 +73,8 @@ export async function takeBackRequest(db: Database, user: number, book: number):
 
 /**
  * Answers a request for a book of this owner. If they lend it, all other requests for the book end too, and
- * everybody who asked gets to know. Returns false if there is no such request any longer.
+ * everybody who asked gets to know. The owner is paid for it right away. Returns false if there is no such request any
+ * longer.
  */
 export const answerRequest = (db: Database, owner: number, id: number, isLent: boolean): Promise<boolean> =>
   db.transaction(async (tx) => {
@@ -97,7 +98,7 @@ export const answerRequest = (db: Database, owner: number, id: number, isLent: b
       .orderBy(users.id)
       .for('no key update')
     const [book] = await tx
-      .select({ title: books.title })
+      .select({ id: books.id, title: books.title, author: books.author, isbn: books.isbn })
       .from(books)
       .where(eq(books.id, asked.book))
       .for('share')
@@ -111,6 +112,7 @@ export const answerRequest = (db: Database, owner: number, id: number, isLent: b
       return true
     }
     await tx.insert(loans).values({ bookId: asked.book, borrowerId: request.userId })
+    await earn(tx, owner, 'lent', book, request.userId)
     await notify(tx, { ...about, userId: request.userId, kind: 'borrow_accepted' })
     const others = await tx.delete(borrowRequests).where(eq(borrowRequests.bookId, asked.book)).returning()
     for (const { userId } of others) await notify(tx, { ...about, userId, kind: 'borrow_missed' })
@@ -133,7 +135,7 @@ export const giveBack = (db: Database, user: number, id: number, borrower: numbe
 
 /**
  * The book is free at once. The borrower gets a copy of it in its place, with everything that is theirs, and decides
- * later if it stays there. What they have written also stays in the book itself. The owner is paid for lending it.
+ * later if it stays there. What they have written also stays in the book itself.
  */
 async function endLoan(tx: Database, user: number, id: number, borrower: number): Promise<void> {
   // Nobody can write in it or change it now. What just happened is copied too.
@@ -149,6 +151,7 @@ async function endLoan(tx: Database, user: number, id: number, borrower: number)
     .insert(books)
     .values({ ...details, ...own, ownerId: borrower, owned: false, returnedFrom: id })
     .returning({ id: books.id })
+  // Only for loans from before owners were paid when they lend a book. All others are paid already.
   await earn(tx, book.ownerId, 'lent', book, borrower)
   await keepEarnings(tx, borrower, book, { ...book, id: copy!.id })
   for (const table of [quotes, notes]) {

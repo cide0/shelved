@@ -2,12 +2,13 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book, BookForm } from '../../shared/books.ts'
 import { addBook, deleteBook, editBook, saveMoves, saveOpinion } from './books.ts'
-import { giveBack, keepReturned, removeReturned } from './borrowing.ts'
+import { answerBorrowRequest, giveBack, keepReturned, removeReturned } from './borrowing.ts'
 import { coins, loadCoins, releaseBalance } from './coins.ts'
 import MenuBar from './components/MenuBar.vue'
 import { addDialogs } from './components/testDialog.ts'
 import { createTestRouter } from './components/testRouter.ts'
 import { saveEntry, saveLike } from './entries.ts'
+import { answerRequest } from './friends.ts'
 import { user } from './session.ts'
 import { addWish, shelveWish } from './wishes.ts'
 
@@ -175,8 +176,11 @@ it.each<[name: string, isEarning: boolean, act: () => Promise<unknown>]>([
   ['saying something about a borrowed book', true, () => saveOpinion(1, form, use)],
   ['putting a wish on the shelf', true, () => shelveWish(1, use)],
   ['adding a quote', true, () => saveEntry(1, 'quote', undefined, page, use)],
+  ['lending a book', true, () => answerBorrowRequest(1, true)],
   ['giving a book back', true, () => giveBack({ id: 1 } as Book, use)],
   ['keeping a book', true, () => keepReturned(1, use)],
+  ['declining to lend a book', false, () => answerBorrowRequest(1, false)],
+  ['answering a friend request', false, () => answerRequest(1, 'accept')],
   ['changing a quote', false, () => saveEntry(1, 'quote', 2, page, use)],
   ['adding a note', false, () => saveEntry(1, 'note', undefined, page, use)],
   ['adding a wish', false, () => addWish(form, use)],
@@ -244,7 +248,7 @@ describe('coins that fly to the balance', () => {
     expect(text(button)).toBe('1,200 coins')
   })
 
-  it('start in the middle of the screen if a friend has brought them, or after a key', async () => {
+  it('start in the middle of the screen if they were earned in another window, or after a key', async () => {
     const { earn } = await showBalance()
     press(300, 400)
     await earn(1500)

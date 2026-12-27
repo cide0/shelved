@@ -8,7 +8,7 @@ import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
 import type { Database } from './database.ts'
 import { deleteUser } from './deleteUser.ts'
-import { books, earnings, loans, quotes, users } from './schema.ts'
+import { books, borrowRequests, earnings, loans, quotes, users } from './schema.ts'
 import { createSession } from './sessions.ts'
 import { createTestDatabase } from './testDatabase.ts'
 
@@ -68,6 +68,12 @@ const remove = (id: number) => send(mira, 'DELETE', `books/${id}`)
 
 const opinion = { timesRead: 0, rating: null, comment: '' }
 const lend = (book: number, borrower = jonas) => db.insert(loans).values({ bookId: book, borrowerId: borrower.id })
+/** Asks for the book and answers as its owner. */
+async function answer(book: number, method: 'POST' | 'DELETE', borrower = jonas) {
+  const [request] = await db.insert(borrowRequests).values({ bookId: book, userId: borrower.id }).returning()
+  const { status } = await send(mira, method, `borrowing/requests/${request!.id}${method === 'POST' ? '/accept' : ''}`)
+  expect(status).toBe(204)
+}
 const giveBack = (who: typeof mira, book: number, borrower = jonas) =>
   send(who, 'POST', `borrowing/books/${book}/return`, { borrower: borrower.id })
 const sayAs = (who: typeof mira, book: number, more: object) =>
@@ -235,7 +241,36 @@ describe('writing in a book', () => {
   })
 })
 
-describe('a lent book', () => {
+describe('lending a book', () => {
+  it('pays the owner 500 coins at once, and nothing more when it is given back', async () => {
+    const book = await add()
+    await answer(book, 'POST')
+    expect([await earned(), await earned(jonas)]).toEqual([1000, 0])
+    // It is still the same book.
+    await change(book, { title: 'Krabat', author: 'Otfried Preußler', isbn: '' })
+    await giveBack(jonas, book)
+    expect(await earned()).toBe(1000)
+  })
+
+  it('pays once for each friend, also if they borrow it again', async () => {
+    const book = await add()
+    for (const expected of [1000, 1000]) {
+      await answer(book, 'POST')
+      expect(await earned()).toBe(expected)
+      await giveBack(mira, book)
+    }
+    const anna = await createUser('Anna')
+    await answer(book, 'POST', anna)
+    expect(await earned()).toBe(1500)
+  })
+
+  it('pays nothing for declining', async () => {
+    await answer(await add(), 'DELETE')
+    expect([await earned(), await earned(jonas)]).toEqual([500, 0])
+  })
+})
+
+describe('a book that was lent before lending was paid at once', () => {
   let book: number
   beforeEach(async () => {
     book = await add()

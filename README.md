@@ -207,7 +207,7 @@ You can ask your friends for the books on their shelves and lend them your own o
 - **Books without the button:** You can't ask for books that your friend doesn't own or has already lent.
 - **Full shelf:** While your own shelf is full, the button is gray and "Your shelf is full." appears in red below it. Requests you sent before stay valid, and you can still take them back. If one of them is accepted, the book still comes to your shelf, which then holds more books than its limit.
 - **Answer a request:** If a friend would like to borrow one of your books, you find the request in your notifications.
-  - **Lend it** lends the book to this friend right away. If others have asked for the same book, their requests end, and they get a notification that it was lent to someone else, but not to whom.
+  - **Lend it** lends the book to this friend right away, and you get your coins for it, see "Coins". If others have asked for the same book, their requests end, and they get a notification that it was lent to someone else, but not to whom.
   - **Decline** tells your friend that you declined. They can ask you again.
   - If the request is gone in the meantime, for example because your friend took it back, a short red text tells you so.
 - **A book you have lent:** It stays in its place on your shelf, but looks faded until it is given back. Next to its title, below the closed book and on its first page, you see who has it, for example "Lent to theo".
@@ -319,15 +319,15 @@ You earn coins for what you do with your books. Every new account starts with 1,
 | Read a book for the first time | 1,000 |
 | Rate a book | 300 |
 | Add a quote | 200 for each quote |
-| Lend a book, when it is given back | 500 |
+| Lend a book to a friend | 500 |
 | Spin the wheel of fortune | up to 7,500 |
 
-- **Your balance:** The coin at the top right, to the left of the button with the wheel, shows how many coins you have, on every shelf you visit. When you earn some, they fly from where you clicked up to this coin, which glows and wiggles while they land, and the number counts them. If your device is set to reduce motion, the new number appears right away and the coin only glows. If a friend gives a book back, the coins come within a minute or when you come back to the page, from the middle of the screen.
+- **Your balance:** The coin at the top right, to the left of the button with the wheel, shows how many coins you have, on every shelf you visit. When you earn some, they fly from where you clicked up to this coin, which glows and wiggles while they land, and the number counts them. If your device is set to reduce motion, the new number appears right away and the coin only glows.
 - **Add a book:** Every new book on your shelf counts, whether you own it or not, and also one that you move there from your wishlist. A book on your wishlist earns nothing yet.
 - **Read a book:** You get the coins when "Times read" goes from 0 to 1 or more with **Edit**. A book you had already read when you added it only earns the coins for adding, also if you read it again later.
 - **Rate a book:** Your first rating counts, also when you give it while you add the book. Another rating later earns nothing.
 - **Add quotes:** Every quote earns coins, without a limit. Notes, comments and likes don't.
-- **Lend a book:** You get the coins as soon as one of you marks the book as given back. Each of your books earns them once with each friend. If the book only comes back because the account of your friend was deleted, you get nothing.
+- **Lend a book:** You get the coins as soon as you click **Lend it** in your notifications, and nothing more when the book is given back. Each of your books earns them once with each friend.
 - **Borrowed books:** You earn coins for reading and rating them and for quotes in them, but not for getting them on your shelf. If you haven't filled in how many times you have read the book, **Keep it** also counts as reading it.
 - **Only once per book:** Each book earns the coins for adding, reading and rating it only once. The app remembers this, so you get nothing more if you delete a book and add it again, change its title or add another edition with the same title and author.
 

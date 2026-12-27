@@ -35,7 +35,7 @@ export const loanNews = ref(0)
 
 export const answerBorrowRequest = (request: number, isLent: boolean) =>
   isLent
-    ? call(`/borrowing/requests/${request}/accept`, { method: 'POST' }, () => loanNews.value++)
+    ? earning(call(`/borrowing/requests/${request}/accept`, { method: 'POST' }, () => loanNews.value++))
     : call(`/borrowing/requests/${request}`, { method: 'DELETE' })
 
 /** Hands over the book as it is from then on. That of the borrower has another id. */
