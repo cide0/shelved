@@ -41,6 +41,7 @@ const covers = computed(() => [
     })),
 ])
 
+// The second click of a double click on "Change cover" lands on whatever cover opens there, so it is left out below.
 let chosen: number | null
 const wearing = reactive(useSending(() => wear(chosen)))
 function choose(id: number | null) {
@@ -60,7 +61,7 @@ const problem = computed(() => creating.errors.form ?? wearing.errors.form ?? lo
     <template #beside-title><CoinBalance class="balance" /></template>
     <ul>
       <li v-for="cover in covers" :key="cover.id ?? 'original'">
-        <button type="button" :aria-pressed="cover.id === current" @click="choose(cover.id)">
+        <button type="button" :aria-pressed="cover.id === current" @click="$event.detail > 1 || choose(cover.id)">
           <CoverPicture class="picture" :book="cover.book" :picture="picture" />
           <span class="name">{{ cover.name }}</span>
           <small v-if="cover.on">On {{ cover.on }}</small>

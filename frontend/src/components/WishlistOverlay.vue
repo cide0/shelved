@@ -121,7 +121,7 @@ const emptyText = computed(() => {
         {{ loading.errors.form ?? loading.errors.shelf }}
       </p>
       <p ref="end" role="status" tabindex="-1">{{ emptyText }}</p>
-      <p class="hidden" role="status">{{ loading.done && added ? `“${added.title}” is on your wishlist now.` : '' }}</p>
+      <p class="hidden" role="status">{{ added && wishes.some(({ id }) => id === added!.id) ? `“${added.title}” is on your wishlist now.` : '' }}</p>
       <GoogleNote v-if="wishes.some(({ googleId }) => googleId)" class="google" />
       <ul v-if="wishes.length" ref="list">
         <WishRow

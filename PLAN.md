@@ -1140,10 +1140,10 @@ Four choices are still open and are made during this step:
 
 ### Step 31: Final check
 
-- [ ] Go through all features from step 4 to step 30 once more, with a new test agent for each group: accounts and admin, books and shelf, friends and lending, coins and shop, covers
-- [ ] Check with a new agent that the backend refuses everything a user is not allowed to do, and that no key or password is in any commit
-- [ ] Check that the README describes the finished app
-- [ ] Run `make test`, and check the app in the container from `make prod`
+- [x] Go through all features from step 4 to step 30 once more, with a new test agent for each group: accounts and admin, books and shelf, friends and lending, coins and shop, covers
+- [x] Check with a new agent that the backend refuses everything a user is not allowed to do, and that no key or password is in any commit
+- [x] Check that the README describes the finished app
+- [x] Run `make test`, and check the app in the container from `make prod`
 
 **Gets:** each agent gets the parts of the plan for its group. The security check gets Accounts, Admin page, Friends and visits, Keys and passwords.
 

@@ -28,6 +28,7 @@ export async function renewCode(db: Database, user: number): Promise<string> {
 
 /** Expects a code from cleanCode. */
 export async function findByCode(db: Database, code: string): Promise<Person | undefined> {
+  if (!/^[0-9A-Z]{8}$/.test(code)) return
   const [found] = await db.select(personFields).from(users).where(eq(users.friendCode, code))
   return found
 }

@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import type { AddressInfo } from 'node:net'
-import type { Server } from 'node:http'
+import { request as openRequest, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inspect } from 'node:util'
@@ -449,6 +449,32 @@ describe('changing the password', () => {
     expect(statuses).toEqual([401, 200, 200])
   })
 
+  it('checks the login again when the rest of a call arrives late', async () => {
+    await start()
+    const cookie = cookieOf(await signUp())
+    const body = JSON.stringify({ currentPassword: mira.password, newPassword: 'better horse' })
+    const call = openRequest(`${url}/api/me/password`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'content-length': body.length, origin: url, cookie },
+    })
+    const status = new Promise((resolve) => call.on('response', (response) => resolve(response.resume().statusCode)))
+    call.write(body.slice(0, 5))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await db.delete(sessions)
+    call.end(body.slice(5))
+    expect(await status).toBe(401)
+    expect((await post('/api/login', mira)).status).toBe(200)
+  })
+
+  it('stops the reset links from before', async () => {
+    await start()
+    const response = await signUp()
+    const { id } = await userIn(response)
+    const { token } = await linkIn(await askForLink(await logInAdmin(), id))
+    expect((await change(cookieOf(response))).status).toBe(200)
+    expect((await post('/api/reset-link', { token })).status).toBe(404)
+  })
+
   it('changes nothing with a wrong current password', async () => {
     await start()
     const phone = cookieOf(await signUp())
@@ -862,6 +888,13 @@ describe('reset links', () => {
     expect((await get('/api/me', cookie)).status).toBe(401)
     expect((await post('/api/login', { ...boss, password: 'better horse' })).status).toBe(200)
   })
+})
+
+it('no other website can show the app in a frame, and no browser guesses what a file is', async () => {
+  await start()
+  const { headers } = await get('/api/captcha')
+  expect(headers.get('content-security-policy')).toBe("frame-ancestors 'self'")
+  expect(headers.get('x-content-type-options')).toBe('nosniff')
 })
 
 describe('calls from other websites', () => {

@@ -103,6 +103,7 @@ describe('friend codes', () => {
     expect(await enter(mira, ' - ')).toEqual(wrong(400, 'Enter a friend code.'))
     expect(await send(mira, 'POST', 'friends/requests', { code: ['x'] })).toEqual(wrong(400, 'Enter a friend code.'))
     expect(await enter(mira, 'K7M4-2QXPP')).toEqual(wrong(404, 'Nobody has this friend code.'))
+    expect(await enter(mira, '\u0000')).toEqual(wrong(404, 'Nobody has this friend code.'))
     expect(await ask(mira, mira)).toEqual(wrong(409, 'This is your own code.'))
     await ask(mira, jonas)
     expect(await ask(mira, jonas)).toEqual(wrong(409, 'You have already asked jonas.'))

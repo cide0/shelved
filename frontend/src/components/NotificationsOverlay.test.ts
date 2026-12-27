@@ -1,5 +1,6 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { loanNews } from '../borrowing.ts'
 import NotificationsOverlay from './NotificationsOverlay.vue'
 import { letTimePass } from './testClock.ts'
 import { addDialogs } from './testDialog.ts'
@@ -158,6 +159,16 @@ describe('about books', () => {
       [],
     ])
   })
+
+  it.each([['borrow_declined', 1], ['borrow_missed', 1], ['borrow_request', 0]])(
+    'let the open shelf load again when a book can be requested there or no longer: %s',
+    async (kind, times) => {
+      answers['GET /api/notifications'] = json(200, [about(1, kind, 'theo')])
+      const before = loanNews.value
+      await open()
+      expect(loanNews.value - before).toBe(times)
+    },
+  )
 
   it('say who gave a book back, and name nobody whose account is gone', async () => {
     answers['GET /api/notifications'] = json(200, [

@@ -229,7 +229,7 @@ const using = reactive(useSending(async () => use!(cover.value!)))
             :aria-label="state === 'pulling' ? 'Pull the book out of the box' : undefined"
             v-on="listeners"
           >
-            <BoxedBook v-bind="{ cover, ...book }" :class="{ swaying: state === 'out' }" />
+            <BoxedBook :cover="cover" :title="book?.title" :author="book?.author" :class="{ swaying: state === 'out' }" />
           </div>
           <CardboardBox
             v-if="state !== 'out'"

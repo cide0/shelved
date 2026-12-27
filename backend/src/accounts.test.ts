@@ -11,6 +11,7 @@ import {
   userFields,
   usernameProblem,
 } from './accounts.ts'
+import type { User } from '../../shared/accounts.ts'
 import type { Database } from './database.ts'
 import { signUps, users } from './schema.ts'
 import { createTestDatabase } from './testDatabase.ts'
@@ -34,6 +35,14 @@ describe('username rules', () => {
     expect(cleanUsername('  Mira B.\t')).toBe('Mira B.')
     expect(cleanUsername('Mi\u0000ra\n')).toBe('Mira')
     expect(cleanUsername(undefined)).toBe('')
+  })
+
+  it('removes what cannot be seen, as two names would look the same', () => {
+    for (const name of ['Mi\u200bra', 'Mira\u2060', '\u202eMira', 'Mir\u00ada', 'Mira\u200d']) expect(cleanUsername(name)).toBe('Mira')
+    // Another way to write the same letter.
+    expect(cleanUsername('Jo\u0308rg')).toBe('J\u00f6rg')
+    // One emoji that is made of several.
+    expect(cleanUsername('👩\u200d💻 👨🏽\u200d🚀 ❤️\u200d🔥')).toBe('👩\u200d💻 👨🏽\u200d🚀 ❤️\u200d🔥')
   })
 
   it.each(['', '\u200b', '\u00ad\u2060'])('refuses a name without anything to see: "%s"', (name) => {
@@ -118,14 +127,16 @@ describe('createAccount', () => {
 
 describe('checkLogin', () => {
   it('finds the user with the right password, whatever the case of the name', async () => {
-    const user = await create('Mira')
-    expect(await checkLogin(db, 'mira', 'correct horse')).toEqual(user)
+    const user = (await create('Mira')) as User
+    expect(await checkLogin(db, 'mira', 'correct horse')).toMatchObject({ user })
+    expect(await checkLogin(db, user.id, 'correct horse')).toMatchObject({ user })
   })
 
   it('finds nobody with a wrong name or password', async () => {
     await create('Mira')
     expect(await checkLogin(db, 'Mira', 'wrong horse')).toBeUndefined()
     expect(await checkLogin(db, 'Mirab', 'correct horse')).toBeUndefined()
+    expect(await checkLogin(db, 0, 'correct horse')).toBeUndefined()
   })
 })
 
@@ -155,7 +166,7 @@ describe('createAdmin', () => {
   it('creates the admin when there is none', async () => {
     await create('Mira')
     await createAdmin(db, settings, log)
-    expect(await checkLogin(db, 'boss', 'admin horse')).toEqual({
+    expect((await checkLogin(db, 'boss', 'admin horse'))?.user).toEqual({
       id: expect.any(Number),
       username: 'Boss',
       isAdmin: true,
@@ -192,7 +203,7 @@ describe('createAdmin', () => {
   it('does not turn an existing user into the admin', async () => {
     await create('Boss')
     await createAdmin(db, settings, log)
-    expect(await checkLogin(db, 'Boss', 'correct horse')).toMatchObject({ isAdmin: false })
+    expect(await checkLogin(db, 'Boss', 'correct horse')).toMatchObject({ user: { isAdmin: false } })
     expect(await db.$count(users)).toBe(1)
     expect(log).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('ADMIN_USERNAME'))
   })

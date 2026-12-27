@@ -297,6 +297,21 @@ describe('the page', () => {
     expect(draft()!.front.items).toEqual([])
   })
 
+  it('goes on with the keyboard after a shape was brought to the front', async () => {
+    await open()
+    await click('Add fish')
+    await click('Done')
+    await click('Add leaf')
+    // The title, nothing, and then the fish.
+    for (let i = 0; i < 3; i++) await press('Enter')
+    button('To the front')!.focus()
+    await click('To the front')
+    expect(document.activeElement).toBe(one('.flat'))
+    const [first] = draft()!.front.items
+    await press('Delete')
+    expect(draft()!.front.items).toEqual([first])
+  })
+
   it('never lets the title or a shape leave the cover', async () => {
     await open()
     await press('Enter')
@@ -638,6 +653,22 @@ describe('the way from the form', () => {
 })
 
 describe('own covers on the books', () => {
+  it('are not put on by the second click of a double click on "Change cover"', async () => {
+    state.covers = [{ id: 3, design: red, book: null }]
+    await open('/')
+    all('[aria-label="Books"] li button')[0]!.click()
+    await settle()
+    await click('Change cover')
+    const choose = async (detail: number) => {
+      all('dialog li button').at(-1)!.dispatchEvent(new MouseEvent('click', { detail, bubbles: true }))
+      await settle()
+    }
+    await choose(2)
+    expect(sent).toEqual([])
+    await choose(1)
+    expect(sent).toEqual([['PUT', '/api/books/1/cover', { cover: 3 }]])
+  })
+
   it('show their colors, the title in their font, and what is on them', async () => {
     state.covers = [{ id: 3, design: red, book: { id: 1, title: 'Book 1' } }]
     state.books = [book(1, { cover: { id: 3, design: red } }), book(2)]

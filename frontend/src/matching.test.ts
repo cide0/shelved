@@ -19,6 +19,10 @@ describe('the search on the shelf', () => {
     ['jrr tolkien', 'The Hobbit', 'J.R.R. Tolkien'],
     ["ender's", 'Ender’s Game', 'Orson Scott Card'],
     ['война', 'Война и мир', ''],
+    ['harry-potter', 'Harry Potter und der Stein der Weisen', ''],
+    ['Harry-P', 'Harry Potter und der Stein der Weisen', ''],
+    ['werke/georg', 'Werke/ Georg Wilhelm Friedrich Hegel', ''],
+    ['J.R.R.', 'The Hobbit', 'J. R. R. Tolkien'],
   ])('finds %j in %j by %j', (search, title, author) => {
     expect(finds(search, title, author)).toBe(true)
   })
@@ -27,6 +31,8 @@ describe('the search on the shelf', () => {
     ['momo king', 'Momo', 'Michael Ende'],
     ['poe', 'Polen', ''],
     ['omom', 'Momo', ''],
+    ['j.r.', 'Der Junge muss rennen', ''],
+    ['potter-harry', 'Harry Potter', ''],
   ])('does not find %j in %j by %j', (search, title, author) => {
     expect(finds(search, title, author)).toBe(false)
   })

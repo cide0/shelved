@@ -2,7 +2,7 @@ import { and, eq, gt, isNotNull, lte, sql } from 'drizzle-orm'
 import type { User } from '../../shared/accounts.ts'
 import type { Database } from './database.ts'
 import { hashPassword, isPassword } from './passwords.ts'
-import { signUps, users } from './schema.ts'
+import { resetLinks, signUps, users } from './schema.ts'
 
 /** The columns of a user that may leave the backend. The password hash is not one of them. */
 export const userFields = {
@@ -19,9 +19,14 @@ export const personFields = {
   picture: users.pictureVersion,
 }
 
-/** Every username from outside goes through this first. */
+// Characters that nobody can see. Only the one that joins several emoji to a single one is left between them.
+const emoji = String.raw`\p{Extended_Pictographic}`
+const joined = String.raw`(?<=${emoji}[\u{FE0F}\u{1F3FB}-\u{1F3FF}]?)\u200D(?=${emoji})`
+const hidden = new RegExp(String.raw`(?!${joined})[\p{Cc}\p{Cf}]`, 'gu')
+
+/** Every username from outside goes through this first. Otherwise, two different names could look the same. */
 export const cleanUsername = (value: unknown): string =>
-  typeof value === 'string' ? value.replace(/\p{Cc}/gu, '').trim() : ''
+  typeof value === 'string' ? value.normalize('NFC').replace(hidden, '').trim() : ''
 
 export function usernameProblem(username: string): string | undefined {
   // Letters, numbers, punctuation and symbols can be seen, but for example no zero-width spaces.
@@ -42,10 +47,11 @@ const hasUsername = (username: string) => eq(sql`lower(${users.username})`, sql`
  * new tries, or the name itself when there is no such account. The database makes it lower case, as
  * JavaScript does that differently for letters like "İ".
  */
-export async function accountKey(db: Database, username: string): Promise<string> {
-  const id = sql`select 'id ' || ${users.id} from ${users} where ${hasUsername(username)}`
+export async function accountKey(db: Database, who: string | number): Promise<string> {
+  if (typeof who === 'number') return `id ${who}`
+  const id = sql`select 'id ' || ${users.id} from ${users} where ${hasUsername(who)}`
   const { rows } = await db.execute<{ key: string }>(
-    sql`select coalesce((${id}), 'name ' || lower(${username})) as key`,
+    sql`select coalesce((${id}), 'name ' || lower(${who})) as key`,
   )
   return rows[0]!.key
 }
@@ -93,16 +99,33 @@ export async function deleteOldSignUps(db: Database): Promise<void> {
   await db.delete(signUps).where(lte(signUps.createdAt, anHourAgo))
 }
 
+export interface CheckedLogin {
+  user: User
+  /** What the password was checked with. It may be another one a moment later, see isUnchanged. */
+  passwordHash: string
+}
+
+/** `who` is a username or, for somebody who is already logged in, their id: the name can change in the meantime. */
 export async function checkLogin(
   db: Database,
-  username: string,
+  who: string | number,
   password: string,
-): Promise<User | undefined> {
+): Promise<CheckedLogin | undefined> {
   const [found] = await db
     .select({ user: userFields, passwordHash: users.passwordHash })
     .from(users)
-    .where(hasUsername(username))
-  if (await isPassword(password, found?.passwordHash)) return found?.user
+    .where(typeof who === 'number' ? eq(users.id, who) : hasUsername(who))
+  if (await isPassword(password, found?.passwordHash)) return found
+}
+
+/** Whether the user still has the password that was checked. It cannot change any more until the transaction ends. */
+export async function isUnchanged(tx: Database, { user, passwordHash }: CheckedLogin): Promise<boolean> {
+  const [found] = await tx
+    .select({ passwordHash: users.passwordHash })
+    .from(users)
+    .where(eq(users.id, user.id))
+    .for('no key update')
+  return found?.passwordHash === passwordHash
 }
 
 /** Expects a username without problems. */
@@ -118,10 +141,11 @@ export async function setUsername(db: Database, id: number, username: string): P
   }
 }
 
-/** Expects a password without problems. */
+/** Expects a password without problems. A reset link from before stops working. */
 export async function setPassword(db: Database, id: number, password: string): Promise<void> {
   const passwordHash = await hashPassword(password)
   await db.update(users).set({ passwordHash }).where(eq(users.id, id))
+  await db.delete(resetLinks).where(eq(resetLinks.userId, id))
 }
 
 /** Expects a picture from shrinkPicture. It replaces the old one. */

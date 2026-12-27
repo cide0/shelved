@@ -31,13 +31,19 @@ export function createApp({
 }: Options): Express {
   const app = express()
   app.disable('x-powered-by')
+  app.use((_request, response, next) => {
+    // No other website can show the app in a frame, and no browser guesses what kind of file something is.
+    response.set({ 'Content-Security-Policy': "frame-ancestors 'self'", 'X-Content-Type-Options': 'nosniff' })
+    next()
+  })
 
   app.use('/api', (_request, response, next) => {
     response.set('Cache-Control', 'no-store')
     next()
   })
-  // Everything below needs a login, apart from the calls listed next to requireLogin.
-  app.use('/api', requireLogin(db, onRailway), refuseOtherSites, express.json())
+  // Everything below needs a login, apart from the calls listed next to requireLogin. It is only checked when all of
+  // the call has arrived, as the login may have ended in the meantime.
+  app.use('/api', express.json(), requireLogin(db, onRailway), refuseOtherSites)
 
   app.use('/api', accountRoutes({ db, captcha, onRailway }))
   app.use('/api/books', bookRoutes(db))

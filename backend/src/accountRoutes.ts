@@ -11,6 +11,7 @@ import { maxPictureSize, pictureTooLarge, type FormErrors, type User } from '../
 import {
   accountKey,
   checkLogin,
+  isUnchanged,
   cleanUsername,
   createAccount,
   findPicture,
@@ -34,6 +35,7 @@ import {
   deleteSession,
   findSession,
   sessionDays,
+  startSession,
 } from './sessions.ts'
 import { visitorNetwork } from './visitor.ts'
 
@@ -111,23 +113,23 @@ export function accountRoutes({ db, captcha, onRailway }: Options): Router {
   // The same for all of them, whether they are used, replaced, too old or made up.
   const brokenLink: FormErrors = { link: 'This link no longer works.' }
 
-  async function logIn(response: Response, user: User): Promise<void> {
-    setSessionCookie(response, await createSession(db, user.id), onRailway)
+  function logIn(response: Response, user: User, token: string): void {
+    setSessionCookie(response, token, onRailway)
     response.json(user)
   }
 
   /** The login and the change of a password share the limit for wrong passwords. */
-  async function tryPassword(request: Request, username: string, password: string) {
+  async function tryPassword(request: Request, who: string | number, password: string) {
     const network = visitorNetwork(request, onRailway)
-    const key = await accountKey(db, username)
+    const key = await accountKey(db, who)
     const minutes = loginLimit.attempt(network, key)
     if (minutes > 0) {
       const time = minutes === 1 ? '1 minute' : `${minutes} minutes`
       return { blocked: `Too many wrong passwords. Try again in ${time}.` }
     }
-    const user = await checkLogin(db, username, password)
-    if (user) loginLimit.clear(network, key)
-    return { user }
+    const checked = await checkLogin(db, who, password)
+    if (checked) loginLimit.clear(network, key)
+    return { checked }
   }
 
   router.get('/captcha', async (_request, response) => {
@@ -158,7 +160,7 @@ export function accountRoutes({ db, captcha, onRailway }: Options): Router {
       return refuse(response, { form }, 429)
     }
     response.status(201)
-    await logIn(response, user)
+    logIn(response, user, await createSession(db, user.id))
   })
 
   router.post('/login', async (request, response) => {
@@ -169,10 +171,11 @@ export function accountRoutes({ db, captcha, onRailway }: Options): Router {
     }
     if (Object.values(errors).some(Boolean)) return refuse(response, errors)
 
-    const { user, blocked } = await tryPassword(request, username, password)
+    const { checked, blocked } = await tryPassword(request, username, password)
     if (blocked) return refuse(response, { password: blocked }, 429)
-    if (!user) return refuse(response, { password: 'Wrong username or password.' })
-    await logIn(response, user)
+    const token = checked && (await startSession(db, checked))
+    if (!token) return refuse(response, { password: 'Wrong username or password.' })
+    logIn(response, checked.user, token)
   })
 
   router.post('/logout', async (request, response) => {
@@ -222,16 +225,20 @@ export function accountRoutes({ db, captcha, onRailway }: Options): Router {
     }
     if (Object.values(errors).some(Boolean)) return refuse(response, errors)
 
-    const { id, username } = response.locals.user!
-    const { user, blocked } = await tryPassword(request, username, currentPassword)
+    const { id } = response.locals.user!
+    const { checked, blocked } = await tryPassword(request, id, currentPassword)
     if (blocked) return refuse(response, { currentPassword: blocked }, 429)
-    if (!user) return refuse(response, { currentPassword: 'Wrong password.' })
-    await db.transaction(async (tx) => {
-      await setPassword(tx, id, newPassword)
-      // Whoever knew the old password is logged out.
-      await deleteOtherSessions(tx, id, sessionToken(request))
-    })
-    response.json(user)
+    const isChanged =
+      checked &&
+      (await db.transaction(async (tx) => {
+        if (!(await isUnchanged(tx, checked))) return false
+        await setPassword(tx, id, newPassword)
+        // Whoever knew the old password is logged out.
+        await deleteOtherSessions(tx, id, sessionToken(request))
+        return true
+      }))
+    if (!isChanged) return refuse(response, { currentPassword: 'Wrong password.' })
+    response.json(checked.user)
   })
 
   const answerTooLarge: ErrorRequestHandler = (error, _request, response, next) =>

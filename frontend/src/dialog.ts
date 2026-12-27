@@ -40,9 +40,10 @@ export function useDialog(dialog: Readonly<ShallowRef<HTMLDialogElement | null>>
     close: (event: Event) => isOwn(event) && close(),
     mousedown: (event: Event) => void (pressedBeside = isOwn(event)),
     mouseup: (event: Event) => void (pressedBeside &&= isOwn(event)),
-    click(event: Event) {
+    click(event: MouseEvent) {
       if (!isOwn(event)) return
-      if (pressedBeside) close()
+      // The second click of a double click may be meant for the button that opened the overlay.
+      if (pressedBeside && event.detail < 2) close()
       pressedBeside = false
     },
   }

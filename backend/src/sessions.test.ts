@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { checkLogin, setPassword } from './accounts.ts'
 import type { Database } from './database.ts'
+import { hashPassword } from './passwords.ts'
 import { sessions, users } from './schema.ts'
 import {
   createSession,
@@ -8,6 +10,7 @@ import {
   deleteOtherSessions,
   deleteSession,
   findSession,
+  startSession,
 } from './sessions.ts'
 import { createTestDatabase } from './testDatabase.ts'
 
@@ -98,5 +101,19 @@ describe('sessions', () => {
     await createSession(db, userId)
     await db.delete(users)
     expect(await count()).toBe(0)
+  })
+})
+
+describe('a login', () => {
+  it('only starts while the password is still the one that was checked', async () => {
+    await db.update(users).set({ passwordHash: await hashPassword('correct horse') })
+    const checked = (await checkLogin(db, 'Mira', 'correct horse'))!
+    expect(await findSession(db, (await startSession(db, checked))!)).toMatchObject({ user: { username: 'Mira' } })
+    // It is changed in the moment between the check and the start.
+    await setPassword(db, userId, 'better horse')
+    expect(await startSession(db, checked)).toBeUndefined()
+    expect(await db.$count(sessions)).toBe(1)
+    await db.delete(users)
+    expect(await startSession(db, checked)).toBeUndefined()
   })
 })

@@ -6,6 +6,7 @@ import type { Book } from '../../shared/books.ts'
 import { plainShelf, type OwnShelf, type ShelfLook } from '../../shared/shelf.ts'
 import type { OwnCover } from '../../shared/shop.ts'
 import { coins, holdBalance, landCoins, releaseBalance } from './coins.ts'
+import BoxedBook from './components/BoxedBook.vue'
 import { letTimePass } from './components/testClock.ts'
 import { addDialogs } from './components/testDialog.ts'
 import { createTestRouter } from './components/testRouter.ts'
@@ -354,11 +355,13 @@ describe('changing a cover', () => {
   })
 
   it('unboxes a new one for the book, which can also wait', async () => {
-    await open()
+    const page = await open()
     await takeOut(0)
     await click('Change cover')
     await click('Unbox a new cover 1,000 coins')
     await click('Open the box')
+    // Not the one that it still has.
+    expect(page.findComponent(BoxedBook).props()).toMatchObject({ title: 'Book 1', cover: { pattern: 'mountains-sunset-1' } })
     expect(textOf(one('dialog .result .buttons'))).toBe('Put it on the bookKeep for later')
     await click('Keep for later')
     expect(choices()).toHaveLength(5)

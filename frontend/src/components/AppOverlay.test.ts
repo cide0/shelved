@@ -18,12 +18,12 @@ function open(): VueWrapper {
 const closings = (overlay: VueWrapper) => overlay.emitted('close')?.length ?? 0
 
 /** Presses the mouse on one element and lets go on another, with the events a browser sends. */
-function drag(from: Element, to: Element) {
+function drag(from: Element, to: Element, detail = 1) {
   from.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   to.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
   let shared = from
   while (!shared.contains(to)) shared = shared.parentElement!
-  shared.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  shared.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }))
 }
 
 describe('overlay', () => {
@@ -64,6 +64,14 @@ describe('overlay', () => {
 
   it('closes with a click beside it', () => {
     const overlay = open()
+    drag(overlay.element, overlay.element)
+    expect(closings(overlay)).toBe(1)
+  })
+
+  it('stays open after the second click of a double click, as the first one may have opened it', () => {
+    const overlay = open()
+    drag(overlay.element, overlay.element, 2)
+    expect(closings(overlay)).toBe(0)
     drag(overlay.element, overlay.element)
     expect(closings(overlay)).toBe(1)
   })

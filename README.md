@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for your books. It is at its very beginning: so far you can create an account, choose a profile picture, put your books on your own shelf, arrange them, search for them there, open them, write your favorite quotes and notes into them, keep a wishlist of books you want to have, become friends with other users, visit their shelves and wishlists, borrow books from them, lend them yours and give them back, see how they rated the same books, earn coins, win more on a daily wheel of fortune, and spend them on random covers for your books, covers you make yourself, more shelf space, plant pots and cacti, a dog, and other kinds of shelves.
+**shelved** is a web app for the books you own and have read, made for you and your friends. You put your books on a shelf that looks real, arrange them the way you like, open them, and keep your ratings, favorite quotes and notes in them. You visit the shelves and wishlists of your friends, borrow books from them and lend them yours. With what you do, you earn coins, win more on a daily wheel of fortune, and spend them on random covers, covers you make yourself, more shelf space, other kinds of shelves, plants and a dog.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -15,7 +15,7 @@ The app has its own PostgreSQL database, which runs next to it in Docker.
 ### Accounts
 
 - **Sign up:** Create an account with only a username and a password. You are logged in right away and don't have to confirm anything.
-  - Each username exists only once, no matter how it is capitalized. It has up to 30 characters.
+  - Each username exists only once, no matter how it is capitalized. It has up to 30 characters. Invisible characters are left out.
   - The password needs at least 8 characters. There are no other rules for it.
   - "I'm not a robot" keeps bots away. When you tick it, your browser solves a small calculation, which usually takes a few seconds at most. It uses ALTCHA (https://altcha.org), which runs inside the app and not as an outside service.
   - If something is missing or wrong, a short red text below the field tells you what to do.
@@ -41,7 +41,7 @@ Notes: At most 5 accounts per hour can be created from the same internet connect
   - All logged-in users can see your picture. Without one, you have a circle with the first letter of your username.
 - **Username:** Type a new name and click "Save username". The same rules as for signing up apply. You log in with the new name from then on, and somebody else can take your old one.
   - You can also change only the upper and lower case of your name.
-- **Password:** Enter your current password and a new one, and click "Change password". This logs you out everywhere else, only the browser you are using stays logged in.
+- **Password:** Enter your current password and a new one, and click "Change password". This logs you out everywhere else, only the browser you are using stays logged in. A reset link that you haven't used stops working.
   - Wrong passwords count for the same limit as at the login, so after 10 of them you have to wait for 15 minutes.
 - **Delete account:** The app asks you once more before it deletes your account with your picture, your shelf, your wishlist, everything you wrote in your books, your friendships, your coins and everything you bought with them for good. After that, you are back on the login page. This also works while books are lent, see "Borrowing books". The admin account doesn't have this button.
 

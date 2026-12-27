@@ -7,9 +7,11 @@ import { loadSpins } from './spins.ts'
 
 type Count = { count: number }
 
-/** After these, other books are on the user's shelf, or they look different. */
+/** After these, the open shelf has other books, or others can be requested there. */
 const loanKinds: NotificationKind[] = [
   'borrow_accepted',
+  'borrow_declined',
+  'borrow_missed',
   'book_returned',
   'book_marked_returned',
   'borrower_deleted',

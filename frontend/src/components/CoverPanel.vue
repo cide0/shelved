@@ -12,7 +12,7 @@ import SliderField from './SliderField.vue'
 
 const { designing } = defineProps<{ designing: Designing }>()
 const emit = defineEmits<{
-  /** The button that was clicked is gone, so the focus goes to the cover. */
+  /** The button that was clicked is gone or gray, so the focus goes to the cover. */
   picked: []
 }>()
 
@@ -50,6 +50,10 @@ function paint(use: () => void) {
 
 function add(id: string) {
   designing.add(id)
+  emit('picked')
+}
+function bringToFront() {
+  designing.bringToFront()
   emit('picked')
 }
 function done() {
@@ -129,7 +133,7 @@ function remove() {
         class="small"
         variant="raised"
         :disabled="designing.picked === designing.items.length - 1"
-        @click="designing.bringToFront"
+        @click="bringToFront"
       >
         To the front
       </AppButton>

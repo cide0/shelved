@@ -1,6 +1,6 @@
 import { and, eq, gt, lte, ne, sql } from 'drizzle-orm'
 import type { User } from '../../shared/accounts.ts'
-import { userFields } from './accounts.ts'
+import { isUnchanged, userFields, type CheckedLogin } from './accounts.ts'
 import type { Database } from './database.ts'
 import { sessions, users } from './schema.ts'
 import { createToken, hashToken } from './tokens.ts'
@@ -15,6 +15,13 @@ export async function createSession(db: Database, userId: number): Promise<strin
   await db.insert(sessions).values({ tokenHash: hashToken(token), userId, expiresAt: inThirtyDays })
   return token
 }
+
+/**
+ * The same after a login. Returns nothing if the password was changed since it was checked, as whoever knew the old one
+ * is logged out then.
+ */
+export const startSession = (db: Database, checked: CheckedLogin): Promise<string | undefined> =>
+  db.transaction(async (tx) => ((await isUnchanged(tx, checked)) ? createSession(tx, checked.user.id) : undefined))
 
 /** Finds the user of a session. The 30 days start again, which is saved at most once an hour. */
 export async function findSession(
