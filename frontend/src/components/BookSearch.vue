@@ -46,13 +46,11 @@ async function showAll(service: string, event: MouseEvent) {
   list.children[firstBooks]!.querySelector('button')!.focus()
 }
 
-let timer: ReturnType<typeof setTimeout> | undefined
 let controller: AbortController | undefined
 let searched = ''
 
 /** Stops the old search and takes its books away, as they are no answer to the new text. */
 function reset() {
-  clearTimeout(timer)
   controller?.abort()
   searching.value = false
   books.value = []
@@ -62,17 +60,11 @@ function reset() {
 }
 onUnmounted(reset)
 
-// While typing, the search starts as soon as the text stays the same for a moment.
+// The new text is only searched for when the user asks for it.
 watch(text, () => {
-  const wanted = text.value.trim()
-  if (wanted === searched) return
+  if (text.value.trim() === searched) return
   reset()
   searched = ''
-  // An ISBN finds nothing until all of its digits are there.
-  const isUnfinished = /^\d{5,12}$/.test(withoutHyphens(wanted)) && !readIsbn(wanted)
-  if (wanted.length < 3 || isUnfinished) return
-  searching.value = true
-  timer = setTimeout(search, 500)
 })
 
 defineExpose({
@@ -81,8 +73,6 @@ defineExpose({
     searched = ''
     void search(true)
   },
-  /** Searches for the text that is there already. */
-  search: () => search(),
 })
 
 const withoutHyphens = (text: string) => text.replace(/[\s-]/g, '')
@@ -103,14 +93,13 @@ async function search(openSingle = false) {
     if (signal.aborted) return
     books.value = result.books
     status.value = describe(result.books.length, result.incomplete)
-    // Enter asks again.
+    // The same text can be searched for again.
     if (result.incomplete) searched = ''
   })
   if (signal.aborted) return
   searching.value = false
   if (errors) {
     error.value = errors.form
-    // The same text can be tried again.
     searched = ''
     return
   }
@@ -138,23 +127,24 @@ const facts = ({ year, pages }: FoundBook) =>
 <template>
   <div>
     <form class="search" role="search" @submit.prevent="search()">
-      <InputField
-        v-model="text"
-        label="Title, author or ISBN"
-        label-hidden
-        placeholder="Title, author or ISBN"
-        name="search"
-        autocomplete="off"
-        spellcheck="false"
-        enterkeyhint="search"
-        maxlength="200"
-        autofocus
-      >
-        <template #icon>
+      <div class="field">
+        <InputField
+          v-model="text"
+          label="Title, author or ISBN"
+          label-hidden
+          placeholder="Title, author or ISBN"
+          name="search"
+          autocomplete="off"
+          spellcheck="false"
+          enterkeyhint="search"
+          maxlength="200"
+          autofocus
+        />
+        <button type="submit" aria-label="Search" :disabled="!text.trim()">
           <SearchingIcon v-if="searching" />
           <SearchIcon v-else />
-        </template>
-      </InputField>
+        </button>
+      </div>
       <IconButton v-if="hasScanner" label="Scan the barcode" @click="emit('scan')">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
           <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.9">
@@ -212,9 +202,68 @@ const facts = ({ year, pages }: FoundBook) =>
   gap: 8px;
 }
 
-.search > :first-child {
+/* The button is the end of the field, which leaves the most space for the text on small phones. */
+.field {
+  display: flex;
   min-width: 0;
   flex: 1;
+}
+
+.field > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.field :deep(input) {
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+}
+
+/* So that the whole placeholder fits next to both buttons. */
+@media (max-width: 359px) {
+  .field :deep(input) {
+    padding-inline: 10px;
+  }
+
+  .field :deep(input)::placeholder {
+    font-size: 0.75rem;
+  }
+}
+
+.field > button {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--color-accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  cursor: pointer;
+  place-items: center;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+@media (hover: hover) {
+  .field > button:enabled:hover {
+    border-color: color-mix(in srgb, var(--color-accent), var(--color-text) 20%);
+    background: color-mix(in srgb, var(--color-accent), var(--color-text) 20%);
+  }
+}
+
+.field > button:enabled:active {
+  border-color: color-mix(in srgb, var(--color-accent), var(--color-background) 15%);
+  background: color-mix(in srgb, var(--color-accent), var(--color-background) 15%);
+}
+
+.field > button:disabled {
+  border-color: var(--color-border);
+  background: var(--color-surface-hover);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
 }
 
 p {

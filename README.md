@@ -64,7 +64,7 @@ Notes: You see a link only until you close the overlay. After that, you can crea
 
 The round button with the plus at the top right adds a book to your shelf or to your wishlist.
 
-- **Search:** Type a title, an author or an ISBN, or a mix of title and author. From three characters on, the search starts by itself when you stop typing. Enter starts it at once, also for shorter texts. For a very short title, add the author, for example "Es King".
+- **Search:** Type a title, an author or an ISBN, or a mix of title and author. Then press the button with the magnifying glass at the end of the field, or Enter. For a very short title, add the author, for example "Es King".
   - It always asks Google Books and the German National Library, which knows nearly all books from Germany, at the same time. The books from Google Books are at the top, those from the library are below with their own heading.
   - Each part starts with 5 books. The button below them, for example "Show 15 more", shows the rest.
   - Books from Google Books have a link to the book there. They keep the order in which Google sends them, so books about a novel can come before the novel itself.
@@ -82,9 +82,6 @@ The round button with the plus at the top right adds a book to your shelf or to 
   - If you enter the ISBN of another book, the cover changes with it, and the link to the old book at Google Books disappears.
   - The arrow at the top left leads back to your results.
 - **Type in a book:** "Type it in" lets you enter a book yourself. Title and author are required, the ISBN and the pages are not. If you searched for an ISBN, it is already filled in. It goes away when you search for something else, unless you changed it.
-  - **Unbox a cover** gets you a random cover for the book, if you have enough coins, see "Shop". "Put it on the book" shows it in the form with your title and author. You never need one to add the book.
-  - **Create a cover** opens a page on which you make the cover yourself, see "Creating a cover". Afterwards, or when you go back, the form is open again with everything you have typed.
-  - If you close the form without adding the book, or click **Remove**, the cover stays among your covers.
 - **Shelf or wishlist:** The switch below the details decides where the book goes. It starts with "Shelf". For the wishlist, there are no own details to fill in, and your wishlist opens afterwards with the new book at the top.
 - **Your own details:** For each book on your shelf, you can save if you own it, how many times you have read it (up to 99), a rating with 1 to 5 stars and a comment with up to 500 characters. All of them are optional.
   - A short text below the comment tells you when you come close to the limit.
@@ -270,7 +267,7 @@ Notes: There is no message with a request and no date for giving a book back. An
   - After saving, the book turns to the page with the new or changed quote or note. After deleting, it stays where you are.
   - If you turn your phone or change the size of the window, the pages are filled again, and the quote or note you were reading stays open.
   - If a very long text doesn't fit on a page, for example on a phone held sideways, its letters get a little smaller. If that is not enough, you can scroll the page.
-- **Turn the pages:** Click the arrow on the edge of a page, drag the page with the mouse, or use the left and right arrow keys. You hear the sound of paper.
+- **Turn the pages:** Click the arrow on the edge of a page, drag the page with the mouse, or use the left and right arrow keys. You hear a page of a real book being turned.
   - Computers show two pages side by side, phones one at a time. There, you swipe or tap the edge. The page follows your mouse or finger, and falls back if you let go too early.
   - Turning back from the first page, by dragging or with the left arrow key, closes the cover.
 - **Put it back:** The X at the top right, a click next to the book or the Esc key brings the book back to exactly the same place on your shelf, also while it is still moving.
@@ -290,7 +287,7 @@ Notes: A quote or a note has up to 500 characters and needs a page number from 1
 
 ### Creating a cover
 
-You can make a cover yourself, on computers and phones. "Create a cover" is next to "Unbox a cover" when you type in a book, and in the window "Change cover" of each of your books. It costs 2,500 coins, which you only pay at the end. The button is gray while you don't have enough coins.
+You can make a cover yourself, on computers and phones. "Create a cover" is in the window "Change cover" of each of your books. It costs 2,500 coins, which you only pay at the end. The button is gray while you don't have enough coins.
 
 - **The page:** The cover lies flat in front of you: back, spine and front, as thick as your book. The buttons above it switch between the three parts, or just click a part. Phones show one part at a time.
 - **Colors:** Each part has its own color. Choose one of 24, or mix any other with the round button at the end.

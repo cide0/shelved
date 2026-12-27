@@ -126,7 +126,7 @@ Railway watches `main`. Each push builds the app from its Dockerfile and deploys
 **Adding a book**
 
 - Users search by title, author or ISBN, or scan the barcode on the book with the phone camera. The app fills in the details and the cover.
-- If no book is found, users type in everything themselves. For the cover, they can unbox a custom one or create their own.
+- If no book is found, users type in everything themselves. Once the book is on the shelf, they can unbox a cover for it or create their own.
 - The app stores title, author, cover, ISBN and page count for each book.
 - Users can edit everything about their books and delete them at any time. When a book is taken off the shelf, an “Edit” button is below it, next to “Change cover”. It opens the same form as for adding a book, with “Delete book” at the bottom.
 
@@ -264,7 +264,7 @@ The [clickable preview](design/arranging-preview/index.html) for arranging books
 - The box starts exactly where the spine is on the shelf, with the same title size and position. The viewpoint moves along with the book, so no side of it appears too early.
 - Taking a book out takes about 1.2 seconds, opening the cover 0.9 and turning a page 0.8.
 - A turning page is cut into nine strips that follow each other, which makes it bend.
-- The page-turning sound is generated in the browser from filtered noise, so no audio file is needed.
+- The page-turning sound is one of four short recordings of a real book page. They are CC0, and `pageSound.ts` names their source.
 - If a device is set to reduce motion, the animations are skipped.
 - The free rotation is stored as a quaternion, so the book can turn in every direction without getting stuck. A movement of less than 5 pixels with the mouse or 10 with a finger counts as a click.
 
@@ -550,9 +550,9 @@ The interface follows the design of Spotify: a similar font, rounded borders, th
 - The Admin overlay has the search field for usernames at the top and the list of users below it. Each user has two round buttons: a key that creates a reset link and a red trash can that deletes the user. The admin’s own row has only the key. If nothing matches the search, a note says “No matching users.”
 - Clicking the trash can replaces the row with the question, for example, “Delete jonas?”, the text “Account and shelf will be gone for good.” and the buttons “Delete” and “Cancel”.
 - A new reset link appears in a field below the user’s name, with a round copy button next to it. The text below says “Works once and for 24 hours.” If it replaces an older link, the text is “This is a new link. The older one no longer works.” After copying, it says “Link copied.”
-- The plus button opens the “Add a book” overlay. It has a search field, and each result shows the cover, title, author, year and page count. On phones, a round button next to the search field opens the barcode scanner.
+- The plus button opens the “Add a book” overlay. It has a search field with a search button at its end, and each result shows the cover, title, author, year and page count. On phones, a round button next to the search field opens the barcode scanner.
 - A click on a result shows the book’s details, with an “Edit” button to change them. Below are a checkbox “I own this book”, which is on by default, the number of times read, the star rating, the comment and the button “Add to shelf”.
-- “Type it in” opens the same form with empty fields, plus the buttons “Unbox a cover” and “Create a cover”.
+- “Type it in” opens the same form with empty fields.
 - After adding a book, the overlay closes. The new book stands in a free spot on the shelf and is highlighted.
 - The border around a borrowed book is purple with a thin dark line, so it also stands out on purple books.
 - The buttons for borrowing say “Request to borrow”, “Take back request”, “Lend it” and “Decline”. The preview shows the notification texts.

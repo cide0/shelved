@@ -10,7 +10,6 @@ import BoxedBook from './components/BoxedBook.vue'
 import { letTimePass } from './components/testClock.ts'
 import { addDialogs } from './components/testDialog.ts'
 import { createTestRouter } from './components/testRouter.ts'
-import { collection } from './covers.ts'
 import { ownShelf } from './ownShelf.ts'
 import { user } from './session.ts'
 import ShelfPage from './ShelfPage.vue'
@@ -77,7 +76,6 @@ function answer(method: string, path: string, body: any): Response {
   }
   const unboxed = state.covers.find(({ id }) => id === body.cover)
   const cover = unboxed && { ...unboxed, book: undefined }
-  if (path === '/api/books') return Response.json(book(9, { title: body.title, ...(cover && { cover }) }), { status: 201 })
   const id = Number(/^\/api\/books\/(\d+)\/cover$/.exec(path)?.[1])
   if (id) return Response.json({ ...state.books.find((book) => book.id === id)!, cover })
   return new Response(null, { status: 204 })
@@ -412,57 +410,6 @@ describe('changing a cover', () => {
     await takeOut(0)
     expect(button('Change cover')).toBeUndefined()
     expect(all('dialog .label strong').map(textOf)).toContain('Book 1')
-  })
-})
-
-describe('typing in a book', () => {
-  const openForm = async () => {
-    await open()
-    await click('Add a book')
-    await click('Type it in')
-    const field = one<HTMLInputElement>('dialog [name="title"]')!
-    field.value = 'Momo'
-    field.dispatchEvent(new Event('input'))
-    await settle()
-  }
-
-  it('can come with an unboxed cover', async () => {
-    await openForm()
-    await click('Unbox a cover 1,000 coins')
-    await click('Open the box')
-    await click('Put it on the book')
-    expect(textOf(one('dialog .cover .name'))).toBe('Sunset mountains')
-    expect(textOf(one('dialog .cover strong'))).toBe('Momo')
-    await click('Add to shelf')
-    expect(sent.at(-1)).toMatchObject(['POST', '/api/books', { title: 'Momo', cover: 10 }])
-    expect(drawn()).toEqual([false, false, true])
-  })
-
-  it('works without one, and without coins', async () => {
-    state.coins = 0
-    await openForm()
-    expect(button('Unbox a cover 1,000 coins')!.disabled).toBe(true)
-    await click('Add to shelf')
-    expect(sent).toHaveLength(1)
-    expect(sent[0]![2]).not.toHaveProperty('cover')
-  })
-
-  it('keeps the cover in the collection when the form is closed', async () => {
-    await openForm()
-    await click('Unbox a cover 1,000 coins')
-    await click('Open the box')
-    await click('Put it on the book')
-    await click('Close')
-    expect(sent).toHaveLength(1)
-    expect(collection.value).toMatchObject([{ id: 10, book: null }])
-  })
-
-  it('has no cover on the wishlist', async () => {
-    await openForm()
-    one<HTMLInputElement>('dialog input[type="radio"][value="wishlist"]')?.click()
-    if (!one('dialog input[type="radio"]')) await click('Wishlist')
-    await settle()
-    expect(button('Unbox a cover 1,000 coins')).toBeUndefined()
   })
 })
 

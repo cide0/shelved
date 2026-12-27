@@ -1,65 +1,45 @@
-// The sound of a turning book page. It is made of filtered noise, so there is no audio file.
+// The sound of a turning book page: four recordings of a real small book, as filtered noise always sounded like a
+// newspaper. They are "Page Turn 3" and three turns out of "Page Turn Fast", from the pack "Books, Paper, and Pencils"
+// by Ben Burnes (Abstraction), shortened and made a little softer. Everybody may use them without conditions (CC0):
+// https://ben-burnes.gumroad.com/l/MicroPacks2021
+import first from '../assets/page-turn-1.mp3'
+import second from '../assets/page-turn-2.mp3'
+import third from '../assets/page-turn-3.mp3'
+import fourth from '../assets/page-turn-4.mp3'
 import { startAudio } from '../audio.ts'
 
-/** What it is at some seconds after the start. In between, it changes evenly. */
-type Steps = [seconds: number, value: number][]
+let recordings: AudioBuffer[] = []
+let isLoading = false
+let last: AudioBuffer | undefined
 
-const seconds = 0.46
-
-/** About 1, a little different each time, so that no two pages sound the same. */
-const vary = (share: number) => 1 + (Math.random() * 2 - 1) * share
+/** Called when a book is opened, so that its first page can already be heard. Without the recordings, pages are silent. */
+export async function loadPageSound(): Promise<void> {
+  if (isLoading || recordings.length) return
+  isLoading = true
+  try {
+    const audio = startAudio()
+    if (!audio) return
+    const load = async (address: string) => audio.decodeAudioData(await (await fetch(address)).arrayBuffer())
+    const results = await Promise.allSettled([first, second, third, fourth].map(load))
+    recordings = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
+  } catch {
+    // This browser can't play sounds right now. The next book tries it again.
+  } finally {
+    isLoading = false
+  }
+}
 
 export function playPageSound(): void {
-  const audio = startAudio()
+  // Never the same one twice in a row.
+  const others = recordings.filter((recording) => recording !== last)
+  const recording = others[Math.floor(Math.random() * others.length)] ?? last
+  const audio = recording && startAudio()
   if (!audio) return
-  const context = audio
-  const start = context.currentTime + 0.01
-  const length = vary(0.07)
-  const pitch = vary(0.06)
-  const loudness = vary(0.08)
-
-  const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * seconds * length), context.sampleRate)
-  const samples = buffer.getChannelData(0)
-  // The page flutters gently in the air: two slow waves that never quite meet.
-  const flutter = 2 * Math.PI * vary(0.15) / context.sampleRate
-  const phase = Math.random() * 2 * Math.PI
-  for (let i = 0; i < samples.length; i++) {
-    const wave = Math.sin(i * flutter * 13 + phase) + Math.sin(i * flutter * 21)
-    samples[i] = (Math.random() * 2 - 1) * (0.8 + 0.1 * wave)
-  }
-
-  // Thick paper has no sharp highs.
-  const softener = context.createBiquadFilter()
-  softener.type = 'lowpass'
-  softener.Q.value = 0
-  softener.frequency.value = 5500
-  softener.connect(context.destination)
-
-  function addLayer(type: BiquadFilterType, quality: number, frequencies: Steps, volumes: Steps) {
-    const source = context.createBufferSource()
-    const filter = context.createBiquadFilter()
-    const volume = context.createGain()
-    source.buffer = buffer
-    filter.type = type
-    filter.Q.value = quality
-    frequencies.forEach(([after, value], i) => {
-      if (i) filter.frequency.exponentialRampToValueAtTime(value * pitch, start + after * length)
-      else filter.frequency.setValueAtTime(value * pitch, start)
-    })
-    volumes.forEach(([after, value], i) => {
-      if (i) volume.gain.linearRampToValueAtTime(value * loudness, start + after * length)
-      else volume.gain.setValueAtTime(value * loudness, start)
-    })
-    source.connect(filter).connect(volume).connect(softener)
-    source.start(start)
-    source.stop(start + seconds * length)
-  }
-
-  // The finger slides under the page.
-  addLayer('bandpass', 1, [[0, 3000]], [[0, 0], [0.03, 0.13], [0.1, 0]])
-  // The page swishes through the air.
-  addLayer('bandpass', 0.7, [[0, 900], [0.17, 2300], [0.34, 1000]], [[0, 0], [0.08, 0.16], [0.17, 0.32], [0.26, 0.17], [0.34, 0.06], [0.4, 0]])
-  // It lands on the other pages: a soft low pat, with a tiny tick of paper on top.
-  addLayer('bandpass', 0.7, [[0, 280]], [[0, 0], [0.335, 0], [0.35, 1], [0.38, 0.45], [0.45, 0]])
-  addLayer('bandpass', 1, [[0, 2400]], [[0, 0], [0.338, 0], [0.344, 0.15], [0.365, 0]])
+  last = recording
+  const source = audio.createBufferSource()
+  source.buffer = recording
+  // Slightly slower than recorded, as the pages on the screen are larger, and a little different each time.
+  source.playbackRate.value = 0.9 + Math.random() * 0.1
+  source.connect(audio.destination)
+  source.start()
 }

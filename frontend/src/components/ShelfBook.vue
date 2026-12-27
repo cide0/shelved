@@ -123,20 +123,21 @@ button {
   opacity: 1;
 }
 
-/* The frame of a new book is thicker than the one of a picked book, which also has a handle. */
+/* The frame of a new book is as thick as the one of a picked book, which also has a handle. */
 .new {
   z-index: 1;
 }
 
 .new .spine {
-  outline: 4px solid var(--color-accent);
-  outline-offset: 3px;
+  outline: calc(2.5px / var(--scale, 1)) solid var(--color-accent);
+  outline-offset: calc(2px / var(--scale, 1));
 }
 
-/* The whole shelf is much smaller on phones. */
+/* The books are much smaller on phones. */
 @media (max-width: 759px), (max-height: 500px) {
   .new .spine {
-    outline-width: 7px;
+    outline-width: calc(1.25px / var(--scale, 1));
+    outline-offset: calc(1px / var(--scale, 1));
   }
 }
 

@@ -7,12 +7,11 @@ import type { Book } from '../../shared/books.ts'
 import { emptyDesign, type Design } from '../../shared/designs.ts'
 import { plainShelf } from '../../shared/shelf.ts'
 import type { OwnCover } from '../../shared/shop.ts'
-import { loadCoins } from './coins.ts'
 import { letTimePass } from './components/testClock.ts'
 import { addDialogs } from './components/testDialog.ts'
 import { collection } from './covers.ts'
 import type { MakingEvents } from './making/making.ts'
-import { waitingBook, waitingForm } from './makingCovers.ts'
+import { waitingBook } from './makingCovers.ts'
 import { createAppRouter } from './router.ts'
 import { user } from './session.ts'
 
@@ -83,7 +82,6 @@ function answer(method: string, path: string, body: any): Response {
   }
   const own = state.covers.find(({ id }) => id === body?.cover)
   const cover = own && { ...own, book: undefined }
-  if (path === '/api/books') return Response.json(book(9, { title: body.title, ...(cover && { cover }) }), { status: 201 })
   const id = Number(/^\/api\/books\/(\d+)\/cover$/.exec(path)?.[1])
   if (!id) return new Response(null, { status: 204 })
   const changed = { ...state.books.find((book) => book.id === id)!, cover }
@@ -112,7 +110,6 @@ beforeEach(() => {
     if (path.endsWith('/google')) return new Response('', { status: 500 })
     if (path === '/api/me/coins') return Response.json({ coins: state.coins })
     if (path.startsWith('/api/wheel?')) return Response.json({ wait: 9_000_000, respins: 0 })
-    if (path.startsWith('/api/books/search')) return Response.json({ books: [], incomplete: false })
     if (method === 'GET') {
       if (path === '/api/books') return Response.json({ books: state.books, shelf: { ...plainShelf, owned: [] } })
       return Response.json(path === '/api/covers' ? state.covers : { count: 0 })
@@ -613,69 +610,6 @@ describe('the way from "Change cover"', () => {
     instead = () => Response.json({ errors: { form: 'This book or cover is no longer there.' } }, { status: 404 })
     await click('Put it on the book')
     expect(textOf(one('dialog [role="alert"]'))).toBe('This book or cover is no longer there.')
-  })
-})
-
-describe('the way from the form', () => {
-  const field = (name: string) => one<HTMLInputElement>(`dialog [name="${name}"]`)!
-  const type = (name: string, text: string) => {
-    field(name).value = text
-    field(name).dispatchEvent(new Event('input'))
-  }
-  const openPage = async () => {
-    await open('/')
-    await click('Add a book')
-    await click('Type it in')
-    type('title', 'Momo')
-    type('author', 'Ich')
-    type('isbn', '9783522202107')
-    type('pages', '900')
-    await click('One more time')
-    await click(createIt)
-    expect(labelOn('front')).toBe('Momo Ich')
-  }
-  const typed = () => ['title', 'author', 'isbn', 'pages'].map((name) => field(name).value)
-
-  it('is closed with too few coins', async () => {
-    state.coins = 2499
-    await open('/')
-    await click('Add a book')
-    await click('Type it in')
-    expect(button(createIt)!.disabled).toBe(true)
-    state.coins = 2500
-    await loadCoins()
-    await settle()
-    expect(button(createIt)!.disabled).toBe(false)
-  })
-
-  it('keeps everything that was typed when no cover is made', async () => {
-    await openPage()
-    await click('Back without making a cover')
-    expect(textOf(one('dialog h2'))).toBe('Type in a book')
-    expect(typed()).toEqual(['Momo', 'Ich', '9783522202107', '900'])
-    expect(waitingForm.value).toBeUndefined()
-    await click('Add to shelf')
-    expect(sent[0]![2]).toMatchObject({ title: 'Momo', pages: '900', timesRead: 1 })
-    expect(sent[0]![2]).not.toHaveProperty('cover')
-  })
-
-  it('has the new cover on the book in the form', async () => {
-    await openPage()
-    await click(makeIt)
-    await click('Put it on the book')
-    expect(typed()).toEqual(['Momo', 'Ich', '9783522202107', '900'])
-    expect(textOf(one('dialog .cover .name'))).toBe('Own cover')
-    expect(button('Create another 2,500 coins')).toBeDefined()
-    await click('Add to shelf')
-    expect(sent.at(-1)).toMatchObject(['POST', '/api/books', { title: 'Momo', cover: 10 }])
-  })
-
-  it('can also leave the cover in the collection', async () => {
-    await openPage()
-    await click(makeIt)
-    await click('Keep for later')
-    expect(typed()[0]).toBe('Momo')
-    expect(button(createIt)).toBeDefined()
   })
 })
 

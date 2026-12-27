@@ -35,7 +35,7 @@ import {
   type Bookmark,
   type EntriesPage,
 } from '../opening/pages.ts'
-import { playPageSound } from '../opening/pageSound.ts'
+import { loadPageSound, playPageSound } from '../opening/pageSound.ts'
 import { useLoadedPicture } from '../opening/picture.ts'
 import { between, combine, degreesBetween, turnAround, turnSideways } from '../opening/rotation.ts'
 import { useDoubleClicks } from '../removing.ts'
@@ -107,6 +107,7 @@ const { entries, failed, load, save, remove, like } = useEntries(() => item.book
 // So are the summary and the preview. Without an answer, the back just stays empty.
 const atGoogle = shallowRef<AtGoogle>()
 void loadAtGoogle(item.book.id, (found) => (atGoogle.value = found))
+void loadPageSound()
 const rights = computed(() => {
   const { loan, returnedFrom } = item.book
   // After giving a book back, the user first says whether it stays on their shelf.

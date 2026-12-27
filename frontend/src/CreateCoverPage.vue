@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The page on which users make a cover themselves, for a book on their shelf, for one that is just being typed in, or
-// for none. The design stays in the browser until it is paid for.
+// The page on which users make a cover themselves, for a book on their shelf or for none. The design stays in the browser
+// until it is paid for.
 import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Book } from '../../shared/books.ts'
@@ -22,7 +22,7 @@ import { loadDesigns, makeCover, spineOf, wearCover } from './covers.ts'
 import { partNames, useDesigning, type CoveredBook } from './designs/designing.ts'
 import { forgetDraft, loadDraft, saveDraft } from './designs/draft.ts'
 import { isCalm } from './device.ts'
-import { waitingBook, waitingForm } from './makingCovers.ts'
+import { waitingBook } from './makingCovers.ts'
 import { useSending } from './sending.ts'
 import { user } from './session.ts'
 
@@ -34,8 +34,6 @@ const owner = user.value!.id
 
 /** The book on the shelf, from the address, so that it is still known after the page was reloaded. */
 const bookId = /^\d{1,10}$/.test(String(route.query.book)) ? Number(route.query.book) : undefined
-/** Or the form that waits for the cover. */
-const form = bookId === undefined ? waitingForm.value : undefined
 /** The middle of all heights that the backend gives to new books. */
 const usualHeight = 131
 
@@ -43,19 +41,12 @@ const found = shallowRef<Book>()
 const summary = shallowRef<CoveredBook['summary']>()
 const problem = ref<string>()
 
-const typedPages = () => {
-  const pages = form?.book.pages.trim() ?? ''
-  return /^\d{1,4}$/.test(pages) && Number(pages) > 0 ? Number(pages) : null
-}
-const named = computed(() => ({
-  title: (found.value?.title ?? form?.book.title ?? '').trim(),
-  author: (found.value?.author ?? form?.book.author ?? '').trim(),
-}))
+const named = computed(() => ({ title: found.value?.title ?? '', author: found.value?.author ?? '' }))
 const book = computed<CoveredBook>(() => ({
-  // Until there is something typed in, this shows where it will be.
+  // Without a book, this shows where they will be.
   title: named.value.title || 'Title',
   author: named.value.author || 'Author',
-  spine: spineOf(found.value ?? { pages: typedPages(), height: usualHeight }),
+  spine: spineOf(found.value ?? { pages: null, height: usualHeight }),
   summary: summary.value,
 }))
 
@@ -107,7 +98,7 @@ function goBack() {
   if (isGone) return
   if (bookId !== undefined) waitingBook.value = bookId
   // The page does not stay in the history, as there is nothing left to do on it.
-  void router.replace(form?.address ?? '/')
+  void router.replace('/')
 }
 /** Everybody who goes to the start of their shelf wants to see the shelf. */
 const goHome = () => void (waitingBook.value = undefined)
@@ -142,13 +133,6 @@ const making = reactive(
 const use = computed(() => {
   const cover = made.value
   if (!cover) return
-  if (form) {
-    return async () => {
-      waitingForm.value = { ...form, book: { ...form.book, cover } }
-      goBack()
-      return undefined
-    }
-  }
   if (found.value) {
     const { id } = found.value
     return async () => (await wearCover(id, cover.id, () => {})) ?? void goBack()

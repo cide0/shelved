@@ -1,4 +1,4 @@
-// The sounds of the wheel, made in the browser like the one of a turning page. clinks.ts has those of the coins, and
+// The sounds of the wheel, made in the browser. clinks.ts has those of the coins, and
 // unboxing/sounds.ts those of the box with a new cover.
 import { startAudio } from '../audio.ts'
 

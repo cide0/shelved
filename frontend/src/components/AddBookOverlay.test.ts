@@ -4,7 +4,6 @@ import type { FoundBook } from '../../../shared/books.ts'
 import AddBookOverlay from './AddBookOverlay.vue'
 import BarcodeScanner from './BarcodeScanner.vue'
 import { addDialogs } from './testDialog.ts'
-import { createTestRouter } from './testRouter.ts'
 
 enableAutoUnmount(afterEach)
 
@@ -63,7 +62,7 @@ afterEach(() => {
 })
 
 function open(props = {}) {
-  const page = mount(AddBookOverlay, { attachTo: document.body, props, global: { plugins: [createTestRouter()] } })
+  const page = mount(AddBookOverlay, { attachTo: document.body, props })
   const visible = <Type extends HTMLElement = HTMLElement>(selector: string) =>
     page.findAll<Type>(selector).filter((found) => {
       for (let e: HTMLElement | null = found.element; e; e = e.parentElement) {
@@ -92,9 +91,10 @@ function open(props = {}) {
       button(name).element.click()
       await flushPromises()
     },
+    /** Types the text and presses the search button. */
     type: async (text: string) => {
       await search.setValue(text)
-      await vi.advanceTimersByTimeAsync(1000)
+      button('Search').element.click()
       await flushPromises()
     },
     choose: async (index = 0) => {
@@ -113,7 +113,7 @@ function open(props = {}) {
 }
 
 describe('the search', () => {
-  it('starts while typing and shows what there is to know', async () => {
+  it('starts with its button and shows what there is to know', async () => {
     answers.search = results([momo, { ...momo, title: 'Ohne alles', author: '', year: null, pages: null, isbn: null }])
     const overlay = open()
     expect(overlay.title()).toBe('Add a book')
@@ -128,47 +128,46 @@ describe('the search', () => {
     expect(overlay.status()).toBe('2 books found.')
   })
 
-  it('waits until the typing stops, and needs 3 characters', async () => {
+  it('never starts by typing alone', async () => {
     const overlay = open()
-    for (const text of ['m', 'mo', 'mom', 'momo']) {
+    for (const text of ['momo', '978-3-522-20210-7', '978-3-522-20210-8']) {
       await overlay.search.setValue(text)
-      await vi.advanceTimersByTimeAsync(200)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect([overlay.status(), overlay.errors()]).toEqual(['', []])
     }
     expect(calls('/search')).toEqual([])
-    await vi.advanceTimersByTimeAsync(1000)
+    await overlay.type('momo')
     expect(calls('/search')).toEqual(['/api/books/search?q=momo'])
-    await overlay.type('es')
-    expect(calls('/search')).toHaveLength(1)
-    // The results of the old text are gone.
-    expect(overlay.list()).toHaveLength(0)
   })
 
-  it('starts at once with Enter, also for short titles, and not again after that', async () => {
+  it('needs a text', async () => {
+    const overlay = open()
+    const isDisabled = () => overlay.button('Search').element.disabled
+    expect(isDisabled()).toBe(true)
+    await overlay.search.setValue('  ')
+    expect(isDisabled()).toBe(true)
+    await overlay.page.get('form').trigger('submit')
+    expect(calls('/search')).toEqual([])
+    await overlay.search.setValue('E')
+    expect(isDisabled()).toBe(false)
+  })
+
+  it('also starts with Enter and for short titles, and not again for the same text', async () => {
     const overlay = open()
     await overlay.search.setValue('Es')
     await overlay.page.get('form').trigger('submit')
     expect(calls('/search')).toEqual(['/api/books/search?q=Es'])
-    await vi.advanceTimersByTimeAsync(1000)
+    await overlay.click('Search')
     expect(calls('/search')).toHaveLength(1)
-  })
-
-  it('waits for all digits of an ISBN', async () => {
-    const overlay = open()
-    await overlay.type('978-3-522-202')
-    expect(calls('/search')).toHaveLength(0)
-    await overlay.type('1984')
-    await overlay.type('978-3-522-20210-7')
-    expect(calls('/search')).toHaveLength(2)
   })
 
   it('says that an ISBN has a wrong digit', async () => {
     const overlay = open()
     await overlay.type('978-3-522-20210-8')
     expect(overlay.errors()).toEqual(['This is no valid ISBN. Check the digits.'])
-    await overlay.type('352220210')
-    expect(overlay.errors()).toEqual([])
     await overlay.search.setValue('3-522-20210-1')
-    await overlay.page.get('form').trigger('submit')
+    expect(overlay.errors()).toEqual([])
+    await overlay.click('Search')
     expect(overlay.errors()).toEqual(['This is no valid ISBN. Check the digits.'])
     expect(calls('/search')).toHaveLength(0)
   })
@@ -182,12 +181,21 @@ describe('the search', () => {
     await overlay.search.setValue('momo ')
     expect(overlay.list()).toHaveLength(2)
     await overlay.search.setValue('momo e')
-    expect([overlay.list().length, overlay.status()]).toEqual([0, 'Searching…'])
+    expect([overlay.list().length, overlay.status()]).toEqual([0, ''])
     expect(document.activeElement).toBe(overlay.search.element)
-    await vi.advanceTimersByTimeAsync(1000)
+    await overlay.click('Search')
     expect([overlay.list().length, overlay.status()]).toEqual([2, '2 books found.'])
-    // Nothing is searched for with this text.
-    await overlay.search.setValue('m')
+  })
+
+  it('stops when the text changes, and shows no answer to the old one', async () => {
+    let finish = (_response: Response) => {}
+    answers.search = () => new Promise((resolve) => (finish = resolve))
+    const overlay = open()
+    await overlay.type('mom')
+    expect(overlay.status()).toBe('Searching…')
+    await overlay.search.setValue('momo')
+    finish(Response.json({ books: [hailMary], incomplete: false }))
+    await flushPromises()
     expect([overlay.list().length, overlay.status()]).toEqual([0, ''])
   })
 
@@ -685,6 +693,12 @@ describe('typing in a book', () => {
     await overlay.click('Back')
     await overlay.click('Type it in')
     expect(overlay.input('Title').element.value).toBe('Meine Reise')
+  })
+
+  it('has no buttons for covers', async () => {
+    const overlay = open()
+    await overlay.click('Type it in')
+    expect(overlay.page.findAll('button').filter((button) => button.text().includes('cover'))).toEqual([])
   })
 
   it('starts with the ISBN that was not found', async () => {

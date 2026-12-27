@@ -24,7 +24,7 @@ import ShelfDog from './ShelfDog.vue'
 import type ZoomArea from './ZoomArea.vue'
 import type { Point } from '../zoom.ts'
 
-const { books, decorations, sections, space, area, found, readOnly, borrowing } = defineProps<{
+const { books, decorations, sections, space, area, found, added, readOnly, borrowing } = defineProps<{
   books: Book[]
   decorations: Decoration[]
   /** The dog in front of the shelf, if there is one. */
@@ -154,11 +154,11 @@ const controls = computed(() => {
 
 const focused = ref<number>()
 /**
- * For frames that are equally thick at every zoom. Only the book with the frame gets this: browsers would update the
+ * For frames that are equally thick at every zoom. Only the books with a frame get this: browsers would update the
  * styles of all books with every step of the zoom if they inherited it.
  */
 const scaleFor = ({ book: { id } }: Standing) =>
-  id === picked.value || id === focused.value ? { '--scale': screen.value?.scale } : undefined
+  id === picked.value || id === focused.value || id === added ? { '--scale': screen.value?.scale } : undefined
 
 const bed = useTemplateRef('bed')
 /** The dog bed is carried by itself, and nothing else moves with it. */
