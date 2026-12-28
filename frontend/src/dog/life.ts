@@ -10,6 +10,8 @@ export interface DogNow {
   bed: number
   /** Whether the dog lies or stands in its bed. Its picture is on the sheet of the bed then, or on its own for turns. */
   inBed: boolean
+  /** Whether it is on its last jump, back into its bed. */
+  comesHome: boolean
   picture: number
   /** The middle of the dog, and how high it is above the floor. */
   x: number
@@ -99,6 +101,7 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
     doing: 'sleeping',
     bed,
     inBed: true,
+    comesHome: false,
     picture: bedPoses.sleep,
     x: bed,
     y: 0,
@@ -264,9 +267,11 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
   }
 
   async function lieDown() {
+    dog.comesHome = true
     await hop(false)
     dog.doing = 'awake'
     dog.inBed = true
+    dog.comesHome = false
     dog.behindRim = false
     dog.y = 0
     dog.fade = 0

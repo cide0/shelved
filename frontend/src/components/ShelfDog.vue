@@ -49,8 +49,33 @@ watch(() => bed.x, life.moveBed)
 
 /** It appears when all pictures are there. */
 const isLoaded = ref(false)
-const load = (address: string) => Object.assign(new Image(), { src: address }).decode()
-Promise.all([bedPicture, inBedPicture, dogPicture, turnPicture].map(load)).then(() => (isLoaded.value = true), () => {})
+const imageOf = (src: string) => Object.assign(new Image(), { src })
+const images = {
+  bed: imageOf(bedPicture),
+  inBed: imageOf(inBedPicture),
+  floor: imageOf(dogPicture),
+  turn: imageOf(turnPicture),
+}
+Promise.all(Object.values(images).map((image) => image.decode())).then(() => (isLoaded.value = true), () => {})
+
+/**
+ * The three big pictures are only drawn from a moment before the dog needs them. Together, they take more memory than phones
+ * keep for pictures, and those that nobody sees are soon forgotten. But a browser needs all that is drawn whenever the user
+ * zooms, and the shelf would stand still until it has them back. Here, that happens before they are drawn.
+ */
+function drawWhile(image: HTMLImageElement, isNear: () => boolean) {
+  const isReady = ref(false)
+  const get = async (now: boolean) => {
+    isReady.value = false
+    if (now) await image.decode().catch(() => {})
+    isReady.value = isNear()
+  }
+  watch(isNear, get, { immediate: true })
+  return isReady
+}
+const drawsInBed = drawWhile(images.inBed, () => dog.inBed || dog.comesHome)
+const drawsFloor = drawWhile(images.floor, () => dog.doing !== 'sleeping')
+const drawsTurn = drawWhile(images.turn, () => !dog.inBed && !dog.comesHome)
 
 const isHidden = ref(document.hidden)
 const checkHidden = () => (isHidden.value = document.hidden)
@@ -143,7 +168,7 @@ const bedStyle = computed(() => ({
   bottom: `${bedLane - bedSize.base}px`,
   transform: `translate3d(${dog.bed - bedSize.width / 2}px, 0, 0)`,
 }))
-/** Also drawn while the dog is out of its bed, so that the browser has it ready when it comes back. */
+/** Already drawn while the dog jumps back into its bed, so that the browser has it ready. */
 const inBedLayer = computed(() => ({
   ...size(sheets.inBed),
   ...picture(sheets.inBed, dog.inBed ? dog.picture : bedPoses.stand),
@@ -379,7 +404,7 @@ defineExpose({
         :aria-label="readOnly ? 'Dog bed' : undefined"
         :aria-hidden="!readOnly"
       />
-      <span class="bed lying" :style="inBedLayer" />
+      <span v-if="drawsInBed || dog.inBed" class="bed lying" :style="inBedLayer" />
       <button
         v-if="!readOnly"
         ref="holder"
@@ -406,11 +431,18 @@ defineExpose({
         @blur="focused = undefined"
         @click="!$event.detail && life.pet()"
       >
-        <!-- All three are always drawn, also in the bed and in the same size, so that the browser has them ready and the dog
-          never blinks. -->
-        <span class="picture turn" :class="{ turned: !isTurning }" :style="[size(sheets.turn), turnLayer]" />
-        <span class="picture" :style="[size(sheets.floor), beforeLayer]" />
-        <span class="picture" :style="[size(sheets.floor), nowLayer]" />
+        <!-- They are drawn before the dog needs them, also in the bed and in the same size, so that the browser has them ready
+          and the dog never blinks. -->
+        <span
+          v-if="drawsTurn || isTurning || before?.sheet === 'turn'"
+          class="picture turn"
+          :class="{ turned: !isTurning }"
+          :style="[size(sheets.turn), turnLayer]"
+        />
+        <template v-if="drawsFloor || !dog.inBed">
+          <span class="picture" :style="[size(sheets.floor), beforeLayer]" />
+          <span class="picture" :style="[size(sheets.floor), nowLayer]" />
+        </template>
         <span class="outline" @pointerdown="pet" @pointerenter="hover" @pointermove="hover" @pointerleave="isHovered = false" />
       </button>
       <span v-if="dog.behindRim" class="bed rim" :style="bedStyle" />

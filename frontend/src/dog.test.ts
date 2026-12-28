@@ -341,6 +341,26 @@ describe('the dog', () => {
     expect([isUp(), hearts() > 5]).toEqual([true, true])
   })
 
+  it('only draws the big pictures that it needs soon, as phones have no memory for all of them', async () => {
+    fake()
+    await open()
+    const drawn = () => ['.lying', '.dog .turn', '.dog .picture:not(.turn)'].map((picture) => Boolean(find(picture)))
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(drawn()).toEqual([true, false, false])
+    await send('pointerdown', outline(), 850)
+    await send('pointerup', outline(), 850)
+    const seen = new Set<string>()
+    for (let i = 0; i < 1600; i++) {
+      await vi.advanceTimersByTimeAsync(50)
+      seen.add(String(drawn()))
+    }
+    // In its bed, awake in it, and out of it, or on its way there.
+    expect(seen).toContain('true,false,true')
+    expect(seen).toContain('false,true,true')
+    expect(seen).not.toContain('true,true,true')
+    expect(drawn()).toEqual([true, false, false])
+  })
+
   it('takes a heart away again when it has come up', async () => {
     await open()
     await click('Pet the dog')
