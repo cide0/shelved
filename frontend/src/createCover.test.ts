@@ -133,7 +133,6 @@ beforeEach(() => {
   URL.createObjectURL = () => 'blob:drawing'
   // jsdom has no pointers that stay with an element.
   Element.prototype.setPointerCapture = () => {}
-  vi.stubGlobal('scrollTo', () => {})
   const sizeOf = (element: HTMLElement) => (element.classList.contains('area') ? [1146, 698] : [1100, 664])
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
     return sizeOf(this)[0]!
@@ -381,6 +380,13 @@ describe('the page', () => {
     const [first] = draft()!.front.items
     await press('Delete')
     expect(draft()!.front.items).toEqual([first])
+  })
+
+  it('shows the top of the panel after a shape was added', async () => {
+    await openFront()
+    one('.panel')!.scrollTop = 300
+    await click('Add fish')
+    expect(one('.panel')!.scrollTop).toBe(0)
   })
 
   it('never lets the title or a shape leave the cover', async () => {

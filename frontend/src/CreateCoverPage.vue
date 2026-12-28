@@ -21,7 +21,6 @@ import PriceButton from './components/PriceButton.vue'
 import { loadDesigns, makeCover, spineOf, wearCover } from './covers.ts'
 import { partNames, useDesigning, type CoveredBook } from './designs/designing.ts'
 import { forgetDraft, loadDraft, saveDraft } from './designs/draft.ts'
-import { isCalm } from './device.ts'
 import { waitingBook } from './makingCovers.ts'
 import { useSending } from './sending.ts'
 import { user } from './session.ts'
@@ -88,10 +87,11 @@ onUnmounted(() => {
 })
 
 const flat = useTemplateRef('flat')
-/** On phones, the cover is at the top, above everything else. */
+const panel = useTemplateRef('panel')
+/** The panel now shows something else, so it starts at its top again. */
 function showCover() {
   flat.value?.focus()
-  window.scrollTo?.({ top: 0, behavior: isCalm() ? 'auto' : 'smooth' })
+  panel.value!.scrollTop = 0
 }
 
 function goBack() {
@@ -179,7 +179,7 @@ const use = computed(() => {
         <FlatCover ref="flat" class="flat" :class="{ waiting: !isReady }" :designing="designing" :book="book" />
         <p v-if="problem" class="problem" role="status">{{ problem }}</p>
       </section>
-      <section class="panel" aria-label="Colors and shapes">
+      <section ref="panel" class="panel" aria-label="Colors and shapes">
         <CoverPanel :designing="designing" @picked="showCover" />
       </section>
       <div class="make">
@@ -394,13 +394,8 @@ h1 {
   font-weight: 800;
 }
 
-/* Upright phones: one part of the cover stays at the top, and the button at the bottom, while the rest scrolls. */
+/* Upright phones: everything is below each other, and only the panel between the cover and the button scrolls. */
 @media (max-width: 860px) and (min-height: 501px) {
-  .page {
-    height: auto;
-    min-height: 100dvh;
-  }
-
   header {
     padding: 8px 16px;
   }
@@ -412,12 +407,8 @@ h1 {
   }
 
   .stage {
-    position: sticky;
-    z-index: 3;
-    top: 0;
     padding: 12px 12px 10px;
-    border-radius: 0 0 16px 16px;
-    box-shadow: 0 10px 20px color-mix(in srgb, var(--color-background) 70%, transparent);
+    border-radius: 16px;
   }
 
   h1 {
@@ -434,31 +425,23 @@ h1 {
     padding: 0 6px;
   }
 
+  /* As high as the panel, as everything else needs 278px. It gets smaller when a message needs the room. */
   .flat {
-    height: min(36svh, 340px);
-    flex: none;
+    height: min(50dvh - 139px, 340px);
+    flex: initial;
   }
 
   .panel {
+    min-height: 96px;
     flex: 1;
     margin: 0 8px;
-    overflow: visible;
-    padding: 16px 16px 24px;
-    border-radius: 12px 12px 0 0;
-  }
-
-  /* With the keyboard, nothing is behind the cover or the button at the bottom. */
-  .panel :deep(:is(button, input, [tabindex])) {
-    scroll-margin: calc(min(36svh, 340px) + 150px) 0 96px;
+    overscroll-behavior: contain;
+    padding: 16px;
   }
 
   .make {
-    position: sticky;
-    z-index: 4;
-    bottom: 0;
     padding: 10px 16px max(10px, env(safe-area-inset-bottom));
     border-radius: 16px 16px 0 0;
-    box-shadow: 0 -8px 20px color-mix(in srgb, var(--color-background) 70%, transparent);
   }
 }
 
