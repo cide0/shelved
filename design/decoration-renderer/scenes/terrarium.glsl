@@ -6,8 +6,8 @@ const float WOOD = 1.0, BRASS = 2.0, EARTH = 3.0, BRANCH = 4.0, STONE = 5.0, FER
 // Each snail has its own number from 0 to 2, which is added to these
 const float SHELL = 10.0, BODY = 20.0, EYE = 30.0;
 // Half the size of the glass, where its walls end, and the ridge of the roof
-const vec2 HALF = vec2(0.735, 0.355);
-const float FLOOR = 0.105, EAVES = 0.89, RIDGE = 1.17, RIDGE_HALF = 0.43;
+const vec2 HALF = vec2(1.04, 0.355);
+const float FLOOR = 0.105, EAVES = 0.89, RIDGE = 1.17, RIDGE_HALF = 0.735;
 
 /** The distance to a curve from a to c, bent towards b, and the place on it from 0 to 1. */
 vec2 bent(vec3 p, vec3 A, vec3 B, vec3 C) {
@@ -68,7 +68,7 @@ float brass(vec3 p) {
   d = min(d, min(length(q - high), length(q - top)) - 0.021);
   d = min(d, length(q - top - vec3(0, 0.036, 0)) - 0.021);
   // Feet
-  return min(d, length((q - vec3(0.68, 0.02, 0.31)) * vec3(1.0, 1.3, 1.0)) - 0.034);
+  return min(d, length((q - vec3(0.985, 0.02, 0.31)) * vec3(1.0, 1.3, 1.0)) - 0.034);
 }
 float wood(vec3 p) {
   float d = roundBox(p - vec3(0, 0.080, 0), vec3(HALF.x + 0.030, 0.020, HALF.y + 0.030), 0.008);
@@ -77,7 +77,7 @@ float wood(vec3 p) {
 
 // ---- The garden ----
 float land(vec2 at) {
-  vec2 hill = (at - vec2(-0.36, 0.0)) * vec2(2.6, 3.0);
+  vec2 hill = (at - vec2(-0.42, 0.0)) * vec2(1.9, 3.0);
   float y = 0.262 + 0.05 * exp(-dot(hill, hill)) + 0.05 * smoothstep(0.1, -0.3, at.y);
   return y + 0.05 * (noise(vec3(at * 6.0, 3.0)) - 0.5) + 0.04 * (noise(vec3(at * 15.0, 7.0)) - 0.5);
 }
@@ -89,16 +89,15 @@ float earth(vec3 p) {
   return max(max(d * 0.7, max(wall.x, wall.y)), FLOOR - 0.03 - p.y);
 }
 float branch(vec3 p) {
-  vec2 c = bent(p, vec3(0.05, 0.235, 0.0), vec3(0.33, 0.405, -0.09), vec3(0.655, 0.565, -0.12));
+  vec2 c = bent(p, vec3(0.20, 0.235, 0.0), vec3(0.55, 0.42, -0.09), vec3(0.94, 0.585, -0.12));
   float d = c.x - mix(0.052, 0.066, c.y) - 0.022 * (noise(p * vec3(9.0, 16.0, 16.0)) - 0.5);
-  d = smin(d, cone(p, vec3(0.50, 0.53, -0.12), vec3(0.60, 0.76, -0.20), 0.036, 0.017), 0.05);
-  return smin(d, cone(p, vec3(0.60, 0.53, -0.12), vec3(0.63, 0.25, -0.05), 0.050, 0.060), 0.05);
+  return smin(d, cone(p, vec3(0.86, 0.54, -0.12), vec3(0.89, 0.25, -0.05), 0.050, 0.060), 0.05);
 }
 float stones(vec3 p) {
   float bump = 0.03 * (noise(p * 11.0) - 0.5);
-  float d = (length((p - vec3(0.47, 0.262, 0.21)) / vec3(0.185, 0.075, 0.115)) - 1.0) * 0.075;
-  d = min(d, (length((p - vec3(0.215, 0.26, 0.27)) / vec3(0.062, 0.045, 0.05)) - 1.0) * 0.045);
-  d = min(d, (length((p - vec3(-0.655, 0.27, 0.24)) / vec3(0.06, 0.07, 0.07)) - 1.0) * 0.06);
+  float d = (length((p - vec3(0.56, 0.262, 0.20)) / vec3(0.235, 0.075, 0.120)) - 1.0) * 0.075;
+  d = min(d, (length((p - vec3(0.20, 0.26, 0.27)) / vec3(0.062, 0.045, 0.05)) - 1.0) * 0.045);
+  d = min(d, (length((p - vec3(-0.955, 0.27, 0.24)) / vec3(0.06, 0.07, 0.07)) - 1.0) * 0.06);
   return d + bump;
 }
 /** A leaf of a fern from a over b to c, with small leaves on both sides. */
@@ -119,21 +118,24 @@ float frond(vec3 p, vec3 a, vec3 b, vec3 c, float wide) {
   return min(d, near.x - 0.0055 * (1.0 - 0.6 * t)) * 0.7;
 }
 float ferns(vec3 p) {
-  vec3 a = vec3(-0.40, 0.27, -0.20);
-  float d = frond(p, a, vec3(-0.48, 0.80, -0.22), vec3(-0.67, 0.86, -0.12), 0.085);
-  d = min(d, frond(p, a, vec3(-0.38, 0.85, -0.26), vec3(-0.42, 1.04, -0.10), 0.090));
-  d = min(d, frond(p, a, vec3(-0.27, 0.86, -0.24), vec3(-0.08, 0.97, -0.14), 0.085));
-  d = min(d, frond(p, a, vec3(-0.22, 0.56, -0.22), vec3(0.06, 0.66, -0.20), 0.075));
-  a = vec3(0.60, 0.27, -0.25);
-  d = min(d, frond(p, a, vec3(0.50, 0.80, -0.27), vec3(0.24, 0.93, -0.18), 0.075));
-  d = min(d, frond(p, a, vec3(0.40, 0.76, -0.29), vec3(0.10, 0.76, -0.24), 0.065));
-  return min(d, frond(p, a, vec3(0.62, 0.72, -0.27), vec3(0.67, 0.86, -0.12), 0.065));
+  vec3 a = vec3(-0.67, 0.27, -0.20);
+  float d = frond(p, a, vec3(-0.75, 0.80, -0.22), vec3(-0.94, 0.86, -0.12), 0.085);
+  d = min(d, frond(p, a, vec3(-0.65, 0.85, -0.26), vec3(-0.69, 1.04, -0.10), 0.090));
+  d = min(d, frond(p, a, vec3(-0.54, 0.86, -0.24), vec3(-0.35, 0.97, -0.14), 0.085));
+  d = min(d, frond(p, a, vec3(-0.49, 0.56, -0.22), vec3(-0.21, 0.66, -0.20), 0.075));
+  a = vec3(0.14, 0.27, -0.24);
+  d = min(d, frond(p, a, vec3(0.13, 0.50, -0.26), vec3(0.03, 0.60, -0.18), 0.050));
+  d = min(d, frond(p, a, vec3(0.16, 0.56, -0.27), vec3(0.22, 0.70, -0.18), 0.055));
+  a = vec3(0.86, 0.27, -0.25);
+  d = min(d, frond(p, a, vec3(0.76, 0.80, -0.27), vec3(0.50, 0.93, -0.18), 0.075));
+  d = min(d, frond(p, a, vec3(0.66, 0.76, -0.29), vec3(0.36, 0.76, -0.24), 0.065));
+  return min(d, frond(p, a, vec3(0.88, 0.72, -0.27), vec3(0.93, 0.86, -0.12), 0.065));
 }
 /** Small round leaves on stems, in two places. The second value is the distance from the middle of a leaf. */
 vec2 leaves(vec3 p) {
   vec2 best = vec2(1e3, 0);
   for (int k = 0; k < 2; k++) {
-    vec3 foot = k == 0 ? vec3(-0.60, 0.26, 0.22) : vec3(0.655, 0.25, 0.12);
+    vec3 foot = k == 0 ? vec3(-0.90, 0.26, 0.22) : vec3(0.955, 0.25, 0.12);
     float around = length(p - foot - vec3(0, 0.08, 0)) - 0.15;
     if (around > 0.05) { best = closer(best, vec2(around, 0)); continue; }
     for (int i = 0; i < 7; i++) {
@@ -150,61 +152,81 @@ vec2 leaves(vec3 p) {
 }
 
 // ---- The snails ----
-/** Where a snail sits, how large it is, and which way it goes: to the right or left, towards the viewer, uphill. */
-struct Snail { vec3 at; float size, way, yaw, pitch; };
+/** Where a snail sits, how large it is, and which way it goes: towards the viewer, uphill. All go to the right, see `AXIS`. */
+struct Snail { vec3 at; float size, yaw, pitch; };
 const Snail snails[3] = Snail[](
-  Snail(vec3(-0.385, 0.305, 0.10), 0.275, 1.0, 0.34, 0.02),
-  Snail(vec3(0.425, 0.512, -0.085), 0.222, -1.0, 0.22, -0.46),
-  Snail(vec3(0.465, 0.325, 0.215), 0.132, -1.0, 0.45, 0.0)
+  Snail(vec3(-0.42, 0.300, 0.08), 0.37, 0.34, 0.02),
+  Snail(vec3(0.500, 0.440, -0.060), 0.25, 0.20, 0.43),
+  Snail(vec3(0.55, 0.325, 0.225), 0.150, 0.45, 0.0)
 );
-/** The own space of a snail: x is ahead, y is up, and the shell is about 1.6 high. */
+/** The own space of a snail: x is ahead, y is up, and z is to its right. The shell is about 1.1 high. */
 vec3 toSnail(vec3 p, Snail s) {
   p = (p - s.at) / s.size;
-  p.x *= s.way;
   p.xz *= turn(-s.yaw);
   p.xy *= turn(-s.pitch);
   return p;
 }
-// How far the middle of the tube is from the middle of the shell at its mouth, how much it grows with a turn, and how thick it is
-const float FAR_OUT = 0.60, GROWTH = 1.95, THICK = 0.43;
-/** A tube that winds outwards: the distance, the turns up to the mouth, the angle on the tube, and the distance to the next winding. */
+// Nearly all snails have a shell that winds to the right: its tip points to the right side of the snail, up and to its
+// tail. So it is only seen on snails that go to the right. The mouth of the shell opens downwards, onto the back.
+const vec3 AXIS = vec3(-0.350, 0.451, 0.821), AHEAD = vec3(0.937, 0.168, 0.306), UP = vec3(0.0, 0.876, -0.482);
+// The middle of the tube at the mouth, its distance from the axis there, how much it grows with a turn, how thick it is,
+// how far it moves down along the axis, and the angle of the mouth below the front
+const vec3 MOUTH = vec3(0.16, 0.42, 0.06);
+const float FAR_OUT = 0.43, GROWTH = 2.0, THICK = 0.84, DOWN = 1.25, MOUTH_ANGLE = 0.30;
+/** A tube that winds around a cone: the distance, the turns up to the mouth, the angle on the tube, and the distance to the next winding. */
 vec4 shell(vec3 p) {
-  p -= vec3(-0.14, 0.86, 0.0);
-  p.yz *= turn(0.16);
-  float r = length(p.xy), turns = (atan(-p.y, p.x) - 1.05) / (2.0 * PI);
-  float n = min(floor(log(max(r, 0.03) / FAR_OUT) / log(GROWTH) - turns), floor(-turns));
+  p -= MOUTH;
+  vec3 q = vec3(dot(p, AHEAD), dot(p, UP), dot(p, AXIS)) + FAR_OUT * vec3(cos(MOUTH_ANGLE), -sin(MOUTH_ANGLE), -DOWN);
+  float r = length(q.xy), start = (atan(-q.y, q.x) - MOUTH_ANGLE) / (2.0 * PI);
+  start -= ceil(start);
   vec4 best = vec4(1e3);
-  for (int i = 0; i < 2; i++) {
-    float t = turns + n + float(i), beyond = 0.0;
-    if (t > 0.0) { beyond = sin(min(t * 2.0 * PI, PI * 0.5)) * r; t = 0.0; }
+  for (int i = -1; i < 5; i++) {
+    float t = start - float(i), beyond = 0.0;
+    if (t > 0.0) {
+      // In front of the mouth, which is cut off straight
+      if (t > 0.3) continue;
+      beyond = sin(t * 2.0 * PI) * r;
+      t = 0.0;
+    }
     float c = FAR_OUT * pow(GROWTH, t);
-    // The inner windings stick out towards the viewer
-    vec2 q = vec2((beyond > 0.0 ? sqrt(max(r * r - beyond * beyond, 0.0)) : r) - c, (p.z - 0.62 * (FAR_OUT - c)) / 1.25);
-    float d = length(vec3(q, beyond)) - c * THICK;
-    best = d < best.x ? vec4(d, t, atan(q.y, q.x), best.x - d) : vec4(best.xyz, min(best.w, d - best.x));
+    vec2 on = vec2((beyond > 0.0 ? cos(asin(clamp(beyond / max(r, 1e-4), 0.0, 1.0))) * r : r) - c, q.z + DOWN * c);
+    float d = length(on) - c * THICK;
+    // A thicker lip
+    if (t > -0.03) d -= 0.014 * smoothstep(-0.03, -0.012, t);
+    if (beyond > 0.0) d = length(vec2(max(d, 0.0), beyond));
+    best = d < best.x ? vec4(d, t, atan(on.y, on.x), best.x - d) : vec4(best.xyz, min(best.w, d - best.x));
   }
   return best;
 }
+/** The end of the eye stalk on this side. A snail moves them on their own, so one points more to the front. */
+vec3 tipOf(vec3 p) { return p.z > 0.0 ? vec3(1.46, 0.84, 0.20) : vec3(1.20, 1.00, 0.20); }
 float body(vec3 p) {
   vec3 q = vec3(p.xy, abs(p.z));
   // The foot is flat and wide, with a pointed tail
-  vec3 low = vec3(p.x, p.y * 1.5, p.z * 0.85);
-  float d = cone(low, vec3(-1.32, 0.05, 0), vec3(-0.45, 0.12, 0), 0.035, 0.23);
-  d = smin(d, cone(low, vec3(-0.45, 0.12, 0), vec3(0.70, 0.15, 0), 0.24, 0.20), 0.08);
-  // The neck and the head
-  d = smin(d, cone(p, vec3(0.20, 0.26, 0), vec3(0.93, 0.46, 0), 0.27, 0.20), 0.20);
-  d = smin(d, length((p - vec3(1.02, 0.57, 0)) * vec3(0.9, 1.0, 1.0)) - 0.20, 0.10);
-  // Two long stalks with the eyes, and two short feelers
-  d = smin(d, cone(q, vec3(1.04, 0.68, 0.075), vec3(1.20, 1.24, 0.21), 0.066, 0.046), 0.06);
-  return smin(d, cone(q, vec3(1.15, 0.50, 0.075), vec3(1.33, 0.36, 0.13), 0.045, 0.034), 0.04);
+  vec3 low = vec3(p.x, p.y * 1.6, p.z * 0.85);
+  float d = cone(low, vec3(-1.30, 0.03, 0), vec3(-0.45, 0.13, 0), 0.025, 0.18);
+  d = smin(d, cone(low, vec3(-0.45, 0.13, 0), vec3(0.85, 0.12, 0), 0.19, 0.15), 0.06);
+  // Its thin edge lies on the ground
+  d = smin(d, (length((p - vec3(-0.10, 0.03, 0)) / vec3(1.14, 0.075, 0.27)) - 1.0) * 0.07, 0.05);
+  // The back goes up into the shell, and ahead of it is the neck with the head
+  d = smin(d, cone(p, vec3(0.02, 0.36, 0.05), vec3(0.42, 0.29, 0.02), 0.31, 0.24), 0.10);
+  d = smin(d, cone(p, vec3(0.45, 0.27, 0), vec3(1.02, 0.33, 0), 0.21, 0.150), 0.10);
+  d = smin(d, length((p - vec3(1.10, 0.31, 0)) * vec3(0.95, 1.0, 1.0)) - 0.150, 0.08);
+  // Two long, thin stalks with the eyes at their tips, and two short feelers
+  vec3 tip = tipOf(p);
+  vec2 stalk = bent(q, vec3(1.10, 0.40, 0.065), vec3(mix(1.10, tip.x, 0.25), 0.72, 0.10), tip);
+  d = smin(d, stalk.x - mix(0.048, 0.023, sqrt(stalk.y)), 0.05);
+  d = smin(d, length(q - tip) - 0.040, 0.03);
+  return smin(d, cone(q, vec3(1.19, 0.25, 0.06), vec3(1.33, 0.13, 0.10), 0.032, 0.022), 0.03);
 }
-float eyes(vec3 p) { return length(vec3(p.xy, abs(p.z)) - vec3(1.215, 1.29, 0.218)) - 0.088; }
+/** Only small dark dots at the tips of the stalks. */
+float eyes(vec3 p) { return length(vec3(p.xy, abs(p.z)) - tipOf(p) - vec3(0.010, 0.014, 0.016)) - 0.031; }
 /** The closest part of all the snails. */
 vec2 snail(vec3 p) {
   vec2 best = vec2(1e3, 0);
   for (int i = 0; i < 3; i++) {
     Snail s = snails[i];
-    float around = length(p - s.at - vec3(0, 0.7 * s.size, 0)) - 1.75 * s.size;
+    float around = length(p - s.at - vec3(0, 0.45 * s.size, 0)) - 1.50 * s.size;
     if (around > 0.06) { best = closer(best, vec2(around, 0)); continue; }
     vec3 q = toSnail(p, s);
     vec2 one = closer(vec2(shell(q).x * 0.8, SHELL), closer(vec2(body(q) * 0.75, BODY), vec2(eyes(q), EYE)));
@@ -225,6 +247,8 @@ vec2 scene(vec3 p) {
   best = closer(best, snail(p));
   return vec2(best.x * 0.9, best.y);
 }
+/** Snail skin has rows of long, flat bumps with furrows between them. This is the distance to the closest furrow. */
+float skin(vec3 q) { return pebbles(q * vec3(27.0, 40.0, 40.0) + 1.2 * noise(q * 9.0)).y; }
 bool atGlass(vec3 p) { return max(abs(p.x) - HALF.x, abs(p.z) - HALF.y) > -0.0135; }
 float detail(vec3 p) {
   vec2 d = scene(p);
@@ -244,7 +268,7 @@ float detail(vec3 p) {
   }
   if (d.y >= BODY && d.y < EYE) {
     Snail s = snails[int(d.y - BODY)];
-    return d.x - 0.011 * s.size * noise(toSnail(p, s) * vec3(20.0, 27.0, 27.0));
+    return d.x - 0.006 * s.size * smoothstep(0.0, 0.5, skin(toSnail(p, s))) * smoothstep(0.62, 0.42, toSnail(p, s).y);
   }
   return d.x;
 }
@@ -273,7 +297,7 @@ void surface(vec3 p, vec3 n, inout Surface s) {
       s.color = mix(vec3(0.075, 0.15, 0.022), vec3(0.24, 0.34, 0.045), smoothstep(0.3, 0.7, fbm(p * 9.0))) * (0.45 + 0.9 * noise(p * 95.0));
     }
   } else if (kind == BRANCH) {
-    s.color = mix(vec3(0.085, 0.045, 0.025), vec3(0.30, 0.185, 0.105), fbm(p * vec3(12.0, 55.0, 55.0)));
+    s.color = mix(vec3(0.050, 0.026, 0.015), vec3(0.175, 0.100, 0.056), fbm(p * vec3(12.0, 55.0, 55.0)));
     // Some moss on top of it
     s.color = mix(s.color, vec3(0.13, 0.20, 0.030) * (0.4 + noise(p * 95.0)), smoothstep(0.35, 0.6, n.y * 0.5 + noise(p * 14.0) * 0.45 + noise(p * 50.0) * 0.2 - 0.27));
     s.roughness = 0.85;
@@ -290,25 +314,27 @@ void surface(vec3 p, vec3 n, inout Surface s) {
   } else if (kind < BODY) {
     int i = int(kind - SHELL);
     vec4 at = shell(toSnail(p, snails[i]));
-    vec3 light = i == 0 ? vec3(0.80, 0.47, 0.16) : i == 1 ? vec3(0.82, 0.44, 0.31) : vec3(0.87, 0.66, 0.16);
-    vec3 dark = i == 1 ? vec3(0.21, 0.050, 0.035) : vec3(0.115, 0.040, 0.016);
-    // Dark bands follow the windings, so that the spiral is seen from far away
-    float band = smoothstep(0.30, 0.20, abs(at.z - 0.95)) + smoothstep(0.17, 0.09, abs(at.z - 0.22));
-    float streak = noise(vec3(at.y * 60.0, at.z * 1.5, 4.0));
-    s.color = mix(light * (0.78 + 0.35 * streak), dark, clamp(band, 0.0, 1.0) * 0.92);
-    s.color *= mix(0.25, 1.0, smoothstep(0.0, 0.09, at.w));
-    s.roughness = 0.26;
+    vec3 light = i == 0 ? vec3(0.62, 0.40, 0.19) : i == 1 ? vec3(0.66, 0.36, 0.24) : vec3(0.76, 0.58, 0.17);
+    vec3 dark = i == 1 ? vec3(0.20, 0.062, 0.040) : vec3(0.105, 0.045, 0.020);
+    // Dark bands follow the windings. The upper ones are seen on all of them, up to the tip.
+    float band = smoothstep(0.17, 0.09, abs(at.z - 0.78)) + smoothstep(0.20, 0.11, abs(at.z - 0.12)) + smoothstep(0.13, 0.06, abs(at.z + 0.50));
+    float streak = noise(vec3(at.y * 55.0, at.z * 1.5, 4.0)), blotch = noise(vec3(at.y * 14.0, at.z * 3.0, 9.0));
+    s.color = mix(light * (0.70 + 0.35 * streak + 0.2 * blotch), dark * (0.8 + 0.6 * streak), clamp(band, 0.0, 1.0) * (0.72 + 0.25 * blotch));
+    // The oldest part at the tip is worn and pale, and the lip is light
+    s.color = mix(s.color, light * 1.05, 0.6 * smoothstep(-2.6, -3.6, at.y));
+    s.color = mix(s.color, vec3(0.50, 0.36, 0.24), smoothstep(-0.026, -0.014, at.y));
+    s.color *= mix(0.35, 1.0, smoothstep(0.0, 0.05, at.w));
+    s.roughness = 0.24 + 0.14 * streak;
   } else if (kind < EYE) {
     vec3 q = toSnail(p, snails[int(kind - BODY)]);
-    s.color = mix(vec3(0.50, 0.33, 0.19), vec3(0.68, 0.49, 0.30), smoothstep(0.1, 0.8, noise(q * vec3(20.0, 27.0, 27.0))));
-    // Darker on its back and at the edge of its foot
-    s.color *= mix(0.62, 1.08, smoothstep(0.0, 0.30, q.y)) * mix(1.0, 0.72, smoothstep(0.5, 1.0, n.y));
-    s.roughness = 0.32;
+    // Gray brown on the back, and paler down to the edge of the foot
+    vec3 c = mix(vec3(0.66, 0.56, 0.41), vec3(0.40, 0.31, 0.21), smoothstep(0.10, 0.48, q.y + 0.08 * (noise(q * 6.0) - 0.5)));
+    s.color = c * mix(1.0, mix(0.70, 1.10, smoothstep(0.0, 0.5, skin(q))), smoothstep(0.62, 0.42, q.y));
+    // It is wet
+    s.roughness = 0.27;
   } else {
     s.color = vec3(0.012, 0.010, 0.010);
     s.roughness = 0.12;
-    // A large gleam, so that they look alive
-    s.emission = vec3(0.9) * smoothstep(0.90, 0.93, dot(n, normalize(vec3(-0.42, 0.62, 0.66))));
   }
 }
 /** No flames, but a soft window in the flat glass in front, which shows that there is glass. */
@@ -317,7 +343,7 @@ vec3 glow(vec3 ro, vec3 rd, float far) {
   if (rd.z > -0.5 || t < 0.0 || t > far + 0.01) return vec3(0);
   vec2 at = ro.xy + rd.xy * t;
   if (abs(at.x) > HALF.x || at.y > EAVES || at.y < FLOOR) return vec3(0);
-  float x = at.x + at.y * 0.55;
+  float x = at.x + 0.22 + at.y * 0.55;
   float shine = smoothstep(0.62, 0.63, x) * smoothstep(0.80, 0.79, x) + 0.8 * smoothstep(0.83, 0.84, x) * smoothstep(0.88, 0.87, x);
   return vec3(0.065, 0.068, 0.07) * shine * smoothstep(0.2, 0.8, at.y);
 }

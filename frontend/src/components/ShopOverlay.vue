@@ -498,7 +498,7 @@ p {
 }
 
 .decoration {
-  width: min(138px, 100%);
+  width: min(190px, 100%);
   height: 108px;
 }
 
