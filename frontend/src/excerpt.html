@@ -14,6 +14,11 @@
         margin: 0;
         overflow: hidden;
       }
+
+      /* One finger scrolls. What two fingers do is up to the script below. */
+      html {
+        touch-action: pan-x pan-y;
+      }
     </style>
     <script>
       const tell = (message) => parent.postMessage(message, '*')
@@ -33,7 +38,109 @@
           () => tell('ready'),
         )
         addEventListener('resize', () => viewer.resize())
+        letFingersZoom(viewer)
       })
+
+      // Google's viewer only zooms with its small buttons, in fixed steps. So two fingers first enlarge the pages as a
+      // picture, and the viewer takes over with its nearest size when they let go. Its elements have no official names:
+      // if they are gone one day, only this stops working.
+      function letFingersZoom(viewer) {
+        // How wide a page gets under the fingers. Google draws none much narrower, and none wider.
+        const narrowest = 300
+        const widest = 1280
+        let pinch
+
+        const pagesIn = (content) => [...content.querySelectorAll('.pageImageDisplay')]
+        /** The middle between the first two fingers, and how far they are apart. */
+        const measure = ([one, two]) => ({
+          x: (one.clientX + two.clientX) / 2,
+          y: (one.clientY + two.clientY) / 2,
+          distance: Math.hypot(one.clientX - two.clientX, one.clientY - two.clientY) || 1,
+        })
+        /** The page for which this is the smallest. */
+        const pageWith = (content, distance) => {
+          const boxes = pagesIn(content).map((page) => page.getBoundingClientRect())
+          return boxes.sort((one, other) => distance(one) - distance(other))[0]
+        }
+
+        function start({ target, touches }) {
+          const scroller = target.closest?.('.overflow-scrolling')
+          const content = scroller?.firstElementChild
+          if (!content) return
+          const fingers = measure(touches)
+          const page = pageWith(content, ({ top, bottom }) => Math.max(top - fingers.y, fingers.y - bottom))
+          if (!page) return
+          const { left, top } = content.getBoundingClientRect()
+          pinch = {
+            scroller,
+            content,
+            fingers,
+            now: fingers,
+            factor: 1,
+            pageWidth: page.width,
+            height: scroller.scrollHeight,
+            // The place between the fingers, in the content and as a part of its page.
+            place: { x: fingers.x - left, y: fingers.y - top },
+            part: { x: (fingers.x - page.left) / page.width, y: (fingers.y - page.top) / page.height },
+          }
+        }
+
+        function move(touches) {
+          const { scroller, content, fingers, pageWidth, place } = pinch
+          const now = measure(touches)
+          const least = Math.min(1, narrowest / pageWidth)
+          const most = Math.max(1, widest / pageWidth)
+          const factor = Math.min(most, Math.max(least, now.distance / fingers.distance))
+          Object.assign(pinch, { now, factor })
+          const { left, top } = scroller.getBoundingClientRect()
+          const x = now.x - (left - scroller.scrollLeft) - place.x * factor
+          const y = now.y - (top - scroller.scrollTop) - place.y * factor
+          content.style.transformOrigin = '0 0'
+          content.style.transform = `translate(${x}px, ${y}px) scale(${factor})`
+        }
+
+        /** Goes on for as long as the size of the viewer gets closer to that of the picture. */
+        function zoomTo(factor, scroller, height) {
+          const size = () => scroller.scrollHeight / height
+          const [go, goBack] = factor > 1 ? ['zoomIn', 'zoomOut'] : ['zoomOut', 'zoomIn']
+          for (;;) {
+            const before = size()
+            viewer[go]()
+            if (size() === before) return
+            if (Math.abs(size() - factor) > Math.abs(before - factor)) return viewer[goBack]()
+          }
+        }
+
+        function end() {
+          const { scroller, content, now, factor, height, place, part } = pinch
+          pinch = undefined
+          content.style.transform = ''
+          // Two fingers that only rest on the page are never completely still.
+          if (Math.abs(factor - 1) > 0.05) zoomTo(factor, scroller, height)
+          // The viewer has drawn all pages anew. The space between them never grows, so this is only roughly the place,
+          // but enough to find its page again.
+          const { top } = content.getBoundingClientRect()
+          const y = top + place.y * (scroller.scrollHeight / height)
+          const page = pageWith(content, (box) => Math.abs(box.top + part.y * box.height - y))
+          if (!page) return
+          scroller.scrollLeft += page.left + part.x * page.width - now.x
+          scroller.scrollTop += page.top + part.y * page.height - now.y
+        }
+
+        const listen = (name, listener) => document.addEventListener(name, listener, { capture: true, passive: false })
+        listen('touchstart', (event) => {
+          if (event.touches.length === 2 && !pinch) start(event)
+          if (pinch && event.cancelable) event.preventDefault()
+        })
+        listen('touchmove', (event) => {
+          if (!pinch || event.touches.length < 2) return
+          if (event.cancelable) event.preventDefault()
+          move(event.touches)
+        })
+        for (const name of ['touchend', 'touchcancel']) {
+          listen(name, ({ touches }) => pinch && touches.length < 2 && end())
+        }
+      }
     </script>
   </body>
 </html>

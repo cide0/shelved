@@ -253,6 +253,7 @@ Notes: There is no message with a request and no date for giving a book back. An
   - If your edition has no summary, the one of another edition with the same title and author is shown. The link then leads to that edition.
   - On a keyboard, press Tab to reach the link. The book turns to its back by itself.
 - **Look inside:** Some books have the button **Google Preview** below the closed book. It opens the preview pages of Google Books in a window inside the app. The X, the Esc key or a click beside the window closes it.
+  - On phones, you pinch with two fingers to zoom, and move one finger to see another part. The place between your fingers stays where it is. When you let go, the page takes the nearest size that Google offers, so it can jump a little.
   - If your edition has no preview, the one of another edition with the same title and author opens. Its pages can look different from your book.
   - Without the button, Google Books has no preview that the app may show.
 - **Open it:** Click or tap the closed book, or press Enter. If you have turned it or zoomed in, it first goes back to its whole cover.
