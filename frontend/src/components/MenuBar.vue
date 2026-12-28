@@ -33,10 +33,15 @@ header {
   gap: 12px;
 }
 
-/* On phones, it is below the shelf. */
+/* On phones, it is below the shelf, and the space between all of its buttons is the same. */
 @media (max-width: 759px), (max-height: 500px) {
   header {
     order: 1;
+    justify-content: space-between;
+  }
+
+  header > :deep(a) {
+    margin-right: 0;
   }
 }
 

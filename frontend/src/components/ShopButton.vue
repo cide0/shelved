@@ -43,6 +43,8 @@ function showSpin() {
     <span class="hidden">Shop, you have </span>
     <CoinBalance class="content" />
   </button>
+  <!-- Until the balance is loaded, so that the buttons beside it hardly move then. -->
+  <span v-else class="space" />
   <ShopOverlay v-if="open === 'shop'" @close="open = undefined" @unbox="open = 'box'" @spin="showSpin" />
   <UnboxOverlay v-else-if="open === 'box'" :key="boxes" @close="open = undefined" @again="boxes++" />
 </template>
@@ -65,6 +67,11 @@ button {
 
 .content {
   gap: 10px;
+}
+
+/* About as wide as a balance with four digits. */
+.space {
+  width: 96px;
 }
 
 /* While coins arrive, only the coin in it reacts. */
