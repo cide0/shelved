@@ -276,6 +276,8 @@ defineExpose({
   user-select: none;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
+  /* No colored flash of the browser over a tapped book, decoration or dog. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 .area:active {
