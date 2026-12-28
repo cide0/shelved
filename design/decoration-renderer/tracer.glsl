@@ -5,6 +5,7 @@ uniform int uPass;
 uniform float uPixel;      // units per pixel
 uniform vec3 uTarget;
 uniform float uElevation;  // radians
+uniform vec2 uSlant;       // if it is not 0: how far everything runs to the left and up on its way to the back
 uniform vec3 uBoxMin, uBoxMax; // nothing of the object is outside
 uniform float uPhase;      // 0 to 1, for moving things
 uniform vec3 uKey;         // direction to the key light
@@ -260,9 +261,14 @@ void main() {
   float c = cos(uElevation), s = sin(uElevation);
   vec3 forward = vec3(0, -s, -c), upward = vec3(0, c, -s);
   const float FAR = 9.0; // a long lens
-  vec3 ro = uTarget - forward * FAR;
+  vec3 ro = uTarget - forward * FAR, rd = normalize(uTarget + vec3(1, 0, 0) * xy.x + upward * xy.y - ro);
+  if (uSlant != vec2(0)) {
+    // Like the shelf: the front is seen without any distortion, and all lines to the back are parallel
+    rd = normalize(vec3(uSlant.x, -uSlant.y, -1));
+    ro = vec3(uTarget.xy + xy, 0) - rd * FAR;
+  }
   float alpha;
-  vec3 veil, color = trace(ro, normalize(uTarget + vec3(1, 0, 0) * xy.x + upward * xy.y - ro), alpha, veil);
+  vec3 veil, color = trace(ro, rd, alpha, veil);
   if (any(isnan(color)) || any(isinf(color))) color = vec3(0);
   if (any(isnan(veil)) || any(isinf(veil))) veil = vec3(0);
   outVeil = vec4(veil, 0);

@@ -10,6 +10,8 @@ Run everything in this folder. The pictures go to `out/`, which is not part of t
 ## Make a picture
 1. `scenes/<name>.json`: size of the picture, `pixelsPerUnit`, `target` (the middle of the view), `box` (nothing of the object may be
    outside), light (`keyPower`, `dome`, `exposure`). Keep `elevation` 9 and the light values, so everything looks like one set.
+   Something with straight sides, such as the terrarium, needs `"slant": [0.123, 0.158]` instead of the elevation: then everything runs to the left and up on its
+   way to the back, at the same angle as the shelf (`shelfDepth` in frontend/src/shelf.ts).
 2. `scenes/<name>.glsl` (one unit = 100 shelf pixels, y is up, z is towards the viewer, the object stands on y = 0):
    - `vec2 scene(vec3 p)`: distance to the closest part, and the number of the part. Scale the distance by 0.6 to 0.8 if there is a lot of noise in it.
    - `float detail(vec3 p)`: the same distance (without the scale) minus fine relief. Only used for the normals.

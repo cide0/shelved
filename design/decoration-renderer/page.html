@@ -74,6 +74,7 @@ gl.uniform1i(u('uNoise64'), 0); gl.uniform1i(u('uNoise8'), 1); gl.uniform1i(u('u
 gl.uniform2f(u('uSize'), full.width, full.height); gl.uniform2f(u('uOrigin'), x0, y0)
 gl.uniform1f(u('uPixel'), 1 / (config.pixelsPerUnit * scale))
 gl.uniform3f(u('uTarget'), ...config.target); gl.uniform1f(u('uElevation'), ((config.elevation ?? 9) * Math.PI) / 180)
+gl.uniform2f(u('uSlant'), ...(config.slant ?? [0, 0]))
 gl.uniform3f(u('uBoxMin'), ...config.box[0]); gl.uniform3f(u('uBoxMax'), ...config.box[1])
 gl.uniform3f(u('uKey'), ...unit(config.key ?? [-0.55, 0.75, 0.75]))
 gl.uniform1f(u('uKeyPower'), config.keyPower ?? 7); gl.uniform1f(u('uDome'), config.dome ?? 0.8)

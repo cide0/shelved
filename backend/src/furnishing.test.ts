@@ -371,8 +371,8 @@ describe('decorations', () => {
     const { status, body } = await send(mira, 'POST', 'shelf/decorations', { kind: 'terrarium' })
     expect([status, body.coins]).toEqual([200, 2000])
     const [{ id }] = body.shelf.decorations
-    expect(await move([{ id, place: { bay: 0, x: 34 + 109 } }])).toBe(204)
-    expect(await move([{ id, place: { bay: 0, x: 34 + 108 } }])).toBe(400)
+    expect(await move([{ id, place: { bay: 0, x: 34 + 110.5 } }])).toBe(204)
+    expect(await move([{ id, place: { bay: 0, x: 34 + 110 } }])).toBe(400)
   })
 
   it.each([undefined, {}, { kind: 'dog' }, { kind: ['plant'] }, { kind: null }, { kind: 'toString' }])('can’t be bought with %o', async (fields) => {

@@ -155,9 +155,9 @@ vec2 leaves(vec3 p) {
 /** Where a snail sits, how large it is, and which way it goes: towards the viewer, uphill. All go to the right, see `AXIS`. */
 struct Snail { vec3 at; float size, yaw, pitch; };
 const Snail snails[3] = Snail[](
-  Snail(vec3(-0.40, 0.300, 0.09), 0.41, 0.34, 0.02),
-  Snail(vec3(0.500, 0.440, -0.060), 0.28, 0.22, 0.43),
-  Snail(vec3(0.54, 0.325, 0.225), 0.170, 0.45, 0.0)
+  Snail(vec3(-0.26, 0.326, 0.13), 0.21, 0.34, 0.03),
+  Snail(vec3(0.580, 0.482, -0.070), 0.16, 0.22, 0.42),
+  Snail(vec3(0.50, 0.328, 0.215), 0.115, 0.45, 0.0)
 );
 /** The own space of a snail: x is ahead, y is up, and z is to its right. The shell is about 1 high. */
 vec3 toSnail(vec3 p, Snail s) {
