@@ -624,11 +624,11 @@ The logo is the word “shelved” in Figtree, with books in place of the l and 
 
 ### Favicon
 
-The favicon is a circle with the three books from the logo on a black background.
+The favicon is a circle with the three books from the logo on a dark gray background.
 
-![Three purple books on a black circle, one upright and two leaning in a v shape](design/logo/shelved-favicon.svg)
+![Three purple books on a dark gray circle, one upright and two leaning in a v shape](design/logo/shelved-favicon.svg)
 
-- **Colors:** black background (#000000), books and lines in the same purples as in the logo.
+- **Colors:** dark gray background (#32353B), like the buttons in the menu bar, books and lines in the same purples as in the logo.
 - **File:** `design/logo/shelved-favicon.svg`, which is transparent outside the circle.
 
 ## AGENTS.md
