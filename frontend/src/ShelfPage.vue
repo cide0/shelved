@@ -9,10 +9,12 @@ import type { Wish } from '../../shared/wishes.ts'
 import { addedOnVisit, loadBooks, saveMoves } from './books.ts'
 import { loanNews, useBorrowing } from './borrowing.ts'
 import AddBookOverlay from './components/AddBookOverlay.vue'
+import BookListOverlay from './components/BookListOverlay.vue'
 import ColorPanel from './components/ColorPanel.vue'
 import GiftIcon from './components/GiftIcon.vue'
 import IconButton from './components/IconButton.vue'
 import InputField from './components/InputField.vue'
+import ListIcon from './components/ListIcon.vue'
 import MenuBar from './components/MenuBar.vue'
 import SearchIcon from './components/SearchIcon.vue'
 import ShelfBooks from './components/ShelfBooks.vue'
@@ -358,9 +360,15 @@ function openTop() {
   isTopOpen.value = true
 }
 
-/** From the top 5 to its place on the shelf, where it is taken out as if it had been clicked there. */
-async function openFromTop({ id, title }: Book, byKeyboard: boolean) {
-  isTopOpen.value = false
+const isListOpen = ref(false)
+function openList() {
+  shelfBooks.value?.letGo()
+  isListOpen.value = true
+}
+
+/** From the top 5 or the list to its place on the shelf, where it is taken out as if it had been clicked there. */
+async function openFromOverlay({ id, title }: Book, byKeyboard: boolean) {
+  isTopOpen.value = isListOpen.value = false
   // The overlay first gives the focus back.
   await nextTick()
   // A click on the shelf takes it away too. Otherwise, its frame would appear when Esc puts the book back.
@@ -472,23 +480,32 @@ function press(event: PointerEvent) {
           >
             <StarIcon />
           </IconButton>
-          <form class="search" role="search" @submit.prevent="submitSearch">
-            <InputField
-              v-model="search"
-              label="Search title or author"
-              label-hidden
-              clearable
-              placeholder="Search title or author"
-              name="search"
-              autocomplete="off"
-              spellcheck="false"
-              enterkeyhint="search"
-              maxlength="200"
-              @keydown.esc="endSearch"
+          <div class="lookup">
+            <IconButton
+              :class="{ unknown: !loaded }"
+              :label="owner ? `${owner.username}’s books as a list` : 'Your books as a list'"
+              @click="openList"
             >
-              <template #icon><SearchIcon /></template>
-            </InputField>
-          </form>
+              <ListIcon />
+            </IconButton>
+            <form class="search" role="search" @submit.prevent="submitSearch">
+              <InputField
+                v-model="search"
+                label="Search title or author"
+                label-hidden
+                clearable
+                placeholder="Search title or author"
+                name="search"
+                autocomplete="off"
+                spellcheck="false"
+                enterkeyhint="search"
+                maxlength="200"
+                @keydown.esc="endSearch"
+              >
+                <template #icon><SearchIcon /></template>
+              </InputField>
+            </form>
+          </div>
         </div>
       </div>
       <p v-if="failed" class="error" role="alert">
@@ -548,7 +565,14 @@ function press(event: PointerEvent) {
       :error="savingTop.errors.form"
       @close="isTopOpen = false"
       @change="changeTop"
-      @open="openFromTop"
+      @open="openFromOverlay"
+    />
+    <BookListOverlay
+      v-if="isListOpen"
+      :friend="owner"
+      :books="books"
+      @close="isListOpen = false"
+      @open="openFromOverlay"
     />
     <WishlistOverlay
       v-if="wishlist"
@@ -683,9 +707,15 @@ h1 {
   gap: 8px;
 }
 
+.lookup,
 .search {
   min-width: 0;
   flex: 1;
+}
+
+.lookup {
+  display: flex;
+  gap: inherit;
 }
 
 .error {
@@ -812,7 +842,7 @@ h1 {
     flex: none;
   }
 
-  /* The star of a friend's shelf goes next to the gift, and the search gets the line below. */
+  /* The star of a friend's shelf goes next to the gift, and the list and the search get the line below. */
   .row:has(> .friend) {
     flex-flow: wrap;
     align-items: center;
@@ -829,14 +859,37 @@ h1 {
     display: contents;
   }
 
-  .friend + .find .search {
+  .friend + .find .lookup {
     flex: 0 0 100%;
   }
 }
 
-/* So that the whole placeholder fits next to the button. */
+/* The space for the X is only needed when there is a text. */
+.search :deep(input:placeholder-shown) {
+  padding-right: 8px;
+}
+
+/* So that the whole placeholder fits next to the buttons. */
+@media (max-width: 389px) {
+  .search :deep(input)::placeholder {
+    font-size: 0.875rem;
+  }
+}
+
 @media (max-width: 359px) {
-  .title:not(.friend) + .find .search :deep(input)::placeholder {
+  .find {
+    gap: 6px;
+  }
+
+  .search :deep(input) {
+    padding-left: 34px;
+  }
+
+  .search :deep(svg:has(+ input)) {
+    left: 10px;
+  }
+
+  .search :deep(input)::placeholder {
     font-size: 0.75rem;
   }
 }

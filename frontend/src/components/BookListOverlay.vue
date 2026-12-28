@@ -1,0 +1,246 @@
+<script setup lang="ts">
+// All books on a shelf as a list, in which one can be found by its title or author and opened.
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import type { Book } from '../../../shared/books.ts'
+import type { Person } from '../../../shared/friends.ts'
+import { isPhone } from '../device.ts'
+import { matches, wordsOf } from '../matching.ts'
+import AppOverlay from './AppOverlay.vue'
+import InputField from './InputField.vue'
+import LazyCover from './LazyCover.vue'
+import LoanNote from './LoanNote.vue'
+import SearchIcon from './SearchIcon.vue'
+
+const { friend, books } = defineProps<{
+  /** Whose shelf it is. Without a friend, it is the user's own one. */
+  friend?: Person
+  /** All on the shelf. */
+  books: Book[]
+}>()
+const emit = defineEmits<{
+  close: []
+  /** A book should be taken off the shelf. */
+  open: [book: Book, byKeyboard: boolean]
+}>()
+
+/** Upper and lower case only matter between titles that are the same otherwise, and "Part 2" is before "Part 10". */
+const { compare } = new Intl.Collator('en', { numeric: true })
+const sorted = computed(() => [...books].sort((a, b) => compare(a.title, b.title) || compare(a.author, b.author)))
+
+const search = ref('')
+const found = computed(() => {
+  const words = wordsOf(search.value)
+  return sorted.value.filter((book) => matches(book, words))
+})
+const emptyText = computed(() => {
+  if (found.value.length) return ''
+  if (books.length) return 'No matching books'
+  return friend ? `${friend.username} has no books here yet.` : 'Your shelf is still empty. Add a book with the plus button.'
+})
+
+/** A full shelf would make a phone wait for all of its rows, so more of them only follow while the user scrolls. */
+const rowsAtOnce = 30
+const limit = ref(rowsAtOnce)
+const shown = computed(() => found.value.slice(0, limit.value))
+/** Lies over the last rows as long as there are more, so that these are there before the user has reached the end. */
+const more = useTemplateRef('more')
+const observer = new IntersectionObserver((entries) => {
+  if (entries.some(({ isIntersecting }) => isIntersecting)) limit.value += rowsAtOnce
+})
+// It only tells when something changes, so it has to look again after each time.
+watch(
+  [more, shown],
+  () => {
+    observer.disconnect()
+    if (more.value) observer.observe(more.value)
+  },
+  { flush: 'post' },
+)
+onBeforeUnmount(() => observer.disconnect())
+
+/** The first match is always visible, also after the user has scrolled down. */
+const content = useTemplateRef('content')
+watch(search, async () => {
+  limit.value = rowsAtOnce
+  await nextTick()
+  content.value?.scrollIntoView({ block: 'start' })
+})
+
+/** Esc first ends the search, and closes the overlay after that. */
+function endSearch(event: KeyboardEvent) {
+  if (!search.value) return
+  event.preventDefault()
+  search.value = ''
+}
+
+/** Enter closes the keyboard of a phone, which covers a part of the list. */
+function submitSearch() {
+  if (isPhone()) (document.activeElement as HTMLElement | null)?.blur()
+}
+
+/** The second click of a double click was meant for the button that opened the overlay. */
+const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', book, !detail)
+</script>
+
+<template>
+  <AppOverlay :title="friend ? `${friend.username}’s books` : 'Your books'" :steady="books.length > 0" @close="emit('close')">
+    <div ref="content" class="books">
+      <!-- On a phone, the keyboard would cover the books, so it only opens when the user wants it. -->
+      <form v-if="books.length" class="search" role="search" @submit.prevent="submitSearch">
+        <InputField
+          v-model="search"
+          label="Search title or author"
+          label-hidden
+          clearable
+          placeholder="Search title or author"
+          name="list-search"
+          autocomplete="off"
+          spellcheck="false"
+          enterkeyhint="search"
+          maxlength="200"
+          :autofocus="!isPhone()"
+          @keydown.esc="endSearch"
+        >
+          <template #icon><SearchIcon /></template>
+        </InputField>
+      </form>
+      <p role="status">{{ emptyText }}</p>
+      <ul v-if="shown.length">
+        <li v-for="book in shown" :key="book.id">
+          <button type="button" @click="open(book, $event)">
+            <LazyCover class="cover" :book="book" />
+            <span class="text">
+              <strong>{{ book.title }}</strong>
+              <small>{{ book.author }}</small>
+              <LoanNote v-if="book.loan" class="loan" :loan="book.loan" :size="20" />
+            </span>
+          </button>
+        </li>
+      </ul>
+      <div v-if="shown.length < found.length" ref="more" class="more" />
+    </div>
+  </AppOverlay>
+</template>
+
+<style scoped>
+.books {
+  position: relative;
+}
+
+.more {
+  position: absolute;
+  bottom: 0;
+  height: min(1200px, 100%);
+  inset-inline: 0;
+  pointer-events: none;
+}
+
+/* Stays at the top while the list scrolls. As wide as the rows, which are a little wider than the content. */
+.search {
+  position: sticky;
+  z-index: 1;
+  top: -4px;
+  margin: -4px -8px 0;
+  padding: 4px 8px 8px;
+  background: var(--color-surface);
+}
+
+/* The space for the X is only needed when there is a text. Otherwise, small phones cut off the placeholder. */
+.search :deep(input:placeholder-shown) {
+  padding-right: 8px;
+}
+
+p {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.search + p:not(:empty) {
+  margin-top: 12px;
+}
+
+ul {
+  display: grid;
+  margin: 0 -8px -12px;
+  padding: 0;
+  grid-template-columns: minmax(0, 1fr);
+  list-style: none;
+}
+
+/* Those that can't be seen are not drawn yet. */
+li {
+  contain-intrinsic-size: auto 88px;
+  content-visibility: auto;
+}
+
+button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  gap: 16px;
+  text-align: left;
+  transition: background-color 0.15s;
+}
+
+/* Inside of the row, which cuts off everything around it. */
+button:focus-visible {
+  outline-offset: -2px;
+}
+
+button:active {
+  background: var(--color-surface-hover);
+}
+
+.cover {
+  width: 48px;
+  flex: none;
+}
+
+.text {
+  min-width: 0;
+  flex: 1;
+  line-height: 1.3;
+}
+
+strong,
+small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+small {
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  -webkit-line-clamp: 1;
+}
+
+.loan {
+  margin-top: 4px;
+  font-size: 0.875rem;
+  gap: 6px;
+}
+
+@media (hover: hover) {
+  button:hover:not(:active) {
+    background: var(--color-surface-raised);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}
+</style>
