@@ -295,7 +295,7 @@ Notes: A quote or a note has up to 500 characters and needs a page number from 1
 
 You can make a cover yourself, on computers and phones. "Create cover" is in the window "Change cover" of each of your books. It costs 2,500 coins, which you only pay at the end. The button is gray while you don't have enough coins.
 
-- **The page:** The cover lies flat in front of you: back, spine and front, as thick as your book. You start with the back, as it is the furthest to the left. The buttons above the cover switch between the three parts, or just click a part. Phones show one part at a time.
+- **The page:** The cover lies flat in front of you: back, spine and front, as thick as your book. You start with the back, as it is the furthest to the left. The buttons above the cover switch between the three parts, or just click a part. Phones show one part at a time, and have no bar with the logo and your coins here, so that there is more room.
 - **Zoom in on it:** On phones, pinch with two fingers to see the cover from close up, up to six times as large, for example to place something on the narrow spine. The place between your fingers stays where it is. Move the cover with two fingers, or with one where no shape or title is. Pinch the other way to see the whole part again.
 - **Colors:** Each part has its own color. Choose one of 24, or mix any other with the round button at the end.
 - **Shapes:** There are 50, such as a heart, flowers, a cat and an open book. Each part has room for 5. Click a shape to add it, and drag it to where you want it.

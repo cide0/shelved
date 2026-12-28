@@ -445,6 +445,24 @@ h1 {
   }
 }
 
+/* Phones have no bar at the top, so that there is more room for the cover and the panel. The arrow leads back. */
+@media (max-width: 759px), (max-height: 500px) {
+  header {
+    display: none;
+  }
+}
+
+/* The cover is at the upper edge there, and everything but it and the panel only needs 214px. */
+@media (max-width: 759px) and (min-height: 501px) {
+  .stage {
+    border-radius: 0 0 16px 16px;
+  }
+
+  .flat {
+    height: min(50dvh - 107px, 340px);
+  }
+}
+
 @media (max-width: 429px) {
   h1 {
     font-size: 1.125rem;
@@ -473,11 +491,8 @@ h1 {
 
 /* Low windows and phones that are held sideways: the panel stays next to the cover. */
 @media (max-height: 500px) {
-  header {
-    padding: 4px 16px;
-  }
-
   main {
+    padding-top: 8px;
     grid-template-columns: minmax(0, 1fr) clamp(236px, 40%, 392px);
   }
 
