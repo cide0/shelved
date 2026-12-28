@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The balance in the menu bar. It opens the shop, and the box for a random cover from there.
+// The balance in the menu bar, on phones only its coin. It opens the shop, and the box for a random cover from there.
 import { ref, useTemplateRef, watch } from 'vue'
 import { balance, coinsFlying } from '../coins.ts'
 import { useCoinWiggle } from '../coinWiggle.ts'
@@ -91,37 +91,27 @@ button:active:not(.still) {
   }
 }
 
-/* A balance with seven digits also fits next to the buttons. */
-@media (max-width: 479px) {
+/* On phones, it is as round and as large as the other buttons in MenuBar.vue, and the number is only read aloud. The shop
+   shows it. */
+@media (max-width: 759px), (max-height: 500px) {
   button {
-    padding: 0 12px 0 8px;
+    width: var(--button, 48px);
+    height: var(--button, 48px);
+    justify-content: center;
+    padding: 0;
+    border-radius: 50%;
   }
 
-  .content {
-    gap: 6px;
-  }
-}
-
-@media (max-width: 379px) {
-  button {
-    height: 44px;
-    padding: 0 10px 0 7px;
-    font-size: 0.875rem;
+  .content > :deep(span) {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
   }
 
-  .content {
-    gap: 5px;
-  }
-}
-
-@media (max-width: 349px) {
-  button {
-    height: 40px;
-    padding: 0 8px 0 5px;
-  }
-
-  .content {
-    gap: 4px;
+  .space {
+    width: var(--button, 48px);
   }
 }
 </style>
