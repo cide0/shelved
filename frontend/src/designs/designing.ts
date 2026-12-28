@@ -127,6 +127,11 @@ export function useDesigning(start: Design, book: () => CoveredBook) {
     if (hasChanged()) remember(before.value)
     before.value = undefined
   }
+  /** As if the change that goes on had never begun. */
+  function cancel() {
+    if (before.value) design.value = before.value
+    before.value = undefined
+  }
   const canUndo = computed(() => past.value.length > 0 || hasChanged())
   const canRedo = computed(() => future.value.length > 0 && !hasChanged())
 
@@ -225,7 +230,7 @@ export function useDesigning(start: Design, book: () => CoveredBook) {
 
   return {
     design, part, picked, canUndo, canRedo, items, item, isFull, width, shift, label, labelBox,
-    change, undo, redo, begin, end, show, add, remove, bringToFront, clear,
+    change, undo, redo, begin, end, cancel, show, add, remove, bringToFront, clear,
     moveShape, resizeShape, turnShape, moveLabel, resizeLabel, nudge, pickNext,
   }
 }

@@ -1,14 +1,16 @@
 <script setup lang="ts">
 // The cover that is being made, laid flat: back, spine and front. The shapes and the title are dragged on it. Phones
-// show one part at a time.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
+// show one part at a time. Two fingers zoom into it.
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { placeOf, shapeSvg, spineShift } from '../../../shared/designs.ts'
 import { coverHeight, type CoverPart } from '../../../shared/patterns.ts'
+import { closeUp, type CoverView } from '../designs/closeUp.ts'
 import { flatPlaces, type CoveredBook, type Designing } from '../designs/designing.ts'
 import { reachOf } from '../designs/reach.ts'
 import { backLettering, fontOf, frontLettering, googleHeight, spineLettering, type Box } from '../designs/text.ts'
 import { isCalm } from '../device.ts'
 import { shading } from '../spineColors.ts'
+import { pinch, type Point } from '../zoom.ts'
 import CoverText from './CoverText.vue'
 
 const { designing, book } = defineProps<{ designing: Designing; book: CoveredBook }>()
@@ -47,8 +49,7 @@ const roundEnds = computed(() => {
 })
 
 /* What is seen */
-type View = [x: number, y: number, width: number, height: number]
-const view = shallowRef<View>([0, 0, 1, 1])
+const view = shallowRef<CoverView>([0, 0, 1, 1])
 /** How many drawing units a pixel is wide, for everything that has the same size on every screen. */
 const pixel = ref(1)
 const narrow = window.matchMedia('(max-width: 860px) and (min-height: 501px)')
@@ -59,7 +60,7 @@ const padding = 16
 let shape = 1
 let onScreen = 1
 
-function wantedView(): View {
+function wantedView(): CoverView {
   const [left, across] = isSingle.value ? [current.value.x, current.value.width] : [0, flatWidth.value]
   let [x, width, height] = [left - padding, across + 2 * padding, coverHeight + 2 * padding]
   if (width / height < shape) {
@@ -69,13 +70,13 @@ function wantedView(): View {
   return [x, coverHeight / 2 - height / 2, width, height]
 }
 
-function look(to: View) {
+function look(to: CoverView) {
   view.value = to
   pixel.value = to[2] / onScreen
 }
 
 let frame = 0
-/** To another part. */
+/** To the whole of the current part. */
 function glide() {
   cancelAnimationFrame(frame)
   const to = wantedView()
@@ -85,12 +86,38 @@ function glide() {
   const step = (now: number) => {
     const part = Math.min(1, Math.max(0, (now - start) / 320))
     const eased = 1 - (1 - part) ** 3
-    look(to.map((value, i) => from[i]! + (value - from[i]!) * eased) as View)
+    look(to.map((value, i) => from[i]! + (value - from[i]!) * eased) as CoverView)
     if (part < 1) frame = requestAnimationFrame(step)
   }
   frame = requestAnimationFrame(step)
 }
-watch(() => designing.part, glide)
+/** The part that the view belongs to. */
+let seen = designing.part
+/** To another part, but not while something is dragged there, which would no longer be below the finger. */
+function follow() {
+  if (drag || seen === designing.part) return
+  seen = designing.part
+  const { x, width } = current.value
+  // All parts are there, and the user has zoomed in on this one.
+  if (!isSingle.value && x < view.value[0] + view.value[2] && x + width > view.value[0]) return
+  glide()
+}
+watch(() => designing.part, follow)
+
+/** How much of the whole view is visible, from 0 to 1. */
+const share = () => view.value[2] / wantedView()[2]
+const isClose = () => share() < 0.999
+
+/** A new shape is never somewhere outside. */
+function showPicked() {
+  const box = frameBox.value
+  if (!box || !isClose()) return
+  const { item, label, labelBox, shift } = designing
+  const x = current.value.x + (item ? item.x + shift : label.x)
+  const y = item ? item.y : label.y + labelBox.height / 2
+  const [left, top, width, height] = view.value
+  if (x < left || x > left + width || y < top || y > top + height) glide()
+}
 
 function measure() {
   cancelAnimationFrame(frame)
@@ -153,6 +180,7 @@ interface Drag {
 }
 let drag: Drag | undefined
 
+/** On the current part. */
 function pointOf({ clientX, clientY }: PointerEvent): [x: number, y: number] {
   const { left, top } = flat.value!.getBoundingClientRect()
   return [
@@ -161,22 +189,24 @@ function pointOf({ clientX, clientY }: PointerEvent): [x: number, y: number] {
   ]
 }
 
-function press(event: PointerEvent) {
-  if (event.button || drag) return
-  const target = event.target as Element
-  // It belongs to the browser.
-  if (target.closest('a')) return
+/** What a press does at once: it removes the shape, or picks what is there. */
+function pick(target: Element) {
   if (target.closest('.kill')) return designing.remove()
-  const isHandle = Boolean(target.closest('.handle'))
-  if (!isHandle) {
-    const part = target.closest<SVGElement>('[data-part]')?.dataset.part as CoverPart | undefined
-    const picked = target.closest<SVGElement>('[data-item]')?.dataset.item
-    // A press beside the cover only lets go.
-    if (picked === undefined) return designing.show(part ?? designing.part)
-    designing.show(part!, picked === 'label' ? picked : Number(picked))
-  }
+  if (target.closest('.handle')) return
+  const part = target.closest<SVGElement>('[data-part]')?.dataset.part as CoverPart | undefined
+  const picked = target.closest<SVGElement>('[data-item]')?.dataset.item
+  // A press beside the cover only lets go.
+  if (picked === undefined) return designing.show(part ?? designing.part)
+  designing.show(part!, picked === 'label' ? picked : Number(picked))
+}
+
+const canDrag = (target: Element) => Boolean(target.closest('.handle, [data-item]'))
+const isLink = (target: Element) => Boolean(target.closest('a'))
+
+/** With what was pressed, which is picked already. */
+function startDrag(event: PointerEvent) {
+  const isHandle = Boolean((event.target as Element).closest('.handle'))
   const [x, y] = pointOf(event)
-  flat.value!.setPointerCapture(event.pointerId)
   const isLabel = designing.picked === 'label'
   const { label, labelBox, item, shift } = designing
   const from = isLabel ? { ...label, r: 0 } : { ...item!, x: item!.x + shift }
@@ -186,10 +216,24 @@ function press(event: PointerEvent) {
   }
 }
 
+function press(event: PointerEvent) {
+  if (event.pointerType === 'touch') return putDown(event)
+  if (event.button || drag || fingers.size) return
+  const target = event.target as Element
+  // It belongs to the browser.
+  if (isLink(target)) return
+  pick(target)
+  if (!canDrag(target)) return
+  flat.value!.setPointerCapture(event.pointerId)
+  startDrag(event)
+}
+
 const steps = [-180, -90, 0, 90, 180]
 
 function move(event: PointerEvent) {
+  if (fingers.has(event.pointerId) && !drag) return moveFinger(event)
   if (event.pointerId !== drag?.pointer) return
+  if (fingers.has(event.pointerId)) fingers.set(event.pointerId, spotOf(event))
   const [x, y] = pointOf(event)
   if (!drag.hasMoved && Math.hypot(x - drag.x, y - drag.y) / pixel.value < 4) return
   drag.hasMoved = true
@@ -198,8 +242,8 @@ function move(event: PointerEvent) {
   const isLabel = designing.picked === 'label'
   if (!drag.isHandle) {
     const [toX, toY] = [from.x + x - drag.x, from.y + y - drag.y]
-    // The title stays in the middle more easily.
-    if (isLabel) designing.moveLabel(Math.abs(toX - 80) < 3 ? 80 : toX, toY)
+    // The title stays in the middle more easily, which is as far on the screen at every zoom.
+    if (isLabel) designing.moveLabel(Math.abs(toX - 80) < 3 * share() ? 80 : toX, toY)
     else designing.moveShape(toX, toY)
     return
   }
@@ -214,9 +258,77 @@ function move(event: PointerEvent) {
 }
 
 function letGo(event: PointerEvent) {
+  if (fingers.delete(event.pointerId)) liftFinger(event)
   if (event.pointerId !== drag?.pointer) return
   drag = undefined
   designing.end()
+  follow()
+}
+
+/* Fingers. One of them drags, or moves the cover from a place where nothing is. Two of them zoom. */
+/** Where they were last on the element. */
+const fingers = new Map<number, Point>()
+/** What a single finger has pressed. It does nothing before it moves or is lifted, as a second one may follow. */
+let waiting: PointerEvent | undefined
+/** What was picked before the drag. */
+let before: Pick<Designing, 'part' | 'picked'>
+
+function spotOf({ clientX, clientY }: PointerEvent): Point {
+  const { left, top } = flat.value!.getBoundingClientRect()
+  return { x: clientX - left, y: clientY - top }
+}
+
+function putDown(event: PointerEvent) {
+  // The first finger: forget anything left over, so that it never counts as a pinch.
+  if (event.isPrimary && fingers.size) {
+    fingers.clear()
+    drag = undefined
+  }
+  if (fingers.size > 1 || (drag && !fingers.has(drag.pointer))) return
+  fingers.set(event.pointerId, spotOf(event))
+  // A link would not open any more.
+  if (!isLink(event.target as Element)) flat.value!.setPointerCapture(event.pointerId)
+  waiting = fingers.size > 1 ? undefined : event
+  if (!waiting) cancelDrag()
+}
+
+/** It was the start of a pinch. */
+function cancelDrag() {
+  if (!drag) return
+  if (drag.hasMoved) designing.cancel()
+  drag = undefined
+  designing.show(before.part, before.picked)
+}
+
+function moveFinger(event: PointerEvent) {
+  if (waiting) {
+    if (Math.hypot(event.clientX - waiting.clientX, event.clientY - waiting.clientY) < 4) return
+    const target = waiting.target as Element
+    if (canDrag(target) && !isLink(target)) {
+      before = { part: designing.part, picked: designing.picked }
+      pick(target)
+      startDrag(waiting)
+      waiting = undefined
+      // The panel ends all changes when something else is picked, so this one starts after that.
+      return void nextTick(() => move(event))
+    }
+    if (!isClose()) return
+    waiting = undefined
+  }
+  const from = fingers.get(event.pointerId)!
+  const to = spotOf(event)
+  const [other] = [...fingers].filter(([id]) => id !== event.pointerId).map(([, point]) => point)
+  fingers.set(event.pointerId, to)
+  if (!other && !isClose()) return
+  cancelAnimationFrame(frame)
+  const [start, end, factor] = other ? pinch(other, from, to) : [from, to]
+  look(closeUp(view.value, wantedView(), onScreen, start, end, factor))
+}
+
+function liftFinger({ type }: PointerEvent) {
+  const target = waiting?.target as Element | undefined
+  waiting = undefined
+  if (target && type === 'pointerup' && !isLink(target)) pick(target)
 }
 onBeforeUnmount(() => designing.end())
 
@@ -245,7 +357,12 @@ function pressKey(event: KeyboardEvent) {
 /** Also when the focus goes somewhere else while a key is held. */
 const releaseKey = () => !drag && designing.end()
 
-defineExpose({ focus: () => flat.value?.focus({ preventScroll: true }) })
+defineExpose({
+  focus: () => {
+    flat.value?.focus({ preventScroll: true })
+    showPicked()
+  },
+})
 </script>
 
 <template>
@@ -260,6 +377,7 @@ defineExpose({ focus: () => flat.value?.focus({ preventScroll: true }) })
     @pointermove="move"
     @pointerup="letGo"
     @pointercancel="letGo"
+    @touchmove.prevent
     @keydown="pressKey"
     @keyup="releaseKey"
     @blur="releaseKey"

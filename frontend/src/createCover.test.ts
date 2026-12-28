@@ -476,6 +476,140 @@ describe('the page', () => {
   })
 })
 
+describe('zooming in with two fingers', () => {
+  const viewOf = () => one('.flat')!.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number]
+  /** The place on the drawing that is seen at a point of the screen. */
+  const placeAt = (x: number, y: number) => {
+    const [left, top, width] = viewOf()
+    return [left + ((x - 10) * width) / 360, top + ((y - 100) * width) / 360] as const
+  }
+  const finger = async (type: string, pointerId: number, clientX: number, clientY: number, target = '.flat') => {
+    const event = { clientX, clientY, pointerId, isPrimary: pointerId === 1, pointerType: 'touch', bubbles: true }
+    one(target)!.dispatchEvent(new PointerEvent(`pointer${type}`, event))
+    await flushPromises()
+  }
+  /** Three times as close, around the middle of the element or another place. */
+  const zoomIn = async (first = '.flat', x = 190, y = 250) => {
+    await finger('down', 1, x - 20, y, first)
+    await finger('down', 2, x + 20, y)
+    await finger('move', 1, x - 60, y)
+    await finger('move', 2, x + 60, y)
+    await finger('up', 1, x - 60, y)
+    await finger('up', 2, x + 60, y)
+  }
+  const tabs = () => all('.tabs [aria-pressed="true"]').map(textOf)
+
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: /reduced-motion|max-width: 860px/.test(query) }))
+    vi.spyOn(SVGElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 100, 360, 300))
+    localStorage.setItem(draftKey, JSON.stringify(red))
+  })
+
+  it.each(['Back 0/5', 'Spine 0/5', 'Front 1/5'])('works on each part: %s', async (tab) => {
+    await open()
+    await click(tab)
+    const whole = viewOf()
+    const place = placeAt(190, 250)
+    await zoomIn()
+    expect(viewOf()[2]).toBeCloseTo(whole[2] / 3)
+    placeAt(190, 250).forEach((value, i) => expect(value).toBeCloseTo(place[i]!))
+    // Together again, further than they began.
+    await finger('down', 1, 100, 250)
+    await finger('down', 2, 280, 250)
+    await finger('move', 1, 185, 250)
+    expect(viewOf()).not.toEqual(whole)
+    await finger('move', 2, 195, 250)
+    expect(viewOf()).toEqual(whole)
+    expect(tabs()).toEqual([tab])
+    expect(draft()).toEqual(red)
+  })
+
+  it('never picks, moves or removes what the first finger landed on', async () => {
+    await open()
+    await click('Front 1/5')
+    await zoomIn('[data-item="0"]')
+    expect(one('.picked')).toBeNull()
+    // The first finger has already dragged it a little.
+    await finger('down', 1, 190, 250, '[data-item="0"]')
+    await finger('move', 1, 200, 250)
+    await finger('move', 1, 210, 250)
+    expect(draft()).not.toEqual(red)
+    await finger('down', 2, 300, 250)
+    await finger('move', 2, 310, 250)
+    await finger('up', 2, 310, 250)
+    await finger('up', 1, 210, 250)
+    expect(draft()).toEqual(red)
+    expect(one('.picked')).toBeNull()
+    expect(button('Undo')!.disabled).toBe(true)
+    await finger('down', 1, 190, 250, '[data-item="0"]')
+    await finger('up', 1, 190, 250)
+    expect(one('.picked')).not.toBeNull()
+    await zoomIn('.kill')
+    await zoomIn('.handle')
+    expect(draft()).toEqual(red)
+    // Nor does it go to another part.
+    await zoomIn('[data-part="spine"]')
+    expect(tabs()).toEqual(['Front 1/5'])
+  })
+
+  it('moves the cover with one finger where nothing is, without letting go of the shape', async () => {
+    await open()
+    await click('Front 1/5')
+    await press('Enter')
+    const whole = viewOf()
+    await finger('down', 1, 190, 250, '[data-part="front"]')
+    await finger('move', 1, 230, 250)
+    expect(viewOf()).toEqual(whole)
+    await finger('up', 1, 230, 250)
+    expect(one('.picked')).toBeNull()
+    await press('Enter')
+    await zoomIn()
+    const place = placeAt(190, 250)
+    await finger('down', 1, 190, 250, '[data-part="front"]')
+    await finger('move', 1, 220, 230)
+    await finger('up', 1, 220, 230)
+    placeAt(220, 230).forEach((value, i) => expect(value).toBeCloseTo(place[i]!))
+    expect(one('.picked')).not.toBeNull()
+    await finger('down', 1, 190, 250, '[data-part="front"]')
+    await finger('up', 1, 190, 250)
+    expect(one('.picked')).toBeNull()
+    expect(draft()).toEqual(red)
+  })
+
+  it('drags a shape exactly below the finger, as one step back', async () => {
+    await open()
+    await click('Front 1/5')
+    await zoomIn()
+    const [fromX, fromY] = placeAt(190, 250)
+    const [toX, toY] = placeAt(250, 220)
+    await finger('down', 1, 190, 250, '[data-item="0"]')
+    await finger('move', 1, 200, 250)
+    await finger('move', 1, 250, 220)
+    await finger('up', 1, 250, 220)
+    const [fish] = draft()!.front.items
+    expect(fish!.x).toBeCloseTo(80 + toX - fromX, 0)
+    expect(fish!.y).toBeCloseTo(180 + toY - fromY, 0)
+    await click('Undo')
+    expect(draft()).toEqual(red)
+    expect(button('Undo')!.disabled).toBe(true)
+  })
+
+  it('shows the whole part again after a change to another one, and for a new shape that is outside', async () => {
+    await open()
+    const back = viewOf()
+    // The new shape is further down.
+    await zoomIn('.flat', 190, 130)
+    await click('Add fish')
+    expect(viewOf()).toEqual(back)
+    await click('Front 1/5')
+    const front = viewOf()
+    await click('Back 1/5')
+    await zoomIn()
+    await click('Front 1/5')
+    expect(viewOf()).toEqual(front)
+  })
+})
+
 describe('making the cover', () => {
   beforeEach(() => localStorage.setItem(draftKey, JSON.stringify(red)))
 
