@@ -811,12 +811,49 @@ h1 {
   .find {
     flex: none;
   }
+
+  /* The star of a friend's shelf goes next to the gift, and the search gets the line below. */
+  .row:has(> .friend) {
+    flex-flow: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px 8px;
+  }
+
+  .friend {
+    /* Leaves room for the star and the gap before it. */
+    max-width: calc(100% - 56px);
+  }
+
+  .friend + .find {
+    display: contents;
+  }
+
+  .friend + .find .search {
+    flex: 0 0 100%;
+  }
 }
 
 /* So that the whole placeholder fits next to the button. */
 @media (max-width: 359px) {
-  .search :deep(input)::placeholder {
+  .title:not(.friend) + .find .search :deep(input)::placeholder {
     font-size: 0.75rem;
+  }
+}
+
+/* Next to both buttons, the name of a friend has little room. */
+@media (max-width: 379px) {
+  .friend {
+    gap: 8px;
+  }
+
+  .friend h1 {
+    font-size: 1.25rem;
+  }
+
+  .picture {
+    /* The size in the template is an inline style. */
+    --size: 44px !important;
   }
 }
 </style>
