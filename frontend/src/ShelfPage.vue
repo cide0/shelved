@@ -516,32 +516,30 @@ onUnmounted(() => {
           >
             <StarIcon />
           </IconButton>
-          <div class="lookup">
-            <IconButton
-              :class="{ unknown: !loaded }"
-              :label="owner ? `${owner.username}’s books as a list` : 'Your books as a list'"
-              @click="openList"
+          <IconButton
+            :class="{ unknown: !loaded }"
+            :label="owner ? `${owner.username}’s books as a list` : 'Your books as a list'"
+            @click="openList"
+          >
+            <ListIcon />
+          </IconButton>
+          <form class="search" role="search" @submit.prevent="submitSearch">
+            <InputField
+              v-model="search"
+              label="Search title or author"
+              label-hidden
+              clearable
+              placeholder="Search title or author"
+              name="search"
+              autocomplete="off"
+              spellcheck="false"
+              enterkeyhint="search"
+              maxlength="200"
+              @keydown.esc="endSearch"
             >
-              <ListIcon />
-            </IconButton>
-            <form class="search" role="search" @submit.prevent="submitSearch">
-              <InputField
-                v-model="search"
-                label="Search title or author"
-                label-hidden
-                clearable
-                placeholder="Search title or author"
-                name="search"
-                autocomplete="off"
-                spellcheck="false"
-                enterkeyhint="search"
-                maxlength="200"
-                @keydown.esc="endSearch"
-              >
-                <template #icon><SearchIcon /></template>
-              </InputField>
-            </form>
-          </div>
+              <template #icon><SearchIcon /></template>
+            </InputField>
+          </form>
         </div>
       </div>
       <p v-if="failed" class="error" role="alert">
@@ -744,15 +742,9 @@ h1 {
   gap: 8px;
 }
 
-.lookup,
 .search {
   min-width: 0;
   flex: 1;
-}
-
-.lookup {
-  display: flex;
-  gap: inherit;
 }
 
 .error {
@@ -878,27 +870,6 @@ h1 {
   .find {
     flex: none;
   }
-
-  /* The star of a friend's shelf goes next to the gift, and the list and the search get the line below. */
-  .row:has(> .friend) {
-    flex-flow: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 12px 8px;
-  }
-
-  .friend {
-    /* Leaves room for the star and the gap before it. */
-    max-width: calc(100% - 56px);
-  }
-
-  .friend + .find {
-    display: contents;
-  }
-
-  .friend + .find .lookup {
-    flex: 0 0 100%;
-  }
 }
 
 /* The space for the X is only needed when there is a text. */
@@ -931,7 +902,7 @@ h1 {
   }
 }
 
-/* Next to both buttons, the name of a friend has little room. */
+/* Between the picture and the gift, the name of a friend has little room. */
 @media (max-width: 379px) {
   .friend {
     gap: 8px;
