@@ -7,6 +7,7 @@ import { isCalm } from '../device.ts'
 import { useDialog } from '../dialog.ts'
 import { countdown, loadSpins, spinsLeft, stopTurning, takeSpin, turning } from '../spins.ts'
 import { bannerTime, celebrate, showTime } from '../wheel/celebration.ts'
+import { prepareClinks } from '../wheel/clinks.ts'
 import { prepareCoin } from '../wheel/coinPicture.ts'
 import { clearSky } from '../wheel/confetti.ts'
 import { landingAngle, startAngle } from '../wheel/fields.ts'
@@ -53,6 +54,7 @@ onMounted(async () => {
   prepareCoin(machine.value!.querySelector<SVGSVGElement>('.coin')!)
   // Now, as the first tick would come too late otherwise.
   startAudio()
+  prepareClinks()
   const first = spinsLeft.value ? machine.value! : closing.value!
   first.focus({ preventScroll: true })
   const errors = await loadSpins()

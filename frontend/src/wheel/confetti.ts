@@ -135,7 +135,8 @@ export function coinRain(count: number) {
       duration,
       draw(context, ratio, passed) {
         const part = passed / duration
-        const y = -40 + (window.innerHeight + 80) * fallen(part)
+        // Asking the window for its height would make the browser arrange the page for each coin.
+        const y = -40 + (context.canvas.height / ratio + 80) * fallen(part)
         context.globalAlpha = 1
         drawCoin(context, ratio, x + drift * part, y, size, part * halfTurns)
       },

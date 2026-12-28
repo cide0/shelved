@@ -1,5 +1,5 @@
 // The sounds of coins.
-import { runningAudio } from '../audio.ts'
+import { runningAudio, startAudio } from '../audio.ts'
 import { fadingVolume, fillWithNoise, outputOf } from './sounds.ts'
 
 const between = (min: number, max: number) => min + Math.random() * (max - min)
@@ -58,35 +58,52 @@ function strike(context: BaseAudioContext, output: AudioNode, start: number, bas
 }
 
 /** One coin that drops onto others: it bounces once or twice, and sometimes hits another one. */
-function drop(context: BaseAudioContext, output: AudioNode, start: number, loudness: number) {
+function drop(): [after: number, base: number, loudness: number][] {
   const base = between(2450, 3400)
   const gap = between(0.07, 0.11)
-  strike(context, output, start, base, loudness)
-  strike(context, output, start + gap, base, 0.45 * loudness)
-  if (Math.random() < 0.7) strike(context, output, start + gap * 1.6, base, 0.2 * loudness)
-  if (Math.random() < 0.5) strike(context, output, start + between(0.02, 0.08), between(2350, 3600), 0.3 * loudness)
+  const strikes: ReturnType<typeof drop> = [
+    [0, base, 1],
+    [gap, base, 0.45],
+  ]
+  if (Math.random() < 0.7) strikes.push([gap * 1.6, base, 0.2])
+  if (Math.random() < 0.5) strikes.push([between(0.02, 0.08), between(2350, 3600), 0.3])
+  return strikes
 }
+
+const wait = (milliseconds = 0) => new Promise((resolve) => setTimeout(resolve, milliseconds))
 
 let clinks: AudioBuffer[] = []
 let preparing: Promise<void> | undefined
 
+async function record({ sampleRate }: AudioContext) {
+  const recorded: AudioBuffer[] = []
+  while (recorded.length < 10) {
+    const recorder = new OfflineAudioContext(1, Math.ceil(sampleRate * 0.8), sampleRate)
+    for (const [after, base, loudness] of drop()) {
+      // All of them at once would hold up the coins that are flying already.
+      await wait()
+      strike(recorder, recorder.destination, after, base, loudness)
+    }
+    recorded.push(await recorder.startRendering())
+  }
+  clinks = recorded
+}
+
 /** Many coins at once would be too much work for some devices. So a few clinks are recorded once and played again. */
-const prepare = (context: AudioContext) =>
-  (preparing ??= Promise.all(
-    Array.from({ length: 10 }, () => {
-      const recorder = new OfflineAudioContext(1, Math.ceil(context.sampleRate * 0.8), context.sampleRate)
-      drop(recorder, recorder.destination, 0, 1)
-      return recorder.startRendering()
-    }),
-  ).then(
-    (recorded) => void (clinks = recorded),
-    () => {},
-  ))
+const prepare = (context: AudioContext) => (preparing ??= record(context).catch(() => {}))
+
+export function prepareClinks() {
+  const context = startAudio()
+  if (context) void prepare(context)
+}
 
 let last = -1
 
 function clinkAt(context: AudioContext, start: number, loudness: number) {
-  if (!clinks.length) return drop(context, coinOutput(context), start, loudness)
+  if (!clinks.length) {
+    for (const [after, base, part] of drop()) strike(context, coinOutput(context), start + after, base, part * loudness)
+    return
+  }
   // Never the same one twice in a row.
   const next = Math.floor(Math.random() * (clinks.length - 1))
   last = next >= last ? next + 1 : next
@@ -130,15 +147,23 @@ export async function clinkLandings(landings: number[], count: number) {
   // The first coin needs a second, which is enough time for this.
   await prepare(context)
   const loudness = Math.max(0.35, 1 - count * 0.025)
-  for (const time of times) clinkAt(context, soundTime(context, time), loudness)
+  for (const time of times) {
+    // Each one is only made shortly before it is heard, as there can be a hundred.
+    const early = time - performance.now() - 300
+    if (early > 0) await wait(early)
+    clinkAt(context, soundTime(context, time), loudness)
+  }
 }
 
 /** Coins that spill out. */
-export function spill(count: number) {
+export async function spill(count: number) {
   const context = runningAudio()
   if (!context) return
+  const first = context.currentTime
   for (let i = 0; i < count; i++) {
-    const start = context.currentTime + i * 0.035 + Math.random() * 0.02
+    const start = Math.max(context.currentTime, first + i * 0.035 + Math.random() * 0.02)
     strike(context, coinOutput(context), start, between(2350, 3600), between(0.3, 0.45))
+    // The coins that spill out with these sounds must not wait for all of them.
+    await wait()
   }
 }

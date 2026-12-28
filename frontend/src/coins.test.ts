@@ -224,6 +224,8 @@ describe('coins that fly to the balance', () => {
     })
     onTop = null
     document.elementFromPoint = () => onTop
+    // jsdom has none. The canvas always has the same size here.
+    vi.stubGlobal('ResizeObserver', class { observe() {} })
     // The amount stays for the whole flight.
     animate.mockImplementation(() => ({ finished: new Promise((resolve) => setTimeout(resolve, 1600)) }))
     fetchMock.mockImplementation(async (called: string) => Response.json(called === path ? { coins: balance } : { count: 0 }))

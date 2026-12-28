@@ -80,6 +80,8 @@ export const earning = <Answer>(request: Promise<Answer>): Promise<Answer> => as
 function askAfter<Answer>(request: Promise<Answer>, from?: Press): Promise<Answer> {
   // Now, as some browsers only allow sounds right after the click.
   startAudio()
+  // While the request is on its way, so that nothing holds up the coins later.
+  import('./wheel/flyingCoins.ts').then(({ prepareFlight }) => prepareFlight(), () => {})
   return request.finally(() => {
     place = from ?? place
     void loadCoins()

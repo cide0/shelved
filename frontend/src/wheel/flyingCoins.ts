@@ -1,7 +1,7 @@
 // Coins of the user that fly up to the balance in the menu bar, which counts them as they land.
 import { formatCoins, landCoins } from '../coins.ts'
 import { isCalm } from '../device.ts'
-import { clinkLandings, clinkTwice, spill } from './clinks.ts'
+import { clinkLandings, clinkTwice, prepareClinks, spill } from './clinks.ts'
 import { drawCoin, prepareCoin } from './coinPicture.ts'
 import type { Point } from './confetti.ts'
 import { clearCanvas, layerEmpty, raiseLayer, showFor, stayOnTop, track } from './layer.ts'
@@ -37,7 +37,6 @@ interface Flight {
 }
 interface Shower {
   from: Point
-  to: Point
   flights: Flight[]
   /** Called for each coin that lands. */
   land: () => void
@@ -54,8 +53,10 @@ const mix = (a: number, b: number, part: number) => a + (b - a) * part
 
 let context: CanvasRenderingContext2D | null | undefined
 let showing: Shower[] = []
+/** The middle of the coin in the balance. If the balance is gone, they fly on to where it was. */
+let to: Point
 
-function drawFlight({ from, to }: Shower, { burst, bend, halfTurns }: Flight, part: number, ratio: number) {
+function drawFlight({ from }: Shower, { burst, bend, halfTurns }: Flight, part: number, ratio: number) {
   let { x, y } = burst
   let size: number
   if (part <= burstPart) {
@@ -78,10 +79,7 @@ function drawFlight({ from, to }: Shower, { burst, bend, halfTurns }: Flight, pa
 
 function drawCoins(now: number) {
   const ratio = clearCanvas(context!)
-  const coin = findBalance()?.querySelector('svg')
   for (const shower of showing) {
-    // The balance gets wider as it counts up. If it is gone, they fly on to where it was.
-    if (coin) shower.to = centerOf(coin)
     shower.flights = shower.flights.filter((flight) => {
       const part = (now - flight.start) / flight.duration
       // The last picture shows it exactly in the middle of the coin in the balance.
@@ -111,6 +109,14 @@ function showAmount(amount: number, { x, y }: Point, coin: Element) {
   showFor(label, frames, { duration: 1600, easing: 'ease-out' })
 }
 
+/** Goes up whenever the balance may have another place on the screen, apart from a change of its number. */
+let moves = 0
+for (const change of ['scroll', 'resize']) window.addEventListener(change, () => moves++, { capture: true, passive: true })
+
+/** The coin and the number of a balance, which are all that changes in it. */
+const partsOf = (balance: HTMLElement) =>
+  [balance.querySelector('svg')!, balance.querySelector('svg + span')!.firstChild as Text] as const
+
 /**
  * The balance is below the open overlay, so a copy of it lies exactly over the real one while coins land in it. It
  * follows the real one with every picture, as that gets wider, its coin wiggles, and it moves with the window.
@@ -121,13 +127,25 @@ function liftBalance(real: HTMLElement): { copy: HTMLElement; letGo: () => void 
   // The real one is the button.
   copy.inert = true
   copy.classList.add('balance')
+  const [copiedCoin, copiedNumber] = partsOf(copy)
+  let last: HTMLElement | undefined
+  let movesSeen = 0
   function follow() {
     const now = findBalance()
     if (now) {
-      const { left, top, width, height } = now.getBoundingClientRect()
-      Object.assign(copy.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` })
-      if (copy.textContent !== now.textContent) copy.replaceChildren(...now.cloneNode(true).childNodes)
-      copy.querySelector('svg')!.style.cssText = now.querySelector('svg')!.style.cssText
+      const [coin, number] = partsOf(now)
+      const isLonger = copiedNumber.data.length !== number.data.length
+      if (copiedNumber.data !== number.data) copiedNumber.data = number.data
+      // Measuring it makes the browser arrange the page once more, so that only happens when it can be somewhere else.
+      // All digits are equally wide.
+      if (moves !== movesSeen || now !== last || isLonger) {
+        const { left, top, width, height } = now.getBoundingClientRect()
+        to = centerOf(coin)
+        Object.assign(copy.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` })
+        last = now
+        movesSeen = moves
+      }
+      if (copiedCoin.style.cssText !== coin.style.cssText) copiedCoin.style.cssText = coin.style.cssText
     }
     if (!copy.isConnected) return
     stayOnTop()
@@ -140,6 +158,14 @@ function liftBalance(real: HTMLElement): { copy: HTMLElement; letGo: () => void 
     copy,
     letGo: () => showFor(copy, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 500, easing: 'ease-in' }),
   }
+}
+
+/** For a request that may bring coins, so that not everything has to be made in the moment when they start. */
+export function prepareFlight() {
+  const coin = findBalance()?.querySelector('svg')
+  if (!coin || isCalm()) return
+  prepareCoin(coin)
+  prepareClinks()
 }
 
 /** Lets won coins fly from the wheel to the balance, which already contains them. Ends when the last one has landed. */
@@ -174,7 +200,7 @@ function fly(amount: number, from: Point, { count, launchTime }: Size): Promise<
   const layer = raiseLayer()
   // More coins spread wider.
   const spread = 1 + Math.min(count, 90) / 90
-  spill(Math.min(count, 6))
+  void spill(Math.min(count, 6))
   showAmount(amount, from, coin)
 
   const flights = Array.from({ length: count }, (_, i): Flight => {
@@ -207,7 +233,7 @@ function fly(amount: number, from: Point, { count, launchTime }: Size): Promise<
         resolve()
       }
       if (!showing.length) requestAnimationFrame(drawCoins)
-      showing.push({ from, to: centerOf(coin), flights, land })
+      showing.push({ from, flights, land })
       const { copy, letGo } = liftBalance(balance)
       layer.append(copy, context!.canvas)
       copy.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })

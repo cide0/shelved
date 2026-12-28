@@ -48,14 +48,34 @@ export async function layerEmpty() {
 }
 
 /**
+ * How large each canvas is shown. To ask for it with every picture would make the browser arrange the page once more
+ * each time.
+ */
+const sizes = new Map<Element, { width: number; height: number }>()
+let observer: ResizeObserver | undefined
+
+function sizeOf(canvas: HTMLCanvasElement) {
+  if (!sizes.has(canvas)) {
+    sizes.set(canvas, { width: canvas.clientWidth, height: canvas.clientHeight })
+    observer ??= new ResizeObserver((changes) => {
+      // It also tells when a canvas is taken away. The next flight mostly needs the same size again.
+      for (const { target, contentRect } of changes) if (contentRect.width) sizes.set(target, contentRect)
+    })
+    observer.observe(canvas)
+  }
+  return sizes.get(canvas)!
+}
+
+/**
  * Makes the canvas as large as its place on the page, also after a phone was turned, and empties it. The size of the
  * window would also contain the scroll bar, and everything would be drawn beside its real place.
  */
 export function clearCanvas(context: CanvasRenderingContext2D): number {
   const { canvas } = context
   const ratio = Math.min(window.devicePixelRatio, 2)
-  const width = Math.round(canvas.clientWidth * ratio)
-  const height = Math.round(canvas.clientHeight * ratio)
+  const size = sizeOf(canvas)
+  const width = Math.round(size.width * ratio)
+  const height = Math.round(size.height * ratio)
   if (canvas.width !== width) canvas.width = width
   if (canvas.height !== height) canvas.height = height
   context.setTransform(1, 0, 0, 1, 0, 0)
