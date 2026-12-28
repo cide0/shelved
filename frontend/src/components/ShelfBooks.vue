@@ -35,7 +35,7 @@ const { books, decorations, space, area, found, added, readOnly, borrowing } = d
   readOnly: boolean
   /** What can be borrowed here, which is nothing on the own shelf. */
   borrowing: BorrowingHere
-  /** The id of the book that was just added. */
+  /** The id of the book that was just added, as long as it has a frame. */
   added?: number
   /** The decoration that was just placed from the shop, by its id, or the dog. */
   arrived?: number | 'dog'

@@ -1,6 +1,6 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MovedBook } from '../../shared/books.ts'
+import type { Book, MovedBook } from '../../shared/books.ts'
 import type { Borrowing } from '../../shared/friends.ts'
 import type { OwnShelf } from '../../shared/shelf.ts'
 import AddBookOverlay from './components/AddBookOverlay.vue'
@@ -670,6 +670,83 @@ describe('the wishlist', () => {
     await flushPromises()
     expect(titles(page)).toEqual(['Wishlist'])
     expect(page.findAll('.buttons')).toHaveLength(1)
+  })
+})
+
+describe('the frame of a new book', () => {
+  const added = { ...books[0]!, id: 99, title: 'Momo' } as unknown as Book
+  async function openWithNew() {
+    const shelf = await open()
+    await shelf.page.get('[aria-label="Add a book"]').trigger('click')
+    shelf.page.getComponent(AddBookOverlay).vm.$emit('added', added)
+    await flushPromises()
+    const framed = () => shelf.page.findAll('.new').length
+    expect(framed()).toBe(1)
+    const click = async (place: string) => {
+      const { element } = shelf.page.get(place)
+      element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true }))
+      element.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, isPrimary: true }))
+      await flushPromises()
+    }
+    return { ...shelf, framed, click }
+  }
+
+  it.each(['h1', 'header', '.search input', '.menu > button'])('goes away with a click on %s', async (place) => {
+    const { page, framed, click } = await openWithNew()
+    await click(place)
+    expect(framed()).toBe(0)
+    // Nothing is read out again.
+    expect(page.get('main .hidden[role="status"]').text()).toBe('“Momo” is on your shelf now.')
+  })
+
+  it.each([['a book', first], ['an empty place', [500, 270]]] as const)('goes away with a tap on %s', async (_, [x, y]) => {
+    const { tap, framed } = await openWithNew()
+    await tap(x, y)
+    expect(framed()).toBe(0)
+  })
+
+  it('goes away when a book is opened with the keyboard', async () => {
+    const { page, framed } = await openWithNew()
+    await page.get('[aria-label="Books"] button').trigger('click')
+    expect(framed()).toBe(0)
+  })
+
+  it('goes away when a book is carried', async () => {
+    const { finger, framed } = await openWithNew()
+    await finger('pointerdown', ...first)
+    await wait(400)
+    expect(framed()).toBe(0)
+  })
+
+  it('stays while the user moves the view or zooms', async () => {
+    const { page, finger, framed } = await openWithNew()
+    const view = page.get('.view').element
+    // The mouse also clicks at the end.
+    await finger('pointerdown', 500, 270, { pointerType: 'mouse' })
+    await finger('pointermove', 400, 270, { pointerType: 'mouse' })
+    await finger('pointerup', 400, 270, { pointerType: 'mouse' })
+    view.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    await finger('pointerdown', 500, 270)
+    await finger('pointerdown', 400, 270, { pointerId: 2, isPrimary: false })
+    await finger('pointermove', 300, 270, { pointerId: 2, isPrimary: false })
+    await finger('pointerup', 300, 270, { pointerId: 2, isPrimary: false })
+    await finger('pointerup', 500, 270)
+    view.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -100 }))
+    await flushPromises()
+    expect(framed()).toBe(1)
+  })
+
+  it('stays if the book has only appeared during the click', async () => {
+    const { page, finger, tap } = await open()
+    await page.get('[aria-label="Add a book"]').trigger('click')
+    const addLate = page.getComponent(AddBookOverlay).props('addLate')!
+    await page.get('dialog [aria-label="Close"]').trigger('click')
+    await finger('pointerdown', 500, 270)
+    addLate(added)
+    await finger('pointerup', 500, 270)
+    expect(page.findAll('.new')).toHaveLength(1)
+    await tap(500, 270)
+    expect(page.findAll('.new')).toHaveLength(0)
   })
 })
 

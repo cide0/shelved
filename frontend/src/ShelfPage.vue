@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import type { FormErrors } from '../../shared/accounts.ts'
 import { maxBooks, type Book } from '../../shared/books.ts'
@@ -89,8 +89,14 @@ const look = computed<ShelfLook>(() => {
 const overhang = computed(() => overhangOf(look.value))
 /** Says that there is no shelf here that the user may see. */
 const missing = ref<string>()
-/** The new book stays highlighted until the next one is added. */
+/** The book that was added last. */
 const added = shallowRef<Book>()
+/** Its id, as long as it has a frame. The next click or tap takes the frame away. */
+const framed = ref<number>()
+function showAsNew(book: Book) {
+  added.value = book
+  framed.value = book.id
+}
 
 /** Changes with every book that is added, edited or deleted here. */
 let changes = 0
@@ -120,7 +126,7 @@ async function load() {
         if (isOld()) return
         showTop(topBooks)
         showBooks(keepPlaces(books))
-        added.value = addedOnVisit.value ?? added.value
+        if (addedOnVisit.value) showAsNew(addedOnVisit.value)
         addedOnVisit.value = undefined
       })
   // A newer answer is on its way, or needed as something else has changed the shelf since then.
@@ -391,7 +397,7 @@ function showNew(book: Book) {
     addedOnVisit.value = book
     return void router.push('/')
   }
-  added.value = book
+  showAsNew(book)
   search.value = ''
   changes++
   showBooks([...books.value, book])
@@ -405,7 +411,7 @@ onUnmounted(() => (isGone = true))
 function addLate(book: Book) {
   // The own shelf loads its books when it is opened.
   if (isVisit || isGone) return
-  added.value = book
+  showAsNew(book)
   changes++
   showBooks([...books.value, book])
 }
@@ -437,6 +443,36 @@ function remove(id: number) {
 function press(event: PointerEvent) {
   if (!(event.target as Element).closest('.view')) shelfBooks.value?.letGo()
 }
+
+/** The latest press with the mouse or one finger, and which book had the frame at that time. */
+let pressed: { framed?: number; x: number; y: number; onShelf: boolean } | undefined
+function notePress({ target, isPrimary, button, clientX: x, clientY: y }: PointerEvent) {
+  const onShelf = target instanceof Element && Boolean(target.closest('.view'))
+  pressed = isPrimary && !button ? { framed: framed.value, x, y, onShelf } : undefined
+}
+/** A book that has only appeared during the press keeps its frame. */
+function endFrame() {
+  if (pressed?.framed === framed.value) framed.value = undefined
+}
+/** Not by a click, as phones send none for a mere text. On the shelf, only the taps count, see ZoomArea. */
+function release({ clientX, clientY }: PointerEvent) {
+  if (pressed && !pressed.onShelf && Math.hypot(clientX - pressed.x, clientY - pressed.y) < 10) endFrame()
+}
+/** Only a click with the keyboard has no detail. */
+const click = ({ detail }: MouseEvent) => void (detail || (framed.value = undefined))
+// Something is carried, which is not a tap.
+watch(() => shelfBooks.value?.held, (held) => held && endFrame())
+// Overlays are not always inside of the page, and some clicks are stopped on their way.
+onMounted(() => {
+  window.addEventListener('pointerdown', notePress, true)
+  window.addEventListener('pointerup', release, true)
+  window.addEventListener('click', click, true)
+})
+onUnmounted(() => {
+  window.removeEventListener('pointerdown', notePress, true)
+  window.removeEventListener('pointerup', release, true)
+  window.removeEventListener('click', click, true)
+})
 </script>
 
 <template>
@@ -520,7 +556,7 @@ function press(event: PointerEvent) {
         :overhang="overhang"
         :starts-at-top="isUpright"
         @change="shelfBooks?.changeView()"
-        @tap="shelfBooks?.tap($event)"
+        @tap="(endFrame(), shelfBooks?.tap($event))"
       >
         <ShelfFrame ref="frame" v-bind="look" :is-extended="isExtended" :new-top="newTop" :has-dog="Boolean(dog)" :class="{ unknown: !knownLook && !failed }">
           <ShelfBooks
@@ -531,7 +567,7 @@ function press(event: PointerEvent) {
             :space="space"
             :read-only="isVisit"
             :borrowing="borrowing"
-            :added="added?.id"
+            :added="framed"
             :arrived="arrived"
             :found="found"
             :area="area"
