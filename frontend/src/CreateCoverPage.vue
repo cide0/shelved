@@ -434,9 +434,9 @@ h1 {
   .panel {
     min-height: 96px;
     flex: 1;
-    margin: 0 8px;
     overscroll-behavior: contain;
     padding: 16px;
+    border-radius: 16px;
   }
 
   .make {
