@@ -228,6 +228,74 @@ describe('taking a book off the shelf', () => {
   })
 })
 
+describe('the title and author of a book', () => {
+  const isTaken = () => document.querySelector('dialog') !== null
+  const openWithBox = async (id?: string) => {
+    const opened = await open(id)
+    /** On the box, or something in it. */
+    const send = async (type: string, x = 100, more: PointerEventInit = {}, target: Element = opened.info()!) => {
+      const init = { bubbles: true, isPrimary: true, pointerId: 1, pointerType: 'touch', clientX: x, clientY: 300, ...more }
+      target.dispatchEvent(new PointerEvent(type, init))
+      await flushPromises()
+    }
+    const tapInfo = async (target?: Element) => {
+      for (const type of ['pointerdown', 'pointerup', 'click']) await send(type, 100, {}, target)
+    }
+    return { ...opened, send, tapInfo }
+  }
+
+  it.each([undefined, '8'])('open exactly this book with a tap after a tap on the book', async (id) => {
+    const { tap, tapInfo } = await openWithBox(id)
+    await tap(...second)
+    expect(isTaken()).toBe(false)
+    await tapInfo()
+    expect(document.querySelector('dialog')!.getAttribute('aria-label')).toBe('Book 1 by Michael Ende')
+  })
+
+  it('do not open it with the click of the tap that shows them', async () => {
+    const { tap, send, lit } = await openWithBox()
+    await tap(...second)
+    await send('click')
+    expect(isTaken()).toBe(false)
+    expect(lit()).toEqual([1])
+  })
+
+  it('do not open it after a swipe or with two fingers', async () => {
+    const { tap, send } = await openWithBox()
+    await tap(...second)
+    await send('pointerdown')
+    await send('pointerup', 140)
+    await send('click', 140)
+    await send('pointerdown')
+    await send('pointerdown', 120, { pointerId: 2, isPrimary: false })
+    await send('click')
+    expect(isTaken()).toBe(false)
+  })
+
+  it.each([false, true])('do not open it with the button in them, on a full shelf: %s', async (isShelfFull) => {
+    borrowing = { ...borrowing, isShelfFull }
+    const { tap, tapInfo, info } = await openWithBox('8')
+    await tap(...second)
+    await tapInfo(info()!.querySelector('button')!)
+    expect(isTaken()).toBe(false)
+    // Other than here, browsers don't send clicks to a disabled button at all.
+    if (!isShelfFull) expect(requests).toEqual(['PUT 1'])
+  })
+
+  it('are nothing for the mouse, also after a tap', async () => {
+    const { mouse, tap, send, info, lit } = await openWithBox()
+    await mouse(1, 'pointermove')
+    expect(info()!.classList).not.toContain('reachable')
+    await tap(...first)
+    expect(info()!.classList).toContain('reachable')
+    await send('pointerenter', 100, { pointerType: 'mouse' })
+    expect(info()!.classList).not.toContain('reachable')
+    await send('pointerleave', 100, { pointerType: 'mouse' })
+    await wait(350)
+    expect(lit()).toEqual([0])
+  })
+})
+
 describe('a tap', () => {
   it('highlights a book, also when the finger leaves the screen', async () => {
     const { tap, finger, lit, info } = await open()

@@ -142,7 +142,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
 - **Title and author:** Move the mouse over a book to highlight it and to see its title and author. They appear just below the board, at the same height for all books on it, and have the same size at every zoom.
   - If there is no room below the board, they appear just above the highest book on it. If you have zoomed in so far that there is no room there either, they are at the bottom of the screen and cover a part of the books.
   - Where there is little room, long titles get wider instead of higher. If a title or an author still doesn't fit, it ends with three dots.
-  - On phones, tap a book. It stays highlighted until you tap somewhere else or move the view. A second tap opens it. If you just miss a thin book, the closest one counts.
+  - On phones, tap a book. It stays highlighted until you tap somewhere else or move the view. A second tap on the book, or a tap on its title and author, opens it. If you just miss a thin book, the closest one counts.
 - **Zoom:** Turn the mouse wheel or use two fingers on a trackpad. On phones, you pinch with two fingers. The place under the mouse or between your fingers stays where it is.
   - Only the shelf gets bigger, not the menu bar or the text.
   - The page always starts with the whole shelf in the middle, no matter how many extensions it has.
@@ -237,7 +237,7 @@ Notes: There is no message with a request and no date for giving a book back. An
 ### Opening a book
 
 - **Take a book off the shelf:** Click a book. It slides out of the shelf in the angle it has there, moves to the middle of the screen and shows its cover. All other books stay where they are.
-  - On phones, the first tap highlights a book and the second one opens it.
+  - On phones, the first tap highlights a book and shows its title and author. A second tap on the book or on its title opens it.
   - If a book has the round handle for tilting, a click puts the handle away and opens the book. On phones, the first tap only puts the handle away.
   - The book has the shape of its original cover, so you always see the whole picture without stretching. Only next to a very wide or very slim one, there are stripes in the color of the book. With an unboxed or own cover, all books have the same shape.
   - If the picture is small, the closed book is smaller too, so that the cover doesn't get blurry. The open book is as large as any other. On small phones, or when you hold the phone sideways, its pages can be wider than the cover, so that there is enough room to read.

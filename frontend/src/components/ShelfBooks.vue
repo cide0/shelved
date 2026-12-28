@@ -99,13 +99,16 @@ const screen = computed(() => area?.view && onScreen(area))
 
 // The highlighted book, whose title and author are shown.
 const lit = ref<number>()
+/** Whether a finger or a pen has highlighted it. */
+const isLitByTap = ref(false)
 let leaving: ReturnType<typeof setTimeout> | undefined
 /** The last two places of the mouse on the highlighted book that are not close to each other. */
 let trail: Point[] = []
 const stay = () => clearTimeout(leaving)
-function light(item?: Standing) {
+function light(item?: Standing, byTap = false) {
   stay()
   trail = []
+  isLitByTap.value = byTap
   lit.value = item?.book.id
 }
 const unlight = () => light()
@@ -297,7 +300,7 @@ function tap(event: PointerEvent) {
   if (!item || before !== undefined) letGo()
   if (!item) return
   if (event.pointerType === 'mouse' || item.book.id === highlighted) takeOut(item)
-  else if (item.book.id !== before) light(item)
+  else if (item.book.id !== before) light(item, true)
 }
 
 // The book that is taken off the shelf. It is invisible here until it is back.
@@ -390,6 +393,11 @@ function blur(event: FocusEvent, { book }: Standing) {
 }
 
 const infoBox = useTemplateRef('infoBox')
+/** Without a button in it, the box never stops the mouse, also if a finger has highlighted the book. */
+function enterInfo() {
+  isLitByTap.value = false
+  stay()
+}
 const bookButton = (id: number) => elementOf(id).querySelector('button')!
 const isInInfo = (target: EventTarget | null) => Boolean((target as Element | null)?.closest('.info'))
 
@@ -605,10 +613,12 @@ defineExpose({
     ref="infoBox"
     :key="`${info.book.id} ${info.room}`"
     v-bind="info"
-    @enter="stay"
-    @leave="lightSoon()"
+    :tappable="isLitByTap"
+    @enter="enterInfo"
+    @leave="info.borrowing && lightSoon()"
     @tab="leaveButton"
     @blur="unlight"
+    @open="takeOut(itemWith(info.book.id)!)"
   />
   <Teleport to="body">
     <OpenBook

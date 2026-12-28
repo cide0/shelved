@@ -8,7 +8,7 @@ import type { BorrowingHere } from '../borrowing.ts'
 import LoanNote from './LoanNote.vue'
 import RequestButton from './RequestButton.vue'
 
-const { room } = defineProps<{
+const { room, tappable } = defineProps<{
   book: Book
   x: number
   y: number
@@ -18,19 +18,38 @@ const { room } = defineProps<{
   beside?: 'left' | 'right'
   /** Only if the user can ask for the book. */
   borrowing?: BorrowingHere
+  /** A finger has highlighted the book, so a tap on the box opens it. */
+  tappable: boolean
 }>()
 
 const emit = defineEmits<{
-  /** The mouse is over the box, which can only be with a button in it. */
+  /** The mouse is over the box, which can only be with a button in it or after a tap. */
   enter: []
   leave: []
   /** The Tab key on the button. */
   tab: [KeyboardEvent]
   /** The button has lost the focus. */
   blur: []
+  /** A tap on the box, but not on its button. */
+  open: []
 }>()
 
 const box = useTemplateRef('box')
+
+/** Where a tap on the box has started. The tap that shows the box may also end with a click on it, but starts before. */
+let start: PointerEvent | undefined
+function press(event: PointerEvent) {
+  start = event.isPrimary && event.pointerType !== 'mouse' ? event : undefined
+}
+
+/** Only the click is the end of the tap: nothing of it can hit the opened book then. */
+function click({ target, clientX, clientY }: MouseEvent) {
+  const from = start
+  start = undefined
+  if (!tappable || !from || (target as Element).closest('.request')) return
+  // A pen also clicks after a swipe.
+  if (Math.hypot(clientX - from.clientX, clientY - from.clientY) < 9) emit('open')
+}
 
 // If it is too high, it gets wider first. Only what still doesn't fit then is cut.
 onMounted(() => {
@@ -63,10 +82,12 @@ defineExpose({
     <div
       ref="box"
       class="info"
-      :class="[beside, { above, reachable: borrowing }]"
+      :class="[beside, { above, reachable: borrowing || tappable, tappable }]"
       :style="{ '--x': `${x}px`, '--y': `${y}px` }"
       @pointerenter="$event.pointerType === 'mouse' && emit('enter')"
       @pointerleave="$event.pointerType === 'mouse' && emit('leave')"
+      @pointerdown="press"
+      @click="click"
       @mousedown.prevent
       @wheel.prevent
       @keydown.tab="emit('tab', $event)"
@@ -116,6 +137,12 @@ defineExpose({
 .reachable {
   pointer-events: auto;
   touch-action: none;
+}
+
+.tappable {
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
 }
 
 .loan,
