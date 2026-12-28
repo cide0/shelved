@@ -186,6 +186,15 @@ describe('a shelf with more sections', () => {
   })
 })
 
+it('a shelf that gets shorter never leaves its place empty', () => {
+  const long = { ...desktop, content: { ...content, width: 2200 } }
+  expect(resizeView(wholeView(long), long, desktop)).toEqual(wholeView(desktop))
+  const atTheEnd = changeView(zoom(wholeView(long), long, { x: 1400, y: 300 }, 4), long, { x: 0, y: 0 }, { x: -5000, y: 0 })
+  const { x, scale } = resizeView(atTheEnd, long, desktop)
+  const whole = wholeView(desktop)
+  expect(x + content.width * scale).toBeGreaterThanOrEqual(whole.x + content.width * whole.scale - 1e-6)
+})
+
 describe('a shelf that is also drawn to the left of and above its box', () => {
   const overhang = { left: 14, top: 18 }
   const windows = [desktop, phone, landscape, wide].map((sizes) => ({ ...sizes, overhang }))

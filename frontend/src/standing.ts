@@ -1,6 +1,6 @@
 // The books with their places on the shelf, and where those go that have none yet.
 import { bookHeights, type Book } from '../../shared/books.ts'
-import { bayAt, baysByPart, bayWith, withHeight, type Pose } from '../../shared/shelf.ts'
+import { bayAt, baysByPart, bayWith, isOnShelf, withHeight, type Pose, type ShelfSize } from '../../shared/shelf.ts'
 import { corners, isSamePose, overlaps, type Item } from './arrange/geometry.ts'
 import { makeRoom } from './arrange/newBooks.ts'
 import { closest, closestFree, place } from './arrange/place.ts'
@@ -24,6 +24,9 @@ const standAt = (book: Book, pose: Pose): Standing => ({
   pose,
 })
 
+/** Its place may also be in an extension that was put away in another window in the meantime. */
+export const hasPlace = ({ pose }: Book, size: ShelfSize): boolean => Boolean(pose && isOnShelf(bayAt(pose), size))
+
 /** Books without a place are not shown. */
 export const standingBooks = (books: Book[]): Standing[] =>
   books.flatMap((book) => (book.pose ? [standAt(book, book.pose)] : []))
@@ -38,7 +41,8 @@ export const posesOf = (moves: Moves<Standing>): Poses =>
  * Finds a place for every book that has none, as far as there is room. The free places of the first part come first,
  * then those of the sections and of the small shelves on top. Only if there are none, other books move for it.
  */
-export function findPlaces(books: Book[], space: Space): Poses {
+export function findPlaces(list: Book[], space: Space): Poses {
+  const books = list.map((book) => (!book.pose || hasPlace(book, space) ? book : { ...book, pose: null }))
   let items: Standing[] = []
   const homeless: Book[] = []
   const add = (book: Book, pose: Pose) => items.push(standAt(book, pose))

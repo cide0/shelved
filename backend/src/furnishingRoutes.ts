@@ -19,11 +19,14 @@ import {
   moveDecorations,
   moveDog,
   nameDog,
+  placeExtension,
+  putExtensionAway,
 } from './furnishing.ts'
 
 // The app never sends this.
 const notValid = 'This request is not valid.'
 const notOwned = 'You don’t have this shelf yet.'
+const noneAway = 'You have no such extension that is put away.'
 const noDog = 'You don’t have a dog yet.'
 const longName = `Use at most ${maxDogName} characters.`
 
@@ -75,6 +78,19 @@ export function furnishingRoutes(db: Database): Router {
   router.post('/tops', async (_request, response) => {
     send(response, await buyTop(db, response.locals.user!.id), tooFewCoins)
   })
+
+  for (const [path, kind] of [['/sections', 'section'], ['/tops', 'top']] as const) {
+    // Puts one of them away, or places it again.
+    router.put(path, async (request, response) => {
+      const away: unknown = request.body?.away
+      if (typeof away !== 'boolean') return refuse(response)
+      const { id } = response.locals.user!
+      if (!away) return send(response, await placeExtension(db, id, kind), noneAway)
+      const shelf = await putExtensionAway(db, id, kind)
+      if (typeof shelf === 'string') return send(response, undefined, shelf)
+      send(response, shelf, '')
+    })
+  }
 
   router.post('/types', async (request, response) => {
     const type: unknown = request.body?.type

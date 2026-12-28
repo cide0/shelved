@@ -3,9 +3,12 @@ import { and, asc, eq, getTableColumns, isNotNull, sql, type SQL } from 'drizzle
 import { decorationSizes, type DecorationKind, type MovedDecoration } from '../../shared/decorations.ts'
 import { bedPlace, firstDog, type DogPlace } from '../../shared/dog.ts'
 import {
+  bayAt,
   bayWith,
   isOnShelf,
+  withoutExtension,
   withTop,
+  type Extension,
   type FurnishedShelf,
   type OwnShelf,
   type ShelfSize,
@@ -16,7 +19,7 @@ import { prices, type Bought } from '../../shared/shop.ts'
 import { findSize, lockUser } from './books.ts'
 import { countCoins, takeCoins } from './coins.ts'
 import type { Database } from './database.ts'
-import { decorations, users } from './schema.ts'
+import { books, decorations, loans, users } from './schema.ts'
 
 const lookFields = {
   type: users.shelfType,
@@ -39,7 +42,8 @@ export async function findLook(db: Database, owner: number): Promise<FurnishedSh
 }
 
 export async function findOwnShelf(db: Database, owner: number): Promise<OwnShelf> {
-  const [shelf] = await db.select({ ...lookFields, owned: users.ownedShelves }).from(users).where(eq(users.id, owner))
+  const { ownedShelves: owned, sectionsAway, topsAway } = users
+  const [shelf] = await db.select({ ...lookFields, owned, sectionsAway, topsAway }).from(users).where(eq(users.id, owner))
   return { ...shelf!, decorations: await listDecorations(db, isOwn(owner)) }
 }
 
@@ -68,6 +72,49 @@ export const buyTop = (db: Database, owner: number): Promise<BoughtShelf | undef
     if (!(await takeCoins(tx, owner, prices.top))) return
     await change(tx, owner, { tops: withTop(await findSize(tx, owner)) })
     return showBought(tx, owner)
+  })
+
+/** The numbers of all compartments with a decoration or a book in them. Borrowed books belong to somebody else. */
+async function findUsed(tx: Database, owner: number): Promise<Set<number>> {
+  const own = await tx.select({ pose: books.pose }).from(books).where(eq(books.ownerId, owner))
+  const borrowed = await tx.select({ pose: loans.pose }).from(loans).where(eq(loans.borrowerId, owner))
+  const placed = await listDecorations(tx, isOwn(owner))
+  return new Set([
+    ...[...own, ...borrowed].flatMap(({ pose }) => (pose ? [bayAt(pose)] : [])),
+    ...placed.flatMap(({ place }) => (place ? [place.bay] : [])),
+  ])
+}
+
+/** Takes an empty extension off the shelf, but the user keeps it. Returns a text if that is not possible. */
+export const putExtensionAway = (db: Database, owner: number, kind: Extension): Promise<OwnShelf | string> =>
+  db.transaction(async (tx) => {
+    await lockUser(tx, owner)
+    const { dog, sectionsAway, topsAway, ...shelf } = await findOwnShelf(tx, owner)
+    const left = withoutExtension(kind, shelf, await findUsed(tx, owner))
+    if (typeof left === 'string') return left
+    await change(tx, owner, {
+      ...left,
+      ...(kind === 'section' ? { sectionsAway: sectionsAway + 1 } : { topsAway: topsAway + 1 }),
+      // All of its bed stays in front of the shelf, also if it is put away.
+      dog: dog && { ...dog, x: bedPlace(dog.x, left.sections) },
+    })
+    return findOwnShelf(tx, owner)
+  })
+
+/** Puts one back on the shelf for free. Returns nothing if none is put away. */
+export const placeExtension = (db: Database, owner: number, kind: Extension): Promise<OwnShelf | undefined> =>
+  db.transaction(async (tx) => {
+    await lockUser(tx, owner)
+    const { sectionsAway, topsAway, ...shelf } = await findOwnShelf(tx, owner)
+    if (!(kind === 'section' ? sectionsAway : topsAway)) return
+    await change(
+      tx,
+      owner,
+      kind === 'section'
+        ? { sections: shelf.sections + 1, sectionsAway: sectionsAway - 1 }
+        : { tops: withTop(shelf), topsAway: topsAway - 1 },
+    )
+    return findOwnShelf(tx, owner)
   })
 
 /** Also puts it in use. Whoever already has it pays nothing. Returns nothing if there are too few coins. */

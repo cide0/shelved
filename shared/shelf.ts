@@ -54,6 +54,36 @@ export function withTop(size: ShelfSize): number[] {
   return row < 0 ? [...size.tops, 1] : size.tops.map((length, i) => (i === row ? length + 1 : length))
 }
 
+/** The two kinds of extensions: a section at the right end, and a small shelf on top. */
+export type Extension = 'section' | 'top'
+
+/** Why none of them can be put away right now, and what to do. */
+export const inUse = {
+  section: 'To put one away, first empty the one at the right end.',
+  sectionBelowTop: 'To put one away, first put away the top extensions above the one at the right end.',
+  top: 'To put one away, first empty the last one in a row. It can’t have another one on top.',
+}
+export const nonePlaced = 'There is no such extension on your shelf.'
+
+/**
+ * After putting an extension away, or a text that says why that is not possible. Only an empty one can go, so it needs
+ * the numbers of all compartments with something in them. Nothing else moves or gets another number: a section only goes
+ * from the right end if nothing stands above it, and a small shelf only from the end of its row if none stands on it.
+ */
+export function withoutExtension(kind: Extension, { sections, tops }: ShelfSize, used: ReadonlySet<number>): ShelfSize | string {
+  if (kind === 'section') {
+    if (!sections) return nonePlaced
+    const left = { sections: sections - 1, tops }
+    if (tops.some((length) => length > columns(left))) return inUse.sectionBelowTop
+    return count(rows).some((row) => used.has(sections * rows + row)) ? inUse.section : left
+  }
+  if (!tops.length) return nonePlaced
+  const canGo = (length: number, row: number) => length > (tops[row + 1] ?? 0) && !used.has(topBay(row, length - 1))
+  const highest = tops.flatMap((length, row) => (canGo(length, row) ? [row] : [])).at(-1)
+  if (highest === undefined) return inUse.top
+  return { sections, tops: tops.map((length, i) => (i === highest ? length - 1 : length)).filter(Boolean) }
+}
+
 /** Nobody has this many rows on top. */
 const maxTopRows = 1000
 
@@ -196,10 +226,13 @@ export interface FurnishedShelf extends ShelfLook {
   dog: Dog | null
 }
 
-/** The same for the owner, also with the decorations and the dog if they are put away. */
+/** The same for the owner, also with everything that is put away. */
 export interface OwnShelf extends FurnishedShelf {
   /** The bought types. */
   owned: SoldType[]
+  /** How many extensions of each kind are put away. */
+  sectionsAway: number
+  topsAway: number
 }
 
 /** How a new shelf looks, and every shelf until the backend has said how it looks. */

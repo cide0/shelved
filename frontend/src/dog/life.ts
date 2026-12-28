@@ -377,6 +377,9 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
     pace = speed
   }
 
+  /** The shelf can get shorter while the dog is on its way to the right. */
+  const isBeyond = () => dog.facing > 0 && dog.x > shelfWidth() - margin + roundLength
+
   /**
    * It always stops with its paws in order, so it only gets close to this place, or `exact` there. If it turns
    * afterwards, it does not stop fully before.
@@ -405,7 +408,7 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
       )
       part = 0
       rounds--
-    } while (rounds && !isPetted())
+    } while (rounds && !isPetted() && !isBeyond())
 
     const endSpeed = turnsThen && facing < 0 && size === 1 && !isPetted() ? slowSpeed : 0
     await glide(stopWay * size - (endSpeed * slowTime) / 2, endSpeed, (covered) =>
@@ -413,8 +416,9 @@ export function createDog(clock: Clock, bed: number, shelfWidth: () => number, o
     )
     if (endSpeed) return
     stand()
-    if (!rounds) return
+    if (!rounds || (isBeyond() && !isPetted())) return
     await enjoy()
+    if (isBeyond()) return
     if (exact || Math.abs(to - dog.x) > roundLength / 2) return walk(to, exact, turnsThen)
   }
 

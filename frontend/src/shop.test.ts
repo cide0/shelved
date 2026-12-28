@@ -3,7 +3,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '../../shared/books.ts'
-import { plainShelf, type OwnShelf, type ShelfLook, withTop } from '../../shared/shelf.ts'
+import { inUse, plainShelf, withoutExtension, type OwnShelf, type ShelfLook, type ShelfSize, withTop } from '../../shared/shelf.ts'
 import type { OwnCover } from '../../shared/shop.ts'
 import { coins, holdBalance, landCoins, loadCoins, releaseBalance } from './coins.ts'
 import BoxedBook from './components/BoxedBook.vue'
@@ -62,6 +62,17 @@ function answer(method: string, path: string, body: any): Response {
     state.respins++
     return Response.json({ coins: state.coins, wait: 9_000_000, respins: state.respins })
   }
+  if (method === 'PUT' && /(sections|tops)$/.test(path)) {
+    const { sections, sectionsAway, topsAway } = state.shelf
+    const change = body.away ? 1 : -1
+    const isSection = path.endsWith('/sections')
+    const size = body.away
+      ? (withoutExtension(isSection ? 'section' : 'top', state.shelf, new Set()) as ShelfSize)
+      : isSection ? { sections: sections + 1 } : { tops: withTop(state.shelf) }
+    const away = isSection ? { sectionsAway: sectionsAway + change } : { topsAway: topsAway + change }
+    state.shelf = { ...state.shelf, ...size, ...away }
+    return Response.json(state.shelf)
+  }
   if (path.startsWith('/api/shelf/')) {
     if (path.endsWith('/sections')) {
       state.coins -= 2500
@@ -88,7 +99,7 @@ function answer(method: string, path: string, body: any): Response {
 beforeEach(() => {
   addDialogs()
   letTimePass()
-  state = { coins: 12_500, respins: 0, books: [book(1), book(2)], covers: [], shelf: { ...plainShelf, owned: [] }, friendShelf: plainShelf }
+  state = { coins: 12_500, respins: 0, books: [book(1), book(2)], covers: [], shelf: { ...plainShelf, owned: [], sectionsAway: 0, topsAway: 0 }, friendShelf: plainShelf }
   sent = []
   instead = undefined
   user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null }
@@ -576,6 +587,153 @@ describe('a small shelf on top', () => {
   })
 })
 
+describe('putting extensions away', () => {
+  const side = 'Shelf side extension'
+  const top = 'Shelf top extension'
+  const alert = () => textOf(one('dialog [role="alert"]'))
+  const requests = () => sent.map(([method, path, body]) => [method, path, body.away])
+  const plant = (bay: number, x: number) => [{ id: 1, kind: 'plant' as const, place: { bay, x } }]
+
+  it('makes the shelf shorter at once, and the shop stays open', async () => {
+    state.shelf = { ...state.shelf, sections: 2 }
+    await open()
+    await openShop()
+    expect(card(side)).toBe('Shelf side extensionRoom for 25 more books2 placed Put away, Shelf side extensionShelf side extension, 2,500 coins')
+    button(`Put away, ${side}`)!.focus()
+    await click(`Put away, ${side}`)
+    expect(card(side)).toContain('1 placed, 1 put away Place it')
+    expect([count(), shown()[2]]).toEqual(['2 / 75', 2])
+    expect(document.activeElement).toBe(button(`Put away, ${side}`))
+    await click(`Put away, ${side}`)
+    expect(button(`Put away, ${side}`)).toBeUndefined()
+    expect(document.activeElement).toBe(button(`Place it, ${side}`))
+    expect([count(), shown()[2], title()]).toEqual(['2 / 50', 1, 'Shop'])
+    resize()
+    await settle()
+    expect(view()).toEqual([30, 26, 1])
+    expect(requests()).toEqual([['PUT', '/api/shelf/sections', true], ['PUT', '/api/shelf/sections', true]])
+    expect(balances()).toEqual(['12,500 coins', '12,500 coins'])
+  })
+
+  it('can be undone for free, and only the new one arrives', async () => {
+    const arriving = () => all('.view .compartments').map((element) => element.classList.contains('arriving'))
+    state.coins = 0
+    state.shelf = { ...state.shelf, sections: 1, sectionsAway: 1, topsAway: 1 }
+    await open()
+    await openShop()
+    await click(`Place it, ${side}`)
+    expect(one('dialog')).toBeNull()
+    expect([count(), note()]).toEqual(['2 / 100', 'Your shelf now has room for 100 books.'])
+    expect(arriving()).toEqual([false, false, true])
+    await openShop()
+    await click(`Put away, ${side}`)
+    expect(arriving()).toEqual([false, false])
+    await click(`Place it, ${top}`)
+    expect([one('dialog'), count()]).toEqual([null, '2 / 85'])
+    expect(all('.view .small')).toHaveLength(1)
+    expect(requests().at(-1)).toEqual(['PUT', '/api/shelf/tops', false])
+    expect(balances()).toEqual(['0 coins'])
+  })
+
+  it('is gray while something is in it, and says why', async () => {
+    state.shelf = { ...state.shelf, sections: 1, tops: [1], decorations: plant(-1, 300) }
+    state.books = [book(1, { pose: { x: 1300, y: 121, angle: 0 } })]
+    await open()
+    await openShop()
+    for (const [name, text] of [[side, inUse.section], [top, inUse.top]] as const) {
+      expect(button(`Put away, ${name}`)!.disabled).toBe(true)
+      expect(card(name)).toContain(text)
+    }
+  })
+
+  it('is gray for a side extension below a top extension', async () => {
+    state.shelf = { ...state.shelf, sections: 1, tops: [3] }
+    await open()
+    await openShop()
+    expect(card(side)).toContain(inUse.sectionBelowTop)
+    await click(`Put away, ${top}`)
+    expect(card(side)).not.toContain(inUse.sectionBelowTop)
+    expect(button(`Put away, ${side}`)!.disabled).toBe(false)
+  })
+
+  it('leaves it to the backend on the shelf of a friend, where the own books are not known', async () => {
+    state.shelf = { ...state.shelf, sections: 1, tops: [1], decorations: plant(-1, 300) }
+    state.books = [book(1, { pose: { x: 1300, y: 121, angle: 0 } })]
+    await open('8')
+    await openShop()
+    expect(button(`Put away, ${top}`)!.disabled).toBe(true)
+    instead = () => Response.json({ errors: { form: inUse.section } }, { status: 409 })
+    button(`Put away, ${side}`)!.focus()
+    await click(`Put away, ${side}`)
+    expect(alert()).toBe(inUse.section)
+    expect(card(side)).toContain('1 placed')
+    expect(document.activeElement).toBe(button(`Put away, ${side}`))
+    await click(`Put away, ${side}`)
+    expect([alert(), title()]).toEqual([undefined, 'Shop'])
+    expect(card(side)).toContain('1 put away')
+  })
+
+  /** Lets moves of books only arrive with this. */
+  const holdMoves = () => {
+    const answers: ((response?: Response) => void)[] = []
+    const moved: any[] = []
+    const { fetch } = window
+    vi.stubGlobal('fetch', async (path: string, options?: RequestInit) => {
+      if (!path.endsWith('/poses')) return fetch(path, options)
+      moved.push(JSON.parse(options!.body as string))
+      return (await new Promise<Response | undefined>((resolve) => answers.push(resolve))) ?? fetch(path, options)
+    })
+    return { answers, moved }
+  }
+  const press = async (key: string) => {
+    all('[aria-label="Books"] li')[0]!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    await settle()
+  }
+
+  it.each([
+    ['works', undefined, 1],
+    ['fails', new Response('', { status: 503 }), 0],
+  ])('waits for a move that is on its way, which %s', async (_name, response, requested) => {
+    state.shelf = { ...state.shelf, sections: 1 }
+    state.books = [book(1, { pose: { x: 1106.5, y: 121, angle: 0 } })]
+    await open()
+    const { answers } = holdMoves()
+    await openShop()
+    expect(button(`Put away, ${side}`)!.disabled).toBe(true)
+    await press('ArrowLeft')
+    expect(answers).toHaveLength(1)
+    await click(`Put away, ${side}`)
+    expect(sent).toEqual([])
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    answers.shift()!(response)
+    await vi.advanceTimersByTimeAsync(5000)
+    if (response) answers.shift()!(new Response('', { status: 503 }))
+    await vi.advanceTimersByTimeAsync(10)
+    vi.useRealTimers()
+    await settle()
+    expect(sent).toHaveLength(requested)
+    expect(alert()).toBe(requested ? undefined : 'Something went wrong. Try again in a moment.')
+  })
+
+  it('brings a book back that was moved there while it was put away in another window', async () => {
+    state.shelf = { ...state.shelf, sections: 1 }
+    state.books = [book(1, { pose: { x: 1043.5, y: 121, angle: 0 } })]
+    await open()
+    const { answers, moved } = holdMoves()
+    await press('ArrowRight')
+    expect(moved[0][0].x).toBeGreaterThan(1094)
+    state.shelf = { ...state.shelf, sections: 0, sectionsAway: 1 }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    answers.shift()!(new Response('{"errors":{"form":"This request is not valid."}}', { status: 400 }))
+    await vi.advanceTimersByTimeAsync(5000)
+    vi.useRealTimers()
+    await settle()
+    expect(shown()[2]).toBe(1)
+    expect(moved).toHaveLength(2)
+    expect(moved[1][0].x).toBeLessThan(1056)
+  })
+})
+
 describe('the types of the shelf', () => {
   it('are in use at once after buying one, and can be switched for free', async () => {
     await open()
@@ -630,7 +788,7 @@ describe('the color of the plastic shelf', () => {
     await settle()
   }
   beforeEach(() => {
-    state.shelf = { type: 'plastic', color: '#4FA3FF', sections: 0, tops: [], decorations: [], dog: null, owned: ['plastic'] }
+    state.shelf = { type: 'plastic', color: '#4FA3FF', sections: 0, tops: [], decorations: [], dog: null, owned: ['plastic'], sectionsAway: 0, topsAway: 0 }
   })
   const openPanel = async () => {
     await open()
@@ -640,7 +798,7 @@ describe('the color of the plastic shelf', () => {
   }
 
   it('can be chosen right after the shelf was bought', async () => {
-    state.shelf = { ...plainShelf, owned: [] }
+    state.shelf = { ...plainShelf, owned: [], sectionsAway: 0, topsAway: 0 }
     await open()
     await openShop()
     await click('Plastic shelf, 3,000 coins')

@@ -12,7 +12,7 @@ import {
   type OwnDetails,
 } from '../../shared/books.ts'
 import type { Person } from '../../shared/friends.ts'
-import { plainShelf, type ShelfSize } from '../../shared/shelf.ts'
+import { bayAt, isOnShelf, plainShelf, type ShelfSize } from '../../shared/shelf.ts'
 import type { BoughtCover } from '../../shared/shop.ts'
 import { personFields } from './accounts.ts'
 import { earn, earnOpinion, keepEarnings, remember } from './coins.ts'
@@ -322,12 +322,17 @@ export async function findReturned(db: Database, user: number, id: number): Prom
 
 /**
  * Saves the new places of the books on a user's shelf. It leaves out what is not there, as a book may have been
- * deleted in another window in the meantime. The places of all others still count then.
+ * deleted in another window in the meantime. The places of all others still count then. Returns false, and saves nothing,
+ * if one of the places is not on the shelf.
  */
-export async function moveBooks(db: Database, user: number, moved: MovedBook[]): Promise<void> {
+export async function moveBooks(db: Database, user: number, moved: MovedBook[]): Promise<boolean> {
   // Always in the same order, so that two requests never wait for each other.
   const inOrder = moved.toSorted((a, b) => a.id - b.id)
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
+    // The extension that a book goes to can't be put away in the meantime.
+    await lockUser(tx, user)
+    const size = await findSize(tx, user)
+    if (moved.some((pose) => !isOnShelf(bayAt(pose), size))) return false
     for (const { id, ...pose } of inOrder) {
       const own = await tx.update(books).set({ pose }).where(isOwn(user, id)).returning({ id: books.id })
       if (own.length) continue
@@ -336,5 +341,6 @@ export async function moveBooks(db: Database, user: number, moved: MovedBook[]):
       const copy = borrowed.length ? undefined : await findReturned(tx, user, id)
       if (copy) await tx.update(books).set({ pose }).where(eq(books.id, copy))
     }
+    return true
   })
 }

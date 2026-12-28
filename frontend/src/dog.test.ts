@@ -31,7 +31,7 @@ let arrive: () => void
 beforeEach(() => {
   addDialogs()
   letTimePass()
-  state = { coins: 12_000, shelf: { ...plainShelf, owned: [], dog: { x: 850, away: false } }, friendDog: { x: 400, away: false } }
+  state = { coins: 12_000, shelf: { ...plainShelf, owned: [], sectionsAway: 0, topsAway: 0, dog: { x: 850, away: false } }, friendDog: { x: 400, away: false } }
   sent = []
   isDown = false
   isCalm = false
@@ -56,6 +56,10 @@ beforeEach(() => {
       const { x, away } = state.shelf.dog!
       state.shelf = { ...state.shelf, dog: { x, away, ...(name.trim() && { name: name.trim() }) } }
       return Response.json(state.shelf)
+    }
+    if (path === '/api/shelf/sections') {
+      const dog = { ...state.shelf.dog!, x: 890 }
+      return Response.json((state.shelf = { ...state.shelf, sections: 0, sectionsAway: 1, dog }))
     }
     if (path === '/api/me/coins') return Response.json({ coins: state.coins })
     if (path.startsWith('/api/wheel?')) return Response.json({ wait: 9_000_000, respins: 0 })
@@ -145,6 +149,15 @@ async function press(key: string) {
   document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
   await flushPromises()
 }
+
+it('its bed moves in front of what is left when a side extension is put away', async () => {
+  state.shelf = { ...state.shelf, sections: 1, dog: { x: 1440, away: false } }
+  await open()
+  expect(bed()).toBe(1440)
+  await openShop()
+  await click('Put away, Shelf side extension')
+  expect([bed(), ownShelf.value!.dog]).toEqual([890, { x: 890, away: false }])
+})
 
 describe('in the shop', () => {
   beforeEach(() => void (state.shelf = { ...state.shelf, dog: null }))

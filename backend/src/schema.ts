@@ -46,6 +46,9 @@ export const users = pgTable(
     // one, like #4FA3FF. Everybody has the oak one.
     sections: integer('sections').notNull().default(0),
     tops: integer('tops').array().notNull().default([]),
+    // How many of both are put away. They still belong to the user.
+    sectionsAway: integer('sections_away').notNull().default(0),
+    topsAway: integer('tops_away').notNull().default(0),
     ownedShelves: text('owned_shelves').array().$type<SoldType[]>().notNull().default([]),
     shelfType: text('shelf_type').$type<ShelfType>().notNull().default('oak'),
     shelfColor: text('shelf_color').notNull().default(firstColor),

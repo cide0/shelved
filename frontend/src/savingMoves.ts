@@ -3,9 +3,13 @@ import type { FormErrors } from '../../shared/accounts.ts'
 
 const pause = 5000
 
-const running = new Set<Promise<void>>()
-/** Waits for the last moves of a shelf that was closed. The next change could overtake them otherwise. */
-export const movesSaved = () => Promise.all(running)
+/** One for each place where something is being saved right now, see `saveNow`. */
+const running = new Set<() => Promise<FormErrors | undefined>>()
+/**
+ * Waits for all moves until now, also those of a shelf that was closed. The next change could overtake them otherwise.
+ * Returns what is wrong if the next try to save them fails.
+ */
+export const movesSaved = async () => (await Promise.all([...running].map((saveNow) => saveNow()))).find(Boolean)
 
 /**
  * Saves where things are, by their ids. One request follows the other, so that an older place never replaces a newer
@@ -31,6 +35,8 @@ export function useSavingMoves<Place>(
 
   async function saveAll() {
     saving = true
+    running.add(saveNow)
+    let last: FormErrors | undefined
     while (waiting.size) {
       const sent = waiting
       const told = asking
@@ -38,6 +44,7 @@ export function useSavingMoves<Place>(
       asking = []
       const errors = await send(sent)
       failed.value = Boolean(errors)
+      last = errors
       for (const tell of told) tell(errors)
       if (!errors) continue
       if (closed) break
@@ -51,6 +58,16 @@ export function useSavingMoves<Place>(
       if (closed) break
     }
     saving = false
+    running.delete(saveNow)
+    // They have asked during the last request, and nothing has moved since then.
+    for (const tell of asking) tell(last)
+    asking = []
+  }
+
+  /** For what is waiting or on its way, without waiting until a failed request is repeated. */
+  function saveNow() {
+    endPause()
+    return new Promise<FormErrors | undefined>((resolve) => asking.push(resolve))
   }
 
   /** Returns what was wrong with the first try. With `now`, it does not wait until a failed request is repeated. */
@@ -58,11 +75,7 @@ export function useSavingMoves<Place>(
     waiting = new Map([...waiting, ...places])
     const result = new Promise<FormErrors | undefined>((resolve) => asking.push(resolve))
     if (now) endPause()
-    if (!saving) {
-      const run = saveAll()
-      running.add(run)
-      void run.then(() => running.delete(run))
-    }
+    if (!saving) void saveAll()
     return result
   }
 

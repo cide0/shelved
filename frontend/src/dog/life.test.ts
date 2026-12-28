@@ -90,7 +90,7 @@ function start(bed = 850, sections = 0, random = 0.4) {
     }
     throw new Error('It never happened.')
   }
-  return { clock, life, dog, until, onHeart }
+  return { clock, life, dog, until, onHeart, resize: (now: number) => void (sections = now) }
 }
 function wake(...options: Parameters<typeof start>) {
   const all = start(...options)
@@ -422,6 +422,18 @@ describe('the dog', () => {
       await until(({ doing }) => doing === 'petted')
       clock.stop()
     }
+  })
+
+  it('turns back soon when the shelf gets shorter while it walks to the right', async () => {
+    const { dog, life, until, resize } = wake(1700, 2)
+    await until(({ doing, facing, x }) => doing === 'walking' && facing > 0 && x > 1500)
+    const from = dog.x
+    let last = 0
+    resize(0)
+    life.moveBed(890)
+    await until(({ inBed, doing }) => inBed && doing === 'sleeping', () => (last = Math.max(last, dog.x)))
+    expect(last).toBeLessThan(from + 100)
+    expect(dog).toMatchObject({ bed: 890, x: 890 })
   })
 
   it('stands still while the clock does, and leaves nothing behind at any moment', async () => {

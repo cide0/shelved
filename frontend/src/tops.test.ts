@@ -1,6 +1,6 @@
 // The small shelves on top: where they are, and which one is meant by a place.
 import { describe, expect, it } from 'vitest'
-import { allBays, bayAt, bayInRow, bayOnShelf, bayWith, isOnShelf, plainShelf, rowOf, topBay, withTop, type ShelfSize } from '../../shared/shelf.ts'
+import { allBays, bayAt, bayInRow, bayOnShelf, bayWith, inUse, isOnShelf, nonePlaced, plainShelf, rowOf, topBay, withoutExtension, withTop, type ShelfSize } from '../../shared/shelf.ts'
 import { nextPlace } from './decorating.ts'
 import { gapsFor } from './arrange/gaps.ts'
 
@@ -70,5 +70,41 @@ describe('the arrow keys', () => {
     expect(second).toEqual({ bay: topBay(1, 0), x: 300 })
     expect(nextPlace(gaps, second, up)).toBeUndefined()
     expect(nextPlace(gaps, second, { right: 0, down: 1 })).toEqual(first)
+  })
+})
+
+describe('putting an extension away', () => {
+  const without = (kind: 'section' | 'top', size: ShelfSize, ...used: number[]) => withoutExtension(kind, size, new Set(used))
+
+  it('takes a section only from the right end, when it is empty', () => {
+    expect(without('section', { sections: 2, tops: [] }, 0, 1, 2, 3, 4, 5)).toEqual({ sections: 1, tops: [] })
+    for (const bay of [6, 7, 8]) expect(without('section', { sections: 2, tops: [] }, bay)).toBe(inUse.section)
+    expect(without('section', plainShelf)).toBe(nonePlaced)
+  })
+
+  it('never leaves a small shelf in the air', () => {
+    expect(without('section', { sections: 1, tops: [3] })).toBe(inUse.sectionBelowTop)
+    expect(without('section', { sections: 2, tops: [3, 3] })).toEqual({ sections: 1, tops: [3, 3] })
+    expect(without('section', { sections: 1, tops: [2, 2] }, topBay(0, 1))).toEqual({ sections: 0, tops: [2, 2] })
+  })
+
+  it('takes a small shelf from the end of the highest row that can go', () => {
+    expect(without('top', size)).toEqual({ sections: 1, tops: [3] })
+    expect(without('top', size, topBay(1, 0))).toEqual({ sections: 1, tops: [2, 1] })
+    expect(without('top', size, topBay(1, 0), topBay(0, 2))).toBe(inUse.top)
+    // The one below the other one can't go, although it is empty.
+    expect(without('top', { sections: 0, tops: [1, 1] }, topBay(1, 0))).toBe(inUse.top)
+    expect(without('top', { sections: 0, tops: [1] })).toEqual(plainSize)
+    expect(without('top', plainShelf)).toBe(nonePlaced)
+  })
+  const plainSize = { sections: 0, tops: [] }
+
+  it('changes no numbers of the compartments that stay', () => {
+    for (const kind of ['section', 'top'] as const) {
+      const big = { sections: 3, tops: [4, 2] }
+      const left = without(kind, big) as ShelfSize
+      expect(allBays(left)).toHaveLength(allBays(big).length - (kind === 'section' ? 3 : 1))
+      for (const bay of allBays(left)) expect(allBays(big)).toContain(bay)
+    }
   })
 })

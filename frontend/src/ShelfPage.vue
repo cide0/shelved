@@ -4,7 +4,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import type { FormErrors } from '../../shared/accounts.ts'
 import { maxBooks, type Book } from '../../shared/books.ts'
 import type { Person } from '../../shared/friends.ts'
-import { plainShelf, type ShelfLook } from '../../shared/shelf.ts'
+import { plainShelf, type Pose, type ShelfLook } from '../../shared/shelf.ts'
 import type { Wish } from '../../shared/wishes.ts'
 import { addedOnVisit, loadBooks, saveMoves } from './books.ts'
 import { loanNews, useBorrowing } from './borrowing.ts'
@@ -27,7 +27,7 @@ import { gapsAround, shelfCrowded, spaceWith, widestPlace } from './decorating.t
 import { isCalm, isPhone } from './device.ts'
 import { visitShelf } from './friends.ts'
 import { matches, wordsOf } from './matching.ts'
-import { changeColor, expectShelf, holdPlaces, ownShelf, shelfNews } from './ownShelf.ts'
+import { change, changeColor, expectShelf, holdPlaces, ownShelf, shelfNews } from './ownShelf.ts'
 import { waitingBook } from './makingCovers.ts'
 import { roomCheck } from './room.ts'
 import { useSavingMoves } from './savingMoves.ts'
@@ -36,6 +36,7 @@ import {
   applyPoses,
   crowdedOut,
   findPlaces,
+  hasPlace,
   isCrowdedAfterEdit,
   isCrowdedFor,
   placesAfterEdit,
@@ -95,6 +96,8 @@ let loads = 0
 
 const { ids: topIds, saving: savingTop, show: showTop, change: changeTop } = useTopBooks(() => changes++)
 
+const poses = () => books.value.flatMap(({ pose }) => pose ?? [])
+
 async function load() {
   const before = changes
   const own = ++loads
@@ -111,7 +114,7 @@ async function load() {
       })
     : await loadBooks(({ books, shelf, topBooks }) => {
         takeOver(shelf)
-        holdPlaces({ moveDecorations, moveDog })
+        holdPlaces({ moveDecorations, moveDog, poses })
         if (isOld()) return
         showTop(topBooks)
         showBooks(keepPlaces(books))
@@ -154,7 +157,7 @@ watch(loanNews, () => {
   void load()
 })
 
-const { failed: savingFailed, save } = useSavingMoves(saveMoves)
+const { failed: savingFailed, save } = useSavingMoves<Pose>((poses) => change(saveMoves(poses)))
 
 /** Books without a place get one. */
 function showBooks(list: Book[]) {
@@ -168,8 +171,16 @@ function showBooks(list: Book[]) {
 watch([() => look.value.sections, () => look.value.tops, decorations], () => {
   if (!loaded.value) return
   repair()
-  if (books.value.some(({ pose }) => !pose)) move(findPlaces(books.value, space.value))
+  if (books.value.some((book) => !hasPlace(book, look.value))) move(findPlaces(books.value, space.value))
 })
+
+/** What was new stays, but if an extension is put away, the one before it doesn't arrive again. */
+watch(
+  () => look.value.sections,
+  (now, before) => {
+    if (now < before) isExtended.value = false
+  },
+)
 
 const isFull = computed(() => books.value.length >= maxBooks(look.value))
 /** Books that came by themselves may have no place, only because of the decorations. */

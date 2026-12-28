@@ -4,7 +4,7 @@
 // items by itself. Only the oak shelf, which everybody has, comes before all other shelves.
 import { computed, onMounted, reactive, ref, useId } from 'vue'
 import { decorationKinds, decorationNames, type DecorationKind } from '../../../shared/decorations.ts'
-import { plainShelf, type ShelfType, type SoldType } from '../../../shared/shelf.ts'
+import { plainShelf, type Extension, type ShelfType, type SoldType } from '../../../shared/shelf.ts'
 import { prices } from '../../../shared/shop.ts'
 import dogCard from '../assets/dog-card.webp'
 import { formatCoins } from '../coins.ts'
@@ -18,9 +18,12 @@ import {
   changeType,
   loadOwnShelf,
   ownShelf,
+  placeExtension,
   putDecorationAway,
   putDogAway,
+  putExtensionAway,
   shelfNews,
+  whyInUse,
   type ShelfNews,
 } from '../ownShelf.ts'
 import { useSending } from '../sending.ts'
@@ -67,17 +70,22 @@ const spin = reactive(
 )
 
 /** Something about the own shelf, which then shows it. One of them at a time, as most of them close the shop. */
-type Task = ShelfType | 'section' | 'top' | 'dog' | DecorationKind
+type Task = ShelfType | Extension | 'dog' | DecorationKind
+const isExtension = (task: Task): task is Extension => task === 'section' || task === 'top'
 const isDecoration = (task: Task): task is DecorationKind => decorationKinds.some((kind) => kind === task)
 const task = ref<Task>()
 /** Puts it away instead of buying it. The shop stays open, so that it can be placed again. */
 let isPuttingAway = false
+/** Places an extension that is put away. */
+let isPlacing = false
 const changing = reactive(
   useSending(async () => {
     const chosen = task.value!
     if (isPuttingAway) {
+      if (isExtension(chosen)) return putExtensionAway(chosen)
       return isDecoration(chosen) ? putDecorationAway(ownOf(chosen, true).at(-1)!) : putDogAway()
     }
+    if (isPlacing && isExtension(chosen)) return placeExtension(chosen, show)
     if (isDecoration(chosen)) return buyDecoration(chosen, (decoration) => show({ decoration }))
     if (chosen === 'top') return buyTop((top) => show({ top }))
     if (chosen === 'dog') {
@@ -91,20 +99,21 @@ const changing = reactive(
     return errors
   }),
 )
-function start(chosen: Task) {
+function start(chosen: Task, isAway = false) {
   if (changing.sending) return
   task.value = chosen
   isPuttingAway = false
+  isPlacing = isAway
   void changing.send()
 }
-async function putAway(chosen: DecorationKind | 'dog', event: MouseEvent) {
+async function putAway(chosen: DecorationKind | Extension | 'dog', event: MouseEvent) {
   if (changing.sending) return
   const card = (event.currentTarget as HTMLElement).closest('section')!
   task.value = chosen
   isPuttingAway = true
   await changing.send()
-  // The button is gone when there is nothing left to put away.
-  if (document.activeElement === document.body) card.querySelector<HTMLElement>('button:enabled')?.focus()
+  // The button is gone when there is nothing left to put away, or gray when nothing more can be put away.
+  if (document.activeElement === document.body || document.activeElement?.matches(':disabled')) card.querySelector<HTMLElement>('button:enabled')?.focus()
 }
 
 function show(news: ShelfNews) {
@@ -115,15 +124,30 @@ function show(news: ShelfNews) {
 /** The ids of those that are on the shelf, or that are put away and can be placed again for free. The newest is the last. */
 const ownOf = (kind: DecorationKind, isPlaced: boolean) =>
   (ownShelf.value?.decorations ?? []).flatMap((one) => (one.kind === kind && Boolean(one.place) === isPlaced ? [one.id] : []))
+/** On a narrow card, it only breaks between the two. */
+const stateOf = (placed: number, away: number) =>
+  [placed && `${placed}\u00A0placed`, away && `${away}\u00A0put\u00A0away`].filter(Boolean).join(', ')
 const stored = computed(() =>
   decorationKinds.map((kind) => {
     const placed = ownOf(kind, true)
     const away = ownOf(kind, false)
-    // On a narrow card, it only breaks between the two.
-    const state = [placed.length && `${placed.length}\u00A0placed`, away.length && `${away.length}\u00A0put\u00A0away`]
-    return { kind, name: decorationNames[kind], placed, away, state: state.filter(Boolean).join(', ') }
+    return { kind, name: decorationNames[kind], placed, away, state: stateOf(placed.length, away.length) }
   }),
 )
+const extensions = computed(() => {
+  const { sections = 0, tops = [], sectionsAway = 0, topsAway = 0 } = ownShelf.value ?? {}
+  const cardOf = (kind: Extension, placed: number, away: number) => ({
+    placed,
+    away,
+    state: stateOf(placed, away),
+    /** Why none can be put away right now. */
+    problem: placed ? whyInUse(kind) : undefined,
+  })
+  return {
+    section: cardOf('section', sections, sectionsAway),
+    top: cardOf('top', tops.reduce((sum, length) => sum + length, 0), topsAway),
+  }
+})
 
 /** The lowest price first. Items with the same price keep their order. */
 const byPrice = <T,>(items: readonly T[], priceOf: (item: T) => number) => [...items].sort((a, b) => priceOf(a) - priceOf(b))
@@ -197,10 +221,33 @@ const types = computed(() => {
               <div>
                 <h4>{{ extra.name }}</h4>
                 <p>Room for {{ extra.books }} more books</p>
+                <p v-if="extensions[extra.item].state" aria-live="polite">{{ extensions[extra.item].state }}</p>
               </div>
-              <PriceButton :price="prices[extra.item]" :disabled="changing.sending" @click="start(extra.item)">
-                <span class="hidden">{{ extra.name }}, </span>
-              </PriceButton>
+              <!-- The backend may have just said the same below. -->
+              <p v-if="extensions[extra.item].problem && !(task === extra.item && changing.errors.form)">
+                {{ extensions[extra.item].problem }}
+              </p>
+              <div class="pair">
+                <AppButton
+                  v-if="extensions[extra.item].away"
+                  variant="outlined"
+                  :disabled="changing.sending"
+                  @click="start(extra.item, true)"
+                >
+                  Place it<span class="hidden">, {{ extra.name }}</span>
+                </AppButton>
+                <AppButton
+                  v-if="extensions[extra.item].placed"
+                  variant="outlined"
+                  :disabled="changing.sending || Boolean(extensions[extra.item].problem)"
+                  @click="putAway(extra.item, $event)"
+                >
+                  Put away<span class="hidden">, {{ extra.name }}</span>
+                </AppButton>
+                <PriceButton :price="prices[extra.item]" :disabled="changing.sending" @click="start(extra.item)">
+                  <span class="hidden">{{ extra.name }}, </span>
+                </PriceButton>
+              </div>
               <p v-if="task === extra.item && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
             </section>
           </template>

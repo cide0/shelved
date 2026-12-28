@@ -3,11 +3,11 @@ import type { AddressInfo } from 'node:net'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { maxBooks } from '../../shared/books.ts'
-import { plainShelf } from '../../shared/shelf.ts'
+import { inUse, plainShelf } from '../../shared/shelf.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
 import type { Database } from './database.ts'
-import { books, decorations, friendships, users } from './schema.ts'
+import { books, decorations, friendships, loans, users } from './schema.ts'
 import { createSession } from './sessions.ts'
 import { createTestDatabase } from './testDatabase.ts'
 
@@ -52,7 +52,7 @@ async function send(who: typeof mira, method: string, path: string, fields?: unk
   })
   return { status: response.status, body: response.status === 204 ? null : ((await response.json()) as any) }
 }
-const plain = { type: 'oak', color: '#4FA3FF', sections: 0, tops: [], decorations: [], dog: null, owned: [] }
+const plain = { type: 'oak', color: '#4FA3FF', sections: 0, tops: [], decorations: [], dog: null, owned: [], sectionsAway: 0, topsAway: 0 }
 const shelfOf = async (who: typeof mira) => (await send(who, 'GET', 'shelf')).body
 const coinsOf = async (who: typeof mira) => (await db.select().from(users).where(eq(users.id, who.id)))[0]!.coins
 const poor = { status: 409, body: { errors: { form: 'You don’t have enough coins.' } } }
@@ -160,6 +160,120 @@ describe('small shelves on top', () => {
     for (const [x, y] of [[550, -77], [1100, -77], [300, -190], [800, -275], [300, -473], [300, -1e300]] as const) expect(await moveBook(x, y)).toBe(400)
     for (const [bay, x] of [[-1, 34 + 57], [-1001, 1056 - 57], [-2, 526 - 57]] as const) expect(await movePlant(bay, x)).toBe(204)
     for (const [bay, x] of [[-1, 34 + 56], [-1001, 300], [-2001, 1300], [-1002, 800], [-3, 300], [-1e15, 300]] as const) expect(await movePlant(bay, x)).toBe(400)
+  })
+})
+
+describe('putting extensions away', () => {
+  const put = (kind: 'sections' | 'tops', away: unknown, who = mira) => send(who, 'PUT', `shelf/${kind}`, { away })
+  const resize = (fields: Partial<typeof users.$inferInsert>) => db.update(users).set(fields).where(eq(users.id, mira.id))
+  const refused = (form: string) => ({ status: 409, body: { errors: { form } } })
+  const inSection = { x: 1300, y: 121, angle: 0 }
+  const onTop = { x: 300, y: -77, angle: 0 }
+
+  it('costs nothing, gives no coins back, and they can be placed again for free', async () => {
+    await resize({ sections: 2, tops: [2], coins: 0 })
+    expect(await put('sections', true)).toEqual({ status: 200, body: { ...plain, sections: 1, tops: [2], sectionsAway: 1 } })
+    expect((await put('sections', true)).body).toMatchObject({ sections: 0, sectionsAway: 2 })
+    expect((await put('tops', true)).body).toMatchObject({ tops: [1], topsAway: 1 })
+    expect((await put('tops', true)).body).toMatchObject({ tops: [], topsAway: 2 })
+    expect((await put('sections', false)).body).toMatchObject({ sections: 1, sectionsAway: 1, tops: [], topsAway: 2 })
+    expect(await put('tops', false)).toEqual({ status: 200, body: { ...plain, sections: 1, sectionsAway: 1, tops: [1], topsAway: 1 } })
+    expect(await coinsOf(mira)).toBe(0)
+  })
+
+  it('is not possible without any, and neither is placing one that is not put away', async () => {
+    for (const kind of ['sections', 'tops'] as const) {
+      expect(await put(kind, true)).toEqual(refused('There is no such extension on your shelf.'))
+      expect(await put(kind, false)).toEqual(refused('You have no such extension that is put away.'))
+      for (const away of [undefined, null, 1, 'true']) expect((await put(kind, away)).status).toBe(400)
+    }
+    expect(await shelfOf(mira)).toEqual(plain)
+  })
+
+  it('needs an empty one, whoever owns the book in it', async () => {
+    await resize({ sections: 1, tops: [1] })
+    const [own] = await fill(mira, 1)
+    const [borrowed] = await fill(jonas, 1)
+    const move = (id: number, pose: object) => send(mira, 'PUT', 'books/poses', [{ id, ...pose }])
+    const expectUsed = async () => {
+      expect(await put('sections', true)).toEqual(refused(inUse.section))
+      expect(await put('tops', true)).toEqual(refused(inUse.top))
+    }
+    await db.insert(loans).values({ bookId: borrowed!.id, borrowerId: mira.id })
+    await move(own!.id, inSection)
+    await move(borrowed!.id, onTop)
+    await expectUsed()
+    await move(own!.id, onTop)
+    await move(borrowed!.id, inSection)
+    await expectUsed()
+    // A lent book stays in its place.
+    await db.insert(loans).values({ bookId: own!.id, borrowerId: jonas.id, pose: { x: 100, y: 121, angle: 0 } })
+    expect((await put('tops', true)).status).toBe(409)
+    for (const { id } of [own!, borrowed!]) await move(id, { x: 100, y: 121, angle: 0 })
+    expect((await put('sections', true)).status).toBe(200)
+    expect((await put('tops', true)).status).toBe(200)
+  })
+
+  it('doesn’t care about books without a place and those on other shelves', async () => {
+    await resize({ sections: 1 })
+    await fill(mira, 1)
+    await db.update(users).set({ sections: 1 }).where(eq(users.id, jonas.id))
+    const [other] = await fill(jonas, 1)
+    await send(jonas, 'PUT', 'books/poses', [{ id: other!.id, ...inSection }])
+    expect((await put('sections', true)).status).toBe(200)
+  })
+
+  it('needs one without decorations, but those that are put away are fine', async () => {
+    await resize({ sections: 1, tops: [1] })
+    const [{ id }] = (await send(mira, 'POST', 'shelf/decorations', { kind: 'plant' })).body.shelf.decorations
+    const place = (place: object | null) => send(mira, 'PUT', 'shelf/decorations', [{ id, place }])
+    await place({ bay: 5, x: 1300 })
+    expect(await put('sections', true)).toEqual(refused(inUse.section))
+    await place({ bay: -1, x: 300 })
+    expect(await put('tops', true)).toEqual(refused(inUse.top))
+    await place(null)
+    expect((await put('tops', true)).status).toBe(200)
+    expect((await put('sections', true)).status).toBe(200)
+  })
+
+  it('goes from the end, so that nothing else moves and no small shelf is left in the air', async () => {
+    await resize({ sections: 1, tops: [3, 1] })
+    expect(await put('sections', true)).toEqual(refused(inUse.sectionBelowTop))
+    const [book] = await fill(mira, 1)
+    await send(mira, 'PUT', 'books/poses', [{ id: book!.id, x: 300, y: -275, angle: 0 }])
+    expect((await put('tops', true)).body.tops).toEqual([2, 1])
+    expect(await put('tops', true)).toEqual({ status: 200, body: expect.objectContaining({ tops: [1, 1] }) })
+    expect(await put('tops', true)).toEqual(refused(inUse.top))
+    expect((await put('sections', true)).body).toMatchObject({ sections: 0, tops: [1, 1] })
+  })
+
+  it('keeps the dog bed in front of the shelf, also if it is put away', async () => {
+    for (const away of [false, true]) {
+      await resize({ sections: 1, dog: { x: 1440, away, name: 'Waldi' } })
+      expect((await put('sections', true)).body.dog).toEqual({ x: 890, away, name: 'Waldi' })
+    }
+    await resize({ sections: 1, dog: { x: 300, away: false } })
+    expect((await put('sections', true)).body.dog).toEqual({ x: 300, away: false })
+  })
+
+  it('leaves no room there, and refuses all books that come later', async () => {
+    await resize({ sections: 1 })
+    await fill(mira, 50)
+    const [book] = await db.select().from(books)
+    const add = () => send(mira, 'POST', 'books', { title: 'Emma', author: 'Jane Austen', owned: true, timesRead: 0 })
+    await put('sections', true)
+    expect((await add()).status).toBe(409)
+    const moved = [{ id: book!.id, x: 100, y: 121, angle: 0 }, { id: book!.id + 1, ...inSection }]
+    expect((await send(mira, 'PUT', 'books/poses', moved)).status).toBe(400)
+    expect((await db.select().from(books)).every(({ pose }) => pose === null)).toBe(true)
+  })
+
+  it('is only known to the owner', async () => {
+    await resize({ sections: 1, tops: [1] })
+    for (const kind of ['sections', 'tops'] as const) await put(kind, true)
+    expect((await send(mira, 'GET', 'books')).body.shelf).toMatchObject({ sectionsAway: 1, topsAway: 1 })
+    const { shelf } = (await send(jonas, 'GET', `shelves/${mira.id}`)).body
+    expect(shelf).toEqual({ type: 'oak', color: '#4FA3FF', sections: 0, tops: [], decorations: [], dog: null })
   })
 })
 

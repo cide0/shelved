@@ -36,7 +36,7 @@ let isDown: boolean
 beforeEach(() => {
   addDialogs()
   letTimePass()
-  state = { coins: 5000, books: [], shelf: { ...plainShelf, owned: [] } }
+  state = { coins: 5000, books: [], shelf: { ...plainShelf, owned: [], sectionsAway: 0, topsAway: 0 } }
   sent = []
   placed = []
   isDown = false

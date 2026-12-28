@@ -18,7 +18,7 @@ import {
   type OwnBooks,
   type OwnDetails,
 } from '../../shared/books.ts'
-import { bayAt, bayWith, isOnShelf, type Pose, type ShelfSize } from '../../shared/shelf.ts'
+import { bayAt, bayWith, type Pose } from '../../shared/shelf.ts'
 import { cleanLines, isVisible } from '../../shared/text.ts'
 import {
   addBook,
@@ -28,7 +28,6 @@ import {
   deleteBook,
   findBook,
   findReadable,
-  findSize,
   listBooks,
   moveBooks,
 } from './books.ts'
@@ -75,9 +74,8 @@ export function bookRoutes(db: Database): Router {
   // One moved book can move many others, so their places arrive together.
   router.put('/poses', async (request, response) => {
     const { id } = response.locals.user!
-    const moved = readMovedBooks(request.body, await findSize(db, id))
-    if (!moved) return void response.status(400).json({ errors: { form: notValid } })
-    await moveBooks(db, id, moved)
+    const moved = readMovedBooks(request.body)
+    if (!moved || !(await moveBooks(db, id, moved))) return void response.status(400).json({ errors: { form: notValid } })
     response.sendStatus(204)
   })
 
@@ -190,12 +188,11 @@ export type Unknown<Fields> = { [Field in keyof Fields]?: unknown }
 const isBetween = (value: unknown, min: number, max: number): value is number =>
   Number.isFinite(value) && (value as number) >= min && (value as number) <= max
 
-/** Whether it is in a compartment of a shelf of this size, and not in a post or a board. */
-function isInBay({ x, y }: Unknown<Pose>, size: ShelfSize): boolean {
+/** Whether it is in a compartment, and not in a post or a board. */
+function isInBay({ x, y }: Unknown<Pose>): boolean {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return false
-  const bay = bayAt({ x: x as number, y: y as number })
-  const { left, right, ceiling, board } = bayWith(bay)
-  return isOnShelf(bay, size) && isBetween(x, left, right) && isBetween(y, ceiling, board)
+  const { left, right, ceiling, board } = bayWith(bayAt({ x: x as number, y: y as number }))
+  return isBetween(x, left, right) && isBetween(y, ceiling, board)
 }
 
 // The largest number that an id can have in the database.
@@ -208,13 +205,13 @@ export const readId = (text: string): number | undefined => {
   return isId(id) ? id : undefined
 }
 
-/** Returns nothing if anything is wrong with one of them. */
-function readMovedBooks(list: unknown, size: ShelfSize): MovedBook[] | undefined {
+/** Returns nothing if anything is wrong with one of them. Whether they are on the shelf is checked later. */
+function readMovedBooks(list: unknown): MovedBook[] | undefined {
   if (!Array.isArray(list)) return
   const moved: MovedBook[] = []
   for (const entry of list) {
     const { id, x, y, angle }: Unknown<MovedBook> = entry ?? {}
-    if (!isId(id) || !isInBay({ x, y }, size) || !isBetween(angle, -180, 180)) return
+    if (!isId(id) || !isInBay({ x, y }) || !isBetween(angle, -180, 180)) return
     moved.push({ id, x: x as number, y: y as number, angle })
   }
   return moved

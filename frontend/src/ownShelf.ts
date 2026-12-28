@@ -2,8 +2,8 @@
 import { shallowRef, watch } from 'vue'
 import type { FormErrors } from '../../shared/accounts.ts'
 import type { DecorationKind, DecorationPlace, MovedDecoration } from '../../shared/decorations.ts'
-import type { Dog, DogPlace } from '../../shared/dog.ts'
-import { topBay, type OwnShelf, type ShelfType, type SoldType } from '../../shared/shelf.ts'
+import { bedPlace, type Dog, type DogPlace } from '../../shared/dog.ts'
+import { bayAt, topBay, withoutExtension, type Extension, type OwnShelf, type Pose, type ShelfType, type SoldType } from '../../shared/shelf.ts'
 import { buying } from './coins.ts'
 import { movesSaved } from './savingMoves.ts'
 import { call, json, user } from './session.ts'
@@ -29,20 +29,22 @@ watch(
 interface OpenShelf {
   moveDecorations: (places: Map<number, DecorationPlace | null>, now: boolean) => Promise<FormErrors | undefined>
   moveDog: (dog: Dog, now: boolean) => Promise<FormErrors | undefined>
+  /** Where the books are. */
+  poses: () => Pose[]
 }
-let openShelf: OpenShelf | undefined
+const openShelf = shallowRef<OpenShelf>()
 /**
  * Call it when the own shelf shows its decorations and the dog, and with nothing when it is closed. In between, it knows
  * best where they are, as the last moves may not be saved yet.
  */
-export const holdPlaces = (open: OpenShelf | undefined) => void (openShelf = open)
+export const holdPlaces = (open: OpenShelf | undefined) => void (openShelf.value = open)
 
 function takeOver(shelf: OwnShelf) {
   const here = new Map(ownShelf.value?.decorations.map((decoration) => [decoration.id, decoration]))
-  const decorations = shelf.decorations.map((decoration) => (openShelf && here.get(decoration.id)) || decoration)
+  const decorations = shelf.decorations.map((decoration) => (openShelf.value && here.get(decoration.id)) || decoration)
   // The name of the dog is never waiting to be saved.
-  const dogHere = openShelf && ownShelf.value?.dog
-  const dog = dogHere && shelf.dog ? { ...shelf.dog, x: dogHere.x, away: dogHere.away } : dogHere || shelf.dog
+  const dogHere = openShelf.value && ownShelf.value?.dog
+  const dog = dogHere && shelf.dog ? { ...shelf.dog, x: bedPlace(dogHere.x, shelf.sections), away: dogHere.away } : dogHere || shelf.dog
   ownShelf.value = { ...shelf, decorations, dog }
 }
 
@@ -64,8 +66,11 @@ function show(shelf: OwnShelf) {
   takeOver(shelf)
 }
 
-/** Only the answer may be lost, so what is really there is asked for after a failed request. */
-async function change(request: Promise<FormErrors | undefined>) {
+/**
+ * Only the answer may be lost, so what is really there is asked for after a failed request. It may also have been refused
+ * because the shelf is smaller now, as an extension was put away in another window.
+ */
+export async function change(request: Promise<FormErrors | undefined>) {
   const errors = await request
   if (errors) void loadOwnShelf()
   return errors
@@ -81,12 +86,43 @@ export const buySection = () => buy('/shelf/sections', {})
 export const buyTop = (use: (bay: number) => void) =>
   change(
     buying<{ shelf: OwnShelf }>('/shelf/tops', json('POST', {}), ({ shelf }) => {
-      const before = ownShelf.value?.tops ?? []
-      show(shelf)
-      const row = shelf.tops.findIndex((length, row) => length !== before[row])
-      if (row >= 0) use(topBay(row, shelf.tops[row]! - 1))
+      const bay = showTop(shelf)
+      if (bay !== undefined) use(bay)
     }),
   )
+
+/** Returns the number of the compartment of a new small shelf. */
+function showTop(shelf: OwnShelf): number | undefined {
+  const before = ownShelf.value?.tops ?? []
+  show(shelf)
+  const row = shelf.tops.findIndex((length, row) => length !== before[row])
+  if (row >= 0) return topBay(row, shelf.tops[row]! - 1)
+}
+
+/**
+ * Why no extension of this kind can be put away right now, if that is known here. On the shelf of a friend, nobody knows
+ * where the own books are, so the backend has to say it then.
+ */
+export function whyInUse(kind: Extension): string | undefined {
+  if (!ownShelf.value) return
+  const poses = openShelf.value?.poses() ?? []
+  const places = ownShelf.value.decorations.flatMap(({ place }) => place ?? [])
+  const left = withoutExtension(kind, ownShelf.value, new Set([...poses.map(bayAt), ...places.map(({ bay }) => bay)]))
+  if (typeof left === 'string') return left
+}
+
+const moveExtension = (kind: Extension, away: boolean, use: (shelf: OwnShelf) => void) =>
+  change(call(`/shelf/${kind}s`, json('PUT', { away }), use))
+
+/** The backend checks if it is empty, so it first has to know where everything is. */
+export const putExtensionAway = async (kind: Extension) => (await movesSaved()) ?? moveExtension(kind, true, show)
+
+/** Puts one back for free, and hands over what is new. */
+export const placeExtension = (kind: Extension, use: (news: ShelfNews) => void) =>
+  moveExtension(kind, false, (shelf) => {
+    const top = showTop(shelf)
+    use(kind === 'section' || top === undefined ? 'section' : { top })
+  })
 
 /** The dog and its bed are on the shelf right away. */
 export const buyDog = () => buy('/shelf/dog', {})
@@ -126,7 +162,7 @@ async function changePlaces(fields: Partial<OwnShelf>, send: () => Promise<FormE
 /** Puts a decoration away from the shop, which can be open on any shelf. If that fails, it stands there again. */
 export async function putDecorationAway(id: number): Promise<FormErrors | undefined> {
   const places = new Map([[id, null]])
-  if (openShelf) return openShelf.moveDecorations(places, true)
+  if (openShelf.value) return openShelf.value.moveDecorations(places, true)
   const decorations = ownShelf.value!.decorations.map((one) => (one.id === id ? { ...one, place: null } : one))
   return changePlaces({ decorations }, () => saveDecorations(places))
 }
@@ -134,8 +170,8 @@ export async function putDecorationAway(id: number): Promise<FormErrors | undefi
 /** The same for the dog and its bed. */
 export async function putDogAway(): Promise<FormErrors | undefined> {
   const dog = { ...ownShelf.value!.dog!, away: true }
-  if (!openShelf) return changePlaces({ dog }, () => saveDog(dog))
-  const { moveDog } = openShelf
+  if (!openShelf.value) return changePlaces({ dog }, () => saveDog(dog))
+  const { moveDog } = openShelf.value
   const errors = await moveDog(dog, true)
   // The open shelf would keep trying to put it away.
   const now = ownShelf.value?.dog
