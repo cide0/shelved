@@ -26,7 +26,7 @@ import WishlistOverlay from './components/WishlistOverlay.vue'
 import ZoomArea from './components/ZoomArea.vue'
 import { freeCoverOf } from './covers.ts'
 import { gapsAround, shelfCrowded, spaceWith, widestPlace } from './decorating.ts'
-import { isCalm, isPhone } from './device.ts'
+import { isCalm, isPhone, isUpright } from './device.ts'
 import { visitShelf } from './friends.ts'
 import { matches, wordsOf } from './matching.ts'
 import { change, changeColor, expectShelf, holdPlaces, ownShelf, shelfNews } from './ownShelf.ts'
@@ -518,6 +518,7 @@ function press(event: PointerEvent) {
         :grab="(...press) => Boolean(shelfBooks?.grab(...press))"
         :locked="Boolean(shelfBooks?.held)"
         :overhang="overhang"
+        :starts-at-top="isUpright"
         @change="shelfBooks?.changeView()"
         @tap="shelfBooks?.tap($event)"
       >

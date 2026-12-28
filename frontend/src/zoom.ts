@@ -21,6 +21,8 @@ export interface Sizes {
   content: Size
   /** Belongs to what is visible, but all places are still measured from the corner of the box. */
   overhang?: Overhang
+  /** The free height is only below the shelf at the start, and not also above it. */
+  atTop?: boolean
 }
 
 /** Where the top left corner of the shelf, without its overhang, is in the room, and how big the shelf is drawn. */
@@ -36,36 +38,51 @@ const noOverhang: Overhang = { left: 0, top: 0 }
 
 const middle = ({ width, height }: Size): Point => ({ x: width / 2, y: height / 2 })
 
-/** The start: everything is visible and in the middle. It never gets smaller than this. */
-export function wholeView({ room, content, overhang: { left, top } = noOverhang }: Sizes): View {
+/** The start: everything is visible and in the middle, or at the top. It never gets smaller than this. */
+export function wholeView({ room, content, overhang: { left, top } = noOverhang, atTop }: Sizes): View {
   const width = content.width + left
   const height = content.height + top
   const scale = Math.min((room.width - 2 * margin) / width, (room.height - margin) / height)
   return {
     scale,
     x: (room.width - width * scale) / 2 + left * scale,
-    y: (room.height - height * scale) / 2 + top * scale,
+    y: (atTop ? margin / 2 : (room.height - height * scale) / 2) + top * scale,
   }
 }
 
 /** Zooms, and moves what is seen at one point to another point, as far as the limits allow it. */
 export function changeView(view: View, sizes: Sizes, from: Point, to: Point, factor = 1): View {
-  const { room, content, overhang: { left, top } = noOverhang } = sizes
+  const { content, overhang: { left, top } = noOverhang } = sizes
   const whole = wholeView(sizes)
   const scale = clamp(view.scale * factor, whole.scale, Math.max(2, 1.5 * whole.scale))
   if (scale === whole.scale) return whole
-  // The shelf always covers the place that it has at the start. So it cannot get lost, zooming out ends in the middle,
-  // and a point on the shelf can stay in place whenever the user zooms in.
-  const hold = (position: number, start: number, room: number, size: number, over: number) => {
-    const first = start - over * whole.scale
-    return clamp(position, room - first - size * scale, first + over * scale)
-  }
+  // The shelf always covers the place that it has at the start. So it cannot get lost, zooming out ends there, and a
+  // point on the shelf can stay in place whenever the user zooms in.
+  const first = (start: number, size: number) => start + size * (whole.scale - scale)
+  const last = (start: number, over: number) => start + over * (scale - whole.scale)
   const move = (axis: 'x' | 'y') => to[axis] - (from[axis] - view[axis]) * (scale / view.scale)
+  // From a start at the top, the limits are lower the more it is zoomed, until they are those of a start in the middle.
+  // So the upper part of the shelf gets to the middle too, and there is never only a bit of it at the upper edge. Where
+  // it already is higher after zooming, it stays.
+  const lower = (wholeView({ ...sizes, atTop: false }).y - whole.y) * Math.min(1, scale / whole.scale - 1)
+  const highest = first(whole.y, content.height)
+  const highestNow = factor === 1 ? Math.max(highest, Math.min(view.y, highest + lower)) : highest
   return {
     scale,
-    x: hold(move('x'), whole.x, room.width, content.width, left),
-    y: hold(move('y'), whole.y, room.height, content.height, top),
+    x: clamp(move('x'), first(whole.x, content.width), last(whole.x, left)),
+    y: clamp(move('y'), highestNow, last(whole.y, top) + lower),
   }
+}
+
+/**
+ * How far the view moves along with something that is carried to its upper or lower edge. From a start at the top, the
+ * shelf could be moved away from there, so this ends where its edge is visible.
+ */
+export function followY(view: View, { room, content, overhang: { top } = noOverhang, atTop }: Sizes, y: number): number {
+  if (!atTop) return y
+  const above = margin / 2 - (view.y - top * view.scale)
+  const below = view.y + content.height * view.scale - (room.height - margin / 2)
+  return clamp(y, -Math.max(0, below), Math.max(0, above))
 }
 
 /** A view on the way from one to another. The point around which it zooms stays in place. */

@@ -146,7 +146,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
   - On phones, tap a book. It stays highlighted until you tap somewhere else or move the view. A second tap on the book, or a tap on its title and author, opens it. If you just miss a thin book, the closest one counts.
 - **Zoom:** Turn the mouse wheel or use two fingers on a trackpad. On phones, you pinch with two fingers. The place under the mouse or between your fingers stays where it is.
   - Only the shelf gets bigger, not the menu bar or the text.
-  - The page always starts with the whole shelf in the middle, no matter how many extensions it has.
+  - The page always starts with the whole shelf in the middle, no matter how many extensions it has. On phones held upright, it is close to the search field instead, with the free space below it.
   - You can zoom out again until you see the whole shelf.
 - **Move the view:** When you don't see all of the shelf, hold the mouse button beside the books and drag, or swipe with one finger. You can't move further than to the edges of the shelf. In a low window, though, you may only see the inside of an empty compartment and no wood.
   - When you change the size of the window or turn your phone, the same part of the shelf stays in the middle.

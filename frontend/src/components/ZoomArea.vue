@@ -4,6 +4,7 @@ import { onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { isCalm, isPhone } from '../device.ts'
 import {
   changeView,
+  followY,
   pinch,
   resizeView,
   viewBetween,
@@ -15,7 +16,7 @@ import {
   type View,
 } from '../zoom.ts'
 
-const { grab, locked, overhang } = defineProps<{
+const { grab, locked, overhang, startsAtTop } = defineProps<{
   /**
    * Asked when a press starts to move or was `held` for a moment. If something was grabbed, the
    * pointer no longer belongs to the view.
@@ -25,6 +26,8 @@ const { grab, locked, overhang } = defineProps<{
   locked?: boolean
   /** How far the content is drawn beyond its box. */
   overhang?: Overhang
+  /** Asked with every new size: whether the content starts at the top instead of in the middle. */
+  startsAtTop?: () => boolean
 }>()
 
 const emit = defineEmits<{
@@ -39,6 +42,9 @@ const content = useTemplateRef('content')
 const view = shallowRef<View>()
 let sizes: Sizes
 
+/** From the middle of a picked book to the upper end of its handle, when the view has come closer. */
+const handleRoom = 134
+
 /** Where the view was before it came closer by itself. */
 let before: View | undefined
 
@@ -48,7 +54,7 @@ function measure() {
     height: element.offsetHeight,
   })
   const old = sizes
-  const now = { room: size(area.value!), content: size(content.value!), overhang }
+  const now = { room: size(area.value!), content: size(content.value!), overhang, atTop: startsAtTop?.() }
   if (JSON.stringify(now) === JSON.stringify(old)) return
   sizes = now
   // A flight ends at once where it was going.
@@ -210,14 +216,17 @@ defineExpose({
   },
   /** Does nothing while the view is flying. */
   moveBy: (x: number, y: number) => {
-    if (!flight) change({ x: 0, y: 0 }, { x, y })
+    if (!flight && view.value) change({ x: 0, y: 0 }, { x, y: followY(view.value, sizes, y) })
   },
   /** On phones, where the whole shelf is small, this makes it bigger around a point of the screen. */
   comeCloser: (event: PointerEvent) => {
     if (!view.value || view.value.scale >= 0.7 || !isPhone()) return
     before ??= view.value
     const point = pointOf(event)
-    fly(changeView(view.value, sizes, point, point, 0.8 / view.value.scale))
+    const near = changeView(view.value, sizes, point, point, 0.8 / view.value.scale)
+    // Close to the upper edge, the handle of a picked book would be outside.
+    const down = sizes.atTop ? followY(near, sizes, Math.max(0, handleRoom - point.y)) : 0
+    fly({ ...near, y: near.y + down })
   },
   /** Back to where the view was before it came closer. */
   goBack: () => {

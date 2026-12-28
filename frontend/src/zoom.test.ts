@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeView, resizeView, viewBetween, wholeView, type Point, type Sizes, type View } from './zoom.ts'
+import { changeView, followY, resizeView, viewBetween, wholeView, type Point, type Sizes, type View } from './zoom.ts'
 
 const content = { width: 1100, height: 664 }
 const desktop: Sizes = { room: { width: 1424, height: 732 }, content }
@@ -226,5 +226,64 @@ describe('a shelf that is also drawn to the left of and above its box', () => {
       expect(drag(-1e6).right).toBeCloseTo(start.right)
       expect(drag(-1e6).bottom).toBeCloseTo(start.bottom)
     }
+  })
+})
+
+describe('a shelf that starts at the top', () => {
+  const overhang = { left: 14, top: 216 }
+  const upright: Sizes = { room: { width: 374, height: 620 }, content, overhang, atTop: true }
+  const whole = wholeView(upright)
+  const top = ({ y, scale }: View) => y - overhang.top * scale
+  const bottom = ({ y, scale }: View) => y + content.height * scale
+  const drag = (view: View, y: number) => changeView(view, upright, { x: 0, y: 0 }, { x: 0, y })
+
+  it('has all of the free height below it, and is otherwise as in the middle', () => {
+    expect(top(whole)).toBeCloseTo(8)
+    expect(whole).toEqual({ ...wholeView({ ...upright, atTop: false }), y: whole.y })
+  })
+
+  it('starts at the same place where there is no free height', () => {
+    const low = { ...upright, room: landscape.room }
+    expect(wholeView(low).y).toBeCloseTo(wholeView({ ...low, atTop: false }).y)
+  })
+
+  it('keeps the point under the fingers in place on the way in', () => {
+    for (const at of [{ x: 30, y: 10 }, { x: 187, y: 150 }, { x: 340, y: 270 }]) {
+      for (const factor of [1.01, 1.5, 6]) {
+        expectSamePlace(placeAt(zoom(whole, upright, at, factor), at), placeAt(whole, at))
+      }
+    }
+  })
+
+  it('goes back to the start without a jump, wherever it was moved to', () => {
+    for (const way of [-1e6, 1e6]) {
+      const near = drag(zoom(whole, upright, { x: 187, y: 100 }, 1.002), way)
+      expect(Math.abs(near.y - whole.y)).toBeLessThan(2)
+      expect(zoom(near, upright, { x: 187, y: 300 }, 0.5)).toEqual(whole)
+    }
+  })
+
+  it('can be moved as far as from a start in the middle when it is closer', () => {
+    const centered = { ...upright, atTop: false }
+    const near = drag(zoom(whole, upright, { x: 187, y: 100 }, 3), 1e6)
+    for (const y of [-1e6, 1e6]) {
+      const before = changeView(near, centered, { x: 0, y: 0 }, { x: 0, y })
+      expect(drag(near, y).y).toBeCloseTo(before.y)
+    }
+  })
+
+  it('does not jump down with the first movement after zooming at the lower edge', () => {
+    const near = zoom(whole, upright, { x: 187, y: 270 }, 3)
+    expect(drag(near, 0)).toEqual(near)
+    expect(drag(near, -50)).toEqual(near)
+    expect(drag(near, 50).y).toBeCloseTo(near.y + 50)
+  })
+
+  it('moves along with something that is carried only until its edge is visible', () => {
+    const near = drag(zoom(whole, upright, { x: 187, y: 100 }, 6), -300)
+    expect(followY(near, upright, 5)).toBe(5)
+    expect(top({ ...near, y: near.y + followY(near, upright, 1e6) })).toBeCloseTo(8)
+    expect(bottom({ ...near, y: near.y + followY(near, upright, -1e6) })).toBeCloseTo(612)
+    expect(followY(drag(near, 1e6), upright, 5)).toBe(0)
   })
 })
