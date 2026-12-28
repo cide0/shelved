@@ -149,6 +149,21 @@ const rows = computed(() => [
   --shine: var(--color-dark-oak-light);
 }
 
+/*
+ * Shades cannot make dark plastic much darker, so its shape shows in what it reflects: a soft gray at the edges, and
+ * more light the more a side faces up. This starts below the lightness of all light colors and grows with the darkness.
+ */
+.plastic {
+  /* From 0 to 1. Here, `l` is the lightness of the color that is changed with it. */
+  --darkness: clamp(0, 1.6 - 2.5 * l, 1);
+  /* Not even black plastic is as black as a hole. */
+  --lightness: (l + 0.14 * clamp(0, 1 - 3 * l, 1));
+  --shine: oklch(from var(--plastic) 1 0 h / calc(1 - 0.66 * var(--darkness)));
+  --front: oklch(from var(--plastic) calc(var(--lightness)) c h);
+  --from-above: oklch(from var(--plastic) calc(var(--lightness) + 0.13 * var(--darkness)) c h);
+  --from-left: oklch(from var(--plastic) calc(var(--lightness) + 0.07 * var(--darkness)) c h);
+}
+
 .board,
 .top,
 .lid-top {
@@ -168,7 +183,15 @@ const rows = computed(() => [
 }
 
 .plastic :is(.board, .post, .side, .top, .outside, .lid-top, .lid-end) {
-  background: var(--in-shade, none), var(--plastic);
+  background: var(--in-shade, none), var(--face, var(--front));
+}
+
+.plastic :is(.top, .lid-top) {
+  --face: var(--from-above);
+}
+
+.plastic :is(.side, .outside, .lid-end) {
+  --face: var(--from-left);
 }
 
 .board {
@@ -184,7 +207,7 @@ const rows = computed(() => [
 }
 
 .plastic .board {
-  --light: var(--color-text);
+  --light: var(--shine);
   --dark: var(--color-shadow);
 
   border-radius: 6px;
@@ -248,7 +271,7 @@ const rows = computed(() => [
 }
 
 .plastic .post {
-  --light: var(--color-text);
+  --light: var(--shine);
   --dark: var(--color-shadow);
 
   border-radius: 0 0 6px 6px;

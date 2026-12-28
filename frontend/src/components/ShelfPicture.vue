@@ -107,11 +107,18 @@ i:nth-child(5) {
 }
 
 .plastic i {
-  background: var(--plastic);
+  /* As on the shelf itself, dark plastic reflects less light at its edges. `l` is the lightness of its color. */
+  --darkness: clamp(0, 1.6 - 2.5 * l, 1);
+  --light: oklch(from var(--plastic) 1 0 h / calc(1 - 0.5 * var(--darkness)));
+  /* But it does so all around, or it would not stand out from the card. */
+  --rim: oklch(from var(--plastic) 1 0 h / calc(0.24 * var(--darkness)));
+
+  background: oklch(from var(--plastic) calc(l + 0.14 * clamp(0, 1 - 3 * l, 1)) c h);
   border-radius: 3px;
   box-shadow:
     inset 0 2px 2px color-mix(in srgb, var(--light) 50%, transparent),
-    inset 0 -3px 4px color-mix(in srgb, var(--dark) 22%, transparent);
+    inset 0 -3px 4px color-mix(in srgb, var(--dark) 22%, transparent),
+    inset 0 0 1px 1px var(--rim);
 }
 
 .section {
