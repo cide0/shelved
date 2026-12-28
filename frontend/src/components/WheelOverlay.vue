@@ -176,7 +176,7 @@ async function spin() {
 
 <style scoped>
 /* Held from the top and not in the middle, so that a win below the wheel makes the panel longer instead of moving
-   the wheel. A third of the free room is above it. */
+   the wheel. A third of the free room is above it, and on phones half of it. */
 dialog {
   --wheel: min(460px, calc(100vw - 4.5rem), calc(100dvh - 17rem));
   --top: max(0.75rem, calc((100dvh - var(--wheel) - 13rem) / 3));
@@ -522,6 +522,15 @@ h2 {
 
 .problem {
   color: var(--color-danger);
+}
+
+/* On phones it opens in the middle. Apart from the wheel, the panel is 9rem high without a win. The wheel leaves
+   enough room for one below it. */
+@media (max-width: 600px) {
+  dialog {
+    --wheel: min(460px, calc(100vw - 4.5rem), calc(100dvh - 18.25rem));
+    --top: max(0.75rem, calc((100dvh - var(--wheel) - 9rem) / 2));
+  }
 }
 
 @media (max-width: 400px) {
