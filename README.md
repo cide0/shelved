@@ -97,7 +97,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
 ### Your shelf
 
 - **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall. You see it from the left and a little from above, also when it gets longer or higher. In the shop, you can make it longer and higher and get other kinds of shelves, decorations and a dog, see "Shop".
-- **Menu bar:** It has the logo, your coins and the round buttons for the wheel, a new book and your profile. On computers, the bar is at the top of the page, with the logo on the left side and everything else on the right side. On phones, it is at the bottom, below the shelf, and everything is spread evenly over its width.
+- **Menu bar:** It has the logo, your coins and the round buttons for the wheel, a new book and your profile. On computers, the bar is at the top of the page, with the logo on the left side and everything else on the right side. On phones, it is at the bottom, below the shelf, everything is spread evenly over its width, and the plus is between your coins and the wheel.
   - The logo always leads back to the start of your own shelf. On phones, the small icon of the app takes its place.
 - **Number of books:** Next to "Your shelf" you see how many books you have and how many fit on your shelf, for example "48 / 50". Books you have borrowed count too, and so do your own ones that are lent. Each side extension from the shop makes room for 25 more, and each top extension for 10 more. If you put one away in the shop, this room is gone until you place it again. The number can go above the limit, for example "51 / 50", when you put an extension away, or as described under "Borrowing books".
 - **Search your shelf:** Type a title or an author into the search field above the shelf. The books that match are highlighted while you type, and everything else on the shelf gets darker.
@@ -156,7 +156,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
   - Its entries, such as "Wishlist" and "Friends", open on top of your shelf. The X, the Esc key or a click beside them closes them again.
   - A small yellow number at the button shows how many new notifications you have.
 - **Coins:** To the left of the round buttons, you see how many coins you have. How you earn them is described under "Coins". A click opens the shop, see "Shop".
-- **Wheel button:** The round button with the wheel, to the left of the plus, opens the wheel of fortune. It has a purple border while a spin is waiting. See "Wheel of Fortune".
+- **Wheel button:** The round button with the wheel, next to the plus, opens the wheel of fortune. It has a purple border while a spin is waiting. See "Wheel of Fortune".
 - **Address:** Each shelf has its own address with a fixed number, for example `/shelf/7`. It stays the same when you change your username. All other addresses, except a reset link, lead to your own shelf.
 
 Notes: Each change on your shelf is saved right away. If that doesn't work, a message says so and the app tries again every few seconds, as long as you stay on your shelf. If you change your shelf in two windows at once, books can end up in the same place. The app then finds a new place for one of them the next time you open the page. If a decoration is in the same place as a book, the book stays, and the decoration moves to the closest gap or is put away. If the new place of a decoration can't be saved, it goes back to where it was. The dog bed stays where you put it, and the app keeps trying to save it.
@@ -327,7 +327,7 @@ You earn coins for what you do with your books. Every new account starts with 1,
 | Lend a book to a friend | 500 |
 | Spin the wheel of fortune | up to 7,500 |
 
-- **Your balance:** The coin in the menu bar, to the left of the button with the wheel, shows how many coins you have, on every shelf you visit. When you earn some, they fly from where you clicked to this coin, which glows and wiggles while they land, and the number counts them. If the button you clicked is gone or has moved by then, they start in the middle of the screen. If your device is set to reduce motion, the new number appears right away and the coin only glows.
+- **Your balance:** The coin in the menu bar, to the left of the round buttons, shows how many coins you have, on every shelf you visit. When you earn some, they fly from where you clicked to this coin, which glows and wiggles while they land, and the number counts them. If the button you clicked is gone or has moved by then, they start in the middle of the screen. If your device is set to reduce motion, the new number appears right away and the coin only glows.
 - **Add a book:** Every new book on your shelf counts, whether you own it or not, and also one that you move there from your wishlist. A book on your wishlist earns nothing yet.
 - **Read a book:** You get the coins when "Times read" goes from 0 to 1 or more with **Edit**. A book you had already read when you added it only earns the coins for adding, also if you read it again later.
 - **Rate a book:** Your first rating counts, also when you give it while you add the book. Another rating later earns nothing.

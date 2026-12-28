@@ -43,6 +43,12 @@ header {
   header > :deep(a) {
     margin-right: 0;
   }
+
+  /* The slot has the plus, which is to the left of the wheel here. */
+  header > :deep(.wheel),
+  header > :deep(.menu) {
+    order: 1;
+  }
 }
 
 /* Stays clear of the line at the lower edge of iPhones. */
