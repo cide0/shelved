@@ -1155,7 +1155,7 @@ Four choices are still open and are made during this step:
 - [x] Look through the finished app on the laptop
 - [x] Push `main`. Railway then deploys all features at once
 - [x] Open the live site, log in as admin, and create a normal account
-- [ ] On the phone, try the barcode scanner, “Google Preview”, arranging books and all sounds
-- [ ] Make the repository public and add the first version tag, for example `v1.0.0`, so the badge in the README works
+- [x] On the phone, try the barcode scanner, “Google Preview”, arranging books and all sounds
+- [x] Make the repository public and add the first version tag, for example `v1.0.0`, so the badge in the README works
 
 **Ask Elias:** this step is done by hand. The main session gives the instructions and fixes what does not work, and Elias pushes again.
