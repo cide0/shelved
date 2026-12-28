@@ -2,6 +2,7 @@ import { computed, ref, watch } from 'vue'
 import type { FormErrors } from '../../shared/accounts.ts'
 import type { Bought } from '../../shared/shop.ts'
 import { startAudio } from './audio.ts'
+import { placeOf, pressOf, type Press } from './press.ts'
 import { call, user } from './session.ts'
 
 /** How many coins the user has, as soon as the backend has said it. */
@@ -27,21 +28,21 @@ watch(
 )
 
 /** Where the user has last clicked. It is not known for keys, and then the coins start in the middle of the screen. */
-let pressed: { x: number; y: number } | undefined
-window.addEventListener('pointerdown', ({ clientX, clientY }) => (pressed = { x: clientX, y: clientY }), true)
+let pressed: Press | undefined
+window.addEventListener('pointerdown', (event) => (pressed = pressOf(event)), true)
 window.addEventListener('keydown', () => (pressed = undefined), true)
 /** Where the user has done what the next answer may pay for. */
-let place: typeof pressed
+let place: Press | undefined
 
 /** Takes over a balance from the backend. If it is higher than the last one, the difference flies to it. */
-function receive(now: number) {
+function receive(now: number, from?: Press) {
   const gain = now - (coins.value ?? now)
   if (gain > 0) {
     flying.value += gain
     // It is large, so it is only loaded when something flies. Without it, the coins are just there.
-    const from = place
     import('./wheel/flyingCoins.ts').then(
-      ({ flyEarned }) => flyEarned(gain, from),
+      // Only now, as an overlay may have closed or the page may have moved since the click.
+      ({ flyEarned }) => flyEarned(gain, placeOf(from)),
       () => landCoins(gain),
     )
   }
@@ -63,21 +64,24 @@ export async function loadCoins() {
     again = false
     const asker = user.value?.id
     const before = changes
+    // Only for this answer. What is earned while it is on its way has its own place.
+    const from = place
+    place = undefined
     await call<{ coins: number }>('/me/coins', undefined, (answer) => {
-      if (user.value?.id === asker && !held && before === changes) receive(answer.coins)
+      if (user.value?.id === asker && !held && before === changes) receive(answer.coins, from)
     })
   } while (again)
   asking = false
-  place = undefined
 }
 
 /** For every request that can change the balance. It also looks after a failed one, as only its answer may be lost. */
-export const earning = <Answer>(request: Promise<Answer>): Promise<Answer> => {
-  const from = pressed
+export const earning = <Answer>(request: Promise<Answer>): Promise<Answer> => askAfter(request, pressed)
+
+function askAfter<Answer>(request: Promise<Answer>, from?: Press): Promise<Answer> {
   // Now, as some browsers only allow sounds right after the click.
   startAudio()
   return request.finally(() => {
-    place = from
+    place = from ?? place
     void loadCoins()
   })
 }
@@ -92,7 +96,8 @@ export const buying = <Answer>(
   use: (answer: Answer) => void,
 ): Promise<FormErrors | undefined> => {
   const asker = user.value?.id
-  return earning(
+  // Without a place, as coins that arrive now were not earned with this click.
+  return askAfter(
     call<Answer & Bought>(path, options, (answer) => {
       if (user.value?.id !== asker) return
       changes++

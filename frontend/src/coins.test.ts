@@ -1,9 +1,10 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { watch } from 'vue'
 import type { Book, BookForm } from '../../shared/books.ts'
 import { addBook, deleteBook, editBook, saveMoves, saveOpinion } from './books.ts'
 import { answerBorrowRequest, giveBack, keepReturned, removeReturned } from './borrowing.ts'
-import { coins, loadCoins, releaseBalance } from './coins.ts'
+import { buying, coins, loadCoins, releaseBalance } from './coins.ts'
 import MenuBar from './components/MenuBar.vue'
 import { addDialogs } from './components/testDialog.ts'
 import { createTestRouter } from './components/testRouter.ts'
@@ -198,7 +199,18 @@ it.each<[name: string, isEarning: boolean, act: () => Promise<unknown>]>([
 describe('coins that fly to the balance', () => {
   const label = () => document.querySelector<HTMLElement>('.wheel-effects .amount')
   const labelPlace = () => [label()!.textContent, label()!.style.left, label()!.style.top]
-  const press = (clientX: number, clientY: number) => window.dispatchEvent(new MouseEvent('pointerdown', { clientX, clientY }))
+  /** What the browser would find at every point, as jsdom has no layout. */
+  let onTop: Element | null
+  function press(clientX: number, clientY: number) {
+    const button = document.createElement('button')
+    const icon = button.appendChild(document.createElement('span'))
+    let box = new DOMRect(clientX - 50, clientY - 20, 100, 40)
+    button.getBoundingClientRect = () => (button.isConnected ? box : new DOMRect())
+    document.body.append(button)
+    onTop = icon
+    icon.dispatchEvent(new MouseEvent('pointerdown', { clientX, clientY, bubbles: true }))
+    return { button, move: (x: number, y: number) => (box = new DOMRect(box.x + x, box.y + y, box.width, box.height)) }
+  }
   const text = (button: { text: () => string }) => button.text().replace('Shop, you have ', '')
 
   beforeEach(() => {
@@ -210,6 +222,8 @@ describe('coins that fly to the balance', () => {
       const createRadialGradient = () => ({ addColorStop: nothing })
       return { canvas: this, createRadialGradient, setTransform: nothing, clearRect: nothing, fillRect: nothing, drawImage: nothing } as never
     })
+    onTop = null
+    document.elementFromPoint = () => onTop
     // The amount stays for the whole flight.
     animate.mockImplementation(() => ({ finished: new Promise((resolve) => setTimeout(resolve, 1600)) }))
     fetchMock.mockImplementation(async (called: string) => Response.json(called === path ? { coins: balance } : { count: 0 }))
@@ -218,6 +232,8 @@ describe('coins that fly to the balance', () => {
     await vi.advanceTimersByTimeAsync(5000)
     animate.mockReset()
     vi.restoreAllMocks()
+    Reflect.deleteProperty(document, 'elementFromPoint')
+    document.body.replaceChildren()
   })
 
   it('start where the user has clicked, and are counted one by one', async () => {
@@ -225,8 +241,8 @@ describe('coins that fly to the balance', () => {
     press(300, 400)
     balance = 1200
     await saveEntry(1, 'quote', undefined, page, use)
-    // The user goes on while the balance is on its way.
-    press(10, 10)
+    // The user goes on with a key while the balance is on its way.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
     await flightLoaded()
     expect(labelPlace()).toEqual(['+200', '300px', '400px'])
     expect(text(button)).toBe('1,000 coins')
@@ -259,6 +275,83 @@ describe('coins that fly to the balance', () => {
     await addBook(form, use)
     await flightLoaded()
     expect(labelPlace()).toEqual(['+500', '400px', '300px'])
+  })
+
+  const middle = ['+200', '400px', '300px']
+  it.each<[what: string, change: (pressed: ReturnType<typeof press>) => void, place: string[]]>([
+    ['at a button that is disabled now, has another text and moved by a pixel', ({ button, move }) => {
+      button.disabled = true
+      button.textContent = 'Saved'
+      onTop = button
+      move(0, 1)
+    }, ['+200', '300px', '400px']],
+    ['in the middle if the button is gone', ({ button }) => button.remove(), middle],
+    ['in the middle if the button was replaced', ({ button }) => {
+      const other = button.cloneNode(true) as Element
+      button.replaceWith(other)
+      onTop = other
+    }, middle],
+    ['in the middle if the button has moved', ({ move }) => move(0, 60), middle],
+    ['in the middle if an overlay covers the button', () => {
+      onTop = document.body.appendChild(document.createElement('dialog'))
+    }, middle],
+    ['in the middle if the button is in a closed overlay', ({ button }) => {
+      const dialog = document.body.appendChild(document.createElement('dialog'))
+      dialog.append(button)
+      // The browser gives it no box then.
+      button.getBoundingClientRect = () => new DOMRect()
+    }, middle],
+    ['in the middle if the keyboard covers the button', () => {
+      vi.stubGlobal('visualViewport', { offsetLeft: 0, offsetTop: 0, width: 800, height: 350 })
+    }, middle],
+  ])('start %s', async (_what, change, place) => {
+    await showBalance()
+    const pressed = press(300, 400)
+    balance = 1200
+    // As late as possible: the answer is here, but the flight is still being loaded.
+    watch(coins, () => change(pressed), { flush: 'sync', once: true })
+    await addBook(form, use)
+    await flightLoaded()
+    expect(labelPlace()).toEqual(place)
+  })
+
+  it('never start where something else was earned or bought', async () => {
+    const { earn } = await showBalance()
+    press(300, 400)
+    await addBook(form, use)
+    await flushPromises()
+    await earn(1200)
+    expect(labelPlace()).toEqual(middle)
+    await vi.advanceTimersByTimeAsync(5000)
+    press(300, 400)
+    fetchMock.mockImplementationOnce(async () => Response.json({ coins: 700 }))
+    balance = 900
+    await buying('/shelf/dog', {}, use)
+    await flightLoaded()
+    expect(labelPlace()).toEqual(middle)
+  })
+
+  it('start at their own place while an older answer is on its way', async () => {
+    await showBalance()
+    const answers: (() => void)[] = []
+    const real = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (called) => {
+      if (called !== path) return real(called)
+      const now = Response.json({ coins: balance })
+      await new Promise<void>((resolve) => answers.push(resolve))
+      return now
+    })
+    const { button } = press(300, 400)
+    await addBook(form, use)
+    button.remove()
+    press(200, 150)
+    balance = 1200
+    await addBook(form, use)
+    answers[0]!()
+    await flushPromises()
+    answers[1]!()
+    await flightLoaded()
+    expect(labelPlace()).toEqual(['+200', '200px', '150px'])
   })
 
   it('are never more than the amount, and show all of it at the edge of the screen', async () => {

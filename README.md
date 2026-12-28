@@ -322,7 +322,7 @@ You earn coins for what you do with your books. Every new account starts with 1,
 | Lend a book to a friend | 500 |
 | Spin the wheel of fortune | up to 7,500 |
 
-- **Your balance:** The coin at the top right, to the left of the button with the wheel, shows how many coins you have, on every shelf you visit. When you earn some, they fly from where you clicked up to this coin, which glows and wiggles while they land, and the number counts them. If your device is set to reduce motion, the new number appears right away and the coin only glows.
+- **Your balance:** The coin at the top right, to the left of the button with the wheel, shows how many coins you have, on every shelf you visit. When you earn some, they fly from where you clicked up to this coin, which glows and wiggles while they land, and the number counts them. If the button you clicked is gone or has moved by then, they start in the middle of the screen. If your device is set to reduce motion, the new number appears right away and the coin only glows.
 - **Add a book:** Every new book on your shelf counts, whether you own it or not, and also one that you move there from your wishlist. A book on your wishlist earns nothing yet.
 - **Read a book:** You get the coins when "Times read" goes from 0 to 1 or more with **Edit**. A book you had already read when you added it only earns the coins for adding, also if you read it again later.
 - **Rate a book:** Your first rating counts, also when you give it while you add the book. Another rating later earns nothing.
