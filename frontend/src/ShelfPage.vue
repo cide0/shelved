@@ -803,6 +803,11 @@ h1 {
 }
 
 @media (max-width: 759px), (max-height: 500px) {
+  /* The menu bar is below it and has its own space. */
+  main {
+    margin: 8px 8px 0;
+  }
+
   .row {
     margin: 20px 16px 12px;
   }

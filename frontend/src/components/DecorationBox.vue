@@ -4,12 +4,14 @@
 import { computed, onMounted, useTemplateRef } from 'vue'
 import AppButton from './AppButton.vue'
 
-const { x, top, bottom, byKeyboard, height = 101 } = defineProps<{
+const { x, top, bottom, lowest, byKeyboard, height = 101 } = defineProps<{
   name: string
   /** The middle of it on the screen, its upper edge, and where the room below it starts. */
   x: number
   top: number
   bottom: number
+  /** How far down the box may go. */
+  lowest: number
   /** The first field or button gets the focus then. */
   byKeyboard: boolean
   /** How much room it needs. */
@@ -23,7 +25,7 @@ const emit = defineEmits<{
 
 const place = computed(() => {
   const below = bottom + 8
-  const isBelow = below + height + 8 <= window.innerHeight
+  const isBelow = below + height + 8 <= lowest
   if (isBelow || top - 8 - height < 8) return { '--x': `${x}px`, top: `${isBelow ? below : 8}px` }
   // Held at its lower edge, so that it grows upwards if a text about a problem is added.
   return { '--x': `${x}px`, bottom: `${window.innerHeight - top + 8}px` }

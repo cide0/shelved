@@ -33,9 +33,17 @@ header {
   gap: 12px;
 }
 
+/* On phones, it is below the shelf. */
+@media (max-width: 759px), (max-height: 500px) {
+  header {
+    order: 1;
+  }
+}
+
+/* Stays clear of the line at the lower edge of iPhones. */
 @media (max-width: 759px) {
   header {
-    padding: 12px 16px;
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
   }
 }
 
@@ -99,7 +107,7 @@ header :deep(.menu > button:active) {
 
 @media (max-height: 500px) {
   header {
-    padding: 6px 16px;
+    padding: 6px 16px max(6px, env(safe-area-inset-bottom));
   }
 }
 </style>

@@ -197,6 +197,26 @@ ul {
   list-style: none;
 }
 
+/* On phones, the menu bar is at the bottom, so the list opens upwards. */
+@media (max-width: 759px), (max-height: 500px) {
+  .dropdown {
+    --from: 4px;
+
+    /* In front of the messages and the color panel on the shelf. */
+    z-index: 3;
+    top: auto;
+    bottom: 100%;
+    padding: 0 0 8px;
+  }
+
+  /* On phones that are held sideways, not all entries fit above the bar. */
+  ul {
+    max-height: calc(100dvh - 76px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 li button {
   display: flex;
   width: 100%;
@@ -249,7 +269,7 @@ svg {
 @keyframes appear {
   from {
     opacity: 0;
-    translate: 0 -4px;
+    translate: 0 var(--from, -4px);
   }
 }
 </style>

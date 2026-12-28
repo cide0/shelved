@@ -1,4 +1,4 @@
-// Coins of the user that fly up to the balance in the menu bar, which counts them as they land.
+// Coins of the user that fly to the balance in the menu bar, which counts them as they land.
 import { formatCoins, landCoins } from '../coins.ts'
 import { isCalm } from '../device.ts'
 import { clinkLandings, clinkTwice, prepareClinks, spill } from './clinks.ts'
@@ -67,8 +67,11 @@ function drawFlight({ from }: Shower, { burst, bend, halfTurns }: Flight, part: 
   } else {
     // It stays at the top of the burst for a moment, and then gets pulled in along a curve.
     const on = ((part - burstPart) / (1 - burstPart)) ** 1.7
-    // It arrives from below, or from the left, and so never crosses the number next to the coin.
-    const middle = { x: to.x + bend, y: Math.max(to.y + 90, mix(y, to.y, 0.5)) }
+    // It arrives from below, or from the left, and so never crosses the number next to the coin. On phones, the
+    // balance is at the bottom, and it arrives from above.
+    const half = mix(y, to.y, 0.5)
+    const isLow = to.y > window.innerHeight / 2
+    const middle = { x: to.x + bend, y: isLow ? Math.min(to.y - 90, half) : Math.max(to.y + 90, half) }
     x = mix(mix(x, middle.x, on), mix(middle.x, to.x, on), on)
     y = mix(mix(y, middle.y, on), mix(middle.y, to.y, on), on)
     size = mix(1.15, 0.6, on)

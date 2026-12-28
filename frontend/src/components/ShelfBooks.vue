@@ -11,7 +11,7 @@ import { settle } from '../arrange/settle.ts'
 import { gap, type Moves, type Space } from '../arrange/space.ts'
 import type { BorrowingHere } from '../borrowing.ts'
 import { gapsAround, nextPlace, placeIn, poseAt, standingDecorations, type DecorationPlaces, type StandingDecoration } from '../decorating.ts'
-import { onScreen, useMoving, type Thing } from '../moving.ts'
+import { lowerEdge, onScreen, useMoving, type Thing } from '../moving.ts'
 import { belowBoard, bookNear, headsFor, infoPlace, loanHeight, requestHeight } from '../shelf.ts'
 import { posesOf, standingBooks, type Poses, type Standing } from '../standing.ts'
 import BookControls from './BookControls.vue'
@@ -127,7 +127,7 @@ const info = computed(() => {
   const x = left + pose.x * scale
   const hasButton = borrowing.isAvailable(book.id)
   const more = hasButton ? requestHeight : book.loan ? loanHeight : 0
-  const { covers, ...spot } = infoPlace(item, items.value, screen.value, window.innerHeight, more)
+  const { covers, ...spot } = infoPlace(item, items.value, screen.value, lowerEdge(area!), more)
   const box = { book, borrowing: hasButton ? borrowing : undefined, ...spot }
   if (!hasButton || !covers) return { ...box, x }
   // Next to the book, as the button would otherwise be where the user clicks to open it.
@@ -148,6 +148,7 @@ const controls = computed(() => {
     pose: poseOf(item),
     onScreen: screen.value,
     top: area!.edges().top,
+    bottom: lowerEdge(area!),
     turning: Boolean(held.value),
     covered: Boolean(info.value),
   }
@@ -178,6 +179,7 @@ const askedBox = computed(() => {
     x: left + item.pose.x * scale,
     top: top + (item.pose.y - item.height / 2) * scale,
     bottom: belowBoard(item.pose, screen.value),
+    lowest: lowerEdge(area!),
   }
 })
 /** Whatever it belongs to. */

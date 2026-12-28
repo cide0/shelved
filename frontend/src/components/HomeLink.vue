@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// The logo at the top left of every page, which leads to the own shelf. Phones only have room for the icon.
+// The logo at the left of the bar at the top, which leads to the own shelf. Phones only have room for the icon, and
+// the menu bar of the shelf is at the bottom there.
 import { RouterLink } from 'vue-router'
 </script>
 

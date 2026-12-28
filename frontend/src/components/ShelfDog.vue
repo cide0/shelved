@@ -12,7 +12,7 @@ import { openWindows } from '../dialog.ts'
 import { createClock } from '../dog/clock.ts'
 import { besideBed, createDog } from '../dog/life.ts'
 import { bedPoses, bedSize, floorPoses, hopFits, positionOf, sheets, turnEnd, type Sheet } from '../dog/pictures.ts'
-import { followEdge, onScreen } from '../moving.ts'
+import { followEdge, lowerEdge, onScreen } from '../moving.ts'
 import DecorationBox from './DecorationBox.vue'
 import DogName from './DogName.vue'
 import DogTag from './DogTag.vue'
@@ -256,10 +256,10 @@ onUnmounted(() => {
 })
 
 /** The box with the name, and where the bed is on the screen. */
-const asked = shallowRef<{ byKeyboard: boolean; x: number; top: number; bottom: number }>()
+const asked = shallowRef<{ byKeyboard: boolean; x: number; top: number; bottom: number; lowest: number }>()
 function ask(byKeyboard = false) {
   const { left, width, top, bottom } = holder.value!.getBoundingClientRect()
-  asked.value = { byKeyboard, x: left + width / 2, top, bottom }
+  asked.value = { byKeyboard, x: left + width / 2, top, bottom, lowest: lowerEdge(area!) }
 }
 function closeBox() {
   asked.value = undefined

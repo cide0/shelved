@@ -47,6 +47,12 @@ export function onScreen(area: Zoom): OnScreen {
   return { left: left + x, top: top + y, scale }
 }
 
+/**
+ * How far down a text or a button of something on the shelf may go: to the lower edge of the screen, or on phones to
+ * the menu bar. The shelf ends 8 pixels above the edge of the screen.
+ */
+export const lowerEdge = (area: Zoom) => Math.min(window.innerHeight, area.edges().bottom + 8)
+
 export function useMoving(
   area: () => Zoom | null,
   books: () => Standing[],

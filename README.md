@@ -26,7 +26,7 @@ The app has its own PostgreSQL database, which runs next to it in Docker.
   - The page behind the link shows your username. Enter a new password there and click "Save password". This logs you out everywhere, and you log in with the new password.
   - Each link works once and for 24 hours. Your old password keeps working until you have set a new one.
   - Opening the link doesn't use it up. If it was already used, is too old or was replaced by a newer one, the page tells you that it no longer works.
-- **Log out:** "Log out" is in the menu of the profile button at the top right. It logs you out in this browser. Your other devices stay logged in.
+- **Log out:** "Log out" is in the menu of the profile button. It logs you out in this browser. Your other devices stay logged in.
 - **Only with an account:** Without a login, every address except a reset link leads to the login page. A button there leads to the sign-up page, and another one back.
 - **Admin account:** The app creates it when it starts and there is no admin yet, with the name and password from `.env`. Later changes in this file don't change the account. The admin can change the name and the password in the app, but can't delete the account. What only the admin can do is described under "Admin page".
 
@@ -34,7 +34,7 @@ Notes: At most 5 accounts per hour can be created from the same internet connect
 
 ### Settings
 
-"Settings" is in the menu of the profile button at the top right.
+"Settings" is in the menu of the profile button.
 
 - **Profile picture:** "Upload picture" lets you choose a JPEG, PNG or WebP picture. It is saved right away and replaces your old one.
   - The app cuts out the middle of your picture as a small square and shows it as a circle. Photos from phones are turned the right way.
@@ -62,7 +62,7 @@ Notes: You see a link only until you close the overlay. After that, you can crea
 
 ### Adding books
 
-The round button with the plus at the top right adds a book to your shelf or to your wishlist.
+The round button with the plus in the menu bar adds a book to your shelf or to your wishlist.
 
 - **Search:** Type a title, an author or an ISBN, or a mix of title and author. Then press the button with the magnifying glass at the end of the field, or Enter. For a very short title, add the author, for example "Es King".
   - It always asks Google Books and the German National Library, which knows nearly all books from Germany, at the same time. The books from Google Books are at the top, those from the library are below with their own heading.
@@ -97,7 +97,8 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
 ### Your shelf
 
 - **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall. You see it from the left and a little from above, also when it gets longer or higher. In the shop, you can make it longer and higher and get other kinds of shelves, decorations and a dog, see "Shop".
-  - The logo at the top left always leads back to the start of your own shelf. On phones, the small icon of the app takes its place.
+- **Menu bar:** The logo is on its left side, and your coins and the round buttons for the wheel, a new book and your profile are on its right side. On computers, the bar is at the top of the page. On phones, it is at the bottom, below the shelf.
+  - The logo always leads back to the start of your own shelf. On phones, the small icon of the app takes its place.
 - **Number of books:** Next to "Your shelf" you see how many books you have and how many fit on your shelf, for example "48 / 50". Books you have borrowed count too, and so do your own ones that are lent. Each side extension from the shop makes room for 25 more, and each top extension for 10 more. If you put one away in the shop, this room is gone until you place it again. The number can go above the limit, for example "51 / 50", when you put an extension away, or as described under "Borrowing books".
 - **Search your shelf:** Type a title or an author into the search field above the shelf. The books that match are highlighted while you type, and everything else on the shelf gets darker.
   - You can mix words from the title and the author, in any order, and parts of words are enough. Upper and lower case, accents and punctuation don't matter, and "Müller" is also found as "Muller" or "Mueller".
@@ -150,7 +151,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
   - You can zoom out again until you see the whole shelf.
 - **Move the view:** When you don't see all of the shelf, hold the mouse button beside the books and drag, or swipe with one finger. You can't move further than to the edges of the shelf. In a low window, though, you may only see the inside of an empty compartment and no wood.
   - When you change the size of the window or turn your phone, the same part of the shelf stays in the middle.
-- **Profile button:** The round button at the top right shows your profile picture, or the first letter of your username. Its menu opens when you move the mouse over it, click it or tap it on phones.
+- **Profile button:** The round button at the right end of the menu bar shows your profile picture, or the first letter of your username. Its menu opens when you move the mouse over it, click it or tap it on phones, where it opens upwards.
   - After a click or tap, it stays open until you click beside it, click the button again or press the Esc key.
   - Its entries, such as "Wishlist" and "Friends", open on top of your shelf. The X, the Esc key or a click beside them closes them again.
   - A small yellow number at the button shows how many new notifications you have.
@@ -181,7 +182,7 @@ Notes: You can't move, edit or delete books on a friend's shelf, or write in the
 
 ### Wishlist
 
-The wishlist is for books you want to have. "Wishlist" is the first entry in the menu of the profile button at the top right.
+The wishlist is for books you want to have. "Wishlist" is the first entry in the menu of the profile button.
 
 - **Add a book:** Click the button with the plus, choose a book and set the switch to "Wishlist". This also works while your shelf is full.
 - **Your books:** You see the cover, title, author and number of pages of each book, with the newest one at the top. If something about a book comes from Google Books, there is also a link to it.
@@ -325,7 +326,7 @@ You earn coins for what you do with your books. Every new account starts with 1,
 | Lend a book to a friend | 500 |
 | Spin the wheel of fortune | up to 7,500 |
 
-- **Your balance:** The coin at the top right, to the left of the button with the wheel, shows how many coins you have, on every shelf you visit. When you earn some, they fly from where you clicked up to this coin, which glows and wiggles while they land, and the number counts them. If the button you clicked is gone or has moved by then, they start in the middle of the screen. If your device is set to reduce motion, the new number appears right away and the coin only glows.
+- **Your balance:** The coin in the menu bar, to the left of the button with the wheel, shows how many coins you have, on every shelf you visit. When you earn some, they fly from where you clicked to this coin, which glows and wiggles while they land, and the number counts them. If the button you clicked is gone or has moved by then, they start in the middle of the screen. If your device is set to reduce motion, the new number appears right away and the coin only glows.
 - **Add a book:** Every new book on your shelf counts, whether you own it or not, and also one that you move there from your wishlist. A book on your wishlist earns nothing yet.
 - **Read a book:** You get the coins when "Times read" goes from 0 to 1 or more with **Edit**. A book you had already read when you added it only earns the coins for adding, also if you read it again later.
 - **Rate a book:** Your first rating counts, also when you give it while you add the book. Another rating later earns nothing.
@@ -338,7 +339,7 @@ Notes: What you can spend your coins on is described under "Shop". You keep your
 
 ### Shop
 
-Click your coins at the top right to open the shop. It is there on every shelf you visit, on computers and phones. Your balance is at the top of it.
+Click your coins in the menu bar to open the shop. It is there on every shelf you visit, on computers and phones. Your balance is at the top of it.
 
 | What you can buy | Coins |
 | --- | --- |
@@ -397,7 +398,7 @@ Notes: You can't give anything you bought back for coins or give it to somebody 
 
 ### Wheel of Fortune
 
-The round button with the wheel at the top right opens the wheel of fortune. It is there on every shelf you visit, on computers and phones.
+The round button with the wheel in the menu bar opens the wheel of fortune. It is there on every shelf you visit, on computers and phones.
 
 - **Spin:** Click the wheel to spin it, or press Enter or the space bar. The number in its middle shows how many spins you have left. Without one, the wheel is gray.
 - **Free spin:** You have one free spin a day. It comes back at midnight in the time zone of your device, and until then a countdown at the top shows how long that takes.
@@ -424,7 +425,7 @@ Notes: The prize is saved as soon as you spin. If you leave the page while the w
 
 ### Friends and notifications
 
-"Friends" and "Notifications" are in the menu of the profile button at the top right.
+"Friends" and "Notifications" are in the menu of the profile button.
 
 - **Your friend code:** Every user has a code like `K7M4-2QXP`, which you find in "Friends". Send it to somebody who should add you as a friend.
   - The round button with the two squares copies it. If your browser doesn't allow that, the code is selected, so that you can copy it yourself.

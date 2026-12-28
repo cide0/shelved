@@ -9,12 +9,14 @@ import type { OnScreen } from '../shelf.ts'
 import AppButton from './AppButton.vue'
 import IconButton from './IconButton.vue'
 
-const { size, pose, onScreen, top, turning } = defineProps<{
+const { size, pose, onScreen, top, bottom, turning } = defineProps<{
   size: Size
   pose: Pose
   onScreen: OnScreen
   /** The upper edge of the part of the screen with the shelf. */
   top: number
+  /** How far down the button may go. */
+  bottom: number
   /** While the handle is held. */
   turning: boolean
   /** Whether the title of another book is shown, which may be in the same place as the button. */
@@ -23,7 +25,7 @@ const { size, pose, onScreen, top, turning } = defineProps<{
 
 const emit = defineEmits<{ grab: [PointerEvent]; tilt: [degrees: number]; turnTo: [angle: number] }>()
 
-const screen = computed(() => ({ width: window.innerWidth, height: window.innerHeight, top }))
+const screen = computed(() => ({ width: window.innerWidth, height: bottom, top }))
 // The handle stays at the same end of the book as long as it is held.
 const end = computed<End>((before) =>
   turning && before ? before : handleEnd(size, pose, onScreen, screen.value),
