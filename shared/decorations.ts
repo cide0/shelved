@@ -10,6 +10,7 @@ export const decorationKinds = [
   'lavaLamp',
   'globe',
   'gramophone',
+  'terrarium',
 ] as const
 export type DecorationKind = (typeof decorationKinds)[number]
 
@@ -22,6 +23,7 @@ export const decorationNames: Record<DecorationKind, string> = {
   lavaLamp: 'Lava lamp',
   globe: 'Globe',
   gramophone: 'Gramophone',
+  terrarium: 'R.I.P.',
 }
 /** In the pixels of the shelf. */
 export const decorationSizes: Record<DecorationKind, { width: number; height: number }> = {
@@ -33,6 +35,7 @@ export const decorationSizes: Record<DecorationKind, { width: number; height: nu
   lavaLamp: { width: 45, height: 137 },
   globe: { width: 86, height: 129 },
   gramophone: { width: 110, height: 139 },
+  terrarium: { width: 155, height: 122 },
 }
 
 /** Decorations always stand upright on a board. */

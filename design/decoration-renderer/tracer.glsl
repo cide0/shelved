@@ -74,6 +74,9 @@ float march(vec3 ro, vec3 rd, float far) {
 }
 
 #ifdef GLASS
+#ifndef MIRROR
+#define MIRROR 1.8 // two faces
+#endif
 /** The distance to the glass, or -1. */
 float marchGlass(vec3 ro, vec3 rd, float far) {
   vec3 a = (uBoxMin - ro) / rd, b = (uBoxMax - ro) / rd;
@@ -150,8 +153,8 @@ vec3 trace(vec3 ro, vec3 rd, out float alpha, out vec3 veil) {
         if (rnd() < mirror) { ro = p + n * 0.003; rd = reflect(rd, n); if (!inside) straight = false; }
         else { ro = p - n * 0.003; rd = bent; }
 #else
-        // Thin glass has two faces, and is darker where you look along it
-        mirror = min(1.0, mirror * 1.8);
+        // Thin glass reflects with both faces, and is darker where you look along it
+        mirror = min(1.0, mirror * MIRROR);
         if (rnd() < mirror) {
           if (straight && march(p, rd, 1e4) < 0.0) mirrored = true;
           straight = false;

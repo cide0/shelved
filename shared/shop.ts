@@ -18,6 +18,7 @@ export const prices = {
   lavaLamp: 3000,
   globe: 3500,
   gramophone: 5000,
+  terrarium: 8000,
   dog: 10_000,
 }
 

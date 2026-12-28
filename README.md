@@ -353,6 +353,7 @@ Click your coins at the top right to open the shop. It is there on every shelf y
 | Lava lamp | 3,000 |
 | Globe | 3,500 |
 | Gramophone | 5,000 |
+| R.I.P. | 8,000 |
 | Wiener dog | 10,000 |
 
 - **Categories:** The random cover is at the top. The extras follow, which are the two shelf extensions and the wheel spin, then the shelves, and then the decorations with the Wiener dog. Each category starts with the lowest price. Only the oak shelf comes before all other shelves, as everybody has it from the start.
@@ -376,7 +377,7 @@ Click your coins at the top right to open the shop. It is there on every shelf y
   - "Done" saves the color. The X or the Esc key brings the old one back.
   - On phones, the panel is below the shelf, or next to it when you hold the phone sideways.
   - On a keyboard, press Tab to get to the field and the slider, and change them with the arrow keys.
-- **Decorations:** These are the candle, the hourglass, the plant pot, the cactus, the table clock, the lava lamp, the globe and the gramophone. You can buy as many as you like of each. The new one stands in the widest gap on your shelf, the view shows the whole shelf, and you drag it to where you want it. See "Your shelf".
+- **Decorations:** These are the candle, the hourglass, the plant pot, the cactus, the table clock, the lava lamp, the globe, the gramophone and R.I.P., a glass terrarium with three snails. You can buy as many as you like of each. The new one stands in the widest gap on your shelf, the view shows the whole shelf, and you drag it to where you want it. See "Your shelf".
   - If there is no gap that is wide enough, it is yours, but put away at first.
   - The card shows how many are on your shelf and how many you have put away, for example "1 placed, 1 put away". **Place it** puts one of them back on your shelf for free. **Put away** takes the one you bought last off your shelf, and the shop stays open.
   - The flame of the candle flickers, and the wax in the lava lamp slowly rises and sinks. If your device is set to reduce motion, they stand still. The table clock always shows ten past ten.
@@ -500,4 +501,4 @@ There are different make targets available to install and run this project:
 
 ## Pictures of the Decorations
 
-The candle, the hourglass, the table clock, the lava lamp, the globe and the gramophone in the shop were made with a small 3D renderer in `design/decoration-renderer`. Its README describes how to change them and how to make more in the same style. The app itself doesn't need it.
+The candle, the hourglass, the table clock, the lava lamp, the globe, the gramophone and the terrarium in the shop were made with a small 3D renderer in `design/decoration-renderer`. Its README describes how to change them and how to make more in the same style. The app itself doesn't need it.

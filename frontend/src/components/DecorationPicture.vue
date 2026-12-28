@@ -10,10 +10,11 @@ import hourglass from '../assets/hourglass.webp'
 import lavaLampStill from '../assets/lava-lamp-still.webp'
 import lavaLamp from '../assets/lava-lamp.webp'
 import plant from '../assets/plant.webp'
+import terrarium from '../assets/terrarium.webp'
 
 defineProps<{ kind: DecorationKind }>()
 
-const pictures: Record<DecorationKind, string> = { candle, hourglass, plant, cactus, clock, lavaLamp, globe, gramophone }
+const pictures: Record<DecorationKind, string> = { candle, hourglass, plant, cactus, clock, lavaLamp, globe, gramophone, terrarium }
 /** For those that move, as a flame does: the same picture without that. */
 const stills: Partial<Record<DecorationKind, string>> = { candle: candleStill, lavaLamp: lavaLampStill }
 </script>

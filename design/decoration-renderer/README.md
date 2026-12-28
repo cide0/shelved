@@ -1,8 +1,8 @@
 # Pictures of decorations
 
 A small path tracer (WebGL 2, in a hidden Chrome of its own) for objects that are described by distance functions in GLSL.
-It gives real soft light, shadows and bounced light, and matches plant.webp and cactus.webp. It made the candle, the hourglass, the table clock, the lava lamp, the globe and the gramophone
-of the shop.
+It gives real soft light, shadows and bounced light, and matches plant.webp and cactus.webp. It made the candle, the hourglass, the table clock, the lava lamp, the globe, the gramophone and
+the terrarium of the shop.
 
 It needs Node.js, Google Chrome (`google-chrome`) with a graphics card, and the image `shelved-dev`, which `make setup` in the main folder builds.
 Run everything in this folder. The pictures go to `out/`, which is not part of the repository.
@@ -43,7 +43,8 @@ Copy the webp files from `out/` to `frontend/src/assets`, and add the decoration
 
 ## Glass
 `#define GLASS` and `float glass(vec3 p)`, the distance to the glass. `march` doesn't know it, so it has no shadow.
-- Thin glass (hourglass, clock): the light goes straight through, is reflected with the Fresnel share, and edges are a little darker.
+- Thin glass (hourglass, clock, terrarium): the light goes straight through, is reflected with the Fresnel share, and edges are a little darker.
+  `#define MIRROR 0.7` makes it reflect less than the usual 1.8, so that large flat panes don't look milky (terrarium).
   Reflections and flames with nothing solid behind them are collected on their own (`veil`), and cover as much as they are bright.
 - `#define LIQUID 1.33` and `const vec3 LIQUID_DARK` (lava lamp): full of liquid, which bends and colors the light. `glow` can let it shine.
 - `#define STRIPS 5.0`: two upright lights at the sides, for long highlights on upright glass and metal. Also works without glass (gramophone, only faintly).

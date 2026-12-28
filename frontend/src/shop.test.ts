@@ -202,7 +202,7 @@ describe('the shop', () => {
       Extras: ['Shelf top extension', 'Shelf side extension', 'Wheel spin'],
       Shelves: ['Dark wooden shelf', 'Plastic shelf'],
       Decorations: [
-        'Candle', 'Hourglass', 'Plant pot', 'Cactus', 'Table clock', 'Lava lamp', 'Globe', 'Gramophone', 'Wiener dog',
+        'Candle', 'Hourglass', 'Plant pot', 'Cactus', 'Table clock', 'Lava lamp', 'Globe', 'Gramophone', 'R.I.P.', 'Wiener dog',
       ],
     })
   })
