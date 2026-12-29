@@ -17,7 +17,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const all = ['Wishlist', 'Friends', 'Notifications', 'Settings', 'Log out']
+const all = ['Wishlist', 'Friends', 'Notifications', 'Tasks', 'Settings', 'Log out']
 
 function show() {
   const menu = mount(ProfileMenu, { attachTo: document.body })
@@ -164,6 +164,17 @@ describe('profile menu', () => {
     expect(document.activeElement).toBe(button.element)
   })
 
+  it('opens the tasks', async () => {
+    const tasks = { pages: { goal: 30, done: false }, books: { goal: null, done: false, read: 0 } }
+    vi.stubGlobal('fetch', async (path: string) => Response.json(path.includes('/tasks') ? tasks : { count: 0 }))
+    const { menu, button, entries, entry } = show()
+    await button.trigger('click')
+    await entry('Tasks').trigger('click')
+    await flushPromises()
+    expect(entries()).toEqual([])
+    expect(menu.get('dialog h2').text()).toBe('Tasks')
+  })
+
   it('asks the page to open the wishlist, which later gives the focus back to the button', async () => {
     const { menu, button, entries, entry } = show()
     await button.trigger('click')
@@ -179,7 +190,7 @@ describe('profile menu', () => {
     user.value!.isAdmin = true
     const { menu, button, entries, entry } = show()
     await button.trigger('click')
-    expect(entries()).toEqual(['Wishlist', 'Friends', 'Notifications', 'Admin', 'Settings', 'Log out'])
+    expect(entries()).toEqual(['Wishlist', 'Friends', 'Notifications', 'Tasks', 'Admin', 'Settings', 'Log out'])
     entry('Admin').element.focus()
     await entry('Admin').trigger('click')
     await flushPromises()

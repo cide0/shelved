@@ -10,3 +10,6 @@ export const isUpright = () =>
 
 /** Whether there is a camera to ask for. Without a secure address, no browser tells, so the scanner says what is wrong. */
 export const canScan = () => isPhone() && (!window.isSecureContext || Boolean(navigator.mediaDevices))
+
+/** The backend finds out what day it is there. */
+export const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone

@@ -4,6 +4,7 @@ import { shelfFull } from '../../shared/books.ts'
 import { isId, notFound, notThere, readId } from './bookRoutes.ts'
 import { answerRequest, giveBack, keepReturned, removeReturned, requestBook, takeBackRequest } from './borrowing.ts'
 import type { Database } from './database.ts'
+import { zoneOrUtc } from './days.ts'
 
 /** Everything below /api/borrowing. */
 export function borrowRoutes(db: Database): Router {
@@ -41,7 +42,8 @@ export function borrowRoutes(db: Database): Router {
 
   // What the borrower says afterwards about the copy on their shelf.
   router.put('/returned/:id', async (request, response) => {
-    const book = await keepReturned(db, response.locals.user!.id, Number(request.params.id))
+    const zone = zoneOrUtc(request.body?.zone)
+    const book = await keepReturned(db, response.locals.user!.id, Number(request.params.id), zone)
     if (book) return void response.json(book)
     response.status(404).json(notFound)
   })

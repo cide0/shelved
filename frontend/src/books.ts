@@ -1,5 +1,6 @@
 import { shallowRef } from 'vue'
 import { earning } from './coins.ts'
+import { timeZone } from './device.ts'
 import { json, call } from './session.ts'
 import type { Pose } from '../../shared/shelf.ts'
 import type { AtGoogle, Book, BookForm, Cover, MovedBook, Opinion, OwnBooks, SearchResult } from '../../shared/books.ts'
@@ -42,12 +43,13 @@ export const saveMoves = (poses: Map<number, Pose>) => {
   return call('/books/poses', { ...json('PUT', moved), keepalive: true })
 }
 
+// Both also say where the user is, as a book that they have read counts for the year there.
 export const editBook = (id: number, form: BookForm, use: (book: Book) => void) =>
-  earning(call(`/books/${id}`, { ...json('PUT', form), signal: patient() }, use))
+  earning(call(`/books/${id}`, { ...json('PUT', { ...form, zone: timeZone() }), signal: patient() }, use))
 
 /** All that can be changed about a borrowed book. */
 export const saveOpinion = (id: number, opinion: Opinion, use: (book: Book) => void) =>
-  earning(call(`/books/${id}/opinion`, json('PUT', opinion), use))
+  earning(call(`/books/${id}/opinion`, json('PUT', { ...opinion, zone: timeZone() }), use))
 
 export const deleteBook = (id: number) => call(`/books/${id}`, { method: 'DELETE' })
 

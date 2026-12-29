@@ -9,6 +9,7 @@ import GiftIcon from './GiftIcon.vue'
 import IconButton from './IconButton.vue'
 import NotificationsOverlay from './NotificationsOverlay.vue'
 import SettingsOverlay from './SettingsOverlay.vue'
+import TasksOverlay from './TasksOverlay.vue'
 import UserPicture from './UserPicture.vue'
 
 /** The page opens the wishlist itself, as it also does so after a new book, and shows a book that leaves it. */
@@ -19,7 +20,7 @@ const menu = useTemplateRef('menu')
 const opened = ref<'hover' | 'click'>()
 
 // The entry of the menu that is open as an overlay.
-const overlay = ref<'settings' | 'friends' | 'notifications' | 'admin'>()
+const overlay = ref<'settings' | 'friends' | 'notifications' | 'tasks' | 'admin'>()
 
 useNewCount()
 const label = computed(() => {
@@ -124,6 +125,16 @@ onUnmounted(() => {
             <CountBadge v-if="newCount" :count="newCount" />
           </button>
         </li>
+        <li>
+          <button type="button" @click="openOverlay('tasks')">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path
+                d="M8.5 4.5H6.5a2 2 0 0 0-2 2v12.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2h-2M9.5 2.5h5a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1ZM8.5 13.5l2.5 2.5 4.5-5"
+              />
+            </svg>
+            Tasks
+          </button>
+        </li>
         <li v-if="user?.isAdmin">
           <button type="button" @click="openOverlay('admin')">
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
@@ -158,6 +169,7 @@ onUnmounted(() => {
   <SettingsOverlay v-if="user && overlay === 'settings'" @close="overlay = undefined" />
   <FriendsOverlay v-if="user && overlay === 'friends'" @close="overlay = undefined" />
   <NotificationsOverlay v-if="user && overlay === 'notifications'" @close="overlay = undefined" />
+  <TasksOverlay v-if="user && overlay === 'tasks'" @close="overlay = undefined" />
   <AdminOverlay v-if="user && overlay === 'admin'" @close="overlay = undefined" />
 </template>
 

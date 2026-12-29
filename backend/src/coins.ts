@@ -32,7 +32,8 @@ export async function takeCoins(tx: Database, user: number, price: number): Prom
 /** Every quote earns coins. */
 export const earnQuote = (tx: Database, user: number) => pay(tx, user, amounts.quote)
 
-const isSame = (earning: Earning, { id, ...book }: Named) =>
+/** Whether it is about this book, or about another edition of it. */
+export const isSame = (earning: Pick<Earning, 'bookId' | 'title' | 'author' | 'isbn'>, { id, ...book }: Named) =>
   earning.bookId === id ||
   (earning.isbn !== null && earning.isbn === book.isbn) ||
   // For titles without any letters, such as "!!!", which have nothing else to compare.

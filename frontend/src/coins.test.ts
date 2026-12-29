@@ -11,6 +11,7 @@ import { createTestRouter } from './components/testRouter.ts'
 import { saveEntry, saveLike } from './entries.ts'
 import { answerRequest } from './friends.ts'
 import { user } from './session.ts'
+import { saveGoal, tickOff } from './tasks.ts'
 import { addWish, shelveWish } from './wishes.ts'
 
 enableAutoUnmount(afterEach)
@@ -183,6 +184,9 @@ it.each<[name: string, isEarning: boolean, act: () => Promise<unknown>]>([
   ['declining to lend a book', false, () => answerBorrowRequest(1, false)],
   ['answering a friend request', false, () => answerRequest(1, 'accept')],
   ['changing a quote', false, () => saveEntry(1, 'quote', 2, page, use)],
+  ['ticking off a task', true, () => tickOff(use)],
+  ['a goal for the books', true, () => saveGoal('books', '3', use)],
+  ['a goal for the pages', false, () => saveGoal('pages', '3', use)],
   ['adding a note', false, () => saveEntry(1, 'note', undefined, page, use)],
   ['adding a wish', false, () => addWish(form, use)],
   ['moving books', false, () => saveMoves(new Map())],

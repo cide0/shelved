@@ -38,6 +38,7 @@ export interface FormErrors {
   page?: string
   code?: string
   request?: string
+  goal?: string
   shelf?: string
   amazon?: string
   thalia?: string

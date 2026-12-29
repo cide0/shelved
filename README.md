@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for the books you own and have read, made for you and your friends. You put your books on a shelf that looks real, arrange them the way you like, open them, and keep your ratings, favorite quotes and notes in them. You visit the shelves and wishlists of your friends, borrow books from them and lend them yours. With what you do, you earn coins, win more on a daily wheel of fortune, and spend them on random covers, covers you make yourself, more shelf space, other kinds of shelves, plants and a dog.
+**shelved** is a web app for the books you own and have read, made for you and your friends. You put your books on a shelf that looks real, arrange them the way you like, open them, and keep your ratings, favorite quotes and notes in them. You visit the shelves and wishlists of your friends, borrow books from them and lend them yours. With what you do and the reading goals you reach, you earn coins, win more on a daily wheel of fortune, and spend them on random covers, covers you make yourself, more shelf space, other kinds of shelves, plants and a dog.
 
 It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
 
@@ -325,6 +325,8 @@ You earn coins for what you do with your books. Every new account starts with 1,
 | Rate a book | 300 |
 | Add a quote | 200 for each quote |
 | Lend a book to a friend | 500 |
+| Reach your goal for pages per day | 100, once a day |
+| Reach your goal for books per year | 100, once a year |
 | Spin the wheel of fortune | up to 7,500 |
 
 - **Your balance:** The coin in the menu bar, to the left of the round buttons, shows how many coins you have, on every shelf you visit. On phones, it is a round button without the number, which is at the top of the shop instead. When you earn some, they fly from where you clicked to this coin, which glows and wiggles while they land, and on computers, the number counts them. If the button you clicked is gone or has moved by then, they start in the middle of the screen. If your device is set to reduce motion, the new number is there right away and the coin only glows.
@@ -335,6 +337,7 @@ You earn coins for what you do with your books. Every new account starts with 1,
 - **Lend a book:** You get the coins as soon as you click **Lend it** in your notifications, and nothing more when the book is given back. Each of your books earns them once with each friend.
 - **Borrowed books:** You earn coins for reading and rating them and for quotes in them, but not for getting them on your shelf. If you haven't filled in how many times you have read the book, **Keep it** also counts as reading it.
 - **Only once per book:** Each book earns the coins for adding, reading and rating it only once. The app remembers this, so you get nothing more if you delete a book and add it again, change its title or add another edition with the same title and author.
+- **Reach a goal:** You set your goals yourself, see "Tasks".
 
 Notes: What you can spend your coins on is described under "Shop". You keep your coins when you delete a book or a quote or take a rating back. Books that were on your shelf before there were coins count as added, and what you had already read or rated counts too, so you earn nothing for that any more. Nobody else sees how many coins you have.
 
@@ -424,6 +427,20 @@ The round button with the wheel in the menu bar opens the wheel of fortune. It i
 
 Notes: The prize is saved as soon as you spin. If you leave the page while the wheel is turning, you still get it. If you travel to another time zone, there is still only one free spin for each day of the calendar, so the countdown can be longer than a day. The wheel has sounds. If your device is set to reduce motion, you see the result at once.
 
+### Tasks
+
+"Tasks" is in the menu of the profile button, below "Notifications". There you set goals for yourself, and each one brings 100 coins when you reach it.
+
+- **Set a goal:** Enter a number from 1 to 999 and click **Set goal**. **Change** and **Remove** are below it afterwards. Without a goal, a task rests.
+- **Pages per day:** Click **Done** when you have read enough pages today. The app doesn't count them. The task is open again at midnight in the time zone of your device.
+- **Books per year:** The app counts these itself and shows how far you are, for example "3 of 12 books". You get the coins together with the last book, or right away if you set a goal that you have already reached. On January 1, it starts again at 0 with the same goal.
+  - A book counts when you raise its "Times read" on your shelf, also for a borrowed book and with **Keep it**. Each book counts once a year, also if you read it several times or have another edition of it.
+  - Books that you add as already read don't count.
+  - If you set "Times read" back to what it was before, the book no longer counts. A book that you delete or give back still does.
+  - Books are also counted while you have no goal.
+
+Notes: Each task pays only once a day or once a year, also if you change the goal or remove it and set it again. A goal for the year that you have reached stays reached until the end of the year. If you travel to another time zone, there are still only 100 coins for each day of the calendar. Nobody else sees your tasks.
+
 ### Friends and notifications
 
 "Friends" and "Notifications" are in the menu of the profile button.
@@ -461,6 +478,7 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 - **Your shelf:** The database contains how many extensions your shelf has at the side and in each row on top, how many you have put away, which kinds of shelves you own, which one you use, the color of the plastic shelf, your decorations with their places, and whether you have a dog, its name, where its bed is and if it is put away. What the dog does and who pets it is not saved. Your friends see your shelf as it is, but not what else you own or have put away. All of it is deleted together with your account.
 - **Coins:** The database contains how many coins you have, but not what you have spent them on. It also remembers the title, author and ISBN of each book that you have added, read, rated or lent, and to which friend you lent it, so that a book earns its coins only once. This stays when you delete the book. Nobody else can see any of it. What belongs to a friend is deleted together with their account, and all of it together with yours.
 - **Wheel of fortune:** The database contains the day of your last free spin and how many respins you have left. Your prizes are only saved as coins and respins, not one by one. Your browser sends the name of its time zone, such as "Europe/Berlin", so that the app knows when it is midnight for you. The time zone itself is not saved. Nobody else can see any of this, and it is deleted together with your account.
+- **Tasks:** The database contains your goals and the day you last reached each of them. For the goal of the year, it also remembers the title, author and ISBN of each book you have read, in which year, and how many times you had read it before. This stays when you delete the book. Your browser sends the name of its time zone with your tasks and when you change a book, so that the app knows which day and year it is for you. The time zone itself is not saved. Nobody else can see any of this, and it is deleted together with your account.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, also of books for the wishlist, it sends the ISBN to Open Library, and the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
 - **Summary and preview:** When you take a book off the shelf, the app sends its number at Google or its ISBN to Google Books, and also its title and the last name of its author if something is missing. Your username and your internet address are not sent along. The app remembers the answers for six hours, but only in its memory and not in the database.
   - Only when you click "Google Preview", your browser connects to Google itself and loads Google's viewer. Google then sees your internet address and which book you look at, as with any website you visit. The viewer runs in a separate frame, where it can't reach your shelf or your login.

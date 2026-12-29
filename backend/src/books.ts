@@ -20,6 +20,7 @@ import { plainColors, type SpineColors } from './colors.ts'
 import type { FoundCover } from './covers.ts'
 import type { Database } from './database.ts'
 import { mayVisit } from './friends.ts'
+import { countRead } from './readBooks.ts'
 import { books, borrowRequests, covers, loans, users } from './schema.ts'
 
 const { ownerId, addedAt, returnedFrom, ...bookFields } = getTableColumns(books)
@@ -243,13 +244,14 @@ export interface LentTo {
 /**
  * Expects details without problems. Without a `cover`, the book keeps its original one and its colors, null takes
  * it away. The open requests for a book end when it is no longer owned, which is refused while it is lent.
- * Returns nothing if the user has no such book.
+ * Returns nothing if the user has no such book. The time zone says in which year they have read it.
  */
 export async function changeBook(
   db: Database,
   owner: number,
   id: number,
   details: BookDetails & OwnDetails,
+  zone: string,
   cover?: FoundCover | null,
 ): Promise<Book | LentTo | undefined> {
   const newLook = cover !== undefined && {
@@ -270,6 +272,7 @@ export async function changeBook(
     const isRenamed = book!.title !== old.title || book!.author !== old.author || book!.isbn !== old.isbn
     if (isRenamed) await keepEarnings(tx, owner, old, book!)
     await earnOpinion(tx, owner, old, book!)
+    await countRead(tx, owner, zone, old.timesRead, book!)
     if (!details.owned) await tx.delete(borrowRequests).where(eq(borrowRequests.bookId, id))
     const [cover] = await tx.select(coverFields).from(covers).where(eq(covers.bookId, id))
     const shown = { ...book!, ...(cover && { cover: showCover(cover) }) }
@@ -286,6 +289,7 @@ export const changeOpinion = (
   borrower: number,
   id: number,
   opinion: Opinion,
+  zone: string,
 ): Promise<Book | undefined> =>
   db.transaction(async (tx) => {
     // From here on, the book can't be given back.
@@ -295,6 +299,7 @@ export const changeOpinion = (
     await tx.update(loans).set(opinion).where(isBorrowed(borrower, id))
     const [book] = await listBorrowed(tx, borrower, borrower, id)
     await earnOpinion(tx, borrower, old, book!)
+    await countRead(tx, borrower, zone, old.timesRead, book!)
     return book
   })
 

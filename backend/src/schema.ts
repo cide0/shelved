@@ -20,6 +20,7 @@ import type { Design } from '../../shared/designs.ts'
 import type { Dog } from '../../shared/dog.ts'
 import type { NotificationKind } from '../../shared/friends.ts'
 import { firstColor, type Pose, type ShelfType, type SoldType } from '../../shared/shelf.ts'
+import type { TaskKind } from '../../shared/tasks.ts'
 import { createFriendCode } from './tokens.ts'
 
 const bytes = customType<{ data: Uint8Array }>({ dataType: () => 'bytea' })
@@ -325,6 +326,41 @@ export const earnings = pgTable(
     friendId: integer('friend_id').references(() => users.id, { onDelete: 'cascade' }),
   },
   (table) => [index('earnings_user_id_index').on(table.userId), index('earnings_friend_id_index').on(table.friendId)],
+)
+
+// The goals that the users set for themselves, at most one of each kind for each user.
+export const tasks = pgTable(
+  'tasks',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<TaskKind>().notNull(),
+    // Empty after the user has removed it. The rest stays, so that a new goal is not paid again.
+    goal: integer('goal'),
+    // The day in the user's own time zone on which the goal was last reached and paid.
+    paidOn: date('paid_on'),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.kind] })],
+)
+
+// The books that the users have read in each year, for their yearly goal. Like the earnings, it stays when the book is
+// deleted, and so it is not a reference to it.
+export const readBooks = pgTable(
+  'read_books',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    year: integer('year').notNull(),
+    bookId: integer('book_id').notNull(),
+    title: text('title').notNull(),
+    author: text('author').notNull(),
+    isbn: text('isbn'),
+    // How many times the user had read it before. If they go back to this number, the book no longer counts.
+    timesBefore: integer('times_before').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.year, table.bookId] })],
 )
 
 // The favorite books of the users, at most five for each. They come from their own shelf, where borrowed books are too.

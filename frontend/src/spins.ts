@@ -1,6 +1,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { prizes, type Prize, type SpinResult, type Spins } from '../../shared/wheel.ts'
 import { buying, holdBalance, releaseBalance } from './coins.ts'
+import { timeZone } from './device.ts'
 import { call, json, user } from './session.ts'
 
 const now = ref(Date.now())
@@ -58,9 +59,6 @@ watch(
   },
   { flush: 'sync' },
 )
-
-/** The backend finds out what day it is there. */
-const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export async function loadSpins() {
   // The answer could already contain won respins.

@@ -182,7 +182,7 @@ describe('opened', () => {
     answer = () => Response.json(saved)
     document.querySelector('dialog form')!.dispatchEvent(new Event('submit'))
     await flushPromises()
-    expect(sent).toEqual([['PUT', '/api/books/1/opinion', { timesRead: 1, rating: null, comment: '' }]])
+    expect(sent).toEqual([['PUT', '/api/books/1/opinion', { timesRead: 1, rating: null, comment: '', zone: expect.any(String) }]])
     expect(page.findComponent(ShelfBooks).props('books')[1]).toEqual(saved)
   })
 

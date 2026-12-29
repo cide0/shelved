@@ -10,6 +10,7 @@ import { entryRoutes } from './entryRoutes.ts'
 import { furnishingRoutes } from './furnishingRoutes.ts'
 import { friendRoutes, notificationRoutes } from './friendRoutes.ts'
 import { shelfRoutes } from './shelfRoutes.ts'
+import { taskRoutes } from './taskRoutes.ts'
 import { unboxingRoutes } from './unboxingRoutes.ts'
 import { wheelRoutes } from './wheelRoutes.ts'
 import { wishRoutes } from './wishRoutes.ts'
@@ -51,6 +52,7 @@ export function createApp({
   app.use('/api/covers', unboxingRoutes(db))
   app.use('/api/wishlist', wishRoutes(db))
   app.use('/api/wheel', wheelRoutes(db))
+  app.use('/api/tasks', taskRoutes(db))
   app.use('/api/shelf', furnishingRoutes(db))
   app.use('/api/shelves', shelfRoutes(db))
   app.use('/api/borrowing', borrowRoutes(db))

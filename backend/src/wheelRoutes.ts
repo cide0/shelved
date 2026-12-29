@@ -2,9 +2,9 @@ import { Router } from 'express'
 import type { FormErrors } from '../../shared/accounts.ts'
 import { tooFewCoins } from '../../shared/shop.ts'
 import type { Database } from './database.ts'
-import { buySpin, findSpins, isTimeZone, spin } from './wheel.ts'
+import { isTimeZone, unknownZone } from './days.ts'
+import { buySpin, findSpins, spin } from './wheel.ts'
 
-const unknownZone: { errors: FormErrors } = { errors: { form: 'The time zone of your device is not known.' } }
 const noSpins: { errors: FormErrors } = { errors: { form: 'You have no spins left.' } }
 
 /** Everything below /api/wheel. The browser sends its time zone, as the free spin comes back at midnight there. */

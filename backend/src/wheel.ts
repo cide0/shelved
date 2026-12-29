@@ -5,20 +5,8 @@ import { allChances, prizes, type Prize, type SpinResult, type Spins } from '../
 import { lockUser } from './books.ts'
 import { pay, takeCoins } from './coins.ts'
 import type { Database } from './database.ts'
+import { today } from './days.ts'
 import { users } from './schema.ts'
-
-/** Whether it is the name of a time zone, such as "Europe/Berlin". An offset like "+02:00" is none. */
-export function isTimeZone(zone: unknown): zone is string {
-  if (typeof zone !== 'string' || !/^[a-z]/i.test(zone)) return false
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: zone })
-    return true
-  } catch {
-    return false
-  }
-}
-
-const now = (zone: string) => Temporal.Instant.fromEpochMilliseconds(Date.now()).toZonedDateTimeISO(zone)
 
 /** A new free spin needs a later day than the last one, so changing the time zone never gives more than the calendar. */
 function timeUntilFree(lastSpin: string | null, zone: string): number {
@@ -66,7 +54,7 @@ export const spin = (
     await tx
       .update(users)
       .set({
-        lastSpin: isFree ? now(zone).toPlainDate().toString() : lastSpin,
+        lastSpin: isFree ? today(zone) : lastSpin,
         respins: respins - (isFree ? 0 : 1) + prize.respins,
       })
       .where(eq(users.id, user))

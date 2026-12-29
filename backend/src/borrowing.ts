@@ -6,6 +6,7 @@ import { earn, keepEarnings } from './coins.ts'
 import type { Database } from './database.ts'
 import { lockPair } from './friends.ts'
 import { notify } from './notifications.ts'
+import { countRead, moveRead } from './readBooks.ts'
 import { books, borrowRequests, loans, notes, quotes, topBooks, users } from './schema.ts'
 
 const isRequest = (book: number, user: number) =>
@@ -154,6 +155,7 @@ async function endLoan(tx: Database, user: number, id: number, borrower: number)
   // Only for loans from before owners were paid when they lend a book. All others are paid already.
   await earn(tx, book.ownerId, 'lent', book, borrower)
   await keepEarnings(tx, borrower, book, { ...book, id: copy!.id })
+  await moveRead(tx, borrower, id, copy!.id)
   for (const table of [quotes, notes]) {
     await tx.execute(sql`
       insert into ${table} (book_id, writer_id, page, text)
@@ -169,7 +171,7 @@ const isReturned = (user: number, id: number) =>
   and(eq(books.id, id), eq(books.ownerId, user), isNotNull(books.returnedFrom))
 
 /** Keeps the copy of a book that was given back. Can be repeated. Returns nothing if it is no longer there. */
-export const keepReturned = (db: Database, user: number, id: number): Promise<Book | undefined> =>
+export const keepReturned = (db: Database, user: number, id: number, zone: string): Promise<Book | undefined> =>
   db.transaction(async (tx) => {
     await lockUser(tx, user)
     const [copy] = await tx.select().from(books).where(isReturned(user, id)).for('update')
@@ -178,6 +180,7 @@ export const keepReturned = (db: Database, user: number, id: number): Promise<Bo
       const timesRead = Math.max(copy.timesRead, 1)
       await tx.update(books).set({ returnedFrom: null, timesRead }).where(eq(books.id, id))
       if (copy.timesRead === 0) await earn(tx, user, 'read', copy)
+      await countRead(tx, user, zone, copy.timesRead, { ...copy, timesRead })
     }
     return (await listBooks(tx, user, user)).find((book) => book.id === id)
   })

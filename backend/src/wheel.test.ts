@@ -6,10 +6,11 @@ import { allChances, prizes } from '../../shared/wheel.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
 import type { Database } from './database.ts'
+import { isTimeZone } from './days.ts'
 import { users } from './schema.ts'
 import { createSession } from './sessions.ts'
 import { createTestDatabase } from './testDatabase.ts'
-import { drawPrize, findSpins, isTimeZone, spin } from './wheel.ts'
+import { drawPrize, findSpins, spin } from './wheel.ts'
 
 const berlin = 'Europe/Berlin'
 const hour = 3_600_000

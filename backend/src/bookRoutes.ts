@@ -33,6 +33,7 @@ import {
 } from './books.ts'
 import { findCover, findCovers } from './covers.ts'
 import type { Database } from './database.ts'
+import { zoneOrUtc } from './days.ts'
 import { findAtGoogle } from './editions.ts'
 import { findOwnShelf } from './furnishing.ts'
 import { isGoogleId } from './google.ts'
@@ -101,7 +102,7 @@ export function bookRoutes(db: Database): Router {
     // With the ISBN of another book, it is no longer the book at Google.
     const googleId = isSame || !book.isbn || !old.isbn ? old.googleId : null
     const cover = isSame ? undefined : ((await findCoverInTime(book.isbn, googleId)) ?? null)
-    const changed = await changeBook(db, owner, old.id, { ...book, googleId }, cover)
+    const changed = await changeBook(db, owner, old.id, { ...book, googleId }, zoneOrUtc(request.body.zone), cover)
     if (!changed) return void response.status(404).json(notFound)
     if (!('lentTo' in changed)) return void response.json(changed)
     const owned = lentText(changed.lentTo.username, 'change this')
@@ -113,7 +114,7 @@ export function bookRoutes(db: Database): Router {
     const { errors, opinion } = readOpinion(request.body ?? {})
     if (!opinion) return void response.status(400).json({ errors })
     const id = readId(request.params.id)
-    const changed = id && (await changeOpinion(db, response.locals.user!.id, id, opinion))
+    const changed = id && (await changeOpinion(db, response.locals.user!.id, id, opinion, zoneOrUtc(request.body.zone)))
     if (changed) return void response.json(changed)
     response.status(404).json(notFound)
   })

@@ -883,7 +883,7 @@ describe('editing a book', () => {
     answer = () => Response.json({ ...books[1], title: 'Momo', pages: 700, pose: null })
     await click(button('Save'))
     expect(sent).toEqual([
-      ['PUT', '/api/books/1', { title: 'Momo', author: 'Michael Ende', isbn: '', pages: '700', googleId: null, owned: true, timesRead: 0, rating: 2, comment: 'Old.' }],
+      ['PUT', '/api/books/1', { title: 'Momo', author: 'Michael Ende', isbn: '', pages: '700', googleId: null, owned: true, timesRead: 0, rating: 2, comment: 'Old.', zone: expect.any(String) }],
     ])
     // It stays in the middle and shows what is new.
     expect(document.querySelectorAll('dialog')).toHaveLength(1)
