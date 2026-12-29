@@ -6,6 +6,8 @@
 
 :root {
   color-scheme: dark;
+  /* Phones would flash a blue box over everything that is tapped. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* The page behind an open overlay does not scroll. The space of its scroll bar stays free, so that
