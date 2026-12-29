@@ -9,6 +9,8 @@ defineProps<{
   picture?: string
   /** Whether the picture is still on its way. */
   loading?: boolean
+  /** Its owner is reading it. */
+  glowing?: boolean
 }>()
 </script>
 
@@ -20,6 +22,7 @@ defineProps<{
       :book="book"
       :picture="picture"
       :loading="loading"
+      :glowing="glowing"
       :style="{ '--book': colorsOf(book).ground, '--on-book': colorsOf(book).ink }"
     />
   </span>

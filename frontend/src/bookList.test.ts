@@ -137,11 +137,19 @@ it.each([
   expect(rows()[2]!.querySelector('.text')!.textContent).toContain('Lent to Anna')
 })
 
-it.each([undefined, '8'])('highlights the books that its user is reading (shelf %s)', async (id) => {
-  books = [book(1, 'Emil', 'Erich Kästner', { reading: 'now' }), book(2, 'Momo', 'Michael Ende', { reading: 'wanted' })]
+it.each([undefined, '8'])('puts light on the covers of the books that its user is reading, also before their pictures are there (shelf %s)', async (id) => {
+  books = [
+    book(1, 'Emil', 'Erich Kästner', { reading: 'now' }),
+    book(2, 'Momo', 'Michael Ende', { reading: 'wanted' }),
+    book(3, 'Zorro', 'Isabel Allende', { reading: 'now', coverUrl: 'https://books.google.com/zorro' }),
+  ]
   await open(id)
-  expect(rows().map((row) => row.classList.contains('reading'))).toEqual([true, false])
-  expect(rows().map((row) => row.querySelector('.text .hidden')?.textContent)).toEqual(['Currently reading', undefined])
+  expect(rows().map((row) => row.querySelectorAll('.cover .tint').length)).toEqual([1, 0, 1])
+  expect(rows().map((row) => row.querySelector('.text .hidden')?.textContent)).toEqual([
+    'Currently reading',
+    undefined,
+    'Currently reading',
+  ])
 })
 
 it('finds the same books as the search of the shelf, and starts empty each time', async () => {

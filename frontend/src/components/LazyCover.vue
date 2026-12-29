@@ -6,7 +6,11 @@ import type { Book } from '../../../shared/books.ts'
 import { useLoadedPicture } from '../opening/picture.ts'
 import CoverPicture from './CoverPicture.vue'
 
-const { book } = defineProps<{ book: Book }>()
+const { book } = defineProps<{
+  book: Book
+  /** Its owner is reading it. */
+  glowing?: boolean
+}>()
 
 const place = useTemplateRef('place')
 const isSeen = ref(!('IntersectionObserver' in window))
@@ -27,5 +31,5 @@ const { loaded: picture, loading } = useLoadedPicture(() => (isSeen.value && !bo
 </script>
 
 <template>
-  <div ref="place"><CoverPicture :book="book" :picture="picture" :loading="loading" /></div>
+  <div ref="place"><CoverPicture :book="book" :picture="picture" :loading="loading" :glowing="glowing" /></div>
 </template>
