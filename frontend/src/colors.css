@@ -12,16 +12,12 @@
   /* On a book that its owner is reading, where the cover is seen from the inside or from its edge. */
   --color-reading: hsl(from var(--color-accent) h 92% 64% / 44%);
   /* The rest of it is like the foil of a collector's card: a thin film, and the colors in which it shimmers. */
-  --color-holo-film: hsl(from var(--color-accent) h 92% 64% / 20%);
+  --color-holo-film: hsl(from var(--color-accent) h 92% 60% / 22%);
   --color-holo-violet: #8A4DFF;
-  --color-holo-deep: #5B22DB;
-  --color-holo-magenta: #DE4BFF;
-  --color-holo-pink: #FF9BE8;
-  --color-holo-peach: #FFD2B8;
+  --color-holo-pink: #F07FF2;
   --color-holo-lilac: #D9C2FF;
   --color-holo-blue: #6F8BFF;
-  --color-holo-cyan: #8FEFFF;
-  --color-holo-mint: #A9FFE3;
+  --color-holo-ice: #9BE8FF;
   --color-holo-shine: #FBF7FF;
   --color-danger: #FF8F85;
   --color-badge: #FFD54A;

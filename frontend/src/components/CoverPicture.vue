@@ -47,10 +47,8 @@ defineProps<{
   inset: 0;
 }
 
-/* Otherwise, nobody would recognize a cover that is so small below all the colors. */
+/* So small, a cover is harder to recognize below the colors. */
 .front :deep(.tint) {
-  --coarse: 2;
-
-  opacity: 0.78;
+  opacity: 0.85;
 }
 </style>

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// The look of a book that its owner is reading: a purple holo foil, as on a collector's card. Bands of color flow into
-// each other, soft lights cross them the other way, and in between, the foil is broken into shards like ice. It moves
-// as if somebody tilted the book a little, and turns with the 3D book, see tilt.ts. It lies on one side of the book, as
-// large as the element around it and with the same round corners. That element needs a position. `--before` says how
-// much of the book is to the left of this side, so that the bands run over all sides as over a single one. If only a
-// part of the side can be seen, `--from` and `--part` say where it starts and how wide it is, which is less to draw.
+// The look of a book that its owner is reading: a smooth purple holo foil, as on a collector's card. Wide bands of color
+// flow into each other, and a soft light crosses them the other way. It moves as if somebody tilted the book a little,
+// and turns with the 3D book, see tilt.ts. It lies on one side of the book, as large as the element around it and with
+// the same round corners. That element needs a position. `--before` says how much of the book is to the left of this
+// side, so that the bands run over all sides as over a single one. If only a part of the side can be seen, `--from` and
+// `--part` say where it starts and how wide it is, which is less to draw.
 import { computed, inject } from 'vue'
 import { tiltKey } from '../opening/tilt.ts'
 
@@ -16,7 +16,7 @@ const moved = (bands: number) => ((bands % 1) + 1) % 1
 const places = computed(() =>
   tilt && {
     bands: { translate: `0 calc(${moved(tilt.value)} * var(--period))` },
-    lights: { translate: `0 calc(${moved(-1.3 * tilt.value)} * var(--period))` },
+    light: { translate: `0 calc(${moved(-1.3 * tilt.value)} * var(--period))` },
   },
 )
 
@@ -32,27 +32,20 @@ function keepTime({ target }: AnimationEvent) {
   <span class="tint" aria-hidden="true">
     <span class="foil" :class="{ flat: !tilt }" @animationstart="keepTime">
       <span class="bands" :style="places?.bands" />
-      <span class="lights" :style="places?.lights" />
-      <span class="shards" />
+      <span class="light" :style="places?.light" />
     </span>
   </span>
 </template>
 
 <style scoped>
-/* All lengths are shares of the height of the book, which is the same for its spine and its cover. With
-   `--coarse`, everything on it is larger, for small pictures. */
+/* All lengths are shares of the height of the book, which is the same for its spine and its cover. */
 .tint {
   --violet: var(--color-holo-violet);
-  --deep: var(--color-holo-deep);
-  --magenta: var(--color-holo-magenta);
   --pink: var(--color-holo-pink);
-  --peach: var(--color-holo-peach);
   --lilac: var(--color-holo-lilac);
   --blue: var(--color-holo-blue);
-  --cyan: var(--color-holo-cyan);
-  --mint: var(--color-holo-mint);
+  --ice: var(--color-holo-ice);
   --shine: var(--color-holo-shine);
-  --shard: calc(8cqh * var(--coarse, 1));
 
   position: absolute;
   border-radius: inherit;
@@ -61,29 +54,14 @@ function keepTime({ target }: AnimationEvent) {
   pointer-events: none;
 }
 
-/* The film of color with the first shards, and a thin edge that catches the light. It never changes. */
+/* The film of color, and a thin edge that catches the light. It never changes. */
 .tint::before {
   position: absolute;
   border-radius: inherit;
-  background:
-    repeating-linear-gradient(
-      17deg,
-      color-mix(in srgb, var(--shine) 13%, transparent) 0 calc(var(--shard) * 0.9),
-      transparent 0 calc(var(--shard) * 1.7),
-      color-mix(in srgb, var(--deep) 18%, transparent) 0 calc(var(--shard) * 2.6),
-      transparent 0 calc(var(--shard) * 3.7)
-    ),
-    repeating-linear-gradient(
-      131deg,
-      color-mix(in srgb, var(--blue) 20%, transparent) 0 calc(var(--shard) * 1.2),
-      transparent 0 calc(var(--shard) * 2.3),
-      color-mix(in srgb, var(--shine) 15%, transparent) 0 calc(var(--shard) * 2.9),
-      color-mix(in srgb, var(--deep) 17%, transparent) 0 calc(var(--shard) * 4.3)
-    ),
-    var(--color-holo-film);
+  background: var(--color-holo-film);
   box-shadow:
-    inset 0 0 0 max(0.5px, 0.2cqh) color-mix(in srgb, var(--lilac) 60%, transparent),
-    inset 0 0 3cqh color-mix(in srgb, var(--lilac) 40%, transparent);
+    inset 0 0 0 max(0.5px, 0.2cqh) color-mix(in srgb, var(--lilac) 50%, transparent),
+    inset 0 0 3cqh color-mix(in srgb, var(--lilac) 25%, transparent);
   content: '';
   inset: 0;
 }
@@ -103,9 +81,9 @@ function keepTime({ target }: AnimationEvent) {
 
 /* Both are larger than the book, so that they are drawn once and then only moved. */
 .bands,
-.lights {
+.light {
   /* How far it moves by itself. After each `--period`, the colors start again. */
-  --sway: calc(var(--period) * 0.7);
+  --sway: calc(var(--period) * 0.5);
   /* How much higher or lower a band is at the other edge. */
   --rise: calc(100cqw * tan(var(--lean)));
   --shifted: calc(var(--before, 0px) * tan(var(--lean)));
@@ -119,76 +97,44 @@ function keepTime({ target }: AnimationEvent) {
 }
 
 .bands {
-  --period: calc(44cqh * var(--coarse, 1));
+  --period: 76cqh;
   --lean: 32deg;
 
   top: calc(var(--period) * -1 - mod(var(--shifted), var(--period)));
   background: repeating-linear-gradient(
-    color-mix(in srgb, var(--violet) 36%, transparent),
-    color-mix(in srgb, var(--deep) 40%, transparent) calc(var(--period) * 0.14),
-    color-mix(in srgb, var(--magenta) 36%, transparent) calc(var(--period) * 0.28),
-    color-mix(in srgb, var(--pink) 38%, transparent) calc(var(--period) * 0.38),
-    color-mix(in srgb, var(--peach) 32%, transparent) calc(var(--period) * 0.43),
-    color-mix(in srgb, var(--lilac) 24%, transparent) calc(var(--period) * 0.49),
-    color-mix(in srgb, var(--violet) 40%, transparent) calc(var(--period) * 0.61),
-    color-mix(in srgb, var(--blue) 40%, transparent) calc(var(--period) * 0.74),
-    color-mix(in srgb, var(--cyan) 32%, transparent) calc(var(--period) * 0.82),
-    color-mix(in srgb, var(--lilac) 22%, transparent) calc(var(--period) * 0.88),
-    color-mix(in srgb, var(--violet) 36%, transparent) var(--period)
+    color-mix(in srgb, var(--violet) 44%, transparent),
+    color-mix(in srgb, var(--pink) 40%, transparent) calc(var(--period) * 0.28),
+    color-mix(in srgb, var(--lilac) 28%, transparent) calc(var(--period) * 0.46),
+    color-mix(in srgb, var(--blue) 40%, transparent) calc(var(--period) * 0.7),
+    color-mix(in srgb, var(--violet) 44%, transparent) var(--period)
   );
   transform: skewY(calc(var(--lean) * -1));
 }
 
-/* They cross the bands and move against them, which makes the foil look deep. */
-.lights {
-  --period: calc(38cqh * var(--coarse, 1));
+/* It crosses the bands and moves against them, which makes the foil look deep. As on real foil, its edges have colors. */
+.light {
+  --period: 90cqh;
   --lean: 40deg;
 
   top: calc(var(--rise) * -1 - var(--sway) - var(--period) * 2 + mod(var(--shifted), var(--period)));
   background: repeating-linear-gradient(
-    transparent 0 calc(var(--period) * 0.1),
-    color-mix(in srgb, var(--shine) 30%, transparent) calc(var(--period) * 0.24),
-    color-mix(in srgb, var(--pink) 16%, transparent) calc(var(--period) * 0.33),
-    transparent calc(var(--period) * 0.46) calc(var(--period) * 0.62),
-    color-mix(in srgb, var(--mint) 20%, transparent) calc(var(--period) * 0.76),
-    transparent calc(var(--period) * 0.92) var(--period)
+    transparent 0 calc(var(--period) * 0.24),
+    color-mix(in srgb, var(--pink) 20%, transparent) calc(var(--period) * 0.38),
+    color-mix(in srgb, var(--shine) 30%, transparent) calc(var(--period) * 0.5),
+    color-mix(in srgb, var(--ice) 20%, transparent) calc(var(--period) * 0.62),
+    transparent calc(var(--period) * 0.76) var(--period)
   );
   transform: skewY(var(--lean));
-}
-
-/* More shards, which light up and go dark again. */
-.shards {
-  position: absolute;
-  background:
-    repeating-linear-gradient(
-      74deg,
-      transparent 0 calc(var(--shard) * 1.1),
-      color-mix(in srgb, var(--pink) 26%, transparent) 0 calc(var(--shard) * 1.9),
-      transparent 0 calc(var(--shard) * 3.1),
-      color-mix(in srgb, var(--shine) 22%, transparent) 0 calc(var(--shard) * 3.9)
-    ),
-    repeating-linear-gradient(
-      161deg,
-      transparent 0 calc(var(--shard) * 2.1),
-      color-mix(in srgb, var(--shine) 18%, transparent) 0 calc(var(--shard) * 3.3),
-      transparent 0 calc(var(--shard) * 5.3)
-    );
-  inset: 0;
-  opacity: 0.7;
 }
 
 /* Only what a browser can move without drawing it again. */
 @media (prefers-reduced-motion: no-preference) {
   .bands {
-    animation: up 9s ease-in-out infinite alternate;
+    animation: up 12s ease-in-out infinite alternate;
   }
 
-  .lights {
-    animation: down 13s ease-in-out infinite alternate;
-  }
-
-  .shards {
-    animation: glint 5s ease-in-out infinite alternate;
+  .light {
+    animation: down 16s ease-in-out infinite alternate;
   }
 }
 
@@ -201,16 +147,6 @@ function keepTime({ target }: AnimationEvent) {
 @keyframes down {
   to {
     transform: translateY(var(--sway)) skewY(var(--lean));
-  }
-}
-
-@keyframes glint {
-  from {
-    opacity: 0.15;
-  }
-
-  to {
-    opacity: 1;
   }
 }
 </style>
