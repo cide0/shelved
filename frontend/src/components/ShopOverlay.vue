@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Everything that can be bought. The price is the button. The wide card with the random cover is at the top. Below it are
 // the categories: the extras, the shelves and the decorations. Each of them starts with the lowest price, and sorts its
-// items by itself. Only the oak shelf, which everybody has, comes before all other shelves.
+// items by itself. Only the oak shelf, which everybody has, comes before all other shelves, and the wheel spin comes last,
+// so that the two extensions are next to each other.
 import { computed, onMounted, reactive, ref, useId } from 'vue'
 import { decorationKinds, decorationNames, type DecorationKind } from '../../../shared/decorations.ts'
 import { plainShelf, type Extension, type ShelfType, type SoldType } from '../../../shared/shelf.ts'
@@ -152,14 +153,16 @@ const extensions = computed(() => {
 /** The lowest price first. Items with the same price keep their order. */
 const byPrice = <T,>(items: readonly T[], priceOf: (item: T) => number) => [...items].sort((a, b) => priceOf(a) - priceOf(b))
 
-const extras = byPrice(
-  [
-    { item: 'spin' },
-    { item: 'section', name: 'Shelf side extension', side: 'side', books: 25 },
-    { item: 'top', name: 'Shelf top extension', side: 'top', books: 10 },
-  ] as const,
-  ({ item }) => prices[item],
-)
+const extras = [
+  ...byPrice(
+    [
+      { item: 'section', name: 'Shelf side extension', side: 'side', books: 25 },
+      { item: 'top', name: 'Shelf top extension', side: 'top', books: 10 },
+    ] as const,
+    ({ item }) => prices[item],
+  ),
+  { item: 'spin' } as const,
+]
 /** The dog has a card of its own. */
 const decorations = computed(() => byPrice([...stored.value, { kind: 'dog' } as const], ({ kind }) => prices[kind]))
 
@@ -208,7 +211,7 @@ const types = computed(() => {
         <h3 :id="`${headingId}-extras`">Extras</h3>
         <div class="items">
           <template v-for="extra in extras" :key="extra.item">
-            <section v-if="extra.item === 'spin'" class="item">
+            <section v-if="extra.item === 'spin'" class="item spin">
               <div class="picture" aria-hidden="true"><WheelPicture /></div>
               <h4>Wheel spin</h4>
               <PriceButton :price="prices.spin" :disabled="spin.sending" @click="spin.send()">
@@ -526,6 +529,11 @@ p {
   color: var(--color-danger);
 }
 
+/* Only as high as its content, as the extensions next to it have more text and buttons. */
+.spin {
+  align-self: start;
+}
+
 @container (min-width: 560px) {
   /* Two cards in the last row share all of it. */
   .item:nth-last-child(2):nth-child(3n + 1),
@@ -582,7 +590,7 @@ p {
     grid-column: span 1;
   }
 
-  .item:last-child:nth-child(2n + 1) {
+  .item:last-child:nth-child(2n + 1):not(.spin) {
     grid-column: 1 / -1;
     text-align: center;
 
@@ -593,6 +601,41 @@ p {
 
   .item button {
     padding-inline: 6px;
+  }
+
+  /* Alone in its row, it is only as wide as its content, with the wheel on the left. */
+  .spin {
+    display: grid;
+    width: fit-content;
+    max-width: 100%;
+    padding: 8px 14px 8px 10px;
+    column-gap: 14px;
+    grid-column: 1 / -1;
+    grid-template: 1fr auto auto 1fr / auto auto;
+    justify-self: center;
+
+    > .picture {
+      width: 104px;
+      height: auto;
+      grid-area: 1 / 1 / 5;
+    }
+
+    > h4 {
+      grid-area: 2 / 2;
+    }
+
+    > button {
+      min-width: 108px;
+      margin: 0;
+      grid-area: 3 / 2;
+    }
+
+    /* Breaks into lines instead of making the card wider. */
+    > .error {
+      width: 0;
+      min-width: 100%;
+      grid-column: 1 / -1;
+    }
   }
 
   .covers {

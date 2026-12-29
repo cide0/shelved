@@ -211,7 +211,7 @@ describe('the shop', () => {
     await openShop()
     expect(all('dialog h3').map(textOf)).toEqual(['Random cover', 'Extras', 'Shelves', 'Decorations'])
     expect(categories()).toEqual({
-      Extras: ['Shelf top extension', 'Wheel spin', 'Shelf side extension'],
+      Extras: ['Shelf top extension', 'Shelf side extension', 'Wheel spin'],
       Shelves: ['Dark wooden shelf', 'Plastic shelf'],
       Decorations: [
         'Candle', 'Hourglass', 'Plant pot', 'Cactus', 'Table clock', 'Lava lamp', 'Globe', 'Gramophone', 'R.I.P.', 'Wiener dog',

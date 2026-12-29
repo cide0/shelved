@@ -353,8 +353,8 @@ Click your coins in the menu bar to open the shop. It is there on every shelf yo
 | --- | --- |
 | Random cover | 1,000 |
 | Shelf top extension | 1,500 |
-| Wheel spin | 3,000 |
 | Shelf side extension | 3,000 |
+| Wheel spin | 3,000 |
 | Dark wooden shelf | 2,000 |
 | Plastic shelf | 3,000 |
 | Candle | 1,000 |
@@ -368,7 +368,7 @@ Click your coins in the menu bar to open the shop. It is there on every shelf yo
 | R.I.P. | 8,000 |
 | Wiener dog | 10,000 |
 
-- **Categories:** The random cover is at the top. The extras follow, which are the two shelf extensions and the wheel spin, then the shelves, and then the decorations with the Wiener dog. Each category starts with the lowest price. Only the oak shelf comes before all other shelves, as everybody has it from the start.
+- **Categories:** The random cover is at the top. The extras follow, which are the two shelf extensions and the wheel spin, then the shelves, and then the decorations with the Wiener dog. Each category starts with the lowest price. Only the oak shelf comes before all other shelves, as everybody has it from the start, and the wheel spin is always the last of the extras.
 - **Buy something:** The price is the button. It is gray while you don't have enough coins. The app doesn't ask once more.
 - **Random cover:** A box drops in. Click or tap it to open it, and drag the book with your new cover out of it. On a keyboard, press Enter for both.
   - You only pay when you open the box. If you close the window before, you keep your coins. If you spend them somewhere else in the meantime, the box is gray until you have enough again.
