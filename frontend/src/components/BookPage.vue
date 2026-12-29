@@ -2,6 +2,7 @@
 // One side of an open book. Its edges turn the page.
 import type { Book } from '../../../shared/books.ts'
 import type { Rating } from '../../../shared/friends.ts'
+import type { Fit } from '../opening/firstPage.ts'
 import type { Page, PageEvents } from '../opening/pages.ts'
 import BookSection from './BookSection.vue'
 import FirstPage from './FirstPage.vue'
@@ -19,12 +20,19 @@ defineProps<{
   next?: boolean
 }>()
 const emit = defineEmits<PageEvents>()
-const size = defineModel<number>('size')
+const size = defineModel<Fit>('size')
 </script>
 
 <template>
-  <div class="page" :class="{ left, cover: page === 'cover' }">
-    <FirstPage v-if="page === 'first'" v-model:size="size" :book="book" :ratings="ratings" @raters="emit('raters')" />
+  <div class="page" :class="{ left, cover: page === 'cover', glowing: book.reading === 'now' }">
+    <FirstPage
+      v-if="page === 'first'"
+      v-model:size="size"
+      :book="book"
+      :ratings="ratings"
+      @raters="emit('raters')"
+      @comment="emit('comment')"
+    />
     <!-- With the key, each page starts at its top, if it is one of the few that scroll. -->
     <BookSection
       v-else-if="typeof page === 'object'"

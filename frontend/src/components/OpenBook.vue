@@ -14,6 +14,7 @@ import { useAnimations } from '../opening/animate.ts'
 import { changeCloseUp, roomOf, wholeBook, type CloseUp } from '../opening/closeUp.ts'
 import { playCoverClosing, playCoverOpening } from '../opening/coverSound.ts'
 import { useEntries } from '../opening/entries.ts'
+import type { Fit } from '../opening/firstPage.ts'
 import { useGestures } from '../opening/gestures.ts'
 import { closedOutline, glowOnShelf, openOutlines } from '../opening/glow.ts'
 import {
@@ -49,6 +50,7 @@ import { viewBetween, type Point } from '../zoom.ts'
 import AppButton from './AppButton.vue'
 import BookSpread from './BookSpread.vue'
 import ClosedBook from './ClosedBook.vue'
+import CommentOverlay from './CommentOverlay.vue'
 import CoverWindows from './CoverWindows.vue'
 import DeleteEntryOverlay from './DeleteEntryOverlay.vue'
 import EditBookOverlay from './EditBookOverlay.vue'
@@ -179,7 +181,7 @@ const shelfOpacity = ref(highlighted ? Math.max(0.6, opacity) : opacity)
 const isSpread = ref(false)
 const cover = ref(0)
 const position = ref(0)
-const textSize = ref<number>()
+const textSize = shallowRef<Fit>()
 
 // Usually they are there long before the book is open. If not, they wait until the first page can't be seen,
 // as its texts would move while somebody reads them. Until then, and without an answer, it shows the book's own stars.
@@ -473,7 +475,7 @@ const touch = () => (usesKeyboard = false)
 
 function press(event: KeyboardEvent) {
   // What is typed in a window does not mean that the user finds the way with the keyboard.
-  if (editing.value || changingCover.value || writing.value || deleting.value || likers.value || reading.value || rating.value) return
+  if (editing.value || changingCover.value || writing.value || deleting.value || likers.value || reading.value || rating.value || commenting.value) return
   usesKeyboard = true
   if (event.altKey || event.ctrlKey || event.metaKey) return
   if (event.key === 'Escape') {
@@ -638,11 +640,13 @@ function askToDelete(kind: EntryKind, entry: Entry) {
 
 /** Whether the window with the ratings is open. */
 const rating = ref(false)
+/** The same for the one with all of the comment. */
+const commenting = ref(false)
 
 /** The browser gives the focus back to the button that opened the window. */
 async function closeWindow() {
   writing.value = deleting.value = likers.value = undefined
-  reading.value = rating.value = changingCover.value = editing.value = false
+  reading.value = rating.value = commenting.value = changingCover.value = editing.value = false
   await nextTick()
   if (!usesKeyboard) dialog.value?.focus({ preventScroll: true })
   // The keyboard of a phone needs a moment to disappear.
@@ -757,6 +761,7 @@ const origin = computed(() => {
       @like="like($event.id)"
       @likers="likers = $event"
       @raters="rating = !busy"
+      @comment="commenting = !busy"
       @retry="retry"
     />
     <!-- It is kept, as it would take too long to make it again while the open book turns into it. -->
@@ -814,6 +819,12 @@ const origin = computed(() => {
   <WriteEntryOverlay v-if="writing" v-bind="writing" :save="saveWritten" @close="closeWindow" />
   <DeleteEntryOverlay v-if="deleting" :kind="deleting.kind" :remove="removeAsked" @close="closeWindow" />
   <RatingsOverlay v-if="rating" :ratings="ratings" @close="closeWindow" />
+  <CommentOverlay
+    v-if="commenting"
+    :title="readOnly ? 'Comment' : 'Your comment'"
+    :comment="item.book.comment"
+    @close="closeWindow"
+  />
   <LikesOverlay v-if="likers" :likes="likers.likes" @close="closeWindow" />
 </template>
 

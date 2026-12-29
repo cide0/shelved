@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import type { Rating } from '../../../shared/friends.ts'
 import { colorsOf } from '../covers.ts'
+import type { Fit } from '../opening/firstPage.ts'
 import { lastSpread, leftPage, rightPage, type Page, type PageEvents } from '../opening/pages.ts'
 import { coveredByCover, shadows, type Shadow } from '../opening/sheet.ts'
 import { coverSizeOf, foldShift, spineAngle, type Layout } from '../opening/layout.ts'
@@ -30,7 +31,7 @@ const { book, pages, layout, cover, position, width, scale } = defineProps<{
 }>()
 const emit = defineEmits<PageEvents>()
 /** Of the texts on the first page. */
-const textSize = defineModel<number>('textSize')
+const textSize = defineModel<Fit>('textSize')
 
 const single = computed(() => layout.single)
 const last = computed(() => lastSpread(pages, single.value))
@@ -57,6 +58,7 @@ const listeners: { [Name in keyof PageEvents]: (...values: PageEvents[Name]) => 
   like: (quote) => emit('like', quote),
   likers: (quote) => emit('likers', quote),
   raters: () => emit('raters'),
+  comment: () => emit('comment'),
   retry: () => emit('retry'),
 }
 

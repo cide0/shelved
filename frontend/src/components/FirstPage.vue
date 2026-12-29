@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// The first page of a book. Long texts get smaller until everything fits. Only if that is not enough, the
-// page scrolls.
-import { computed, onMounted, useTemplateRef, watch } from 'vue'
+// The first page of a book. It never scrolls: long texts get smaller until everything fits. Only if that is not
+// enough, the comment is cut off, and a button shows all of it.
+import { computed, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import type { Rating } from '../../../shared/friends.ts'
 import { isbnText } from '../books.ts'
+import { findStep, wholeSteps, type Fit, type Step } from '../opening/firstPage.ts'
 import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
 import LoanNote from './LoanNote.vue'
@@ -15,24 +16,57 @@ const { book, ratings } = defineProps<{
   /** Those of the user and their friends. Empty as long as they are not known. */
   ratings: Rating[]
 }>()
-const emit = defineEmits<{ raters: [] }>()
-/** The size of the texts that fits, up to 1. Until it is known, the page finds it out. */
-const size = defineModel<number>('size')
+const emit = defineEmits<{ raters: []; comment: [] }>()
+/** How everything fits. Until it is known, the page finds it out. */
+const size = defineModel<Fit>('size')
 
 const page = useTemplateRef('page')
+const comment = useTemplateRef('comment')
+const end = useTemplateRef('end')
+/** Everything that needs room. It may change while the page can't be seen. */
+const content = computed(() => {
+  const { title, author, comment, rating, timesRead, reading, owned, loan, isbn, googleId } = book
+  return JSON.stringify([title, author, comment, rating, timesRead, reading, owned, loan, isbn, googleId, ratings])
+})
+const step = computed(() => size.value?.step ?? wholeSteps[0]!)
+
+const styleOf = ({ size, comment, titleLines, commentLines }: Step) => ({
+  '--size': `${size}`,
+  '--comment': `${comment}`,
+  '--title-lines': `${titleLines ?? 'none'}`,
+  '--comment-lines': `${commentLines ?? 'none'}`,
+})
+const classesOf = ({ size, commentLines }: Step) => ({ tight: size < 0.5, cut: commentLines !== undefined })
+
+/** Right away, as the page is measured before anybody sees it. */
+function show(step: Step) {
+  const { style, classList } = page.value!
+  Object.entries(styleOf(step)).forEach(([name, value]) => style.setProperty(name, value))
+  Object.entries(classesOf(step)).forEach(([name, isOn]) => classList.toggle(name, isOn))
+}
 
 function fit() {
-  if (size.value) return
-  const { style } = page.value!
-  let next = 1
-  const isTooLong = () => {
-    style.setProperty('--size', `${next}`)
-    return page.value!.scrollHeight > page.value!.clientHeight + 1
+  let step = findStep((step) => {
+    show(step)
+    // Its end is always at the bottom, or below it if there is too much above.
+    return end.value!.offsetTop + end.value!.offsetHeight <= page.value!.offsetTop + page.value!.offsetHeight + 1
+  })
+  show(step)
+  // If only the title was too long, there is nothing more to read.
+  if (step.commentLines && !(comment.value && comment.value.scrollHeight > comment.value.clientHeight + 1)) {
+    step = { ...step, commentLines: undefined }
+    show(step)
   }
-  while (isTooLong() && next > 0.5) next = Math.round(next * 100 - 5) / 100
-  size.value = next
+  size.value = { content: content.value, step }
 }
-onMounted(fit)
+const fitIfNew = () => size.value?.content !== content.value && fit()
+onMounted(() => {
+  fitIfNew()
+  // Rare letters come in a file of their own, which is only loaded when they are needed.
+  document.fonts?.addEventListener('loadingdone', fit)
+})
+onUnmounted(() => document.fonts?.removeEventListener('loadingdone', fit))
+watch([size, content], fitIfNew, { flush: 'post' })
 
 /** Whether somebody else has rated the book too. The one whose stars it has is always one of the ratings. */
 const hasOthers = computed(() => ratings.length > (book.rating ? 1 : 0))
@@ -41,11 +75,10 @@ const average = computed(() => {
   const sum = ratings.reduce((sum, { stars }) => sum + stars, 0)
   return (Math.round((sum * 10) / ratings.length) / 10).toFixed(1)
 })
-watch(size, fit, { flush: 'post' })
 </script>
 
 <template>
-  <div ref="page" class="first" :style="{ '--size': size ?? 1 }">
+  <div ref="page" class="first" :class="classesOf(step)" :style="styleOf(step)">
     <h2>{{ book.title }}</h2>
     <p class="author">{{ book.author }}</p>
     <button v-if="hasOthers" type="button" class="average" @click="emit('raters')">
@@ -54,7 +87,10 @@ watch(size, fit, { flush: 'post' })
       <span><b aria-hidden="true">{{ average }}</b> from {{ ratings.length }} {{ ratings.length === 1 ? 'rating' : 'ratings' }}</span>
     </button>
     <ShownStars v-else-if="book.rating" class="stars" :stars="book.rating" />
-    <p v-if="book.comment" class="comment">{{ book.comment }}</p>
+    <template v-if="book.comment">
+      <p ref="comment" class="comment">{{ book.comment }}</p>
+      <button type="button" class="more" @click="emit('comment')">Read more</button>
+    </template>
     <div class="marks">
       <span v-if="book.timesRead" class="mark">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500" /></svg>
@@ -67,7 +103,7 @@ watch(size, fit, { flush: 'post' })
       <LoanNote v-if="book.loan" class="mark not loan" :class="{ named: book.loan.person }" :loan="book.loan" :size="24" />
       <span v-else class="mark not">{{ book.owned ? 'Owned' : 'Not owned' }}</span>
     </div>
-    <div class="end">
+    <div ref="end" class="end">
       <span v-if="book.isbn">{{ isbnText(book.isbn) }}</span>
       <GoogleNote v-if="book.googleId"><GoogleLink :id="book.googleId" :title="book.title" /></GoogleNote>
     </div>
@@ -82,15 +118,7 @@ watch(size, fit, { flush: 'post' })
   display: flex;
   height: 100%;
   flex-direction: column;
-  /* Room for the frame of the keyboard, which would be cut off otherwise. */
-  margin: 0 -4px;
-  padding: 0 4px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   overflow-wrap: break-word;
-  scrollbar-color: var(--color-ink-muted) transparent;
-  scrollbar-width: thin;
-  touch-action: pan-y;
 }
 
 .first > * {
@@ -104,7 +132,7 @@ p {
 
 h2 {
   padding-top: calc(6% * var(--size));
-  font-size: calc(var(--width) * 0.088 * var(--size));
+  font-size: max(1rem, var(--width) * 0.088 * var(--size));
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.05;
@@ -115,6 +143,25 @@ h2 {
   color: var(--color-ink-muted);
   font-size: calc(1.125rem * var(--text));
   line-height: 1.4;
+}
+
+/* The title and the author get their limit only if there is little room. */
+.tight :is(h2, .author),
+.cut .comment {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+}
+
+/* The space at the bottom is for letters such as "g", which would be cut off otherwise. */
+.tight h2 {
+  margin-bottom: -0.1em;
+  padding-bottom: 0.1em;
+  -webkit-line-clamp: var(--title-lines);
+}
+
+.tight .author {
+  -webkit-line-clamp: 2;
 }
 
 .stars {
@@ -157,7 +204,7 @@ h2 {
   margin-top: 0;
 }
 
-/* Easier to hit with a finger than the text alone. Any wider, a page could be scrolled sideways. */
+/* Easier to hit with a finger than the text alone. Any wider, it would cover the edge that turns the page. */
 .average::before {
   position: absolute;
   content: '';
@@ -184,16 +231,53 @@ path {
 
 .comment {
   margin-top: calc(14px * var(--size));
-  font-size: calc(1.125rem * var(--text));
+  font-size: calc(1.125rem * var(--comment));
   line-height: 1.45;
   white-space: pre-line;
+}
+
+.tight .comment {
+  line-height: 1.35;
+}
+
+.cut .comment {
+  -webkit-line-clamp: var(--comment-lines);
+}
+
+.more {
+  position: relative;
+  display: none;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--color-ink-accent);
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cut .more {
+  display: block;
+}
+
+/* Easier to hit with a finger. */
+.more::before {
+  position: absolute;
+  content: '';
+  inset: -12px -4px -14px;
 }
 
 .marks {
   display: flex;
   flex-wrap: wrap;
   margin-top: calc(24px * var(--size));
-  gap: 8px;
+  /* The rows only get closer if there is little room. */
+  gap: calc(8px * min(1, var(--size) + 0.5)) 8px;
 }
 
 .mark {
@@ -253,5 +337,18 @@ path {
 
 .end a {
   color: var(--color-ink-accent);
+}
+
+.tight .end {
+  font-size: 0.75rem;
+}
+
+/* As high as the picture in it. The link is still easy to hit. */
+.tight .end > div {
+  min-height: 38px;
+}
+
+.tight .end a {
+  margin-block: -3px;
 }
 </style>

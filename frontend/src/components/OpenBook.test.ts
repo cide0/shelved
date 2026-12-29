@@ -823,6 +823,51 @@ describe('the ratings of friends', () => {
   })
 })
 
+describe('a comment that is too long for the first page', () => {
+  const comment = 'Every year again. '.repeat(27).trim()
+  const first = () => document.querySelector<HTMLElement>('.half .first')!
+  const isCut = () => first().classList.contains('cut')
+  const window = () => document.querySelectorAll('dialog')[1]
+
+  /** There is only room for five lines of it. */
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      if (!this.matches('.first > .end') || !this.parentElement!.textContent.includes(comment)) return 0
+      const lines = Number(this.parentElement!.style.getPropertyValue('--comment-lines'))
+      return lines <= 5 ? 0 : 1000
+    })
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) {
+      return this.matches('.comment') ? 600 : 0
+    })
+  })
+
+  it.each([
+    [undefined, 'Your comment'],
+    ['8', 'Comment'],
+  ])('is cut off, and a button shows all of it (shelf %s)', async (friend, title) => {
+    await takeOut({ comment }, friend)
+    await press('Enter')
+    expect(isCut()).toBe(true)
+    expect(first().style.getPropertyValue('--comment-lines')).toBe('5')
+    await click(button('Read more'))
+    expect(window()!.querySelector('h2')!.textContent).toBe(title)
+    expect(window()!.querySelector('.content')!.textContent).toBe(comment)
+    // The keys belong to the window.
+    await press('ArrowRight')
+    window()!.dispatchEvent(new Event('cancel', { cancelable: true }))
+    await flushPromises()
+    expect(window()).toBeUndefined()
+    expect(isCut()).toBe(true)
+  })
+
+  it('leaves every other page as it is', async () => {
+    await takeOut({ comment: 'Lovely.' })
+    await press('Enter')
+    expect(isCut()).toBe(false)
+    expect(first().style.getPropertyValue('--size')).toBe('1')
+  })
+})
+
 describe('the book of a friend', () => {
   it('can only be read: without editing, notes and anything to write', async () => {
     entries = { quotes: [quote(1, 1, jonas), quote(2, 2)], notes: [] }

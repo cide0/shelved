@@ -39,6 +39,8 @@ export interface PageEvents {
   likers: [quote: Quote]
   /** Shows who rated the book. */
   raters: []
+  /** Shows all of a long comment. */
+  comment: []
   /** Loads the quotes and notes again. */
   retry: []
 }

@@ -42,7 +42,7 @@ const colorsAt = async (book: Book, [width, height]: [number, number], cover: nu
   await loadDesigns()
   const layout = layoutFor(width, height)
   const spread = mount(BookSpread, {
-    props: { book, pages: ['first', 'empty', 'empty'], ratings: [], width: 30, scale: 3, layout, cover, position, textSize: 1 },
+    props: { book, pages: ['first', 'empty', 'empty'], ratings: [], width: 30, scale: 3, layout, cover, position },
   })
   await flushPromises()
   const colorOf = (side: string) => {
