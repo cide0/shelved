@@ -140,7 +140,9 @@ const kind =
   '(?:roman|novel|kriminalroman|jugendroman|jugendbuch|kinderbuch|krimi|thriller|psychothriller|novelle|novella|erzählung(?:en)?|stories)'
 const kindAtEnd = new RegExp(`(?:\\s*[:.,]|\\s+[-–—])\\s*${kind}\\.?\\s*$|\\s*\\(${kind}\\)\\s*$`, 'iu')
 
-const plainTitle = (title: string) => wordsOf(title.replace(kindAtEnd, '')).join(' ')
+export const withoutKind = (title: string) => title.replace(kindAtEnd, '')
+/** In a form that is the same for all ways to write it. */
+export const plainTitle = (title: string) => wordsOf(withoutKind(title)).join(' ')
 
 // Books about the book, and versions that are not the book itself.
 const otherBook =

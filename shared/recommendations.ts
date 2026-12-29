@@ -1,11 +1,36 @@
 // What the backend and the browser tell each other about recommended books.
-import type { BookDetails } from './books.ts'
+import type { AtGoogle, BookDetails, CoverSize, TextPiece } from './books.ts'
 
 /** A book that the user doesn't have yet. */
 export interface Suggestion extends BookDetails {
   coverUrl: string | null
+  /** Null without a cover, or when nobody knows it yet. */
+  coverSize: CoverSize | null
   /** Why it is here, for example "Because you read “Momo”". */
   reason?: string
+  /** What the readers at Hardcover think of it. Null when it is not there or nobody has rated it. */
+  rating: ReaderRating | null
+  /** The very book on the shelf of a friend, if it is recommended because of them. */
+  onShelf?: { owner: number; book: number }
+}
+
+export interface ReaderRating {
+  /** From 0.5 to 5, with one decimal place. */
+  average: number
+  /** How many readers have rated it. */
+  count: number
+}
+
+/** What a recommended book needs to be shown as a closed book. The browser asks for it when the book is opened. */
+export interface SuggestionDetails {
+  coverUrl: string | null
+  coverSize: CoverSize | null
+  /** Colors like #7A5BD0. */
+  spineColor: string
+  textColor: string
+  atGoogle: AtGoogle
+  /** Only when Google Books has no summary. The address is that of the book at Hardcover. */
+  atHardcover: { summary: TextPiece[]; url: string } | null
 }
 
 export interface ForYou {

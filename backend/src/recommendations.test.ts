@@ -1,12 +1,25 @@
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Suggestion } from '../../shared/recommendations.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
-import { findCovers, findGoogleCovers } from './covers.ts'
+import { findCover, findGoogleCovers, findOpenLibraryCovers } from './covers.ts'
 import type { Database } from './database.ts'
-import { findIds, findPopular, findSimilar, findVolumes, loadBooks, type HardcoverBook } from './hardcover.ts'
+import { findAtGoogle } from './editions.ts'
+import {
+  findDescription,
+  findIds,
+  findPopular,
+  findSimilar,
+  isTiny,
+  loadBooks,
+  ratingOf,
+  searchIds,
+  type Edition,
+  type HardcoverBook,
+} from './hardcover.ts'
 import { books, earnings, friendships, loans, topBooks, users, wishes } from './schema.ts'
 import { createSession } from './sessions.ts'
 import { createTestDatabase } from './testDatabase.ts'
@@ -14,17 +27,17 @@ import { createTestDatabase } from './testDatabase.ts'
 // The outside services have tests of their own.
 vi.mock('./covers.ts')
 vi.mock('./hardcover.ts')
+vi.mock('./editions.ts', async (load) => ({ ...(await load<typeof import('./editions.ts')>()), findAtGoogle: vi.fn() }))
 
-/** What Hardcover knows: the ids of each title, what is similar to an id, the books and the volumes of each series. */
+/** What Hardcover knows: the ids of each title, what is similar to an id, and the books. */
 let titles: Record<string, number[]>
 let similar: Record<number, number[]>
 let atHardcover: Record<number, HardcoverBook>
-let volumes: Record<number, number[][]>
 
-const edition = (title: string, isbn: string) => ({ title, isbn, pages: 200 })
+const edition = (title: string, isbn: string, cover: Edition['cover'] = null): Edition => ({ title, isbn, pages: 200, cover })
 const known = (id: number, title: string, more: Partial<HardcoverBook> = {}) => {
   const editions = { en: [edition(title, `en${id}`)], de: [edition(`${title} (de)`, `de${id}`)] }
-  atHardcover[id] = { id, title, author: 'Ann Leckie', series: null, editions, ...more }
+  atHardcover[id] = { id, title, author: 'Ann Leckie', series: null, rating: null, editions, ...more }
 }
 const pick = <Value>(all: Record<number, Value>, ids: number[]) =>
   new Map(ids.flatMap((id) => (all[id] ? [[id, all[id]] as const] : [])))
@@ -61,12 +74,13 @@ beforeEach(async () => {
   titles = {}
   similar = {}
   atHardcover = {}
-  volumes = {}
   vi.mocked(findIds).mockImplementation(async (books) => books.map(({ title }) => titles[title] ?? []))
   vi.mocked(findSimilar).mockImplementation(async (ids) => new Map(ids.map((id) => [id, similar[id] ?? []])))
   vi.mocked(loadBooks).mockImplementation(async (ids) => pick(atHardcover, ids))
-  vi.mocked(findVolumes).mockImplementation(async (ids) => pick(volumes, ids))
-  vi.mocked(findCovers).mockImplementation(async (isbns) => Object.fromEntries(isbns.map((isbn) => [isbn, `cover ${isbn}`])))
+  vi.mocked(searchIds).mockImplementation(async (books) => books.map(() => []))
+  vi.mocked(ratingOf).mockReturnValue(null)
+  vi.mocked(isTiny).mockImplementation((size) => size !== null && size.width < 200)
+  vi.mocked(findOpenLibraryCovers).mockImplementation(async (isbns) => Object.fromEntries(isbns.map((isbn) => [isbn, `cover ${isbn}`])))
   vi.mocked(findGoogleCovers).mockResolvedValue({})
   mira = await createUser('Mira')
   jonas = await createUser('Jonas')
@@ -101,7 +115,7 @@ describe('from friends', () => {
   })
 
   it('shows their favorite books, and those of several friends first', async () => {
-    const cover = { coverUrl: 'https://covers.openlibrary.org/b/id/1-L.jpg', isbn: '9783522202558', pages: 304 }
+    const cover = { coverUrl: 'https://covers.openlibrary.org/b/id/1-L.jpg', isbn: '9783522202558', pages: 304, coverSize: { width: 330, height: 500 } }
     const [momo, emma, faust] = [
       await addBook(jonas, 'Momo', cover),
       await addBook(jonas, 'Emma'),
@@ -117,7 +131,15 @@ describe('from friends', () => {
       ['Momo', 'In Jonas’s top 5'],
       ['Emma', 'In Jonas’s top 5'],
     ])
-    expect(books[2]).toEqual({ title: 'Momo', author: 'Michael Ende', ...cover, googleId: null, reason: 'In Jonas’s top 5' })
+    expect(books[2]).toEqual({
+      title: 'Momo',
+      author: 'Michael Ende',
+      ...cover,
+      googleId: null,
+      rating: null,
+      reason: 'In Jonas’s top 5',
+      onShelf: { owner: jonas.id, book: momo },
+    })
   })
 
   it('adds books with 4 or 5 stars when there are only a few favorites, but says nothing about the stars', async () => {
@@ -133,7 +155,9 @@ describe('from friends', () => {
       ['Faust', 'Loved by Jonas'],
       ['Emma', 'Loved by Jonas'],
     ])
-    expect(JSON.stringify(books)).not.toMatch(/rating|Secret/)
+    // That is only for the readers at Hardcover.
+    expect(books.map(({ rating }: Suggestion) => rating)).toEqual([null, null, null])
+    expect(JSON.stringify(books)).not.toMatch(/Secret/)
   })
 
   it('leaves these out when there are enough favorites, and never shows more than 20 books', async () => {
@@ -174,6 +198,49 @@ describe('from friends', () => {
     expect((await fromFriends()).books).toHaveLength(2)
     expect(log).toHaveBeenCalledWith('Translations could not be recognized: There is no token for Hardcover')
     log.mockRestore()
+  })
+})
+
+describe('the very book of a friend', () => {
+  const only = async () => (await load('friends')).body.books[0] as Suggestion
+
+  it('is one that can be borrowed, if any friend has one, and best of all from somebody who likes it', async () => {
+    const lent = await addBook(jonas, 'Momo', { rating: 5 })
+    await db.insert(loans).values({ bookId: lent, borrowerId: leni.id })
+    expect((await only()).onShelf).toEqual({ owner: jonas.id, book: lent })
+
+    const unowned = await addBook(anna, 'Momo', { rating: 4, owned: false })
+    expect((await only()).onShelf).toEqual({ owner: jonas.id, book: lent })
+
+    // Tom has it, but says nothing about it.
+    const tom = await createUser('Tom')
+    await db.insert(friendships).values({ firstId: mira.id, secondId: tom.id })
+    const free = await addBook(tom, 'MOMO', { pages: 304 })
+    expect(await only()).toMatchObject({ title: 'MOMO', pages: 304, onShelf: { owner: tom.id, book: free } })
+    expect((await only()).reason).toBe('Loved by Jonas and Anna')
+
+    await db.update(books).set({ owned: true }).where(eq(books.id, unowned))
+    expect((await only()).onShelf).toEqual({ owner: anna.id, book: unowned })
+  })
+
+  it('can also be one that the friend has borrowed, and that the user can open there', async () => {
+    const book = await addBook(leni, 'Momo')
+    await db.insert(loans).values({ bookId: book, borrowerId: jonas.id, rating: 5 })
+    const { onShelf } = await only()
+    expect(onShelf).toEqual({ owner: jonas.id, book })
+    const response = await fetch(`${url}/shelves/${onShelf!.owner}`, { headers: { cookie: mira.cookie } })
+    expect(((await response.json()) as any).books.map(({ id }: { id: number }) => id)).toContain(book)
+  })
+
+  it('has the rating of the readers at Hardcover, but does not wait for it', async () => {
+    await addBook(jonas, 'Momo', { rating: 5 })
+    titles = { Momo: [7] }
+    vi.mocked(ratingOf).mockImplementation(([id]) => (id === 7 ? { average: 4.3, count: 12 } : null))
+    expect((await only()).rating).toEqual({ average: 4.3, count: 12 })
+    vi.mocked(findIds).mockReturnValue(new Promise(() => {}))
+    const start = Date.now()
+    expect(await only()).toMatchObject({ title: 'Momo', rating: null })
+    expect(Date.now() - start).toBeLessThan(4000)
   })
 })
 
@@ -231,11 +298,11 @@ describe('for you', () => {
     await addBook(mira, 'Volume 1')
     titles = { Momo: [1], 'Volume 1': [31] }
     similar = { 1: [34, 33, 41] }
-    known(32, 'Volume 2', { series: 5 })
-    known(33, 'Volume 3', { series: 5 })
-    known(34, 'Volume 4', { series: 5 })
+    const series = { id: 5, volumes: [[30, 31], [32], [33], [34]] }
+    known(32, 'Volume 2', { series })
+    known(33, 'Volume 3', { series })
+    known(34, 'Volume 4', { series })
     known(41, 'Other')
-    volumes = { 5: [[30, 31], [32], [33], [34]] }
     expect(await names()).toEqual(['Volume 2', 'Other'])
   })
 
@@ -258,7 +325,7 @@ describe('for you', () => {
     known(11, 'Plain')
     known(12, 'Google')
     known(13, 'Two', { editions: { en: [edition('Two', 'a'), edition('Two!', 'b')], de: [] } })
-    vi.mocked(findCovers).mockResolvedValue({ b: 'cover b' })
+    vi.mocked(findOpenLibraryCovers).mockResolvedValue({ b: 'cover b' })
     vi.mocked(findGoogleCovers).mockResolvedValue({ en12: { url: 'google', googleId: 'abc' } })
     const { books } = await forYou()
     expect(books.map(({ isbn, coverUrl, googleId }: Suggestion) => [isbn, coverUrl, googleId])).toEqual([
@@ -269,16 +336,149 @@ describe('for you', () => {
     expect(findGoogleCovers).toHaveBeenCalledWith(['en11', 'en12'])
   })
 
+  it('has the covers and ratings of Hardcover, but no very small covers if there are others', async () => {
+    await addBook(mira, 'Momo', { timesRead: 1 })
+    titles = { Momo: [1] }
+    similar = { 1: [11, 12, 13, 14] }
+    const cover = (url: string, width?: number) => ({ url, size: width ? { width, height: 500 } : null })
+    const only = (...en: Edition[]) => ({ editions: { en, de: [] } })
+    known(11, 'Sharp', { rating: { average: 4.2, count: 9 }, ...only(edition('a', 'a', cover('tiny', 98)), edition('b', 'b', cover('sharp', 300))) })
+    known(12, 'Tiny', only(edition('c', 'c', cover('tiny', 98))))
+    known(13, 'Unknown', only(edition('d', 'd', cover('unknown'))))
+    known(14, 'Only tiny', only(edition('e', 'e', cover('tiny', 98))))
+    vi.mocked(findOpenLibraryCovers).mockResolvedValue({ c: 'cover c' })
+    const { books } = await forYou()
+    expect(books.map(({ isbn, coverUrl, coverSize, rating }: Suggestion) => [isbn, coverUrl, coverSize?.width, rating])).toEqual([
+      ['b', 'sharp', 300, { average: 4.2, count: 9 }],
+      ['c', 'cover c', undefined, null],
+      ['d', 'unknown', undefined, null],
+      ['e', 'tiny', 98, null],
+    ])
+    expect(findOpenLibraryCovers).toHaveBeenCalledWith(['c', 'e'])
+  })
+
+  /** What the books are recommended for, only the names. */
+  const sources = async () => (await forYou()).books.map(({ reason }: Suggestion) => /“(.*)”/.exec(reason!)![1])
+  const range = (from: number, length = 100) => Array.from({ length }, (_, i) => from + i)
+
+  it('goes around the books that the user has read, with the favorites first', async () => {
+    await addBook(mira, 'Fine', { timesRead: 1 })
+    await addBook(mira, 'Good', { timesRead: 1, rating: 4 })
+    await addBook(mira, 'Loved', { timesRead: 1, rating: 5 })
+    titles = { Fine: [1], Good: [2], Loved: [3] }
+    // Many of the first ones are unknown to Hardcover, belong to one series or have no cover.
+    similar = { 1: range(100), 2: range(300), 3: range(500) }
+    range(500).forEach((id) => known(id, `Loved ${id}`))
+    range(300).forEach((id) => known(id, `Good ${id}`, { series: id < 350 ? { id: 5, volumes: [] } : null }))
+    range(140, 20).forEach((id) => known(id, `Fine ${id}`))
+    vi.mocked(findOpenLibraryCovers).mockImplementation(async (isbns) =>
+      Object.fromEntries(isbns.filter((isbn) => isbn !== 'en500').map((isbn) => [isbn, 'cover'])),
+    )
+    const order = ['Loved', 'Good', 'Fine']
+    expect(await sources()).toEqual(range(0, 20).map((i) => order[i % 3]))
+  })
+
+  it('gives a book that is similar to several to the one that has no other', async () => {
+    await addBook(mira, 'Loved', { timesRead: 1, rating: 5 })
+    await addBook(mira, 'Fine', { timesRead: 1 })
+    titles = { Loved: [1], Fine: [2] }
+    similar = { 1: [11, 12], 2: [11] }
+    known(11, 'Of both')
+    known(12, 'Of loved')
+    expect(reasons((await forYou()).books)).toEqual([
+      ['Of loved', 'Because you read “Loved”'],
+      ['Of both', 'Because you read “Fine”'],
+    ])
+  })
+
+  it('has a series because of every book that any of its volumes is similar to', async () => {
+    await addBook(mira, 'Loved', { timesRead: 1, rating: 5 })
+    await addBook(mira, 'Fine', { timesRead: 1 })
+    titles = { Loved: [1], Fine: [2] }
+    similar = { 1: [31, 12], 2: [32] }
+    const series = { id: 5, volumes: [[31], [32]] }
+    known(31, 'Volume 1', { series })
+    known(32, 'Volume 2', { series })
+    known(12, 'Of loved')
+    expect(reasons((await forYou()).books)).toEqual([
+      ['Of loved', 'Because you read “Loved”'],
+      ['Volume 1', 'Because you read “Fine”'],
+    ])
+  })
+
+  it('asks Google for the very small covers that are shown', async () => {
+    await addBook(mira, 'Momo', { timesRead: 1 })
+    titles = { Momo: [1] }
+    similar = { 1: range(100, 25) }
+    const cover = (url: string, width: number) => ({ url, size: { width, height: 500 } })
+    for (const id of range(100, 25)) known(id, `Book ${id}`, { editions: { en: [edition('x', `en${id}`, cover('sharp', 300))], de: [] } })
+    for (const id of [100, 101, 124]) known(id, `Book ${id}`, { editions: { en: [edition('x', `en${id}`, cover('tiny', 98))], de: [] } })
+    vi.mocked(findOpenLibraryCovers).mockResolvedValue({})
+    vi.mocked(findGoogleCovers).mockResolvedValue({ en100: { url: 'google', googleId: 'abc' } })
+    const { books } = await forYou()
+    expect(findGoogleCovers).toHaveBeenCalledWith(['en100', 'en101'])
+    expect(books.slice(0, 3).map(({ coverUrl, coverSize, googleId }: Suggestion) => [coverUrl, coverSize?.width, googleId])).toEqual([
+      ['google', undefined, 'abc'],
+      ['tiny', 98, null],
+      ['sharp', 300, null],
+    ])
+  })
+
+  it('does not keep the server busy with a lot of books', async () => {
+    const own = range(0, 300).map((i) => ({ title: `Own book ${i}`, author: 'Michael Ende', ownerId: mira.id }))
+    await db.insert(books).values(own.map((book) => ({ ...book, ...look, owned: true, timesRead: 1, comment: '', height: 140 })))
+    titles = Object.fromEntries(own.map(({ title }, i) => [title, [i + 1]]))
+    similar = Object.fromEntries(own.map((_, i) => [i + 1, range(1000 + i, 100)]))
+    // All of them have several titles that nobody has.
+    const editions = (id: number) => ({ en: range(0, 3).map((i) => edition(`Title ${id} ${i}`, `${id}${i}`)), de: [] })
+    for (const id of range(1000, 400)) known(id, `Title ${id}`, { editions: editions(id) })
+    const start = performance.now()
+    expect((await forYou()).books).toHaveLength(20)
+    expect(performance.now() - start).toBeLessThan(700)
+    // Only once for the candidates and once for the volumes that take their place.
+    expect(vi.mocked(loadBooks).mock.calls.map(([ids]) => ids.length)).toEqual([200, 200])
+  })
+
+  it('counts a book that is on the shelf twice once, with its best rating', async () => {
+    await addBook(mira, 'Twice', { timesRead: 1 })
+    await addBook(mira, 'Twice', { timesRead: 1, rating: 5 })
+    await addBook(mira, 'Zweimal', { timesRead: 1 })
+    await addBook(mira, 'Other', { timesRead: 1, rating: 4 })
+    titles = { Twice: [1], Zweimal: [9, 1], Other: [2] }
+    similar = { 1: range(100), 2: range(300) }
+    for (const id of [...range(100), ...range(300)]) known(id, `Book ${id}`)
+    expect((await sources()).slice(0, 4)).toEqual(['Twice', 'Other', 'Twice', 'Other'])
+  })
+
+  it('looks for another entry of a book without similar ones, and uses the search if there is none', async () => {
+    await addBook(mira, 'Duplicate', { timesRead: 1 })
+    await addBook(mira, 'Written differently', { timesRead: 1 })
+    titles = { Duplicate: [1, 2] }
+    similar = { 2: [11], 3: [12, 3] }
+    known(3, 'Itself')
+    known(11, 'Dune')
+    known(12, 'Emma')
+    vi.mocked(searchIds).mockResolvedValueOnce([[3]])
+    expect(reasons((await forYou()).books)).toEqual([
+      ['Dune', 'Because you read “Duplicate”'],
+      ['Emma', 'Because you read “Written differently”'],
+    ])
+    expect(vi.mocked(searchIds).mock.lastCall![0].map(({ title }) => title)).toEqual(['Written differently'])
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(searchIds).mockRejectedValueOnce(new Error('The limit of Hardcover is reached'))
+    expect(await names()).toEqual(['Dune'])
+    log.mockRestore()
+  })
+
   it('has at most 20 books, and not only because of a single one', async () => {
     await addBook(mira, 'Loved', { timesRead: 1, rating: 5 })
     await addBook(mira, 'Fine', { timesRead: 1 })
-    const range = (from: number) => Array.from({ length: 100 }, (_, i) => from + i)
     titles = { Loved: [1], Fine: [2] }
     similar = { 1: range(100), 2: range(300) }
     for (const id of [...range(100), ...range(300)]) known(id, `Book ${id}`)
     const { books } = await forYou()
     expect(books).toHaveLength(20)
-    expect(books.filter(({ reason }: Suggestion) => reason!.includes('Fine')).length).toBeGreaterThan(3)
+    expect(books.filter(({ reason }: Suggestion) => reason!.includes('Fine')).length).toBe(10)
   })
 
   it('says when Hardcover does not answer, with the reason only in the log', async () => {
@@ -302,10 +502,10 @@ describe('genres', () => {
     vi.mocked(findPopular).mockResolvedValue([11, 31, 33, 12])
     known(11, 'The Reader')
     known(12, 'Dune')
-    known(31, 'Volume 1', { series: 5 })
-    known(32, 'Volume 2', { series: 5 })
-    known(33, 'Volume 3', { series: 5 })
-    volumes = { 5: [[31], [32], [33]] }
+    const series = { id: 5, volumes: [[31], [32], [33]] }
+    known(31, 'Volume 1', { series })
+    known(32, 'Volume 2', { series })
+    known(33, 'Volume 3', { series })
     const { status, body } = await load('genres/fantasy')
     expect(status).toBe(200)
     expect(findPopular).toHaveBeenCalledWith('fantasy')
@@ -322,5 +522,58 @@ describe('genres', () => {
     vi.mocked(findPopular).mockRejectedValue(new Error('The limit of Hardcover is reached'))
     expect((await load('genres/fantasy')).status).toBe(503)
     log.mockRestore()
+  })
+})
+
+describe('the details of a book', () => {
+  const noTexts = { summary: null, summaryId: null, previewId: null }
+  const details = async (query: Record<string, string>) => load(`details?${new URLSearchParams(query)}`)
+  const momo = { title: 'Momo', author: 'Michael Ende', isbn: '978-3-522-20255-8', googleId: '' }
+  const cover = { url: 'cover', googleId: null, coverSize: { width: 300, height: 450 }, ...look }
+  const atHardcover = { summary: [{ text: 'A girl' }], url: 'https://hardcover.app/books/momo' }
+
+  beforeEach(() => {
+    vi.mocked(findCover).mockResolvedValue(cover)
+    vi.mocked(findAtGoogle).mockResolvedValue(noTexts)
+    vi.mocked(findDescription).mockResolvedValue(atHardcover)
+  })
+
+  it('are the cover and the summary of Google', async () => {
+    const atGoogle = { summary: [{ text: 'Time' }], summaryId: 'a', previewId: 'b' }
+    vi.mocked(findAtGoogle).mockResolvedValue(atGoogle)
+    const { status, body } = await details(momo)
+    expect(status).toBe(200)
+    expect(body).toEqual({ coverUrl: 'cover', coverSize: cover.coverSize, ...look, atGoogle, atHardcover: null })
+    expect(findCover).toHaveBeenCalledWith('9783522202558', null)
+    expect(findDescription).not.toHaveBeenCalled()
+  })
+
+  it('have the summary of Hardcover if Google has none', async () => {
+    titles = { Momo: [3, 1] }
+    expect((await details(momo)).body).toMatchObject({ atGoogle: noTexts, atHardcover })
+    expect(findDescription).toHaveBeenCalledWith([3, 1])
+  })
+
+  it('are there as far as the services answer', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(findIds).mockRejectedValue(new Error('There is no token for Hardcover'))
+    expect((await details(momo)).body).toMatchObject({ coverUrl: 'cover', atGoogle: noTexts, atHardcover: null })
+    vi.mocked(findCover).mockRejectedValue(new Error('fetch failed'))
+    vi.mocked(findAtGoogle).mockRejectedValue(new Error('fetch failed'))
+    const nothing = { coverUrl: null, coverSize: null, atGoogle: noTexts, atHardcover: null }
+    const first = await details(momo)
+    expect(first).toMatchObject({ status: 200, body: nothing })
+    expect(first.body.spineColor).toMatch(/^#[0-9A-F]{6}$/)
+    // The same colors each time.
+    expect(await details(momo)).toEqual(first)
+    log.mockRestore()
+  })
+
+  it('need a login and a valid book', async () => {
+    expect((await load('details?title=Momo&author=Ende', { id: 0, cookie: '' })).status).toBe(401)
+    const wrong = [{ title: '' }, { author: ' ' }, { isbn: '123' }, { googleId: '../a' }, { title: 'x'.repeat(301) }]
+    for (const part of wrong) expect((await details({ ...momo, ...part })).status).toBe(400)
+    expect((await load('details?title=Momo&author=Ende&googleId=a&googleId=b')).status).toBe(400)
+    expect(findCover).not.toHaveBeenCalled()
   })
 })

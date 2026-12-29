@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // A book that is taken off the shelf. It flies to the middle of the screen, can be turned in every direction,
-// opened and leafed through, and goes back to its spot.
+// opened and leafed through, and goes back to its spot. A recommended book comes from its tile in the list instead. If
+// it isn't on the shelf of a friend, it is sealed: there is nothing in it, so it can only be turned.
 import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
 import type { Entry, EntryForm, EntryKind, Quote } from '../../../shared/entries.ts'
 import type { Rating } from '../../../shared/friends.ts'
+import type { Suggestion, SuggestionDetails } from '../../../shared/recommendations.ts'
 import { loadAtGoogle } from '../books.ts'
 import { loanNews, type BorrowingHere } from '../borrowing.ts'
 import { colorsOf } from '../covers.ts'
@@ -21,7 +23,9 @@ import {
   closedPlacing,
   ease,
   flightAt,
+  flightFrom,
   frontPlacing,
+  layoutBetween,
   layoutFor,
   placingBetween,
   restRotation,
@@ -62,25 +66,33 @@ import LikesOverlay from './LikesOverlay.vue'
 import LoanNote from './LoanNote.vue'
 import PreviewButton from './PreviewButton.vue'
 import RatingsOverlay from './RatingsOverlay.vue'
+import ReaderStars from './ReaderStars.vue'
 import RequestButton from './RequestButton.vue'
+import WishButton from './WishButton.vue'
 import WriteEntryOverlay from './WriteEntryOverlay.vue'
 
-const { item, screen, highlighted, byKeyboard, brightness, opacity, readOnly } = defineProps<{
+const { item, screen, tile, highlighted, byKeyboard, brightness = 1, opacity = 1, readOnly, suggestion, details } = defineProps<{
   item: Standing
   /** Where the shelf is right now. The user may turn the phone while the book is open. */
-  screen: OnScreen
+  screen?: OnScreen
+  /** The picture of its cover in a list that it comes from, if that is not a shelf. */
+  tile?: HTMLElement
   /** Whether the book was highlighted when it was clicked. */
-  highlighted: boolean
+  highlighted?: boolean
   /** Whether the book was opened with the keyboard. */
   byKeyboard: boolean
   /** How bright the book is on the shelf otherwise, where 1 is normal. */
-  brightness: number
+  brightness?: number
   /** The same for how much of it can be seen. */
-  opacity: number
+  opacity?: number
   /** The book of a friend: the user can only read it and like its quotes. */
   readOnly: boolean
   /** What can be borrowed on this shelf. */
   borrowing: BorrowingHere
+  /** If the book is recommended. Only when it is on the shelf of a friend can it be opened. */
+  suggestion?: Suggestion
+  /** What a sealed book shows, as soon as it is known. */
+  details?: SuggestionDetails
 }>()
 const emit = defineEmits<{
   /** It is back at its spot. */
@@ -90,6 +102,8 @@ const emit = defineEmits<{
   deleted: []
 }>()
 
+const isSealed = Boolean(suggestion && !suggestion.onShelf)
+
 const { animate, keepMoving } = useAnimations()
 // Also below an unboxed cover, so that it is there at once when the user wants it back.
 const { loaded: original, loading } = useLoadedPicture(() => item.book.coverUrl)
@@ -98,7 +112,15 @@ const colors = computed(() => colorsOf(item.book))
 
 /** The book has the shape of its original cover, as long as it shows that one. */
 const fittingLayout = () =>
-  layoutFor(window.innerWidth, window.innerHeight, item.book.cover ? undefined : item.book.coverSize)
+  layoutFor(window.innerWidth, window.innerHeight, item.book.cover ? undefined : item.book.coverSize, rowsBelow())
+/**
+ * The height of everything below a recommended book, see the styles of `.recommended`: the rating, the buttons, which
+ * need two rows on phones, a line of text, and who has the book.
+ */
+function rowsBelow() {
+  if (!suggestion) return 0
+  return 26 + (window.innerWidth < 760 ? 106 : 48) + 27 + (item.book.loan ? 37 : 0)
+}
 const layout = shallowRef(fittingLayout())
 /** How far the closed book has the width of its pages, which it needs before it opens. */
 const widening = ref(0)
@@ -121,11 +143,18 @@ const { entries, failed, load, save, remove, like } = useEntries(() => item.book
 // So are the summary and the preview. Without an answer, the back just stays empty.
 const foundAtGoogle = shallowRef<AtGoogle>()
 const findAtGoogle = lastOnly(loadAtGoogle, (found) => (foundAtGoogle.value = found))
-findAtGoogle()
-void loadPageSound()
+if (!isSealed) {
+  void load()
+  findAtGoogle()
+  void loadPageSound()
+}
 /** Finding out how all these texts fit takes so long that the book would not fly smoothly. Until then, nobody sees them. */
 const hasLanded = ref(false)
-const atGoogle = computed(() => (hasLanded.value ? foundAtGoogle.value : undefined))
+/** Whether its cover has just been found, and it is getting the shape of it. */
+const isReshaping = ref(false)
+const hasSettled = computed(() => hasLanded.value && !isReshaping.value)
+const atGoogle = computed(() => (hasSettled.value ? (details?.atGoogle ?? foundAtGoogle.value) : undefined))
+const atHardcover = computed(() => (hasSettled.value ? details?.atHardcover : undefined))
 const rights = computed(() => {
   const { loan, returnedFrom } = item.book
   // After giving a book back, the user first says whether it stays on their shelf.
@@ -186,7 +215,7 @@ const textSize = shallowRef<Fit>()
 const loadedRatings = shallowRef<Rating[]>([])
 const ratings = shallowRef<Rating[]>([])
 const findRatings = lastOnly(loadRatings, (loaded) => (loadedRatings.value = loaded))
-findRatings()
+if (!isSealed) findRatings()
 watch([loadedRatings, () => isSpread.value && position.value < 1], ([loaded, isFirstPage]) => {
   if (isFirstPage || ratings.value === loaded) return
   ratings.value = loaded
@@ -204,11 +233,12 @@ const focusOn = async (element: () => HTMLElement | null | undefined) => {
   const target = (usesKeyboard && element()) || dialog.value
   target?.focus({ preventScroll: true })
 }
-const front = (): HTMLElement | undefined => closedBook.value?.front ?? undefined
+const front = (): HTMLElement | undefined => (isSealed ? undefined : (closedBook.value?.front ?? undefined))
 
 function fly(part: number) {
-  const spot = spotOf(item.pose, item.height, screen)
-  const flight = flightAt(part, spot, layout.value, thickness.value)
+  const flight = tile
+    ? flightFrom(part, tile.getBoundingClientRect(), layout.value, thickness.value)
+    : flightAt(part, spotOf(item.pose, item.height, screen!), layout.value, thickness.value)
   placing.value = flight
   out.value = flight.out
   arrived.value = flight.arrived
@@ -228,7 +258,7 @@ async function act(action: () => Promise<void>) {
 
 async function takeOut() {
   let part = 0
-  await animate(1150, (now) => fly((part = now)), () => wantsToLeave)
+  await animate(tile ? 900 : 1150, (now) => fly((part = now)), () => wantsToLeave)
   if (wantsToLeave) return putBack(part)
   busy = false
   measure()
@@ -272,6 +302,7 @@ const showBack = () =>
   })
 
 const open = () =>
+  !isSealed &&
   state.value === 'closed' &&
   act(async () => {
     state.value = 'moving'
@@ -499,7 +530,7 @@ let bookmark: Bookmark | undefined
 /** The window or the cover has another size. While something moves, this has to wait. */
 function measure() {
   const next = fittingLayout()
-  if (busy || JSON.stringify(next) === JSON.stringify(layout.value)) return
+  if (busy || isReshaping.value || JSON.stringify(next) === JSON.stringify(layout.value)) return
   // This is only the keyboard of a phone.
   if (writing.value && next.x === layout.value.x) return
   const { single } = layout.value
@@ -520,6 +551,25 @@ function measure() {
     zoomGently(wholeBook)
   }
 }
+
+/** The cover of a recommended book may only be found while it is on its way or already in the middle. Nothing jumps then. */
+async function reshape() {
+  if (wantsToLeave) return
+  const from = layout.value
+  const to = fittingLayout()
+  isReshaping.value = true
+  await animate(
+    360,
+    (part) => {
+      layout.value = part < 1 ? layoutBetween(from, to, ease(part)) : to
+      if (state.value === 'closed') placing.value = closedPlacing(layout.value, thickness.value, placing.value.rotation)
+    },
+    () => wantsToLeave,
+  )
+  isReshaping.value = false
+  measure()
+}
+if (isSealed) watch(() => item.book.coverSize, reshape)
 
 onMounted(() => {
   // From here on, the browser keeps the focus out of the page behind it.
@@ -727,7 +777,7 @@ const origin = computed(() => {
     @dragstart.prevent
   >
     <EntriesFiller v-if="entries && hasLanded" :entries="entries" :layout="openLayout" :rights="rights" @filled="sections = $event" />
-    <div class="dark" :style="{ opacity: arrived }" @click="clickBeside" />
+    <div class="dark" :class="{ darker: suggestion }" :style="{ opacity: arrived }" @click="clickBeside" />
     <BookSpread
       v-if="isSpread"
       v-model:text-size="textSize"
@@ -750,7 +800,8 @@ const origin = computed(() => {
         v-if="!isSpread"
         ref="closedBook"
         :book="item.book"
-        v-bind="{ picture, loading, atGoogle, scale, placing, out, closeUp, detail }"
+        v-bind="{ picture, loading, atGoogle, atHardcover, scale, placing, out, closeUp, detail }"
+        :sealed="isSealed"
         :layout="closedLayout"
         :width="item.width"
         :brightness="shelfBrightness"
@@ -763,20 +814,29 @@ const origin = computed(() => {
     <div
       v-if="state === 'closed'"
       class="below"
-      :class="{ flat: layout.low, noted: item.book.loan, asking: item.book.returnedFrom, covering: closeUp.scale > 1 }"
+      :class="{
+        flat: layout.low,
+        noted: item.book.loan,
+        asking: item.book.returnedFrom,
+        recommended: suggestion,
+        covering: closeUp.scale > 1,
+      }"
     >
+      <ReaderStars v-if="suggestion?.rating" class="readers" :rating="suggestion.rating" detailed />
       <LoanNote v-if="item.book.loan" class="loan" :loan="item.book.loan" />
       <div class="buttons">
         <AppButton v-if="!readOnly && !item.book.returnedFrom" @click="editing = true">Edit</AppButton>
         <AppButton v-if="rights === 'all'" variant="outlined" @click="changingCover = true">Change cover</AppButton>
         <GivingBack v-if="isGivingBack" :book="item.book" @changed="showReturned" @removed="vanish" />
+        <WishButton v-if="suggestion" :book="suggestion" :quiet="borrowing.isAvailable(item.book.id)" />
         <RequestButton v-if="borrowing.isAvailable(item.book.id)" :book="item.book.id" :borrowing="borrowing" />
         <PreviewButton v-if="atGoogle?.previewId" @click="reading = true" />
         <GoogleNote v-if="item.book.googleId">
           <GoogleLink :id="item.book.googleId" :title="item.book.title" />
         </GoogleNote>
       </div>
-      <p>{{ isPhone() ? 'Swipe to turn, pinch to zoom, tap to open' : 'Drag to turn, scroll to zoom, click to open' }}</p>
+      <p v-if="isSealed">{{ isPhone() ? 'Swipe to turn, pinch to zoom' : 'Drag to turn, scroll to zoom' }}</p>
+      <p v-else>{{ isPhone() ? 'Swipe to turn, pinch to zoom, tap to open' : 'Drag to turn, scroll to zoom, click to open' }}</p>
     </div>
     <IconButton v-if="state !== 'moving'" class="close" label="Close the book" @click="leave">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
@@ -846,8 +906,13 @@ const origin = computed(() => {
 
 .dark {
   position: absolute;
-  background: color-mix(in srgb, color-mix(in srgb, var(--color-background), var(--color-shadow) 60%) 84%, transparent);
+  background: color-mix(in srgb, color-mix(in srgb, var(--color-background), var(--color-shadow) 60%) var(--dark, 84%), transparent);
   inset: 0;
+}
+
+/* The texts of the list behind it must not mix with those below the book. */
+.darker {
+  --dark: 95%;
 }
 
 .close {
@@ -889,6 +954,7 @@ path {
 
 .below > p,
 .loan,
+.readers,
 .buttons :deep(:is(.note, p > span)) {
   border-radius: 14px;
   background: var(--behind);
@@ -914,9 +980,15 @@ path {
 @media (prefers-reduced-motion: reduce) {
   .below > p,
   .loan,
+  .readers,
   .buttons :deep(:is(.note, p > span)) {
     transition: none;
   }
+}
+
+/* One more row, for the rating. The book makes room for all of them, see `rowsBelow`. */
+.recommended:not(.flat) {
+  gap: 5px;
 }
 
 /* There is only room for one row. */
@@ -1042,6 +1114,103 @@ path {
   .loan :deep(:last-child) {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+}
+
+/* What went wrong is in the place of the text at the bottom, or above the only row, so that no button moves. */
+.recommended .buttons {
+  position: relative;
+}
+
+.recommended .buttons :deep(.request) {
+  position: static;
+}
+
+.recommended .buttons :deep(:is(.wish, .request) > [role='alert']) {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  translate: -50%;
+}
+
+.flat.recommended .buttons :deep(:is(.wish, .request) > [role='alert']) {
+  top: auto;
+  bottom: calc(100% + 3px);
+}
+
+.recommended:is(.noted, :has([role='alert'])) > p,
+.recommended .buttons:has(.wish [role='alert']) :deep(.request > [role='alert']) {
+  display: none;
+}
+
+/* Two buttons with a text have to fit next to each other. */
+@media (max-width: 759px), (max-height: 499px) {
+  .recommended .buttons :deep(:is(.wish, .request) > button) {
+    min-width: 162px;
+    padding-inline: 10px;
+    font-size: 0.9375rem;
+  }
+}
+
+@media (max-width: 379px) {
+  .recommended .buttons {
+    padding: 0 8px;
+  }
+
+  .recommended .buttons :deep(:is(.wish, .request) > button) {
+    min-width: 146px;
+    padding-inline: 6px;
+    font-size: 0.875rem;
+  }
+}
+
+/* In the free corner across from the X, as the buttons need the whole row. */
+.flat .readers {
+  position: absolute;
+  top: calc(20px - var(--below));
+  left: 24px;
+  max-width: 160px;
+  align-items: start;
+  text-align: left;
+}
+
+.flat .readers :deep(.count) {
+  display: block;
+}
+
+.flat .readers :deep(.dot),
+.flat.recommended:has(.request) > p {
+  display: none;
+}
+
+@media (max-width: 759px) {
+  .flat.recommended .buttons {
+    padding: 0 8px;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 659px) {
+  .flat.recommended .buttons {
+    padding: 0 4px;
+    gap: 4px;
+  }
+
+  .flat.recommended .buttons :deep(:is(.wish, .request) > button) {
+    min-width: 136px;
+    padding-inline: 4px;
+    font-size: 0.8125rem;
+  }
+
+  .flat.recommended .buttons :deep(.note) {
+    gap: 6px;
+  }
+
+  .flat .readers {
+    left: 14px;
+    max-width: 130px;
   }
 }
 

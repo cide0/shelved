@@ -54,3 +54,21 @@ async function read(response: Response, maxSize: number): Promise<Buffer> {
   }
   return Buffer.concat(parts)
 }
+
+/** Throws when the answer takes longer than this. */
+export async function within<Answer>(seconds: number, answer: Promise<Answer>): Promise<Answer> {
+  let timer: NodeJS.Timeout | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('It took too long')), seconds * 1000)
+  })
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer))
+}
+
+/** The cause of an error when a service is not asked, as it has refused a short time ago. */
+export const paused = 'paused'
+
+/** A refusal is only logged once, and not again for everything that is wanted during the pause after it. */
+export function logFailure(what: string, error: unknown): void {
+  const { message, cause } = error as Error
+  if (cause !== paused) console.error(`${what}: ${message}`)
+}

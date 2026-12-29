@@ -17,7 +17,7 @@ export interface Standing extends Item {
 /** The new places of books, by the id of the book. */
 export type Poses = Map<number, Pose>
 
-const standAt = (book: Book, pose: Pose): Standing => ({
+export const standAt = (book: Book, pose: Pose): Standing => ({
   book,
   width: bookWidth(book.pages),
   height: book.height,

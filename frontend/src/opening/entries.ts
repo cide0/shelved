@@ -5,7 +5,7 @@ import { byName } from '../../../shared/friends.ts'
 import { deleteEntry, loadEntries, saveEntry, saveLike } from '../entries.ts'
 import { user } from '../session.ts'
 
-/** The book can get another id when it is given back. Then they have to be loaded again. */
+/** They are only there after `load`. The book can get another id when it is given back, and then it is needed again. */
 export function useEntries(book: () => number) {
   const entries = shallowRef<Entries>()
   const failed = ref(false)
@@ -21,7 +21,6 @@ export function useEntries(book: () => number) {
     entries.value = loaded
     failed.value = !loaded
   }
-  void load()
 
   /** Takes an entry out and puts the new version of it in. */
   function replace(kind: EntryKind, id: number | undefined, ...saved: Entry[]) {

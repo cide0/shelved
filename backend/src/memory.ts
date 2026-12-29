@@ -6,9 +6,9 @@ export function createMemory<Value>({ minutes, max }: { minutes: number; max: nu
       const entry = entries.get(key)
       return entry && entry.until > Date.now() ? entry.value : undefined
     },
-    set(key: string, value: Value): void {
+    set(key: string, value: Value, keep = minutes): void {
       entries.delete(key)
-      entries.set(key, { value, until: Date.now() + minutes * 60_000 })
+      entries.set(key, { value, until: Date.now() + keep * 60_000 })
       // The oldest one is the first.
       if (entries.size > max) entries.delete(entries.keys().next().value!)
     },

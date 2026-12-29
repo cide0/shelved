@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { loadFile, loadJson } from './outside.ts'
+import { loadFile, loadJson, logFailure, paused, within } from './outside.ts'
 
 const fetchMock = vi.fn<typeof fetch>()
 beforeEach(() => void vi.stubGlobal('fetch', fetchMock))
@@ -89,4 +89,18 @@ it('sends a question with POST, and never on to another address', async () => {
   fetchMock.mockResolvedValueOnce(redirect('https://eu.pictures.example/a'))
   await expect(loadFile('https://covers.example/ask', { ...limits, body: '{}' })).rejects.toThrow('answered with 302')
   expect(fetchMock).toHaveBeenCalledTimes(2)
+})
+
+it('does not wait longer than wanted', async () => {
+  await expect(within(0.01, new Promise(() => {}))).rejects.toThrow('It took too long')
+  expect(await within(5, Promise.resolve('cover'))).toBe('cover')
+  await expect(within(5, Promise.reject(new Error('fetch failed')))).rejects.toThrow('fetch failed')
+})
+
+it('logs a failure, but nothing for a service that is left alone', () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  logFailure('No cover', new Error('fetch failed'))
+  logFailure('No cover', new Error('The limit is reached', { cause: paused }))
+  expect(log.mock.calls).toEqual([['No cover: fetch failed']])
+  log.mockRestore()
 })

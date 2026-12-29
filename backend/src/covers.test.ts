@@ -6,12 +6,15 @@ let covers: typeof Covers
 let red: Buffer
 
 // What each host answers.
+let hardcover: () => Response | Promise<Response>
 let openLibrary: () => Response
 let google: (url: URL) => Response
 let files: Record<string, () => Response | Promise<Response>>
 
+const realTimeout = setTimeout
 const fetchMock = vi.fn<typeof fetch>(async (address) => {
   const url = new URL(String(address))
+  if (url.host === 'api.hardcover.app') return hardcover()
   if (url.host === 'openlibrary.org') return openLibrary()
   if (url.host === 'www.googleapis.com') return google(url)
   return (files[url.href] ?? (() => new Response(null, { status: 404 })))()
@@ -27,6 +30,15 @@ const inOpenLibrary = (...isbns: string[]) => () =>
       isbns.map((isbn) => [`ISBN:${isbn}`, { thumbnail_url: 'https://covers.openlibrary.org/b/id/10565554-S.jpg' }]),
     ),
   )
+const atHardcover = (...editions: [isbn: string, name: string, width?: number][]) => () =>
+  Response.json({
+    data: {
+      editions: editions.map(([isbn_13, name, width]) => ({
+        isbn_13,
+        image: { url: `https://assets.hardcover.app/${name}.jpg`, width: width ?? null, height: width ? width * 1.5 : null },
+      })),
+    },
+  })
 const large = 'https://covers.openlibrary.org/b/id/10565554-L.jpg'
 const googleUrl = 'https://books.google.com/books/content?id=-Ff2DwAAQBAJ&printsec=frontcover&img=1&zoom=1'
 const googleLargeUrl = googleUrl.replace('zoom=1', 'zoom=3')
@@ -37,7 +49,9 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.stubGlobal('fetch', fetchMock)
   vi.stubEnv('GOOGLE_BOOKS_API_KEY', 'secret-key')
+  vi.stubEnv('HARDCOVER_API_TOKEN', 'secret-token')
   vi.spyOn(console, 'error').mockImplementation(() => {})
+  hardcover = () => Response.json({ data: { editions: [] } })
   openLibrary = () => Response.json({})
   google = () => Response.json({})
   files = { [large]: () => new Response(new Uint8Array(red)), [googleUrl]: () => new Response(new Uint8Array(red)) }
@@ -73,12 +87,14 @@ it('accepts no strange answer of Open Library', async () => {
 
 it('asks again after Open Library was not reachable', async () => {
   openLibrary = () => new Response(null, { status: 500 })
-  await expect(covers.findCovers([isbn])).rejects.toThrow('openlibrary.org answered with 500')
+  expect(await covers.findCovers([isbn])).toEqual({})
+  expect(console.error).toHaveBeenCalledWith('Covers could not be found: openlibrary.org answered with 500')
+  await expect(covers.findOpenLibraryCovers([isbn])).rejects.toThrow('openlibrary.org answered with 500')
   openLibrary = inOpenLibrary(isbn)
   expect(Object.keys(await covers.findCovers([isbn]))).toEqual([isbn])
 })
 
-it('takes the cover of Open Library first, with its colors', async () => {
+it('takes the cover of Open Library before the one of Google, with its colors', async () => {
   openLibrary = inOpenLibrary(isbn)
   google = atGoogle
   expect(await covers.findCover(isbn, '-Ff2DwAAQBAJ')).toEqual({
@@ -128,6 +144,141 @@ it.each([1, 9])('does not take a picture that is only %s pixels high', async (he
   openLibrary = inOpenLibrary(isbn)
   files[large] = () => new Response(new Uint8Array(tiny))
   expect(await covers.findCover(isbn, null)).toBeUndefined()
+})
+
+describe('covers of Hardcover', () => {
+  const draw = async (width: number) => {
+    const picture = sharp({ create: { width, height: Math.round(width * 1.5), channels: 3, background: '#1C0EA3' } })
+    const bytes = new Uint8Array(await picture.jpeg().toBuffer())
+    return () => new Response(bytes)
+  }
+  const [good, tiny] = ['https://assets.hardcover.app/good.jpg', 'https://assets.hardcover.app/tiny.jpg']
+  beforeEach(async () => {
+    openLibrary = inOpenLibrary(isbn)
+    google = atGoogle
+    files[good] = await draw(300)
+    files[tiny] = await draw(98)
+  })
+  const withoutHardcover = { url: large, coverSize: { width: 128, height: 200 } }
+
+  it('come first, with their real size', async () => {
+    hardcover = atHardcover([isbn, 'tiny', 98], [isbn, 'good', 5000])
+    expect(await covers.findCover(isbn, '-Ff2DwAAQBAJ')).toEqual({
+      url: good,
+      coverSize: { width: 300, height: 450 },
+      googleId: null,
+      spineColor: expect.stringMatching(/^#/),
+      textColor: '#FFFFFF',
+    })
+    expect(asked('openlibrary.org')).toEqual([])
+    expect(asked('www.googleapis.com')).toEqual([])
+  })
+
+  it.each([98, undefined])('come last if they are very small, also if Hardcover says a width of %s', async (width) => {
+    hardcover = atHardcover([isbn, 'tiny', width])
+    expect(await covers.findCover(isbn, null)).toMatchObject(withoutHardcover)
+    openLibrary = () => Response.json({})
+    google = () => Response.json({})
+    vi.setSystemTime(Date.now() + 25 * 60 * 60_000)
+    expect(await covers.findCover(isbn, null)).toMatchObject({ url: tiny, coverSize: { width: 98, height: 147 } })
+  })
+
+  it('are not needed: the others are asked when it refuses, their cover is kept for some minutes, and the log has one line', async () => {
+    hardcover = () => new Response(null, { status: 429 })
+    expect(await covers.findCover(isbn, null)).toMatchObject(withoutHardcover)
+    openLibrary = inOpenLibrary(other)
+    expect(await covers.findCovers([other])).toEqual({ [other]: 'https://covers.openlibrary.org/b/id/10565554-M.jpg' })
+    expect(await covers.findCover(other, null)).toMatchObject(withoutHardcover)
+    expect(vi.mocked(console.error).mock.calls).toEqual([['A cover could not be loaded: The limit of Hardcover is reached']])
+
+    vi.setSystemTime(Date.now() + 21_000)
+    hardcover = atHardcover([isbn, 'good', 300])
+    const questions = fetchMock.mock.calls.length
+    expect(await covers.findCover(isbn, null)).toMatchObject(withoutHardcover)
+    expect(fetchMock).toHaveBeenCalledTimes(questions)
+    vi.setSystemTime(Date.now() + 5 * 60_000)
+    expect(await covers.findCover(isbn, null)).toMatchObject({ url: good })
+  })
+
+  it('are left out without a token, and the log stays empty', async () => {
+    vi.stubEnv('HARDCOVER_API_TOKEN', '')
+    expect(await covers.findCover(isbn, null)).toMatchObject(withoutHardcover)
+    expect(Object.keys(await covers.findCovers([isbn]))).toEqual([isbn])
+    expect(asked('api.hardcover.app')).toEqual([])
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
+  it('come first in a list too, where Open Library is only asked for the others', async () => {
+    const third = '9783522202558'
+    hardcover = atHardcover([isbn, 'good', 300], [other, 'tiny', 98], [third, 'tiny', 98])
+    openLibrary = inOpenLibrary(other)
+    expect(await covers.findCovers([isbn, other, third])).toEqual({
+      [isbn]: good,
+      [other]: 'https://covers.openlibrary.org/b/id/10565554-M.jpg',
+      [third]: tiny,
+    })
+    expect(asked('openlibrary.org')[0]!.searchParams.get('bibkeys')).toBe(`ISBN:${other},ISBN:${third}`)
+    expect(asked('api.hardcover.app')).toHaveLength(1)
+  })
+
+  it('are there in a list when Open Library is not reachable', async () => {
+    hardcover = atHardcover([isbn, 'good', 300])
+    openLibrary = () => new Response(null, { status: 500 })
+    expect(await covers.findCovers([isbn, other])).toEqual({ [isbn]: good })
+  })
+})
+
+describe('a service that accepts a question but never answers', () => {
+  /** Only ends when the app gives up. */
+  const never = (_address: unknown, options?: RequestInit) =>
+    new Promise<Response>((_, reject) => {
+      options!.signal!.addEventListener('abort', () => reject(options!.signal!.reason as Error))
+    })
+  const answer = fetchMock.getMockImplementation()!
+  const silence = (...hosts: string[]) =>
+    fetchMock.mockImplementation((address, options) =>
+      hosts.includes(new URL(String(address)).host) ? never(address, options) : answer(address, options),
+    )
+  afterEach(() => void fetchMock.mockImplementation(answer))
+  /** Finds a cover, and says after how many seconds. */
+  async function find() {
+    const start = Date.now()
+    let seconds: number | undefined
+    const search = covers.findCover(isbn, '-Ff2DwAAQBAJ').then((cover) => {
+      seconds = (Date.now() - start) / 1000
+      return cover
+    })
+    // The pictures are opened outside of the fake time, so it runs only 25 times as fast.
+    while (seconds === undefined) {
+      await new Promise((resolve) => realTimeout(resolve, 10))
+      await vi.advanceTimersByTimeAsync(250)
+    }
+    return { cover: await search, seconds }
+  }
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] }))
+
+  it.each(['api.hardcover.app', 'assets.hardcover.app'])('is not waited for long if it is %s', async (host) => {
+    hardcover = atHardcover([isbn, 'good', 300])
+    openLibrary = inOpenLibrary(isbn)
+    silence(host)
+    const { cover, seconds } = await find()
+    expect(cover).toMatchObject({ url: large })
+    expect(seconds).toBeLessThan(8)
+  })
+
+  it('does not take away the very small cover of Hardcover', async () => {
+    const bytes = new Uint8Array(
+      await sharp({ create: { width: 98, height: 147, channels: 3, background: '#A31C0E' } }).jpeg().toBuffer(),
+    )
+    files['https://assets.hardcover.app/tiny.jpg'] = () => new Response(bytes)
+    hardcover = atHardcover([isbn, 'tiny', 98])
+    openLibrary = inOpenLibrary(isbn)
+    google = atGoogle
+    silence('covers.openlibrary.org', 'books.google.com')
+    const { cover, seconds } = await find()
+    expect(cover).toMatchObject({ coverSize: { width: 98, height: 147 } })
+    expect(seconds).toBeLessThan(12)
+  })
 })
 
 describe('the larger picture of Google', () => {

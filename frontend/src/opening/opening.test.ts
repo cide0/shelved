@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Entry } from '../../../shared/entries.ts'
 import { changeCloseUp, placingAt, roomOf, wholeBook } from './closeUp.ts'
 import { useGestures } from './gestures.ts'
-import { backRotation, closedPlacing, coverLift, coverSizeOf, ease, flightAt, frontPlacing, layoutFor, spotOf, widened } from './layout.ts'
+import { backRotation, closedPlacing, coverLift, coverSizeOf, ease, flightAt, flightFrom, frontPlacing, layoutFor, spotOf, widened } from './layout.ts'
 import {
   bookmarkAt,
   fillPages,
@@ -267,6 +267,23 @@ describe('the size of a book with a cover', () => {
   })
 })
 
+describe('a book with more rows below it', () => {
+  it.each([[1366, 650, 138], [1280, 720, 101], [412, 732, 159], [390, 700, 196], [320, 568, 159]])(
+    'leaves room for them with %s x %s pixels, and only changes while it is closed',
+    (width, height, rows) => {
+      for (const cover of [undefined, { width: 500, height: 750 }, { width: 600, height: 1100 }, { width: 900, height: 600 }]) {
+        const layout = layoutFor(width, height, cover, rows)
+        const half = (layout.height * layout.closedSize) / 2
+        expect(layout.below + rows).toBeLessThanOrEqual(height - 7)
+        expect(layout.below).toBeGreaterThan(layout.y + layout.lift + half)
+        expect(layout.y + layout.lift - half).toBeGreaterThan(39)
+        const { lift, closedSize, below } = layout
+        expect({ ...layoutFor(width, height, cover), lift, closedSize, below }).toEqual(layout)
+      }
+    },
+  )
+})
+
 describe('the way to the middle', () => {
   const layout = layoutFor(1440, 900)
   const spot = spotOf({ x: 100, y: 200, angle: -13 }, 140, { left: 20, top: 100, scale: 1.1 })
@@ -295,6 +312,20 @@ describe('the way to the middle', () => {
     const { rotation, ...closed } = closedPlacing(layout, thickness)
     expect(end).toMatchObject({ ...closed, out: 1, arrived: 1 })
     expectClose(end.rotation, rotation)
+  })
+
+  it('starts as the picture itself when it comes from a list, seen from the front', () => {
+    const picture = { left: 300, top: 160, width: 100, height: 150 }
+    const start = flightFrom(0, picture, layout, thickness)
+    expect(start).toMatchObject({ out: 1, arrived: 0, x: 350 - layout.x, y: 235 - layout.y })
+    // It covers the whole picture, whatever shape it has.
+    expect(start.size * layout.height).toBeGreaterThanOrEqual(150)
+    expect(start.size * layout.width).toBeGreaterThanOrEqual(100)
+    expectClose(start.rotation, turnSideways(0))
+    const end = flightFrom(1, picture, layout, thickness)
+    expect(end).toMatchObject({ x: 0, y: layout.lift, arrived: 1 })
+    expect(end.size).toBeCloseTo(layout.closedSize)
+    expectClose(end.rotation, closedPlacing(layout, thickness).rotation)
   })
 
   it('has its front exactly where the cover of the open book is', () => {

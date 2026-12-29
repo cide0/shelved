@@ -3,6 +3,7 @@
 // says where it is. Its depth is the width of the spine, enlarged as much as its height.
 import { computed, useTemplateRef } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
+import type { SuggestionDetails } from '../../../shared/recommendations.ts'
 import { colorsOf, drawingOf, fontOf } from '../covers.ts'
 import { placingAt, type CloseUp } from '../opening/closeUp.ts'
 import { placingToCss, type Layout, type Placing } from '../opening/layout.ts'
@@ -12,13 +13,15 @@ import BookFront from './BookFront.vue'
 import ReadingTint from './ReadingTint.vue'
 import RoundSpine from './RoundSpine.vue'
 
-const { book, layout, width, scale, placing, out, brightness, opacity, closeUp, detail } = defineProps<{
+const { book, atGoogle, atHardcover, layout, width, scale, placing, out, brightness, opacity, closeUp, detail, sealed } = defineProps<{
   book: Book
   picture?: string
   /** Whether the picture is still on its way. */
   loading?: boolean
   /** As soon as it is known. */
   atGoogle?: AtGoogle
+  /** The summary from there, if Google Books has none. */
+  atHardcover?: SuggestionDetails['atHardcover']
   layout: Layout
   width: number
   scale: number
@@ -32,6 +35,8 @@ const { book, layout, width, scale, placing, out, brightness, opacity, closeUp, 
   closeUp: CloseUp
   /** For how many times its size it is drawn, so that it is sharp from close up. It looks the same otherwise. */
   detail: number
+  /** It can only be turned and not opened, so nothing on it says so. */
+  sealed?: boolean
 }>()
 const emit = defineEmits<{
   open: []
@@ -42,6 +47,12 @@ const emit = defineEmits<{
 // The whole book reacts to clicks, but only the front is a button, as the back has a link of its own.
 const front = useTemplateRef('front')
 defineExpose({ front })
+const button = computed(() => (sealed ? {} : { role: 'button', tabindex: 0, 'aria-label': `Open ${book.title}` }))
+
+const summary = computed(() => {
+  if (atGoogle?.summary && atGoogle.summaryId) return { summary: atGoogle.summary, googleId: atGoogle.summaryId }
+  return atHardcover ? { summary: atHardcover.summary, hardcoverUrl: atHardcover.url } : undefined
+})
 
 const shape = computed(() => layout.width / layout.height)
 const drawing = computed(() => drawingOf(book, 'back', shape.value))
@@ -92,9 +103,7 @@ const place = computed(() => {
     <div
       ref="front"
       class="side front"
-      role="button"
-      tabindex="0"
-      :aria-label="`Open ${book.title}`"
+      v-bind="button"
       @keydown.enter.prevent="!$event.repeat && emit('open')"
       @keydown.space.prevent="!$event.repeat && emit('open')"
     >
@@ -110,11 +119,10 @@ const place = computed(() => {
     />
     <div class="side back" :style="{ '--drawing': drawing, '--book': colors.ground, '--on-book': colors.ink }">
       <ReadingTint v-if="glowing" :title="book.title" side="back" :shape="shape" :before="-shape" />
-      <div v-if="atGoogle?.summary && atGoogle.summaryId" class="drawn">
+      <div v-if="summary" class="drawn">
         <BookBack
           :title="book.title"
-          :summary="atGoogle.summary"
-          :google-id="atGoogle.summaryId"
+          v-bind="summary"
           :layout="layout"
           :labelled="Boolean(drawing)"
           :font="fontOf(book.cover)"

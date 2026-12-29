@@ -2,7 +2,8 @@ import { Router } from 'express'
 import type { FormErrors } from '../../shared/accounts.ts'
 import { shelfFull } from '../../shared/books.ts'
 import { wishlistFull, type LinksForm } from '../../shared/wishes.ts'
-import { findCoverInTime, readDetails, readId, textOf, type Unknown } from './bookRoutes.ts'
+import { readDetails, readId, textOf, type Unknown } from './bookRoutes.ts'
+import { findCover } from './covers.ts'
 import type { Database } from './database.ts'
 import { automaticLinks, readLink } from './shops.ts'
 import { addWish, deleteWish, findWish, listWishes, saveLinks, shelveWish } from './wishes.ts'
@@ -20,7 +21,7 @@ export function wishRoutes(db: Database): Router {
   router.post('/', async (request, response) => {
     const { errors, details } = readDetails(request.body ?? {})
     if (!details) return void response.status(400).json({ errors })
-    const cover = await findCoverInTime(details.isbn, details.googleId)
+    const cover = await findCover(details.isbn, details.googleId)
     const added = await addWish(db, response.locals.user!.id, details, cover)
     if (added) return void response.status(201).json(added)
     response.status(409).json({ errors: { form: wishlistFull } satisfies FormErrors })

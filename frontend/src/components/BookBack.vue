@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The summary from Google Books on the back of a closed book. A long one gets smaller letters first. If it
-// still doesn't fit, it ends with "…".
+// The summary from Google Books or Hardcover on the back of a closed book. A long one gets smaller letters first. If
+// it still doesn't fit, it ends with "…".
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { TextPiece } from '../../../shared/books.ts'
 import type { CoverFont } from '../../../shared/designs.ts'
@@ -12,8 +12,10 @@ import GoogleNote from './GoogleNote.vue'
 const { summary, layout, labelled, font } = defineProps<{
   title: string
   summary: TextPiece[]
-  /** The edition that the summary comes from. */
-  googleId: string
+  /** The edition at Google Books that the summary comes from. */
+  googleId?: string
+  /** The address of the book at Hardcover instead, if the summary is from there. */
+  hardcoverUrl?: string
   layout: Layout
   /** Puts it on a plain label, as the back has a pattern. */
   labelled?: boolean
@@ -98,9 +100,21 @@ const focus = ({ target }: FocusEvent) => (target as Element).matches(':focus-vi
       <span v-for="(piece, i) in shown" :key="i" :class="{ bold: piece.bold, italic: piece.italic }">{{ piece.text }}</span>
     </p>
     <!-- A click on the link does not open the book. Pressing it does not focus it, as it may only be dragged. -->
-    <GoogleNote class="note">
+    <GoogleNote v-if="googleId" class="note">
       <GoogleLink :id="googleId" class="link" :title="title" @mousedown.prevent @click.stop @focus="focus" />
     </GoogleNote>
+    <a
+      v-else
+      class="note link"
+      :href="hardcoverUrl"
+      target="_blank"
+      rel="noopener noreferrer"
+      @mousedown.prevent
+      @click.stop
+      @focus="focus"
+    >
+      Hardcover<span class="hidden">: {{ title }}</span>
+    </a>
   </div>
 </template>
 
@@ -172,6 +186,8 @@ p {
 
 /* On the screen, it is as high as a finger needs. */
 .link {
+  display: inline-flex;
+  align-items: center;
   min-height: calc(44px / var(--closed-size));
   color: inherit;
   font-size: 0.9375rem;

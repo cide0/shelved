@@ -474,11 +474,6 @@ describe('covers', () => {
     expect(findCovers).toHaveBeenLastCalledWith(['9783522202107'])
   })
 
-  it('are only missing when Open Library is not reachable', async () => {
-    vi.mocked(findCovers).mockRejectedValueOnce(new Error('fetch failed'))
-    expect(await get('/covers?isbns=9783522202107')).toEqual({ status: 200, body: {} })
-  })
-
   it('come for a single book, without its colors', async () => {
     vi.mocked(findCover).mockResolvedValueOnce(cover)
     expect((await get('/cover?isbn=978-3-522-20210-7&googleId=XvApAQAAMAAJ')).body).toEqual({

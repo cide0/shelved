@@ -4,5 +4,6 @@ export default defineConfig({
   test: {
     name: 'backend',
     environment: 'node',
+    setupFiles: ['./src/testNetwork.ts'],
   },
 })

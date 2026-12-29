@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from 'node:timers/promises'
 import { Router } from 'express'
 import type { FormErrors } from '../../shared/accounts.ts'
 import {
@@ -47,10 +46,6 @@ export const notFound: { errors: FormErrors } = { errors: { form: 'This book is 
 /** The same for books that don't exist and for those that the user may not see. */
 export const notThere: { errors: FormErrors } = { errors: { form: 'This book is no longer there.' } }
 
-/** A slow service does not keep the user waiting. The book then has no cover. */
-export const findCoverInTime = (isbn: string | null, googleId: string | null) =>
-  Promise.race([findCover(isbn, googleId), sleep(12_000, undefined)])
-
 export const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 
 /** Everything below /api/books. */
@@ -68,7 +63,7 @@ export function bookRoutes(db: Database): Router {
     if (!book) return void response.status(400).json({ errors })
     const unboxed: unknown = request.body.cover ?? null
     if (!isIdOrNull(unboxed)) return void response.status(400).json({ errors: { form: notValid } })
-    const cover = await findCoverInTime(book.isbn, book.googleId)
+    const cover = await findCover(book.isbn, book.googleId)
     const added = await addBook(db, response.locals.user!.id, book, cover, unboxed)
     if (added) return void response.status(201).json(added)
     response.status(409).json({ errors: { form: shelfFull } satisfies FormErrors })
@@ -103,7 +98,7 @@ export function bookRoutes(db: Database): Router {
     const isSame = book.isbn === old.isbn
     // With the ISBN of another book, it is no longer the book at Google.
     const googleId = isSame || !book.isbn || !old.isbn ? old.googleId : null
-    const cover = isSame ? undefined : ((await findCoverInTime(book.isbn, googleId)) ?? null)
+    const cover = isSame ? undefined : ((await findCover(book.isbn, googleId)) ?? null)
     const changed = await changeBook(db, owner, old.id, { ...book, googleId }, zoneOrUtc(request.body.zone), cover)
     if (!changed) return void response.status(404).json(notFound)
     if (!('lentTo' in changed)) return void response.json(changed)
@@ -160,12 +155,7 @@ export function bookRoutes(db: Database): Router {
   // Books and 30 from the library.
   router.get('/covers', async (request, response) => {
     const isbns = textOf(request.query.isbns).split(',').slice(0, 50).flatMap((isbn) => readIsbn(isbn) ?? [])
-    try {
-      response.json(await findCovers([...new Set(isbns)]))
-    } catch (error) {
-      console.error(`Covers could not be found: ${(error as Error).message}`)
-      response.json({})
-    }
+    response.json(await findCovers([...new Set(isbns)]))
   })
 
   // The cover that the book gets when it is added.

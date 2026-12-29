@@ -1,7 +1,7 @@
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { maxBooks } from '../../shared/books.ts'
 import { plainShelf } from '../../shared/shelf.ts'
 import { createApp } from './app.ts'
@@ -12,6 +12,9 @@ import { removeFriend } from './friends.ts'
 import { books, friendships, likes, loans, notes, quotes, users } from './schema.ts'
 import { createSession } from './sessions.ts'
 import { createTestDatabase } from './testDatabase.ts'
+
+// The outside services have tests of their own.
+vi.mock('./covers.ts')
 
 let db: Database
 let server: Server

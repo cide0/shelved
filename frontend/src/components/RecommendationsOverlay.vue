@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { provide, reactive, shallowRef } from 'vue'
-import type { ForYou, FromFriends } from '../../../shared/recommendations.ts'
-import { addedKey, loadForYou, loadFromFriends } from '../recommendations.ts'
+import type { ForYou, FromFriends, Suggestion } from '../../../shared/recommendations.ts'
+import { clickedKey, loadForYou, loadFromFriends, useWishing, wishingKey } from '../recommendations.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
@@ -15,7 +15,8 @@ const emit = defineEmits<{
   friends: []
 }>()
 
-provide(addedKey, reactive(new Set<string>()))
+provide(wishingKey, useWishing())
+provide(clickedKey, shallowRef<Suggestion>())
 
 const forYou = shallowRef<ForYou>()
 const loadingForYou = reactive(useSending(() => loadForYou((found) => (forYou.value = found))))
@@ -56,7 +57,7 @@ void loadingFriends.send()
       </SuggestionSection>
       <GenreSection />
       <p class="source">
-        The books under “For you” and “Genres” come from <a href="https://hardcover.app" target="_blank" rel="noopener noreferrer">Hardcover</a>.
+        The books under “For you” and “Genres” and all ratings come from <a href="https://hardcover.app" target="_blank" rel="noopener noreferrer">Hardcover</a>.
       </p>
     </div>
   </AppOverlay>

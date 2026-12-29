@@ -44,8 +44,11 @@ const besides = 160
 /**
  * With the size of a `cover`, the book has the same shape. If the picture is too small for the screen, the closed book
  * is smaller too. The pages are still as large as they can be.
+ *
+ * What is below the closed book usually has enough room. If more is there, its height is given as `rows`, and the closed
+ * book makes room for it. On a phone that is held sideways, it is always a single row.
  */
-export function layoutFor(screenWidth: number, screenHeight: number, cover?: CoverSize | null): Layout {
+export function layoutFor(screenWidth: number, screenHeight: number, cover?: CoverSize | null, rows = 0): Layout {
   const low = screenHeight < 500
   const single = low || screenWidth < 760
   let width: number
@@ -65,8 +68,10 @@ export function layoutFor(screenWidth: number, screenHeight: number, cover?: Cov
     width = Math.min(width, height * 0.74)
   }
   const usualWidth = width
-  if (cover) {
-    const shape = Math.min(shapes.max, Math.max(shapes.min, cover.width / cover.height))
+  // Held sideways, a plain cover would be as wide as its pages, and leave no room beside it for the rating.
+  const proportions = cover ?? (rows && low ? { width: 2, height: 3 } : undefined)
+  if (proportions) {
+    const shape = Math.min(shapes.max, Math.max(shapes.min, proportions.width / proportions.height))
     // A slim cover may be higher than other books, as far as there is room.
     if (!low) height = single ? screenHeight - 168 : screenHeight - 120
     width = Math.min(width, height * shape)
@@ -78,8 +83,21 @@ export function layoutFor(screenWidth: number, screenHeight: number, cover?: Cov
   height = Math.round(height)
   // Small phones need the space for up to three rows below it.
   const largest = low ? 0.74 : single && screenHeight < 700 ? 0.8 : 0.86
-  const closedSize = cover ? Math.min(largest, Math.max(minCoverWidth, cover.width * enlarged) / width) : largest
-  const lift = low ? -36 : -28
+  let closedSize = cover ? Math.min(largest, Math.max(minCoverWidth, cover.width * enlarged) / width) : largest
+  let lift = low ? -36 : -28
+  let gap = 26
+  if (rows && !low) {
+    gap = 18
+    // Below the X on phones. On wider screens, the X is beside the book.
+    const top = single ? 72 : 40
+    const bottom = screenHeight - 8 - rows - gap
+    const half = (height * closedSize) / 2
+    // It moves up first, and only gets smaller if that is not enough.
+    if (y + lift + half > bottom) {
+      closedSize = Math.min(closedSize, (bottom - top) / height)
+      lift = bottom - (height * closedSize) / 2 - y
+    }
+  }
   return {
     single,
     low,
@@ -93,7 +111,7 @@ export function layoutFor(screenWidth: number, screenHeight: number, cover?: Cov
     padding: single ? 26 : 38,
     closedSize,
     lift,
-    below: y + lift + (height * closedSize) / 2 + 26,
+    below: y + lift + (height * closedSize) / 2 + gap,
   }
 }
 
@@ -101,6 +119,19 @@ export function layoutFor(screenWidth: number, screenHeight: number, cover?: Cov
 export function widened(layout: Layout, part: number): Layout {
   const { width, pageWidth } = layout
   return part && width !== pageWidth ? { ...layout, width: width + (pageWidth - width) * part } : layout
+}
+
+/** For a cover whose shape is only known when its book is already on the screen. Everything else is the same in both. */
+export function layoutBetween(from: Layout, to: Layout, part: number): Layout {
+  const mix = (key: 'width' | 'height' | 'closedSize' | 'lift' | 'below') => from[key] + (to[key] - from[key]) * part
+  return {
+    ...to,
+    width: mix('width'),
+    height: mix('height'),
+    closedSize: mix('closedSize'),
+    lift: mix('lift'),
+    below: mix('below'),
+  }
 }
 
 /** A closed book is turned by this many degrees, so that a part of its spine stays visible. */
@@ -215,6 +246,30 @@ export function flightAt(part: number, spot: Spot, layout: Layout, thickness: nu
     depth: depthAt(angle, layout, thickness),
     rotation: combine(turnAround(0, 0, 1, spot.angle * (1 - arrived)), turnSideways(angle)),
     out,
+    arrived,
+  }
+}
+
+/**
+ * The same from a picture of its cover in a list. The book lies there with its front to the user, and is as large as the
+ * picture, which fills its place as with "object-fit: cover".
+ */
+export function flightFrom(
+  part: number,
+  picture: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>,
+  layout: Layout,
+  thickness: number,
+): Flight {
+  const arrived = ease(part)
+  const mix = (from: number, to: number) => from + (to - from) * arrived
+  const angle = mix(0, restAngle)
+  return {
+    x: mix(picture.left + picture.width / 2 - layout.x, 0),
+    y: mix(picture.top + picture.height / 2 - layout.y, layout.lift),
+    size: mix(Math.max(picture.width / layout.width, picture.height / layout.height), layout.closedSize),
+    depth: depthAt(angle, layout, thickness),
+    rotation: turnSideways(angle),
+    out: 1,
     arrived,
   }
 }

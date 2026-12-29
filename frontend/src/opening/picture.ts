@@ -19,6 +19,8 @@ export function useLoadedPicture(url: () => string | null) {
       image.onload = () => end(address)
       image.onerror = () => end()
       image.src = address
+      // It is already on the page, for example in the list from which the book is taken. So it never disappears.
+      if (image.complete && image.naturalWidth) end(address)
     },
     { immediate: true },
   )

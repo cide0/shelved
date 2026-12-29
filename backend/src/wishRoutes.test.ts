@@ -272,6 +272,15 @@ describe('putting a wish on the shelf', () => {
     expect((await list()).map(({ id }) => id)).toEqual([other])
   })
 
+  it('keeps a cover of Hardcover, of which only the address and the size are saved', async () => {
+    const url = 'https://assets.hardcover.app/edition/16193290/af6c35a5.jpg'
+    const coverSize = { width: 306, height: 475 }
+    vi.mocked(findCover).mockResolvedValue({ ...cover, url, coverSize, googleId: null })
+    const id = await addId()
+    expect((await list())[0]!.coverUrl).toBe(url)
+    expect((await shelve(id)).body).toMatchObject({ coverUrl: url, coverSize, googleId: null })
+  })
+
   it('works once, however often it is clicked', async () => {
     const id = await addId()
     const answers = await Promise.all([shelve(id), shelve(id), shelve(id)])

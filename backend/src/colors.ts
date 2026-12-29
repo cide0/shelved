@@ -12,6 +12,9 @@ export interface SpineColors {
 // Books without a cover get one of these.
 const plain = ['#F1EFF6', '#7A5BD0', '#CFCADB', '#5A5568', '#B69CFF', '#8F8A9E']
 
+/** For books that are not on a shelf, and look the same each time. */
+export const quietColors: SpineColors = { spineColor: '#5A5568', textColor: '#FFFFFF' }
+
 export const plainColors = (): SpineColors => withText(plain[randomInt(plain.length)]!)
 
 /** Expects the pixels of a cover from openCover. */

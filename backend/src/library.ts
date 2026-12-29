@@ -238,7 +238,7 @@ const byName = 8
 // Nobody types all of them.
 const small = new Set('der die das des dem den ein eine und von zu im in am the a an of and to'.split(' '))
 
-const withoutSmall = (words: string[]) => words.filter((word) => !small.has(word))
+export const withoutSmall = (words: string[]) => words.filter((word) => !small.has(word))
 
 function scoreOf({ title, original, author }: LibraryBook, wanted: string[]): number {
   const inAuthor = wordsOf(author)
