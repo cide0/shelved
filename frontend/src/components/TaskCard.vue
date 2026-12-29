@@ -28,7 +28,7 @@ const texts = {
   books: {
     title: 'Books per year',
     unit: 'book',
-    question: 'How many books would you like to read every year?',
+    question: 'How many books would you like to read this year?',
     done: 'Reached',
     again: 'Starts again on January 1.',
     paid: 'You already have the coins for this year.',

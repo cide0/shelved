@@ -68,7 +68,7 @@ const saved = (more: Partial<Tasks>) => () => Response.json((tasks = { ...tasks,
 it('asks for the goals as long as there are none', async () => {
   const { pages, books, button } = await open()
   expect(pages().text()).toContain('How many pages would you like to read every day?')
-  expect(books().text()).toContain('How many books would you like to read every year?')
+  expect(books().text()).toContain('How many books would you like to read this year?')
   expect(books().text()).toContain('Books that you add as already read don’t count.')
   expect([button(0, 'Set goal'), button(1, 'Set goal')].every(Boolean)).toBe(true)
   expect(button(0, 'Done')).toBeUndefined()
