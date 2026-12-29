@@ -603,6 +603,17 @@ describe('the search', () => {
   })
 })
 
+describe('the title row', () => {
+  it.each([
+    [undefined, 'Your'],
+    ['8', 'Anna’s'],
+  ])('has the search field, then the list and then the top 5', async (id, whose) => {
+    const { page } = await open(id)
+    const order = page.findAll('.find input, .find button').map((element) => element.attributes('aria-label'))
+    expect(order).toEqual(['Search title or author', `${whose} books as a list`, `${whose} top 5 books`])
+  })
+})
+
 describe('the number of books', () => {
   const fill = (count: number) => {
     stored = Array.from({ length: count }, (_, id) => ({ ...books[0]!, id, pages: 1 }))

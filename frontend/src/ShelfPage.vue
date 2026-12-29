@@ -530,20 +530,6 @@ onUnmounted(() => {
           </BesideTitle>
         </div>
         <div class="find">
-          <IconButton
-            :class="{ unknown: !loaded }"
-            :label="owner ? `${owner.username}’s top 5 books` : 'Your top 5 books'"
-            @click="openTop"
-          >
-            <StarIcon />
-          </IconButton>
-          <IconButton
-            :class="{ unknown: !loaded }"
-            :label="owner ? `${owner.username}’s books as a list` : 'Your books as a list'"
-            @click="openList"
-          >
-            <ListIcon />
-          </IconButton>
           <form class="search" role="search" @submit.prevent="submitSearch">
             <InputField
               v-model="search"
@@ -561,6 +547,20 @@ onUnmounted(() => {
               <template #icon><SearchIcon /></template>
             </InputField>
           </form>
+          <IconButton
+            :class="{ unknown: !loaded }"
+            :label="owner ? `${owner.username}’s books as a list` : 'Your books as a list'"
+            @click="openList"
+          >
+            <ListIcon />
+          </IconButton>
+          <IconButton
+            :class="{ unknown: !loaded }"
+            :label="owner ? `${owner.username}’s top 5 books` : 'Your top 5 books'"
+            @click="openTop"
+          >
+            <StarIcon />
+          </IconButton>
         </div>
       </div>
       <p v-if="failed" class="error" role="alert">
