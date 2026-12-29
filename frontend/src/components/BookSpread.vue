@@ -76,6 +76,7 @@ const moved = computed(() => (single.value ? 0 : (layout.width / 2) * cover))
 const coverSize = computed(() => coverSizeOf(layout))
 const rims = computed(() => ({
   '--cover-size': coverSize.value,
+  '--thickness': `${width * scale}px`,
   '--rim-x': `${layout.width * (coverSize.value - 1)}px`,
   '--rim-y': `${(layout.height * (coverSize.value - 1)) / 2}px`,
 }))
@@ -97,12 +98,12 @@ const glowing = computed(() => book.reading === 'now')
   <div class="spread" :style="{ transform: `translateX(${moved}px)`, ...rims }">
     <div class="behind" :style="behind" />
     <div v-if="!single && cover === 1" class="half left">
-      <ReadingTint v-if="glowing" class="rim" />
+      <ReadingTint v-if="glowing" :title="book.title" class="rim" />
       <BookPage v-model:size="textSize" :book="book" :ratings="ratings" v-bind="left(spread)" v-on="listeners" />
       <i class="shade" :style="shadowOf(shade.left)" />
     </div>
     <div class="half right" :style="{ '--book': backColor }">
-      <ReadingTint v-if="glowing" class="rim" />
+      <ReadingTint v-if="glowing" :title="book.title" class="rim" />
       <BookPage
         v-model:size="textSize"
         :book="book"
@@ -115,7 +116,7 @@ const glowing = computed(() => book.reading === 'now')
     <TurningSheet v-if="cover < 1" stiff :width="layout.width" :part="cover" :single="single">
       <template #front><BookFront class="front" :book="book" :picture="picture" :loading="loading" :shape="layout.width / layout.height" :glowing="glowing" /></template>
       <template #back>
-        <ReadingTint v-if="glowing" class="rim left" />
+        <ReadingTint v-if="glowing" :title="book.title" class="rim left" />
         <BookPage :size="textSize" :book="book" :ratings="ratings" v-bind="single ? { page: 'cover', left: true } : left(spread)" />
       </template>
     </TurningSheet>
@@ -196,6 +197,17 @@ const glowing = computed(() => book.reading === 'now')
 .rim.left {
   border-radius: 8px 0 0 8px;
   inset: calc(var(--rim-y) * -1) 0 calc(var(--rim-y) * -1) calc(var(--rim-x) * -1);
+}
+
+/* So little of the cover can be seen here that the bright line would fill it, and no light would show on it. */
+.half .rim,
+.rim.left {
+  --line: calc(var(--width) * 0.003);
+}
+
+/* The light goes on from the left side to the right one. */
+.right .rim {
+  --before: var(--width);
 }
 
 /* The shadow of a turning page. It is an element for the same reason as in TurningSheet. */

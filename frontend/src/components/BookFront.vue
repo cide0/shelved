@@ -38,7 +38,7 @@ const lettering = computed(() => letteringOf(book, 'front'))
       <strong>{{ book.title }}</strong>
       <small>{{ book.author }}</small>
     </div>
-    <ReadingTint v-if="glowing" />
+    <ReadingTint v-if="glowing" :title="book.title" />
   </div>
 </template>
 
@@ -49,6 +49,7 @@ const lettering = computed(() => letteringOf(book, 'front'))
 
   position: absolute;
   overflow: hidden;
+  isolation: isolate;
   border-radius: 0 4px 4px 0;
   background: var(--book) 0 0 / 100% 100%;
   color: var(--on-book);
@@ -123,6 +124,12 @@ img {
   height: 100%;
   inset: 0;
   object-fit: contain;
+}
+
+/* The light comes from the spine, and the fold below it needs no layer of its own. */
+.tint {
+  --before: var(--thickness, 0px);
+  --over: 1;
 }
 
 /* The fold next to the spine. */

@@ -109,7 +109,7 @@ const place = computed(() => {
       :lap="1.5 / placing.size / detail"
     />
     <div class="side back" :style="{ '--drawing': drawing, '--book': colors.ground, '--on-book': colors.ink }">
-      <ReadingTint v-if="glowing" />
+      <ReadingTint v-if="glowing" :title="book.title" />
       <div v-if="atGoogle?.summary && atGoogle.summaryId" class="drawn">
         <BookBack
           :title="book.title"
@@ -222,6 +222,11 @@ const place = computed(() => {
     var(--book);
   inset: 0;
   transform: rotateY(180deg) translateZ(var(--half));
+}
+
+/* From here, the light goes on to the spine. */
+.back .tint {
+  --before: calc(var(--width) * -1);
 }
 
 .side.front:focus-visible,

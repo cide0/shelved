@@ -67,7 +67,7 @@ const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'
     }"
   >
     <!-- Below the title, which stays as clear as on other books. -->
-    <ReadingTint v-if="glowing" />
+    <ReadingTint v-if="glowing" :title="book.title" />
     <template v-if="lettering">
       <CoverLettering :lettering="lettering" />
       <span class="hidden">{{ book.title }}</span>
@@ -142,6 +142,7 @@ const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'
 /* Otherwise the light on something so slim would hardly be seen on the shelf. */
 .spine .tint {
   --line: calc(var(--width) * 0.045);
+  --over: 1;
 }
 
 /* Each row runs from bottom to top. It is above the brighter ground, see ShelfBook. */

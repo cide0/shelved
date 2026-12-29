@@ -149,6 +149,7 @@ button {
 .spine::after {
   display: none;
   position: absolute;
+  z-index: 1;
   background: var(--color-shadow);
   content: '';
   inset: 0;
@@ -183,7 +184,7 @@ button {
 }
 
 /* The light on a book that somebody is reading gets brighter with it. There are no letters in it. */
-.spine :deep(.tint) {
+.spine :deep(.tint)::before {
   filter: brightness(var(--gain));
 }
 
