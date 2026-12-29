@@ -1,13 +1,12 @@
 <script setup lang="ts">
 // The closed book as a 3D box, with its cover, rounded spine, back and the edges of its pages. OpenBook
 // says where it is. Its depth is the width of the spine, enlarged as much as its height.
-import { computed, provide, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
 import { colorsOf, drawingOf, fontOf } from '../covers.ts'
 import { placingAt, type CloseUp } from '../opening/closeUp.ts'
 import { placingToCss, type Layout, type Placing } from '../opening/layout.ts'
 import { bulgeOf, pagesOutline } from '../opening/spineArc.ts'
-import { tiltKey, tiltOf } from '../opening/tilt.ts'
 import BookBack from './BookBack.vue'
 import BookFront from './BookFront.vue'
 import ReadingTint from './ReadingTint.vue'
@@ -52,7 +51,6 @@ const spineColor = computed(() => colorsOf(book, 'spine').ground)
 
 /** Its owner is reading it. */
 const glowing = computed(() => book.reading === 'now')
-provide(tiltKey, computed(() => tiltOf(placing.rotation)))
 
 const thickness = computed(() => width * scale)
 const outline = computed(() => ({ clipPath: pagesOutline(thickness.value) }))
@@ -100,7 +98,7 @@ const place = computed(() => {
       @keydown.enter.prevent="!$event.repeat && emit('open')"
       @keydown.space.prevent="!$event.repeat && emit('open')"
     >
-      <BookFront class="drawn" v-bind="{ book, picture, loading, shape, glowing }" />
+      <BookFront class="drawn" v-bind="{ book, picture, loading, shape, glowing }" :spine="width / book.height" />
     </div>
     <RoundSpine
       class="spine"
@@ -111,7 +109,7 @@ const place = computed(() => {
       :lap="1.5 / placing.size / detail"
     />
     <div class="side back" :style="{ '--drawing': drawing, '--book': colors.ground, '--on-book': colors.ink }">
-      <ReadingTint v-if="glowing" :title="book.title" />
+      <ReadingTint v-if="glowing" :title="book.title" side="back" :shape="shape" :before="-shape" />
       <div v-if="atGoogle?.summary && atGoogle.summaryId" class="drawn">
         <BookBack
           :title="book.title"
@@ -224,11 +222,6 @@ const place = computed(() => {
     var(--book);
   inset: 0;
   transform: rotateY(180deg) translateZ(var(--half));
-}
-
-/* From here, the bands go on to the spine. */
-.back .tint {
-  --before: calc(var(--width) * -1);
 }
 
 .side.front:focus-visible,

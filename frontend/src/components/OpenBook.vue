@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A book that is taken off the shelf. It flies to the middle of the screen, can be turned in every direction,
 // opened and leafed through, and goes back to its spot.
-import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
 import type { Entry, EntryForm, EntryKind, Quote } from '../../../shared/entries.ts'
 import type { Rating } from '../../../shared/friends.ts'
@@ -14,6 +14,7 @@ import { useAnimations } from '../opening/animate.ts'
 import { changeCloseUp, roomOf, wholeBook, type CloseUp } from '../opening/closeUp.ts'
 import { useEntries } from '../opening/entries.ts'
 import type { Fit } from '../opening/firstPage.ts'
+import { provideFoil } from '../opening/foil.ts'
 import { useGestures } from '../opening/gestures.ts'
 import {
   backRotation,
@@ -40,7 +41,6 @@ import {
 import { loadPageSound, playPageSound } from '../opening/pageSound.ts'
 import { useLoadedPicture } from '../opening/picture.ts'
 import { between, combine, degreesBetween, turnAround, turnSideways } from '../opening/rotation.ts'
-import { driftKey } from '../opening/tilt.ts'
 import { useDoubleClicks } from '../removing.ts'
 import type { OnScreen } from '../shelf.ts'
 import type { Standing } from '../standing.ts'
@@ -148,14 +148,13 @@ const state = ref<'moving' | 'closed' | 'open'>('moving')
 /** While something moves by itself, or the mouse or a finger holds a page. */
 let busy = true
 let wantsToLeave = false
-const isGoingBack = ref(false)
-provide(driftKey, { start: performance.now(), isGoingBack })
 
 // The closed book.
 const placing = shallowRef<Placing>(closedPlacing(layout.value, thickness.value))
 /** How far it is pulled out, and how far it has come to the middle. */
 const out = ref(0)
 const arrived = ref(0)
+provideFoil(() => state.value === 'closed', () => placing.value.rotation, out)
 /** How the user has zoomed in on it. Everything else that moves the book knows nothing of this. */
 const closeUp = shallowRef(wholeBook)
 /**
@@ -239,7 +238,6 @@ async function takeOut() {
 }
 
 async function putBack(from = 1) {
-  isGoingBack.value = true
   shelfBrightness.value = brightness
   shelfOpacity.value = opacity
   await animate(900 * from, (part) => fly(from * (1 - part)))

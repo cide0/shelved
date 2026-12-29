@@ -19,6 +19,8 @@ const { book, shape } = defineProps<{
   shape?: number
   /** Its owner is reading it. */
   glowing?: boolean
+  /** The width of the spine next to it, if it can be seen, divided by the height of the book. */
+  spine?: number
 }>()
 
 const drawing = computed(() => drawingOf(book, 'front', shape))
@@ -38,7 +40,7 @@ const lettering = computed(() => letteringOf(book, 'front'))
       <strong>{{ book.title }}</strong>
       <small>{{ book.author }}</small>
     </div>
-    <ReadingTint v-if="glowing" :title="book.title" />
+    <ReadingTint v-if="glowing" class="tint" :title="book.title" side="front" :shape="shape ?? 2 / 3" :before="spine" />
   </div>
 </template>
 
@@ -126,9 +128,8 @@ img {
   object-fit: contain;
 }
 
-/* The bands come from the spine. The fold is below, as it would need a layer of its own otherwise. */
+/* The fold is below, as it would need a layer of its own otherwise. */
 .tint {
-  --before: var(--thickness, 0px);
   z-index: 1;
 }
 

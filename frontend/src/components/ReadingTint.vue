@@ -1,73 +1,61 @@
 <script setup lang="ts">
-// The look of a book that its owner is reading: a smooth purple holo foil, as on a collector's card. Wide bands of color
-// flow into each other, and a soft light crosses them the other way. It moves as if somebody tilted the book a little,
-// and turns with the 3D book, see tilt.ts. It lies on one side of the book, as large as the element around it and with
-// the same round corners. That element needs a position. `--before` says how much of the book is to the left of this
-// side, so that the bands run over all sides as over a single one. If only a part of the side can be seen, `--from` and
-// `--part` say where it starts and how wide it is, which is less to draw.
-import { computed, inject, useTemplateRef, watch } from 'vue'
-import { driftKey, tiltKey } from '../opening/tilt.ts'
+// The look of a book that its owner is reading: a smooth purple holo foil, as on a collector's card. Its colors flow as
+// if somebody tilted the book a little, and turn with the 3D book, see foil.ts. It lies on one side of the book, as large
+// as the element around it and with the same round corners. That element needs a position. If only a part of the side can
+// be seen, `--from` and `--part` say where it starts and how wide it is, which is less to draw.
+import { computed, onMounted, useTemplateRef, watch } from 'vue'
+import { useFoil, type Side } from '../opening/foil.ts'
+import { bands, drawFoil, light, styleOf } from '../opening/foilPicture.ts'
 
-const { title, still } = defineProps<{
+const { title, side, shape, before = 0, still, flat } = defineProps<{
   title: string
-  /** It does not move on the shelf, as browsers draw letters that are above something moving less sharply. */
+  side: Side
+  /** Its width divided by its height. */
+  shape: number
+  /** How much of the book is to the left of this side, so that the bands run over all sides as over a single one. */
+  before?: number
+  /** It does not flow on the shelf, as browsers draw letters that are above something moving less sharply. */
   still?: boolean
+  /** The spine that is there until the book is pulled out of the shelf, where nothing has moved. */
+  flat?: boolean
 }>()
 
-const tilt = inject(tiltKey, undefined)
-/** The part of a band by which it is moved. After a whole one, everything looks the same again. */
-const moved = (bands: number) => ((bands % 1) + 1) % 1
-const places = computed(() =>
-  tilt && {
-    bands: { translate: `0 calc(${moved(tilt.value)} * var(--period))` },
-    light: { translate: `0 calc(${moved(-1.3 * tilt.value)} * var(--period))` },
-  },
-)
+/** Only on the 3D book. */
+const foil = useFoil()
+const flows = computed(() => (foil ? foil.flowsOn(side) : !still))
 
-const drift = inject(driftKey, undefined)
+const canvas = useTemplateRef('canvas')
+const moved = computed(() => {
+  if (flows.value) return
+  const { bands, light } = foil?.moved.value ?? { bands: 0, light: 0 }
+  const part = flat ? foil!.out.value : 1
+  return { bands: bands * part, light: light * part }
+})
+const draw = () => canvas.value && drawFoil(canvas.value, shape, before, moved.value)
+onMounted(draw)
+watch(moved, draw, { flush: 'post' })
+
 /** All sides of a book show the same moment, also those that appear later. In a list, each book shows another one. */
 function keepTime({ target }: AnimationEvent) {
   let sum = 0
   for (const letter of title) sum = (sum * 31 + letter.codePointAt(0)!) % 1009
-  const start = drift ? drift.start : sum * -100
+  const start = foil ? foil.start : sum * -100
   for (const animation of (target as Element).getAnimations?.() ?? []) animation.startTime = start
 }
-
-// Sides that can't be seen yet are still at once, and the others get there from where they are.
-const isStill = computed(() => (drift ? drift.isGoingBack.value : still))
-const bands = useTemplateRef('bands')
-const light = useTemplateRef('light')
-watch(
-  isStill,
-  () => {
-    for (const layer of [bands.value, light.value]) {
-      if (!layer?.getAnimations?.().length) continue
-      const { transform } = getComputedStyle(layer)
-      layer.animate([{ transform, offset: 0 }], { duration: 600, easing: 'ease-in-out' })
-    }
-  },
-)
 </script>
 
 <template>
   <span class="tint" aria-hidden="true">
-    <span class="foil" :class="{ flat: !tilt, still: isStill }" @animationstart="keepTime">
-      <span ref="bands" class="bands" :style="places?.bands" />
-      <span ref="light" class="light" :style="places?.light" />
+    <canvas ref="canvas" />
+    <span v-if="flows" class="foil" :class="{ listed: !foil }" :style="{ '--before': `${before * 100}cqh` }" @animationstart="keepTime">
+      <span class="layer" :style="{ ...styleOf(bands), '--moved': foil?.moved.value.bands }" />
+      <span class="layer" :style="{ ...styleOf(light), '--moved': foil?.moved.value.light }" />
     </span>
   </span>
 </template>
 
 <style scoped>
-/* All lengths are shares of the height of the book, which is the same for its spine and its cover. */
 .tint {
-  --violet: var(--color-holo-violet);
-  --pink: var(--color-holo-pink);
-  --lilac: var(--color-holo-lilac);
-  --blue: var(--color-holo-blue);
-  --ice: var(--color-holo-ice);
-  --shine: var(--color-holo-shine);
-
   position: absolute;
   border-radius: inherit;
   container-type: size;
@@ -75,15 +63,21 @@ watch(
   pointer-events: none;
 }
 
-/* The film of color, and a thin edge that catches the light. It never changes. */
+/* The film of color, and a thin line at the edge. */
 .tint::before {
   position: absolute;
   border-radius: inherit;
   background: var(--color-holo-film);
-  box-shadow:
-    inset 0 0 0 max(0.5px, 0.2cqh) color-mix(in srgb, var(--lilac) 50%, transparent),
-    inset 0 0 3cqh color-mix(in srgb, var(--lilac) 25%, transparent);
+  box-shadow: inset 0 0 0 max(0.5px, 0.2cqh) color-mix(in srgb, var(--color-holo-lilac) 50%, transparent);
   content: '';
+  inset: 0;
+}
+
+canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
   inset: 0;
 }
 
@@ -96,78 +90,39 @@ watch(
 }
 
 /* A browser does nothing for it where it can't be seen. On the 3D book, they are wrong about what can be seen. */
-.flat {
+.listed {
   content-visibility: auto;
 }
 
-/* Both are larger than the book, so that they are drawn once and then only moved. */
-.bands,
-.light {
-  /* How far it moves by itself. After each `--period`, the colors start again. */
+/* It is larger than the book, so that it is drawn once and then only moved. */
+.layer {
   --sway: calc(var(--period) * 0.5);
   /* How much higher or lower a band is at the other edge. */
-  --rise: calc(100cqw * tan(var(--lean)));
-  --shifted: calc(var(--before, 0px) * tan(var(--lean)));
+  --rise: calc(100cqw * abs(tan(var(--lean))));
+  /* The highest place at which it still covers the book wherever it is, and then the next one with the right colors. */
+  --highest: calc(var(--rise) * -1 - var(--sway) - var(--period));
 
   position: absolute;
+  top: calc(var(--highest) - mod(var(--highest) - var(--before) * tan(var(--lean)), var(--period)));
   /* A little wider, so that their edges are never seen. */
   left: calc(var(--from, 0px) - 2px);
   width: calc(var(--part, 100%) + 4px);
-  height: calc(100cqh + var(--rise) + var(--sway) + var(--period) * 2);
-  transform-origin: calc(2px - var(--from, 0px)) 0;
-}
-
-.bands {
-  --period: 76cqh;
-  --lean: 32deg;
-
-  top: calc(var(--period) * -1 - mod(var(--shifted), var(--period)));
-  background: repeating-linear-gradient(
-    color-mix(in srgb, var(--violet) 44%, transparent),
-    color-mix(in srgb, var(--pink) 40%, transparent) calc(var(--period) * 0.28),
-    color-mix(in srgb, var(--lilac) 28%, transparent) calc(var(--period) * 0.46),
-    color-mix(in srgb, var(--blue) 40%, transparent) calc(var(--period) * 0.7),
-    color-mix(in srgb, var(--violet) 44%, transparent) var(--period)
-  );
-  transform: skewY(calc(var(--lean) * -1));
-}
-
-/* It crosses the bands and moves against them, which makes the foil look deep. As on real foil, its edges have colors. */
-.light {
-  --period: 90cqh;
-  --lean: 40deg;
-
-  top: calc(var(--rise) * -1 - var(--sway) - var(--period) * 2 + mod(var(--shifted), var(--period)));
-  background: repeating-linear-gradient(
-    transparent 0 calc(var(--period) * 0.24),
-    color-mix(in srgb, var(--pink) 20%, transparent) calc(var(--period) * 0.38),
-    color-mix(in srgb, var(--shine) 30%, transparent) calc(var(--period) * 0.5),
-    color-mix(in srgb, var(--ice) 20%, transparent) calc(var(--period) * 0.62),
-    transparent calc(var(--period) * 0.76) var(--period)
-  );
+  height: calc(100cqh + var(--rise) * 2 + var(--sway) * 2 + var(--period) * 2);
   transform: skewY(var(--lean));
+  transform-origin: calc(2px - var(--from, 0px)) 0;
+  translate: 0 mod(var(--moved, 0) * var(--period), var(--period));
 }
 
-/* Only what a browser can move without drawing it again. */
+/* Only what a browser can move without drawing it again. How long it takes is in foilPicture.ts. */
 @media (prefers-reduced-motion: no-preference) {
-  .foil:not(.still) .bands {
-    animation: up 12s ease-in-out infinite alternate;
-  }
-
-  .foil:not(.still) .light {
-    animation: down 16s ease-in-out infinite alternate;
+  .layer {
+    animation: flow 0s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
   }
 }
 
-@keyframes up {
+@keyframes flow {
   to {
-    transform: translateY(calc(var(--sway) * -1)) skewY(calc(var(--lean) * -1));
-  }
-}
-
-@keyframes down {
-  to {
-    transform: translateY(var(--sway)) skewY(var(--lean));
+    transform: translateY(calc(var(--period) * var(--way))) skewY(var(--lean));
   }
 }
 </style>

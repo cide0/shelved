@@ -41,7 +41,7 @@ const strips = computed(() =>
 <template>
   <div class="round" :style="{ width: `${thickness}px` }" aria-hidden="true">
     <div v-show="flat" class="whole" :style="[look, { transform: `translateZ(${bulgeOf(thickness)}px)` }]">
-      <BookSpine v-bind="{ book, width, scale, glowing }" style="height: 100%" />
+      <BookSpine v-bind="{ book, width, scale, glowing }" flat style="height: 100%" />
     </div>
     <div v-show="!flat || ready" class="bent" :class="{ waiting: flat }">
       <template v-for="strip in strips" :key="strip.x">

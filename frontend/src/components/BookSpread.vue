@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The open book: the pages on both sides, or a single one on phones, and the sheet that is just turning.
-import { computed, provide } from 'vue'
+import { computed } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import type { Rating } from '../../../shared/friends.ts'
 import { colorsOf } from '../covers.ts'
@@ -8,7 +8,6 @@ import type { Fit } from '../opening/firstPage.ts'
 import { lastSpread, leftPage, rightPage, type Page, type PageEvents } from '../opening/pages.ts'
 import { coveredByCover, shadows, type Shadow } from '../opening/sheet.ts'
 import { coverSizeOf, type Layout } from '../opening/layout.ts'
-import { tiltKey, tiltOpen } from '../opening/tilt.ts'
 import BookFront from './BookFront.vue'
 import BookPage from './BookPage.vue'
 import ReadingTint from './ReadingTint.vue'
@@ -77,7 +76,6 @@ const moved = computed(() => (single.value ? 0 : (layout.width / 2) * cover))
 const coverSize = computed(() => coverSizeOf(layout))
 const rims = computed(() => ({
   '--cover-size': coverSize.value,
-  '--thickness': `${width * scale}px`,
   '--rim-x': `${layout.width * (coverSize.value - 1)}px`,
   '--rim-y': `${(layout.height * (coverSize.value - 1)) / 2}px`,
 }))
@@ -87,7 +85,8 @@ const backColor = computed(() => colorsOf(book, 'back').ground)
 const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, (cover - 0.15) / 0.5)) : 0))
 /** Its owner is reading it. */
 const glowing = computed(() => book.reading === 'now')
-provide(tiltKey, computed(() => tiltOpen(cover)))
+/** Of a page, and of the cover around it. */
+const shape = computed(() => layout.width / layout.height)
 </script>
 
 <template>
@@ -100,12 +99,12 @@ provide(tiltKey, computed(() => tiltOpen(cover)))
   <div class="spread" :style="{ transform: `translateX(${moved}px)`, ...rims }">
     <div class="behind" :style="behind" />
     <div v-if="!single && cover === 1" class="half left">
-      <ReadingTint v-if="glowing" :title="book.title" class="rim" />
+      <ReadingTint v-if="glowing" class="rim" :title="book.title" side="front" :shape="shape" />
       <BookPage v-model:size="textSize" :book="book" :ratings="ratings" v-bind="left(spread)" v-on="listeners" />
       <i class="shade" :style="shadowOf(shade.left)" />
     </div>
     <div class="half right" :style="{ '--book': backColor }">
-      <ReadingTint v-if="glowing" :title="book.title" class="rim" />
+      <ReadingTint v-if="glowing" class="rim" :title="book.title" side="back" :shape="shape" :before="shape" />
       <BookPage
         v-model:size="textSize"
         :book="book"
@@ -116,9 +115,9 @@ provide(tiltKey, computed(() => tiltOpen(cover)))
       <i class="shade" :style="shadowOf(shade.right)" />
     </div>
     <TurningSheet v-if="cover < 1" stiff :width="layout.width" :part="cover" :single="single">
-      <template #front><BookFront class="front" :book="book" :picture="picture" :loading="loading" :shape="layout.width / layout.height" :glowing="glowing" /></template>
+      <template #front><BookFront class="front" :book="book" :picture="picture" :loading="loading" :shape="shape" :glowing="glowing" :spine="width / book.height" /></template>
       <template #back>
-        <ReadingTint v-if="glowing" :title="book.title" class="rim left" />
+        <ReadingTint v-if="glowing" class="rim left" :title="book.title" side="front" :shape="shape" />
         <BookPage :size="textSize" :book="book" :ratings="ratings" v-bind="single ? { page: 'cover', left: true } : left(spread)" />
       </template>
     </TurningSheet>
@@ -199,11 +198,6 @@ provide(tiltKey, computed(() => tiltOpen(cover)))
 .rim.left {
   border-radius: 8px 0 0 8px;
   inset: calc(var(--rim-y) * -1) 0 calc(var(--rim-y) * -1) calc(var(--rim-x) * -1);
-}
-
-/* The bands go on from the left side to the right one. */
-.right .rim {
-  --before: var(--width);
 }
 
 /* The shadow of a turning page. It is an element for the same reason as in TurningSheet. */

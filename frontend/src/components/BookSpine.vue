@@ -17,6 +17,8 @@ const { book, width, scale = 1 } = defineProps<{
   scale?: number
   /** Its owner is reading it. */
   glowing?: boolean
+  /** On the 3D book, but still as on the shelf. */
+  flat?: boolean
 }>()
 
 const drawing = computed(() => drawingOf(book, 'spine'))
@@ -67,7 +69,7 @@ const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'
     }"
   >
     <!-- Below the title, which stays as clear as on other books. -->
-    <ReadingTint v-if="glowing" :title="book.title" still />
+    <ReadingTint v-if="glowing" :title="book.title" side="spine" :shape="width / book.height" still :flat="flat" />
     <template v-if="lettering">
       <CoverLettering :lettering="lettering" />
       <span class="hidden">{{ book.title }}</span>
