@@ -1,6 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '../../../shared/books.ts'
+import { emptyDesign } from '../../../shared/designs.ts'
 import type { Suggestion, SuggestionDetails } from '../../../shared/recommendations.ts'
 import { plainShelf } from '../../../shared/shelf.ts'
 import { distantLoanNews } from '../borrowing.ts'
@@ -505,6 +506,46 @@ describe('the book of a friend', () => {
     expect(stage()!.textContent).toContain('Lovely.')
     await press('Escape')
     expect(stage()).toBeNull()
+  })
+
+  it('has its original cover and no foil, whatever the friend has put on it and is reading', async () => {
+    // Every picture is there at once.
+    vi.stubGlobal('Image', class {
+      complete = true
+      naturalWidth = 500
+    })
+    const design = { ...emptyDesign(), front: { base: '#112233', items: [] } }
+    const coverUrl = 'https://covers.example/momo.jpg'
+    const { take } = await open()
+    for (const cover of [{ id: 1, pattern: 'plaid-cherry-1' }, { id: 2, design }]) {
+      const worn: Book = { ...onShelf, coverUrl, coverSize: { width: 500, height: 500 }, reading: 'now', cover }
+      answers['GET /api/shelves/8'] = visited([worn])
+      await take('Momo')
+      const looksNatural = () => {
+        const { style } = stage()!
+        expect(style.getPropertyValue('--book')).toBe('#7A5BD0')
+        expect(style.getPropertyValue('--cover-width')).toBe(style.getPropertyValue('--height'))
+        expect(stage()!.querySelector('.tint, .glowing')).toBeNull()
+      }
+      looksNatural()
+      const front = stage()!.querySelector<HTMLElement>('.side.front .front')!
+      expect(front.querySelector('img')!.getAttribute('src')).toBe(coverUrl)
+      expect(front.style.backgroundImage).toBe('')
+      await click('Open Momo')
+      looksNatural()
+      await press('Escape')
+      expect(stage()).toBeNull()
+    }
+  })
+
+  it('is as plain as in the list without an original cover', async () => {
+    answers['GET /api/shelves/8'] = visited([{ ...onShelf, reading: 'now', cover: { id: 1, pattern: 'plaid-cherry-1' } }])
+    const { take, tile } = await open()
+    expect(tile('Momo').find('img').exists()).toBe(false)
+    await take('Momo')
+    expect(stage()!.style.getPropertyValue('--book')).toBe('var(--color-surface-hover)')
+    expect(stage()!.querySelector('.side.front .front')!.textContent).toBe('MomoMichael Ende')
+    expect(stage()!.querySelector('.tint, .glowing')).toBeNull()
   })
 
   it('can be requested if it can be borrowed, and the request taken back', async () => {

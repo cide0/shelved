@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// A recommended book that is taken out of the list. It is the very book from the shelf of a friend, or one that can only
-// be turned. That one is there at once with what the list knows, and the rest follows.
+// A recommended book that is taken out of the list. It is the very book from the shelf of a friend, but as natural as in
+// the list, or one that can only be turned. That one is there at once with what the list knows, and the rest follows.
 import { computed, shallowRef } from 'vue'
 import { heightFor, noOwnDetails, type Book } from '../../../shared/books.ts'
 import type { Suggestion, SuggestionDetails } from '../../../shared/recommendations.ts'
@@ -33,15 +33,25 @@ const known = suggestion.coverSize ?? measured()
 /** It stays the same when the cover is found later, so that the book doesn't get thicker at once. */
 const height = heightFor(known ?? { width: 2, height: 3 })
 
-/** Most of the time, the list already knows them. Without a cover, the book stays as plain as in the list. */
+/** Without a cover, the book stays as plain as in the list. */
+const plain = { spineColor: 'var(--color-surface-hover)', textColor: 'var(--color-text)' }
+/** Most of the time, the list already knows them. */
 const colors = computed(() => {
   if (suggestion.colors) return suggestion.colors
   const { coverUrl, spineColor, textColor } = details.value ?? {}
-  return coverUrl ? { spineColor: spineColor!, textColor: textColor! } : { spineColor: 'var(--color-surface-hover)', textColor: 'var(--color-text)' }
+  return coverUrl ? { spineColor: spineColor!, textColor: textColor! } : plain
+})
+
+/** Only on the shelf does it have the cover that the friend has chosen, and the foil while they are reading it. */
+const natural = (book: Book): Book => ({
+  ...book,
+  ...(!book.coverUrl && plain),
+  cover: undefined,
+  reading: book.reading === 'now' ? null : book.reading,
 })
 
 const book = computed<Book>(() => {
-  if (onShelf) return onShelf.book
+  if (onShelf) return natural(onShelf.book)
   const { title, author, isbn, pages, googleId, coverUrl } = suggestion
   return {
     ...noOwnDetails,

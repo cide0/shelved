@@ -218,7 +218,7 @@ The button with the open book and the star in the menu bar opens books that coul
   - The books are in the language you have chosen under **Settings**. If there is no edition in this language, you see the other one.
   - Books with a cover come first.
 - **From friends:** Shows the top 5 books of your friends. Those that several of them have chosen come first. With fewer than 10 of them, books that your friends gave 4 or 5 stars follow, but the list doesn't show you these stars. The star with the number is the rating from Hardcover here too.
-  - A click opens the book from the shelf of your friend. You can open it and see its quotes, as when you visit them. If your friend owns it and has not lent it, you can also click **Request to borrow**, see "Borrowing books". A book you have asked for is gone from here once you close it, and can only come back when the request is over or you take it back.
+  - A click opens the book from the shelf of your friend. You can open it and see its quotes, as when you visit them. Here it always has its original cover, or a plain one if there is none, and doesn't shine even if your friend is reading it. If your friend owns it and has not lent it, you can also click **Request to borrow**, see "Borrowing books". A book you have asked for is gone from here once you close it, and can only come back when the request is over or you take it back.
   - If several friends have the book, you see one that you can borrow, if there is one.
   - Without friends, a button leads you to **Friends**.
 - **Genres:** A click on one of the 16 genres, such as Fantasy or Thriller, shows popular books of this genre that have good ratings. As under "For you", you see one book of each series, and all are in the language you have chosen.

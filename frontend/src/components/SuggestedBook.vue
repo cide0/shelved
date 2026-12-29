@@ -5,7 +5,6 @@ import type { Book } from '../../../shared/books.ts'
 import type { VisitedShelf } from '../../../shared/friends.ts'
 import type { Suggestion } from '../../../shared/recommendations.ts'
 import { distantLoanNews, useBorrowing, type BorrowingHere } from '../borrowing.ts'
-import { loadDesigns, loadPatterns } from '../covers.ts'
 import { visitShelf } from '../friends.ts'
 import { askedKey, clickedKey } from '../recommendations.ts'
 import { useSending } from '../sending.ts'
@@ -50,8 +49,6 @@ const loading = reactive(
     if (!shelf) return errors?.shelf ? gone : errors
     const onShelf = shelf.books.find((other) => other.id === id)
     if (!onShelf) return gone
-    // It has its unboxed or own cover from the start.
-    if (onShelf.cover) await ('design' in onShelf.cover ? loadDesigns() : loadPatterns())
     if (clicked.value !== book) return
     const borrowing = useBorrowing()
     borrowing.set(shelf.borrowing)
