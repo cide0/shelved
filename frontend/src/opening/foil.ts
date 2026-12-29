@@ -1,5 +1,5 @@
 // Where the colors on the holo foil of ReadingTint are, on a book that is off the shelf.
-import { computed, inject, provide, ref, shallowRef, watch, type InjectionKey, type Ref } from 'vue'
+import { computed, inject, onUnmounted, provide, shallowRef, watch, type InjectionKey, type Ref } from 'vue'
 import { isCalm } from '../device.ts'
 import { bands, light, type Layer } from './foilPicture.ts'
 import type { Rotation } from './rotation.ts'
@@ -13,16 +13,9 @@ export interface Moved {
 export type Side = 'front' | 'spine' | 'back'
 
 interface Foil {
-  /**
-   * Only then, the colors flow. Each layer that moves is a picture of its own for a browser, and there are so many on a
-   * 3D book that phones can't move it smoothly at the same time. Otherwise, they are a part of the picture of each side.
-   * The same goes for a side that nobody can see.
-   */
-  flowsOn: (side: Side) => boolean
-  /** When they have started to. */
-  start: number
-  /** Without the flowing. */
   moved: Readonly<Ref<Moved>>
+  /** Whether the colors on a side have to follow. Nobody can see it otherwise, and it is drawn before that changes. */
+  isSeen: (side: Side) => boolean
   /** How far the book is pulled out of the shelf, from 0 to 1. */
   out: Readonly<Ref<number>>
 }
@@ -53,40 +46,59 @@ export function tiltOf(rotation: Rotation): number {
 /** The shortest way to the same look. */
 const nearest = (bands: number) => bands - Math.round(bands)
 
+/**
+ * The time from one step of the colors to the next, in milliseconds. They are so soft that nobody sees that these are
+ * fewer than those of the book itself, but a phone has to draw the sides again for each of them.
+ */
+const steps = { turning: 28, flowing: 48 }
+
 /** The colors flow and follow the turning while `isResting`, and stay where they are otherwise. */
 export function provideFoil(isResting: () => boolean, rotation: () => Rotation, out: Readonly<Ref<number>>) {
-  const flows = ref(false)
   const moved = shallowRef<Moved>({ bands: 0, light: 0 })
   // A little earlier than it can be seen.
   const seen = computed(() => {
     const { front, back, spine } = facing(rotation())
     return { front: front > -0.2, back: back > -0.2, spine: spine > -0.2 }
   })
-  const foil: Foil = { flowsOn: (side) => flows.value && seen.value[side], start: 0, moved, out }
-  provide(key, foil)
+  provide(key, { moved, isSeen: (side) => !isResting() || seen.value[side], out })
 
+  /** Where everything was when the book came to rest, and when that was. */
   let before = moved.value
   let straight = 0
-  const turned = () => {
-    const tilt = tiltOf(rotation()) - straight
-    return { bands: before.bands + tilt, light: before.light - 1.3 * tilt }
+  let start = 0
+  let last = 0
+  let shown: Rotation | undefined
+  let frame = 0
+  function flow(now: number) {
+    frame = requestAnimationFrame(flow)
+    const isTurned = shown !== rotation()
+    if ((!isTurned && isCalm()) || now - last < (isTurned ? steps.turning : steps.flowing)) return
+    last = now
+    shown = rotation()
+    const passed = isCalm() ? 0 : Math.max(0, now - start)
+    const tilt = tiltOf(shown) - straight
+    moved.value = {
+      bands: before.bands + tilt + flowed(bands, passed),
+      light: before.light - 1.3 * tilt + flowed(light, passed),
+    }
   }
   // At once, as the rotation may already be another one after that.
   watch(
     isResting,
     (isNow) => {
+      cancelAnimationFrame(frame)
       if (isNow) {
         before = moved.value
-        straight = tiltOf(rotation())
-        foil.start = performance.now()
+        shown = rotation()
+        straight = tiltOf(shown)
+        start = last = performance.now()
+        frame = requestAnimationFrame(flow)
       } else {
-        const time = isCalm() ? 0 : performance.now() - foil.start
-        const to = turned()
-        moved.value = { bands: nearest(to.bands + flowed(bands, time)), light: nearest(to.light + flowed(light, time)) }
+        const { bands, light } = moved.value
+        moved.value = { bands: nearest(bands), light: nearest(light) }
       }
-      flows.value = isNow
     },
     { flush: 'sync' },
   )
-  watch(rotation, () => flows.value && (moved.value = turned()), { flush: 'sync' })
+  onUnmounted(() => cancelAnimationFrame(frame))
 }

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // The look of a book that its owner is reading: a smooth purple holo foil, as on a collector's card. Its colors flow as
 // if somebody tilted the book a little, and turn with the 3D book, see foil.ts. It lies on one side of the book, as large
-// as the element around it and with the same round corners. That element needs a position. If only a part of the side can
-// be seen, `--from` and `--part` say where it starts and how wide it is, which is less to draw.
+// as the element around it and with the same round corners. That element needs a position.
 import { computed, onMounted, useTemplateRef, watch } from 'vue'
 import { useFoil, type Side } from '../opening/foil.ts'
 import { bands, drawFoil, light, styleOf } from '../opening/foilPicture.ts'
@@ -20,36 +19,38 @@ const { title, side, shape, before = 0, still, flat } = defineProps<{
   flat?: boolean
 }>()
 
-/** Only on the 3D book. */
+/**
+ * Only on the 3D book. Its colors move by drawing the small picture again: layers that a browser can move by itself would
+ * be one more large picture for each side and each strip of the spine, which is far too much for a phone.
+ */
 const foil = useFoil()
-const flows = computed(() => (foil ? foil.flowsOn(side) : !still))
+const flows = !foil && !still
 
 const canvas = useTemplateRef('canvas')
 const moved = computed(() => {
-  if (flows.value) return
+  if (flows) return
   const { bands, light } = foil?.moved.value ?? { bands: 0, light: 0 }
   const part = flat ? foil!.out.value : 1
   return { bands: bands * part, light: light * part }
 })
 const draw = () => canvas.value && drawFoil(canvas.value, shape, before, moved.value)
 onMounted(draw)
-watch(moved, draw, { flush: 'post' })
+watch([moved, () => !foil || foil.isSeen(side)], ([, isSeen]) => isSeen && draw(), { flush: 'post' })
 
-/** All sides of a book show the same moment, also those that appear later. In a list, each book shows another one. */
+/** Each book in a list shows another moment. */
 function keepTime({ target }: AnimationEvent) {
   let sum = 0
   for (const letter of title) sum = (sum * 31 + letter.codePointAt(0)!) % 1009
-  const start = foil ? foil.start : sum * -100
-  for (const animation of (target as Element).getAnimations?.() ?? []) animation.startTime = start
+  for (const animation of (target as Element).getAnimations?.() ?? []) animation.startTime = sum * -100
 }
 </script>
 
 <template>
   <span class="tint" aria-hidden="true">
     <canvas ref="canvas" />
-    <span v-if="flows" class="foil" :class="{ listed: !foil }" :style="{ '--before': `${before * 100}cqh` }" @animationstart="keepTime">
-      <span class="layer" :style="{ ...styleOf(bands), '--moved': foil?.moved.value.bands }" />
-      <span class="layer" :style="{ ...styleOf(light), '--moved': foil?.moved.value.light }" />
+    <span v-if="flows" class="foil" @animationstart="keepTime">
+      <span class="layer" :style="styleOf(bands)" />
+      <span class="layer" :style="styleOf(light)" />
     </span>
   </span>
 </template>
@@ -81,17 +82,13 @@ canvas {
   inset: 0;
 }
 
-/* It cuts everything off at the edges of the book. */
+/* It cuts everything off at the edges of the book. Where it can't be seen, a browser does nothing for it. */
 .foil {
   position: absolute;
   overflow: clip;
   border-radius: inherit;
-  inset: 0;
-}
-
-/* A browser does nothing for it where it can't be seen. On the 3D book, they are wrong about what can be seen. */
-.listed {
   content-visibility: auto;
+  inset: 0;
 }
 
 /* It is larger than the book, so that it is drawn once and then only moved. */
@@ -103,14 +100,13 @@ canvas {
   --highest: calc(var(--rise) * -1 - var(--sway) - var(--period));
 
   position: absolute;
-  top: calc(var(--highest) - mod(var(--highest) - var(--before) * tan(var(--lean)), var(--period)));
+  top: calc(var(--highest) - mod(var(--highest), var(--period)));
   /* A little wider, so that their edges are never seen. */
-  left: calc(var(--from, 0px) - 2px);
-  width: calc(var(--part, 100%) + 4px);
+  left: -2px;
+  width: calc(100% + 4px);
   height: calc(100cqh + var(--rise) * 2 + var(--sway) * 2 + var(--period) * 2);
   transform: skewY(var(--lean));
-  transform-origin: calc(2px - var(--from, 0px)) 0;
-  translate: 0 mod(var(--moved, 0) * var(--period), var(--period));
+  transform-origin: 2px 0;
 }
 
 /* Only what a browser can move without drawing it again. How long it takes is in foilPicture.ts. */
