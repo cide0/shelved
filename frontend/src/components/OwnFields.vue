@@ -21,6 +21,14 @@ const isMarked = (reading: Reading) =>
   })
 const isReading = isMarked('now')
 const isWanted = isMarked('wanted')
+/** Nobody wants to read a book that they have already read. */
+const timesRead = computed({
+  get: () => book.value.timesRead,
+  set: (times) => {
+    book.value.timesRead = times
+    if (times > 0) isWanted.value &&= false
+  },
+})
 </script>
 
 <template>
@@ -42,10 +50,10 @@ const isWanted = isMarked('wanted')
     I’m currently reading this book
   </label>
   <label class="check">
-    <input v-model="isWanted" type="checkbox" name="wanted" />
+    <input v-model="isWanted" type="checkbox" name="wanted" :disabled="timesRead > 0" />
     I want to read this book
   </label>
-  <CountField v-model="book.timesRead" label="Times read" :max="maxTimesRead" />
+  <CountField v-model="timesRead" label="Times read" :max="maxTimesRead" />
   <StarRating v-model="book.rating" />
   <LongTextField v-model="book.comment" label="Your comment" name="comment" :max="maxComment" :error="errors.comment" />
 </template>
@@ -80,6 +88,12 @@ const isWanted = isMarked('wanted')
   border-color: var(--color-danger);
 }
 
+.check:has(:disabled) {
+  border-color: var(--color-surface-hover);
+  color: var(--color-border);
+  cursor: not-allowed;
+}
+
 .error {
   margin: 8px 0 0;
   color: var(--color-danger);
@@ -91,7 +105,7 @@ input {
   height: 20px;
   margin: 0;
   accent-color: var(--color-accent);
-  cursor: pointer;
+  cursor: inherit;
   outline: none;
 }
 </style>

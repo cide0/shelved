@@ -115,7 +115,7 @@ export const books = pgTable(
     // The place on the shelf. The browser works it out, so it is empty until then.
     pose: jsonb('pose').$type<Pose>(),
     owned: boolean('owned').notNull(),
-    // Only while the user is reading it or wants to.
+    // Only while the user is reading it or wants to. Nobody wants to read a book that they have already read.
     reading: text('reading').$type<Reading>(),
     timesRead: integer('times_read').notNull(),
     // 1 to 5 stars.

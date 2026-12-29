@@ -273,3 +273,29 @@ it('turns the fireplaces into gramophones at the same place and keeps all other 
   expect(old.map(({ kind }) => kind)).toEqual(['fireplace', 'globe', 'fireplace'])
   expect((await db.execute(all)).rows).toEqual(old.map((row) => (row.kind === 'fireplace' ? { ...row, kind: 'gramophone' } : row)))
 }, 20_000)
+
+it('no longer says that somebody wants to read a book they have already read', async () => {
+  const states = sql`select reading, times_read from books order by id`
+  const onLoan = sql`select reading, times_read from loans order by book_id`
+  const db = await migrateFrom(26, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code) values ('mira', 'x', 'ABCDEFGH'), ('jonas', 'x', 'ABCDEFGJ')`)
+    await db.execute(sql`
+      insert into books (owner_id, title, author, spine_color, text_color, height, owned, comment, reading, times_read)
+      select 1, 'Momo', 'Michael Ende', '#7A5BD0', '#FFFFFF', 140, true, '', reading, times
+      from (values (1, 'wanted', 2), (2, 'wanted', 0), (3, 'now', 2), (4, null, 2)) as v (n, reading, times) order by n`)
+    await db.execute(sql`
+      insert into loans (book_id, borrower_id, reading, times_read) values (1, 2, 'wanted', 0), (2, 2, 'wanted', 1), (3, 2, 'now', 1)`)
+  })
+  expect((await db.execute(states)).rows).toEqual([
+    { reading: null, times_read: 2 },
+    { reading: 'wanted', times_read: 0 },
+    { reading: 'now', times_read: 2 },
+    { reading: null, times_read: 2 },
+  ])
+  expect((await db.execute(onLoan)).rows).toEqual([
+    { reading: 'wanted', times_read: 0 },
+    { reading: null, times_read: 1 },
+    { reading: 'now', times_read: 1 },
+  ])
+}, 20_000)

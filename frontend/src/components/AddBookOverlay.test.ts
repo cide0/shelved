@@ -875,9 +875,27 @@ describe('the own details', () => {
     await wanted.setValue(false)
     expect(boxes()).toEqual([false, false])
     await wanted.setValue(true)
+    await overlay.submit()
+    expect(overlay.sent()).toMatchObject({ reading: 'wanted', timesRead: 0 })
+  })
+
+  it('can’t say that the user wants to read a book they have already read', async () => {
+    const overlay = await details()
+    const wanted = overlay.page.get<HTMLInputElement>('input[name="wanted"]')
+    const state = () => [wanted.element.checked, wanted.element.disabled]
+    await wanted.setValue(true)
+    expect(state()).toEqual([true, false])
+    await overlay.click('One more time')
+    expect(state()).toEqual([false, true])
+    await overlay.click('One time less')
+    expect(state()).toEqual([false, false])
+    await wanted.setValue(true)
+    expect(state()).toEqual([true, false])
+    // Reading it again is fine.
+    await overlay.page.get('input[name="reading"]').setValue(true)
     await overlay.click('One more time')
     await overlay.submit()
-    expect(overlay.sent()).toMatchObject({ reading: 'wanted', timesRead: 1 })
+    expect(overlay.sent()).toMatchObject({ reading: 'now', timesRead: 1 })
   })
 
   it('say in time how long a comment can be, but not for every letter', async () => {

@@ -84,7 +84,7 @@ The round button with the plus in the menu bar adds a book to your shelf or to y
 - **Type in a book:** "Type it in" lets you enter a book yourself. Title and author are required, the ISBN and the pages are not. If you searched for an ISBN, it is already filled in. It goes away when you search for something else, unless you changed it.
 - **Shelf or wishlist:** The switch below the details decides where the book goes. It starts with "Shelf". For the wishlist, there are no own details to fill in, and your wishlist opens afterwards with the new book at the top.
 - **Your own details:** For each book on your shelf, you can save if you own it, if you are currently reading it or want to read it, how many times you have read it (up to 99), a rating with 1 to 5 stars and a comment with up to 500 characters. All of them are optional.
-  - You can mark several books as "I’m currently reading this book" or "I want to read this book" at the same time, but each book only as one of the two. The mark stays until you change it with **Edit**, also when you raise "Times read". So you can also mark a book that you want to read again.
+  - You can mark several books as "I’m currently reading this book" or "I want to read this book" at the same time, but each book only as one of the two. You can't mark a book as "I want to read this book" once "Times read" is above 0, and raising it takes this mark away. "I’m currently reading this book" stays until you change it with **Edit**, so you can also mark a book that you are reading again.
   - A short text below the comment tells you when you come close to the limit.
   - Another click on the same star takes your rating back.
 - **Cover:** The app looks for the cover at Open Library first, then at Google Books. While it looks, a small circle turns on the empty cover. If there is none, you see a plain cover with the title.
@@ -229,7 +229,7 @@ You can ask your friends for the books on their shelves and lend them your own o
   - For the owner, the book is no longer faded, and friends can ask for it again. Its place, the rating and the comment are as they were.
   - The quotes of the borrower stay in the book of the owner.
 - **Keep a book you gave back:** Right after that, the app asks the borrower below the book: "Keep it on your shelf as 'read, but not owned'?" If the owner marked it, you find the question when you open the book on your shelf. It waits there until you answer it.
-  - **Keep it** makes it a book of your own that is marked as "Not owned", with your rating, your comment, your mark for currently reading or wanting to read it, your quotes and your notes. If you haven't filled in how many times you have read it, it counts as read once. You can change all of it with **Edit**, and later changes by the owner no longer reach it.
+  - **Keep it** makes it a book of your own that is marked as "Not owned", with your rating, your comment, your mark for currently reading it, your quotes and your notes. If you haven't filled in how many times you have read it, it counts as read once. As it is a book you have read, a mark for wanting to read it goes away. You can change all of it with **Edit**, and later changes by the owner no longer reach it.
   - **Remove it** takes the book off your shelf.
   - An unboxed or own cover stays with its owner. The copy on your shelf has the original cover of the book.
   - Until you answer, the book stays in its place, and you can move it. You can't edit it or write in it, your notes are hidden, and it counts for the limit of your shelf.

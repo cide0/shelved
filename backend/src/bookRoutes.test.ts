@@ -328,10 +328,13 @@ describe('editing a book', () => {
     expect((await get('')).body.books.map(({ id, reading }: Book) => [id, reading])).toEqual([[first.id, null], [second.id, 'now']])
   })
 
-  it('can say that the user wants to read it, also once more', async () => {
-    const { id, reading } = (await add({ reading: 'wanted' })).body
+  it('can say that the user wants to read it, but only before they have read it', async () => {
+    const { id, reading } = (await add({ reading: 'wanted', timesRead: 0 })).body
     expect(reading).toBe('wanted')
-    expect((await send('PUT', id, { reading: 'wanted', timesRead: 3 })).body).toMatchObject({ reading: 'wanted', timesRead: 3 })
+    const wrong = { status: 400, body: { errors: { form: 'This request is not valid.' } } }
+    expect(await send('PUT', id, { reading: 'wanted', timesRead: 3 })).toMatchObject(wrong)
+    expect(await add({ reading: 'wanted', timesRead: 1 })).toMatchObject(wrong)
+    expect((await get('')).body.books).toHaveLength(1)
     expect((await get('')).body.books[0].reading).toBe('wanted')
     expect((await send('PUT', id, { reading: 'now' })).body.reading).toBe('now')
   })

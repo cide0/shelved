@@ -290,6 +290,13 @@ describe('the answer of the borrower', () => {
     expect((await keep(jonas, id)).body.timesRead).toBe(4)
   })
 
+  it('“Keep it” takes away that they want to read it, as it counts as read then', async () => {
+    await db.update(loans).set({ reading: 'wanted' })
+    const { id, reading } = (await giveBack(jonas)).body
+    expect(reading).toBe('wanted')
+    expect((await keep(jonas, id)).body).toMatchObject({ reading: null, timesRead: 1 })
+  })
+
   it('“Remove it” takes it off the shelf', async () => {
     const { id } = (await giveBack(jonas)).body
     expect((await removeIt(jonas, id)).status).toBe(204)

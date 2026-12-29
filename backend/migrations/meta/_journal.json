@@ -183,6 +183,13 @@
       "when": 1798555697192,
       "tag": "0025_reading",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798564845188,
+      "tag": "0026_wanted_only_unread",
+      "breakpoints": true
     }
   ]
 }

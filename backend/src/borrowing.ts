@@ -176,9 +176,10 @@ export const keepReturned = (db: Database, user: number, id: number, zone: strin
     await lockUser(tx, user)
     const [copy] = await tx.select().from(books).where(isReturned(user, id)).for('update')
     if (copy) {
-      // It stays as "read, but not owned".
+      // It stays as "read, but not owned", so they no longer want to read it.
       const timesRead = Math.max(copy.timesRead, 1)
-      await tx.update(books).set({ returnedFrom: null, timesRead }).where(eq(books.id, id))
+      const reading = copy.reading === 'wanted' ? null : copy.reading
+      await tx.update(books).set({ returnedFrom: null, reading, timesRead }).where(eq(books.id, id))
       if (copy.timesRead === 0) await earn(tx, user, 'read', copy)
       await countRead(tx, user, zone, copy.timesRead, { ...copy, timesRead })
     }

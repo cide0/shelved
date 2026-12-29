@@ -271,5 +271,6 @@ function readOpinion(form: Unknown<Opinion>): { errors: FormErrors; opinion?: Op
   const { reading = null, timesRead, rating = null } = form
   const isRating = rating === null || isNumber(rating, 1, 5)
   if (!isReadingOrNull(reading) || !isRating || !isNumber(timesRead, 0, maxTimesRead)) return { errors: { ...errors, form: notValid } }
+  if (reading === 'wanted' && timesRead > 0) return { errors: { ...errors, form: notValid } }
   return wrongComment ? { errors } : { errors, opinion: { reading, timesRead, rating, comment } }
 }
