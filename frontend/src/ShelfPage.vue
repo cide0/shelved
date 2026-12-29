@@ -809,7 +809,7 @@ h1 {
   }
 
   .row {
-    margin: 20px 16px 12px;
+    margin: 20px 16px 22px;
   }
 
   h1 {
