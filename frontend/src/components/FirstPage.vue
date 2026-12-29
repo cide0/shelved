@@ -55,13 +55,13 @@ watch(size, fit, { flush: 'post' })
     </button>
     <ShownStars v-else-if="book.rating" class="stars" :stars="book.rating" />
     <p v-if="book.comment" class="comment">{{ book.comment }}</p>
-    <div v-if="book.timesRead || !book.owned || book.loan" class="marks">
+    <div class="marks">
       <span v-if="book.timesRead" class="mark">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500" /></svg>
         Read{{ book.timesRead > 1 ? ` ${book.timesRead} times` : '' }}
       </span>
       <LoanNote v-if="book.loan" class="mark not loan" :class="{ named: book.loan.person }" :loan="book.loan" :size="24" />
-      <span v-else-if="!book.owned" class="mark not">Not owned</span>
+      <span v-else class="mark not">{{ book.owned ? 'Owned' : 'Not owned' }}</span>
     </div>
     <div class="end">
       <span v-if="book.isbn">{{ isbnText(book.isbn) }}</span>

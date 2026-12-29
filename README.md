@@ -257,7 +257,7 @@ Notes: There is no message with a request and no date for giving a book back. An
   - If your edition has no preview, the one of another edition with the same title and author opens. Its pages can look different from your book.
   - Without the button, Google Books has no preview that the app may show.
 - **Open it:** Click or tap the closed book, or press Enter. If you have turned it or zoomed in, it first goes back to its whole cover.
-- **First page:** It shows the title, the author, the rating and your comment, or your friend's comment in one of their books. Below them, you see if you have read the book and how many times, "Not owned" if it isn't yours, and whether it is lent or borrowed. The ISBN is at the bottom. What you haven't filled in is left out.
+- **First page:** It shows the title, the author, the rating and your comment, or your friend's comment in one of their books. Below them, you see if you have read the book and how many times, and "Owned" or "Not owned". While the book is lent or borrowed, it says that instead. The ISBN is at the bottom. What you haven't filled in is left out.
   - Long texts get a little smaller so that everything fits. If that is not enough, for example on a phone held sideways, you can scroll the page.
 - **Ratings of your friends:** As soon as somebody else has rated the book too, the first page shows the average of all ratings instead of your own stars, with the numbers next to it, for example "4.2 from 6 ratings". With 4.2, four stars are full and the fifth is filled to 20%. Click the line to see who gave how many stars.
   - Only your own rating and those of your friends count, also in the books of a friend. So two people can see different numbers for the same book.
