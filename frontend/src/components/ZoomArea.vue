@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Shows its content as a whole at the start, and lets the user zoom and move it with the mouse or the fingers.
-import { onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { isCalm, isPhone } from '../device.ts'
 import {
   changeView,
@@ -42,6 +42,35 @@ const content = useTemplateRef('content')
 const view = shallowRef<View>()
 let sizes: Sizes
 
+/**
+ * On phones, drawing the shelf again with every step of a movement is too slow, most of all a big one. So the drawing of
+ * this view is moved and enlarged instead, until it would get blurry or nothing moves any more.
+ */
+const drawn = shallowRef<View>()
+const keepsDrawing = isPhone()
+let resting: ReturnType<typeof setTimeout> | undefined
+const css = ({ x, y, scale }: View) => `translate(${x}px, ${y}px) scale(${scale})`
+/** What turns the drawing into the view. */
+const shift = computed(() => {
+  if (!drawn.value || !view.value) return
+  const scale = view.value.scale / drawn.value.scale
+  return { scale, x: view.value.x - drawn.value.x * scale, y: view.value.y - drawn.value.y * scale }
+})
+
+/** Called with every step of a movement. */
+function keepDrawing() {
+  if (!keepsDrawing) return
+  if (!shift.value || shift.value.scale > 1.5 || shift.value.scale < 0.67) drawn.value = view.value
+  clearTimeout(resting)
+  resting = setTimeout(drawAgain, 150)
+}
+
+/** Everything is sharp again. */
+function drawAgain() {
+  clearTimeout(resting)
+  drawn.value = undefined
+}
+
 /** From the middle of a picked book to the upper end of its handle, when the view has come closer. */
 const handleRoom = 134
 
@@ -61,12 +90,15 @@ function measure() {
   const last = target ?? view.value
   stop()
   view.value = last ? resizeView(last, old, sizes) : wholeView(sizes)
+  drawAgain()
   before &&= resizeView(before, old, sizes)
   emit('change')
 }
 
 function change(from: Point, to: Point, factor?: number) {
-  if (view.value) view.value = changeView(view.value, sizes, from, to, factor)
+  if (!view.value) return
+  view.value = changeView(view.value, sizes, from, to, factor)
+  keepDrawing()
 }
 
 /** The same, but by the user. */
@@ -95,6 +127,7 @@ function fly(to: View, then?: () => void, time = 260) {
     const part = isCalm() ? 1 : Math.min(1, Math.max(0, (now - start) / time))
     // Exactly there at the end, as the whole view is known by its scale.
     view.value = part < 1 ? viewBetween(from, to, 1 - (1 - part) ** 3) : to
+    keepDrawing()
     if (part < 1) return void (flight = requestAnimationFrame(step))
     flight = target = undefined
     then?.()
@@ -188,6 +221,7 @@ onMounted(() => {
 onUnmounted(() => {
   observer.disconnect()
   stop()
+  drawAgain()
   endPress()
   for (const [name, listener] of Object.entries(listeners)) {
     window.removeEventListener(name, listener as EventListener)
@@ -203,6 +237,7 @@ defineExpose({
     stop()
     before = undefined
     if (view.value) view.value = wholeView(sizes)
+    drawAgain()
     emit('change')
   },
   /** The same, but gently, also if something has just been added to the content. */
@@ -264,13 +299,11 @@ defineExpose({
     @touchmove.prevent
     @dragstart.prevent
   >
-    <!-- No will-change here: with it, browsers enlarge a finished picture, which gets blurry. -->
-    <div
-      ref="content"
-      class="content"
-      :style="view && { transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }"
-    >
-      <slot />
+    <!-- With will-change, browsers enlarge a finished picture, which gets blurry. So it is not on the content itself. -->
+    <div class="mover" :class="{ kept: keepsDrawing }" :style="shift && { transform: css(shift) }">
+      <div ref="content" class="content" :style="view && { transform: css(drawn ?? view) }">
+        <slot />
+      </div>
     </div>
   </div>
 </template>
@@ -291,6 +324,20 @@ defineExpose({
 
 .area:active {
   cursor: grabbing;
+}
+
+.mover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.kept {
+  /* Its layer starts on a whole pixel with this. Otherwise, everything on it would be a bit blurry. */
+  width: 1px;
+  height: 1px;
+  will-change: transform;
 }
 
 .content {

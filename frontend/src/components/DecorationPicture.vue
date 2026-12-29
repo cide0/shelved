@@ -22,7 +22,7 @@ const stills: Partial<Record<DecorationKind, string>> = { candle: candleStill, l
 <template>
   <picture>
     <source v-if="stills[kind]" media="(prefers-reduced-motion: reduce)" :srcset="stills[kind]" />
-    <img :src="pictures[kind]" alt="" draggable="false" />
+    <img :class="{ moving: stills[kind] }" :src="pictures[kind]" alt="" draggable="false" />
   </picture>
 </template>
 
@@ -36,5 +36,12 @@ img {
 
 img {
   object-fit: contain;
+}
+
+/* On a layer of its own. Otherwise, browsers draw a big part of the shelf again with each picture of the animation. */
+@media (prefers-reduced-motion: no-preference) {
+  .moving {
+    will-change: opacity;
+  }
 }
 </style>

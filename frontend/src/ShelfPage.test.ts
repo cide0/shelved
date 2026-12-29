@@ -457,6 +457,29 @@ describe('moving a book', () => {
     expect(saved).toHaveLength(1)
   })
 
+  it('moves the drawing of the shelf on phones, and draws it again when it would get blurry and at the end', async () => {
+    isPhone = true
+    const { page, finger, transform } = await openForMouse()
+    const moved = () => page.get<HTMLElement>('.mover').element.style.transform
+    const scale = (text: string) => Number(/scale\((.+)\)/.exec(text)?.[1] ?? 1)
+    const second = { pointerId: 2, isPrimary: false }
+    await finger('pointerdown', 200, 340)
+    await finger('pointerdown', 300, 340, second)
+    await finger('pointermove', 310, 340, second)
+    const drawn = transform()
+    expect(moved()).toContain('scale(1)')
+    await finger('pointermove', 340, 340, second)
+    expect(transform()).toBe(drawn)
+    expect(scale(moved())).toBeCloseTo(140 / 110)
+    await finger('pointermove', 380, 340, second)
+    expect(scale(moved())).toBe(1)
+    expect(scale(transform()) / scale(drawn)).toBeCloseTo(180 / 110)
+    await finger('pointermove', 400, 340, second)
+    await wait(200)
+    expect(moved()).toBe('')
+    expect(scale(transform()) / scale(drawn)).toBeCloseTo(200 / 110)
+  })
+
   it('needs a finger to hold the book, which brings the shelf closer until a tap beside it', async () => {
     isPhone = true
     const { page, finger, transform, tap } = await openForMouse()

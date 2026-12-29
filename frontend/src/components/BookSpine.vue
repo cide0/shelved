@@ -81,14 +81,15 @@ const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'
         }"
         aria-hidden="true"
       >
-        <g v-for="layer in layers" :key="layer" :class="layer" :stroke-width="`${outlineWidth}em`">
-          <text
-            v-for="(row, i) in title.rows"
-            :key="i"
-            transform="rotate(-90)"
-            :x="`${-title.longest}em`"
-            :y="`${(i + 0.5) * line + below}em`"
-          >{{ row }}</text>
+        <g transform="rotate(-90)">
+          <g v-for="layer in layers" :key="layer" :class="layer" :stroke-width="`${outlineWidth}em`">
+            <text
+              v-for="(row, i) in title.rows"
+              :key="i"
+              :x="`${-title.longest}em`"
+              :y="`${(i + 0.5) * line + below}em`"
+            >{{ row }}</text>
+          </g>
         </g>
       </svg>
       <span class="hidden">{{ book.title }}</span>
@@ -118,6 +119,8 @@ const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'
 
   display: flex;
   overflow: hidden;
+  /* It clips the same, but nothing can scroll in it. That is less work for a browser with each step of the zoom. */
+  overflow: clip;
   width: var(--width);
   align-items: center;
   justify-content: flex-end;

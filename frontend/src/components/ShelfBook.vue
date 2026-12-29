@@ -128,8 +128,18 @@ button {
   position: relative;
 }
 
-/* The same spine again, but brighter. It is below the title, which gets brighter by its color. */
+/* As in BookSpine: less to do with each step of the zoom. */
+.hidden,
+.spine :deep(.hidden) {
+  overflow: clip;
+}
+
+/*
+ * The same spine again, but brighter. It is below the title, which gets brighter by its color. This and the shade below
+ * are only there while they can be seen, as they are work with each step of the zoom, even when they are transparent.
+ */
 .spine::before {
+  display: none;
   position: absolute;
   background: inherit;
   content: '';
@@ -140,11 +150,17 @@ button {
 
 /* Darkens a book, but not its frame. */
 .spine::after {
+  display: none;
   position: absolute;
   background: var(--color-shadow);
   content: '';
   inset: 0;
   opacity: var(--dimmed);
+}
+
+:is(.lit, .found, .held) .spine::before,
+.missed:not(.held) .spine::after {
+  display: block;
 }
 
 .missed:not(.held) {
@@ -264,6 +280,12 @@ button:focus-visible .spine {
   .held,
   .tipping {
     transition: var(--brightening);
+  }
+
+  /* Until the brightness has changed back. */
+  .spine::before,
+  .spine::after {
+    transition: display 0.16s allow-discrete;
   }
 
   .new button {
