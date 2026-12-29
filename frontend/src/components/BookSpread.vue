@@ -3,6 +3,7 @@
 import { computed } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import type { Rating } from '../../../shared/friends.ts'
+import { colorsOf } from '../covers.ts'
 import { lastSpread, leftPage, rightPage, type Page, type PageEvents } from '../opening/pages.ts'
 import { coveredByCover, shadows, type Shadow } from '../opening/sheet.ts'
 import { coverSizeOf, type Layout } from '../opening/layout.ts'
@@ -11,7 +12,7 @@ import BookPage from './BookPage.vue'
 import RoundSpine from './RoundSpine.vue'
 import TurningSheet from './TurningSheet.vue'
 
-const { pages, layout, cover, position, width, scale } = defineProps<{
+const { book, pages, layout, cover, position, width, scale } = defineProps<{
   book: Book
   pages: Page[]
   /** Those of the user and their friends. */
@@ -75,6 +76,8 @@ const rims = computed(() => ({
   '--rim-x': `${layout.width * (coverSize.value - 1)}px`,
   '--rim-y': `${(layout.height * (coverSize.value - 1)) / 2}px`,
 }))
+/** The right pages lie on the back of the cover. On an own cover, it has its own color. */
+const backColor = computed(() => colorsOf(book, 'back').ground)
 /** On phones, the spine folds away under the page. */
 const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, (cover - 0.15) / 0.5)) : 0))
 </script>
@@ -91,7 +94,7 @@ const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, 
     <div v-if="!single && cover === 1" class="half left" :style="shadowOf(shade.left)">
       <BookPage v-model:size="textSize" :book="book" :ratings="ratings" v-bind="left(spread)" v-on="listeners" />
     </div>
-    <div class="half right" :style="shadowOf(shade.right)">
+    <div class="half right" :style="{ '--book': backColor, ...shadowOf(shade.right) }">
       <BookPage
         v-model:size="textSize"
         :book="book"
