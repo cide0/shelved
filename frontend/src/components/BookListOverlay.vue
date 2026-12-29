@@ -6,6 +6,7 @@ import type { Person } from '../../../shared/friends.ts'
 import { isPhone } from '../device.ts'
 import { matches, wordsOf } from '../matching.ts'
 import AppOverlay from './AppOverlay.vue'
+import BookFilters, { type BookFilter } from './BookFilters.vue'
 import InputField from './InputField.vue'
 import LazyCover from './LazyCover.vue'
 import LoanNote from './LoanNote.vue'
@@ -28,9 +29,16 @@ const { compare } = new Intl.Collator('en', { numeric: true })
 const sorted = computed(() => [...books].sort((a, b) => compare(a.title, b.title) || compare(a.author, b.author)))
 
 const search = ref('')
+const filters = ref<BookFilter[]>([])
+/** Wanted and read books are shown together when both are chosen. A borrowed book belongs to somebody else. */
+function passes({ reading, timesRead, owned, loan }: Book) {
+  const [wanted, read, own] = (['wanted', 'read', 'owned'] as const).map((filter) => filters.value.includes(filter))
+  if (own && (!owned || loan?.kind === 'borrowed')) return false
+  return (!wanted && !read) || (wanted && reading === 'wanted') || (read && timesRead > 0)
+}
 const found = computed(() => {
   const words = wordsOf(search.value)
-  return sorted.value.filter((book) => matches(book, words))
+  return sorted.value.filter((book) => passes(book) && matches(book, words))
 })
 const emptyText = computed(() => {
   if (found.value.length) return ''
@@ -66,7 +74,7 @@ onBeforeUnmount(() => observer.disconnect())
 
 /** The first match is always visible, also after the user has scrolled down. */
 const content = useTemplateRef('content')
-watch(search, async () => {
+watch([search, filters], async () => {
   limit.value = rowsAtOnce
   await nextTick()
   content.value?.scrollIntoView({ block: 'start' })
@@ -99,7 +107,7 @@ const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', 
     </template>
     <div ref="content" class="books">
       <!-- On a phone, the keyboard would cover the books, so it only opens when the user wants it. -->
-      <form v-if="books.length" class="search" role="search" @submit.prevent="submitSearch">
+      <form v-if="books.length" class="search" role="search" @submit.prevent="submitSearch" @keydown.esc="endSearch">
         <InputField
           v-model="search"
           label="Search title or author"
@@ -112,10 +120,10 @@ const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', 
           enterkeyhint="search"
           maxlength="200"
           :autofocus="!isPhone()"
-          @keydown.esc="endSearch"
         >
           <template #icon><SearchIcon /></template>
         </InputField>
+        <BookFilters v-model="filters" class="filters" />
       </form>
       <p role="status">{{ emptyText }}</p>
       <ul v-if="shown.length">
@@ -178,6 +186,10 @@ const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', 
   padding-right: 8px;
 }
 
+.filters {
+  margin-top: 8px;
+}
+
 p {
   margin: 0;
   color: var(--color-text-muted);
@@ -209,6 +221,8 @@ button {
   align-items: center;
   padding: 8px;
   border: 0;
+  /* With the keyboard, a row does not end up behind the search and the filters. */
+  scroll-margin-top: 84px;
   border-radius: 12px;
   background: none;
   color: inherit;

@@ -196,6 +196,80 @@ it('counts all books of a very full shelf, also those whose rows are not there y
   expect(count()).toEqual(['70', '70 books'])
 })
 
+const filter = (name: string) => all('dialog [aria-label="Show only"] button').find((button) => button.textContent.trim() === name)!
+async function toggle(name: string) {
+  filter(name).click()
+  await flushPromises()
+}
+
+it.each([undefined, '8'])('filters the books, also together with the search (shelf %s)', async (id) => {
+  books = [
+    book(1, 'A wanted', 'Jane Austen', { reading: 'wanted', owned: false }),
+    book(2, 'B read', 'Jane Austen', { timesRead: 2, loan: { kind: 'lent' } }),
+    book(3, 'C both', 'Michael Ende', { reading: 'wanted', timesRead: 1 }),
+    book(4, 'D reading', 'Michael Ende', { reading: 'now' }),
+    // Even if it was owned, it would be somebody else's book.
+    book(5, 'E borrowed', 'Michael Ende', { timesRead: 1, loan: { kind: 'borrowed' } }),
+  ]
+  await open(id)
+  expect(filter('Read').getAttribute('aria-pressed')).toBe('false')
+  expect(titles()).toHaveLength(5)
+
+  await toggle('Want to read')
+  expect(titles()).toEqual(['A wanted', 'C both'])
+  expect(scrollIntoView).toHaveBeenCalled()
+  await toggle('Read')
+  expect(filter('Read').getAttribute('aria-pressed')).toBe('true')
+  expect(titles()).toEqual(['A wanted', 'B read', 'C both', 'E borrowed'])
+  await toggle('Owned')
+  expect(titles()).toEqual(['B read', 'C both'])
+  expect(count()).toEqual(['2', '2 books'])
+  await toggle('Want to read')
+  await search(field()!, 'ende')
+  expect(titles()).toEqual(['C both'])
+  await search(field()!, 'reading')
+  expect(status()).toBe('No matching books')
+  expect(count()).toEqual(['0', ''])
+
+  await search(field()!, '')
+  await toggle('Read')
+  expect(titles()).toEqual(['B read', 'C both', 'D reading'])
+  await toggle('Owned')
+  expect(titles()).toHaveLength(5)
+  await toggle('Read')
+  expect(titles()).toEqual(['B read', 'C both', 'E borrowed'])
+
+  // They are not kept for the next time.
+  all('dialog [aria-label="Close"]')[0]!.click()
+  await flushPromises()
+  await openList(id)
+  expect(titles()).toHaveLength(5)
+  expect(filter('Read').getAttribute('aria-pressed')).toBe('false')
+})
+
+it('shows the first rows again after a filter has changed', async () => {
+  books = Array.from({ length: 70 }, (_, index) => book(index + 1, `Book ${index + 1}`, 'Michael Ende'))
+  await open()
+  await reachEnd()
+  expect(titles()).toHaveLength(60)
+  await toggle('Owned')
+  expect(titles()).toHaveLength(30)
+  expect(count()).toEqual(['70', '70 books'])
+})
+
+it('keeps the filters when Esc ends the search, also from one of their buttons', async () => {
+  await open()
+  await search(field()!, 'momo')
+  await toggle('Owned')
+  const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+  filter('Owned').dispatchEvent(event)
+  await flushPromises()
+  expect(event.defaultPrevented).toBe(true)
+  expect(field()!.value).toBe('')
+  // All but the borrowed one.
+  expect(titles()).toHaveLength(5)
+})
+
 it('ends the search with the first Esc', async () => {
   await open()
   await search(field()!, 'momo')
@@ -255,5 +329,6 @@ it.each([
   await open(id)
   expect(status()).toBe(text)
   expect(field()).toBeNull()
+  expect(all('dialog [aria-label="Show only"]')).toEqual([])
   expect(count()).toEqual([])
 })
