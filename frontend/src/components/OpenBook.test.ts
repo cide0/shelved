@@ -5,6 +5,7 @@ import type { AtGoogle, Book, MovedBook } from '../../../shared/books.ts'
 import type { Entries, Quote } from '../../../shared/entries.ts'
 import type { Person, Rating } from '../../../shared/friends.ts'
 import { plainShelf } from '../../../shared/shelf.ts'
+import { playCoverClosing, playCoverOpening } from '../opening/coverSound.ts'
 import ShelfPage from '../ShelfPage.vue'
 import { user } from '../session.ts'
 import { letTimePass } from './testClock.ts'
@@ -12,6 +13,7 @@ import { addDialogs } from './testDialog.ts'
 import { createTestRouter } from './testRouter.ts'
 
 enableAutoUnmount(afterEach)
+vi.mock('../opening/coverSound.ts', () => ({ playCoverClosing: vi.fn(), playCoverOpening: vi.fn() }))
 
 const book = (id: number, more: Partial<Book> = {}): Book => ({
   id,
@@ -50,6 +52,8 @@ let answer: () => Response
 beforeEach(() => {
   addDialogs()
   letTimePass()
+  vi.mocked(playCoverClosing).mockClear()
+  vi.mocked(playCoverOpening).mockClear()
   books = [book(0), book(1), book(2)]
   entries = { quotes: [], notes: [] }
   ratings = []
@@ -390,7 +394,7 @@ describe('an open book', () => {
     await press(' ')
     const page = document.querySelector('dialog .first')!
     expect(page.querySelector('.stars')).toBeNull()
-    expect(page.querySelector('.mark')!.textContent!.trim()).toBe('Read')
+    expect([...page.querySelectorAll('.mark')].map((mark) => mark.textContent!.trim())).toEqual(['Read', 'Owned'])
     expect(page.textContent).not.toContain('ISBN')
   })
 
@@ -464,6 +468,20 @@ describe('an open book', () => {
       await drag(add, 300, 320, 700)
       expect(isFirstPage()).toBe(false)
     })
+
+    it('closes the cover with one sound, however far it is dragged, and with none if a page falls back', async () => {
+      const first = () => document.querySelector('.half .first')!
+      await send('pointerdown', first(), 1100)
+      await send('pointermove', dialog()!, 1080)
+      await send('pointerup', dialog()!, 1090, 0)
+      expect(playCoverClosing).not.toHaveBeenCalled()
+      await drag(first(), 1000, 1020, 1200, 1050, 1300)
+      expect(named('Open Book 1')).not.toBeNull()
+      expect(playCoverClosing).toHaveBeenCalledTimes(1)
+      // Now, it only turns the closed book.
+      await drag(named('Open Book 1')!, 700, 720, 760)
+      expect(playCoverOpening).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('goes back to the shelf with the X', async () => {
@@ -471,6 +489,32 @@ describe('an open book', () => {
     await press('Enter')
     await click(named('Close the book')!)
     expect(dialog()).toBeNull()
+  })
+
+  describe('the sounds of its cover', () => {
+    const played = () => [playCoverOpening, playCoverClosing].map((play) => vi.mocked(play).mock.calls.length)
+
+    it('are played once for opening and once for closing, but not for pages', async () => {
+      await takeOut()
+      expect(played()).toEqual([0, 0])
+      await click(named('Open Book 1')!)
+      await press('ArrowRight')
+      await press('ArrowLeft')
+      expect(played()).toEqual([1, 0])
+      await press('ArrowLeft')
+      expect(played()).toEqual([1, 1])
+      // Without animations, the cover lands at once.
+      expect(playCoverClosing).toHaveBeenCalledWith(0, 1)
+      await press('Escape')
+      expect(played()).toEqual([1, 1])
+    })
+
+    it('are also there when the open book goes back to the shelf', async () => {
+      await takeOut()
+      await press('Enter')
+      await press('Escape')
+      expect(played()).toEqual([1, 1])
+    })
   })
 })
 

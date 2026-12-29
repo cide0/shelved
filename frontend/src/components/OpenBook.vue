@@ -12,6 +12,7 @@ import { isCalm, isPhone } from '../device.ts'
 import { loadRatings } from '../entries.ts'
 import { useAnimations } from '../opening/animate.ts'
 import { changeCloseUp, roomOf, wholeBook, type CloseUp } from '../opening/closeUp.ts'
+import { playCoverClosing, playCoverOpening } from '../opening/coverSound.ts'
 import { useEntries } from '../opening/entries.ts'
 import { useGestures } from '../opening/gestures.ts'
 import {
@@ -272,6 +273,7 @@ const open = () =>
     if (wantsToLeave) return
     position.value = 0
     isSpread.value = true
+    playCoverOpening()
     await animate(900, (part) => (cover.value = ease(part)), () => wantsToLeave)
     if (wantsToLeave) return
     state.value = 'open'
@@ -282,7 +284,9 @@ const open = () =>
 async function shut() {
   state.value = 'moving'
   const from = cover.value
-  await animate(700 * from, (part) => (cover.value = from * (1 - ease(part))))
+  const time = 700 * from
+  playCoverClosing(isCalm() ? 0 : time / 1000, from)
+  await animate(time, (part) => (cover.value = from * (1 - ease(part))))
   isSpread.value = false
   const front = frontPlacing(openLayout.value, thickness.value)
   const rest = closedPlacing(layout.value, thickness.value)
