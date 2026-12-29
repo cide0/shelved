@@ -10,7 +10,8 @@ const freeAt = ref<number>()
 /** Won spins that are left. */
 const respins = ref(0)
 
-const isFree = computed(() => freeAt.value !== undefined && now.value >= freeAt.value)
+/** Whether the free spin is waiting. */
+export const isFree = computed(() => freeAt.value !== undefined && now.value >= freeAt.value)
 export const spinsLeft = computed(() => respins.value + (isFree.value ? 1 : 0))
 /** From the click on the wheel until it stands still. */
 export const turning = ref(false)

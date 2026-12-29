@@ -99,7 +99,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
 ### Your shelf
 
 - **Main page:** After the login, you see your own shelf. It is made of oak, has three compartments and no back wall. You see it from the left and a little from above, also when it gets longer or higher. In the shop, you can make it longer and higher and get other kinds of shelves, decorations and a dog, see "Shop".
-- **Menu bar:** It has the logo, your coins and the round buttons for the wheel, a new book and your profile. On computers, the bar is at the top of the page, with the logo on the left side and everything else on the right side. On phones, it is at the bottom, below the shelf, everything is spread evenly over its width, the plus is between your coins and the wheel, and your coins are a round button too, with only a coin on it.
+- **Menu bar:** It has the logo, your coins and the round buttons for the wheel, recommendations, a new book and your profile. On computers, the bar is at the top of the page, with the logo on the left side and everything else on the right side. On phones, it is at the bottom, below the shelf, everything is spread evenly over its width, the plus is between your coins and the recommendations, and your coins are a round button too, with only a coin on it. The wheel has no button there, as it is in the shop.
   - The logo always leads back to the start of your own shelf. On phones, the small icon of the app takes its place.
 - **Number of books:** Next to "Your shelf" you see how many books you have and how many fit on your shelf, for example "48 / 50". Books you have borrowed count too, and so do your own ones that are lent. Each side extension from the shop makes room for 25 more, and each top extension for 10 more. If you put one away in the shop, this room is gone until you place it again. The number can go above the limit, for example "51 / 50", when you put an extension away, or as described under "Borrowing books".
 - **Search your shelf:** Type a title or an author into the search field above the shelf. The books that match are highlighted while you type, and everything else on the shelf gets darker.
@@ -159,8 +159,8 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
   - After a click or tap, it stays open until you click beside it, click the button again or press the Esc key.
   - Its entries, such as "Wishlist" and "Friends", open on top of your shelf. The X, the Esc key or a click beside them closes them again.
   - A small yellow number at the button shows how many new notifications you have.
-- **Coins:** To the left of the round buttons, you see how many coins you have. On phones, there is only a round button with a coin, and the shop shows how many you have. How you earn them is described under "Coins". A click opens the shop, see "Shop".
-- **Wheel button:** The round button with the wheel, next to the plus, opens the wheel of fortune. It has a purple border while a spin is waiting. See "Wheel of Fortune".
+- **Coins:** To the left of the round buttons, you see how many coins you have. On phones, there is only a round button with a coin, and the shop shows how many you have. This button has a purple border there while a spin on the wheel is waiting. How you earn them is described under "Coins". A click opens the shop, see "Shop".
+- **Wheel button:** On computers, the round button with the wheel, next to your coins, opens the wheel of fortune. It has a purple border while a spin is waiting. On phones, you open the wheel in the shop. See "Wheel of Fortune".
 - **Address:** Each shelf has its own address with a fixed number, for example `/shelf/7`. It stays the same when you change your username. All other addresses, except a reset link, lead to your own shelf.
 
 Notes: Each change on your shelf is saved right away. If that doesn't work, a message says so and the app tries again every few seconds, as long as you stay on your shelf. If you change your shelf in two windows at once, books can end up in the same place. The app then finds a new place for one of them the next time you open the page. If a decoration is in the same place as a book, the book stays, and the decoration moves to the closest gap or is put away. If the new place of a decoration can't be saved, it goes back to where it was. The dog bed stays where you put it, and the app keeps trying to save it.
@@ -375,10 +375,10 @@ Click your coins in the menu bar to open the shop. It is there on every shelf yo
 
 | What you can buy | Coins |
 | --- | --- |
+| Wheel spin | 3,000 |
 | Random cover | 1,000 |
 | Shelf top extension | 1,500 |
 | Shelf side extension | 3,000 |
-| Wheel spin | 3,000 |
 | Dark wooden shelf | 2,000 |
 | Plastic shelf | 3,000 |
 | Candle | 1,000 |
@@ -392,14 +392,15 @@ Click your coins in the menu bar to open the shop. It is there on every shelf yo
 | R.I.P. | 8,000 |
 | Wiener dog | 10,000 |
 
-- **Categories:** The random cover is at the top. The extras follow, which are the two shelf extensions and the wheel spin, then the shelves, and then the decorations with the Wiener dog. Each category starts with the lowest price. Only the oak shelf comes before all other shelves, as everybody has it from the start, and the wheel spin is always the last of the extras.
+- **Categories:** The wheel of fortune is at the top, and the random cover is below it. The extras follow, which are the two shelf extensions, then the shelves, and then the decorations with the Wiener dog. Each category starts with the lowest price. Only the oak shelf comes before all other shelves, as everybody has it from the start.
 - **Buy something:** The price is the button. It is gray while you don't have enough coins. The app doesn't ask once more.
 - **Random cover:** A box drops in. Click or tap it to open it, and drag the book with your new cover out of it. On a keyboard, press Enter for both.
   - You only pay when you open the box. If you close the window before, you keep your coins. If you spend them somewhere else in the meantime, the box is gray until you have enough again.
   - There are 6,048 different covers. You never get the same one twice, and the card in the shop shows how many you have already.
   - Afterwards, "Unbox another" brings the next box, and "Done" closes the window. How you put a cover on a book is described under "Opening a book".
   - You can also make a cover yourself for 2,500 coins, but not in the shop. See "Creating a cover".
-- **Wheel spin:** The wheel of fortune opens right away with one more spin. You keep it until you use it, like a respin.
+- **Wheel of Fortune:** The card at the top says whether a spin is waiting. Then **Spin** closes the shop and opens the wheel, which costs nothing.
+  - Without a spin, it shows how long it takes until the next free one, and the button buys a spin. The wheel opens right away with it. You keep it until you use it, like a respin.
 - **Shelf side extension:** Your shelf gets longer on the right, with room for 25 more books, and the view shows the whole shelf with it. You can buy as many as you like, and put empty ones away again. All books stay where they are.
 - **Shelf top extension:** A small shelf goes on top of yours, with one row for 10 more books. It is as long as a side extension, or half of the first part. You can buy as many as you like of these too.
   - They stand next to each other from left to right. When the row is full, the next one starts a new row on top of it.
@@ -430,7 +431,7 @@ Notes: You can't give anything you bought back for coins or give it to somebody 
 
 ### Wheel of Fortune
 
-The round button with the wheel in the menu bar opens the wheel of fortune. It is there on every shelf you visit, on computers and phones.
+On computers, the round button with the wheel in the menu bar opens the wheel of fortune. On phones, you open it with the card at the top of the shop, see "Shop". Both are there on every shelf you visit.
 
 - **Spin:** Click the wheel to spin it, or press Enter or the space bar. The number in its middle shows how many spins you have left. Without one, the wheel is gray.
 - **Free spin:** You have one free spin a day. It comes back at midnight in the time zone of your device, and until then a countdown at the top shows how long that takes.
@@ -448,8 +449,8 @@ The round button with the wheel in the menu bar opens the wheel of fortune. It i
 | 3 respins | 6.0 % |
 
 - **Coins:** Won coins fly from the wheel up to the coin next to your balance, which glows and wiggles while they land. On computers, the number counts them.
-- **Respins:** They are more spins on the same wheel. You keep them until you use them. You can also buy a spin, see "Shop".
-- **The button:** It has a purple border and its wheel turns a little now and then while a free spin or a respin is waiting.
+- **Respins:** They are more spins on the same wheel. You keep them until you use them. When none is left, you can also buy a spin, see "Shop".
+- **The button:** It has a purple border and its wheel turns a little now and then while a free spin or a respin is waiting. On phones, the button with the coin has this border.
 - **Close the wheel:** The X, the Esc key or a click beside it closes it, but not while it is turning. While coins are still flying, you can close it already.
 - **Sideways:** If you hold your phone sideways, the wheel is next to the text instead of above it.
 

@@ -92,7 +92,7 @@ const show = async () => {
   await flushPromises()
   return { bar, overlay, wheel: overlay.get('.machine') }
 }
-const balance = (bar: VueWrapper) => bar.get('[data-balance]').text().replace('Shop, you have ', '')
+const balance = (bar: VueWrapper) => bar.get('[data-balance]').text().replace(/^Shop, you have |, a spin is waiting$/g, '')
 const button = (bar: VueWrapper) => bar.get('button[aria-label="Wheel of Fortune"]')
 /** The code that lets other coins fly is only loaded when they are there. */
 const flightLoaded = async () => {

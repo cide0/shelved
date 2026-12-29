@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Everything that can be bought. The price is the button. The wide card with the random cover is at the top. Below it are
-// the categories: the extras, the shelves and the decorations. Each of them starts with the lowest price, and sorts its
-// items by itself. Only the oak shelf, which everybody has, comes before all other shelves, and the wheel spin comes last,
-// so that the two extensions are next to each other.
+// Everything that can be bought. The price is the button. The slim card with the wheel is at the top, and the wide one with
+// the random cover follows. Below them are the categories: the extras, the shelves and the decorations. Each of them starts
+// with the lowest price, and sorts its items by itself. Only the oak shelf, which everybody has, comes before all other
+// shelves.
 import { computed, onMounted, reactive, ref, useId } from 'vue'
 import { decorationKinds, decorationNames, type DecorationKind } from '../../../shared/decorations.ts'
 import { plainShelf, type Extension, type ShelfType, type SoldType } from '../../../shared/shelf.ts'
@@ -28,7 +28,7 @@ import {
   type ShelfNews,
 } from '../ownShelf.ts'
 import { useSending } from '../sending.ts'
-import { buySpin } from '../spins.ts'
+import { buySpin, countdown, isFree, loadSpins, spinsLeft } from '../spins.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
 import CoinBalance from './CoinBalance.vue'
@@ -42,7 +42,7 @@ const emit = defineEmits<{
   close: []
   /** Shows the box with a random cover, which is only paid for when it is opened. */
   unbox: []
-  /** A spin is bought. */
+  /** Opens the wheel, for a spin that was waiting or was just bought. */
   spin: []
 }>()
 
@@ -60,6 +60,7 @@ onMounted(() => {
   void loadCollection()
   // It may have changed on another device, and is not known yet on the shelf of a friend.
   void loadOwnShelf()
+  void loadSpins()
 })
 
 const spin = reactive(
@@ -153,16 +154,13 @@ const extensions = computed(() => {
 /** The lowest price first. Items with the same price keep their order. */
 const byPrice = <T,>(items: readonly T[], priceOf: (item: T) => number) => [...items].sort((a, b) => priceOf(a) - priceOf(b))
 
-const extras = [
-  ...byPrice(
-    [
-      { item: 'section', name: 'Shelf side extension', side: 'side', books: 25 },
-      { item: 'top', name: 'Shelf top extension', side: 'top', books: 10 },
-    ] as const,
-    ({ item }) => prices[item],
-  ),
-  { item: 'spin' } as const,
-]
+const extras = byPrice(
+  [
+    { item: 'section', name: 'Shelf side extension', side: 'side', books: 25 },
+    { item: 'top', name: 'Shelf top extension', side: 'top', books: 10 },
+  ] as const,
+  ({ item }) => prices[item],
+)
 /** The dog has a card of its own. */
 const decorations = computed(() => byPrice([...stored.value, { kind: 'dog' } as const], ({ kind }) => prices[kind]))
 
@@ -187,6 +185,25 @@ const types = computed(() => {
   <AppOverlay title="Shop" size="wide" @close="emit('close')">
     <template #beside-title><CoinBalance class="balance" /></template>
     <div class="shop">
+      <section class="spin">
+        <WheelPicture class="wheel" />
+        <div>
+          <h3>Wheel of Fortune</h3>
+          <!-- Empty until the spins are known. The countdown is not read out every second. -->
+          <p>
+            <template v-if="spinsLeft > 1">{{ spinsLeft }} spins are waiting</template>
+            <template v-else-if="spinsLeft">{{ isFree ? 'Your free spin is ready' : 'A spin is waiting' }}</template>
+            <template v-else-if="countdown">Next free spin in <span class="time">{{ countdown }}</span></template>
+          </p>
+        </div>
+        <PriceButton v-if="!spinsLeft && countdown" :price="prices.spin" :disabled="spin.sending" @click="spin.send()">
+          <span class="hidden">Wheel spin, </span>
+        </PriceButton>
+        <AppButton v-else :disabled="!spinsLeft" @click="emit('spin')">
+          Spin<span class="hidden">, Wheel of Fortune</span>
+        </AppButton>
+        <p v-if="spin.errors.form" class="error" role="alert">{{ spin.errors.form }}</p>
+      </section>
       <section class="covers">
         <div class="fan" aria-hidden="true">
           <i v-for="example in examples" :key="example.cover.id" :style="{ '--drawing': drawingOf(example, 'front') }" />
@@ -210,50 +227,40 @@ const types = computed(() => {
       <section class="category" :aria-labelledby="`${headingId}-extras`">
         <h3 :id="`${headingId}-extras`">Extras</h3>
         <div class="items">
-          <template v-for="extra in extras" :key="extra.item">
-            <section v-if="extra.item === 'spin'" class="item spin">
-              <div class="picture" aria-hidden="true"><WheelPicture /></div>
-              <h4>Wheel spin</h4>
-              <PriceButton :price="prices.spin" :disabled="spin.sending" @click="spin.send()">
-                <span class="hidden">Wheel spin, </span>
+          <section v-for="extra in extras" :key="extra.item" class="item">
+            <div class="picture" aria-hidden="true"><ShelfPicture type="oak" :more="extra.side" /></div>
+            <div>
+              <h4>{{ extra.name }}</h4>
+              <p>Room for {{ extra.books }} more books</p>
+              <p v-if="extensions[extra.item].state" aria-live="polite">{{ extensions[extra.item].state }}</p>
+            </div>
+            <!-- The backend may have just said the same below. -->
+            <p v-if="extensions[extra.item].problem && !(task === extra.item && changing.errors.form)">
+              {{ extensions[extra.item].problem }}
+            </p>
+            <div class="pair">
+              <AppButton
+                v-if="extensions[extra.item].away"
+                variant="outlined"
+                :disabled="changing.sending"
+                @click="start(extra.item, true)"
+              >
+                Place it<span class="hidden">, {{ extra.name }}</span>
+              </AppButton>
+              <AppButton
+                v-if="extensions[extra.item].placed"
+                variant="outlined"
+                :disabled="changing.sending || Boolean(extensions[extra.item].problem)"
+                @click="putAway(extra.item, $event)"
+              >
+                Put away<span class="hidden">, {{ extra.name }}</span>
+              </AppButton>
+              <PriceButton :price="prices[extra.item]" :disabled="changing.sending" @click="start(extra.item)">
+                <span class="hidden">{{ extra.name }}, </span>
               </PriceButton>
-              <p v-if="spin.errors.form" class="error" role="alert">{{ spin.errors.form }}</p>
-            </section>
-            <section v-else class="item">
-              <div class="picture" aria-hidden="true"><ShelfPicture type="oak" :more="extra.side" /></div>
-              <div>
-                <h4>{{ extra.name }}</h4>
-                <p>Room for {{ extra.books }} more books</p>
-                <p v-if="extensions[extra.item].state" aria-live="polite">{{ extensions[extra.item].state }}</p>
-              </div>
-              <!-- The backend may have just said the same below. -->
-              <p v-if="extensions[extra.item].problem && !(task === extra.item && changing.errors.form)">
-                {{ extensions[extra.item].problem }}
-              </p>
-              <div class="pair">
-                <AppButton
-                  v-if="extensions[extra.item].away"
-                  variant="outlined"
-                  :disabled="changing.sending"
-                  @click="start(extra.item, true)"
-                >
-                  Place it<span class="hidden">, {{ extra.name }}</span>
-                </AppButton>
-                <AppButton
-                  v-if="extensions[extra.item].placed"
-                  variant="outlined"
-                  :disabled="changing.sending || Boolean(extensions[extra.item].problem)"
-                  @click="putAway(extra.item, $event)"
-                >
-                  Put away<span class="hidden">, {{ extra.name }}</span>
-                </AppButton>
-                <PriceButton :price="prices[extra.item]" :disabled="changing.sending" @click="start(extra.item)">
-                  <span class="hidden">{{ extra.name }}, </span>
-                </PriceButton>
-              </div>
-              <p v-if="task === extra.item && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
-            </section>
-          </template>
+            </div>
+            <p v-if="task === extra.item && changing.errors.form" class="error" role="alert">{{ changing.errors.form }}</p>
+          </section>
         </div>
       </section>
       <section class="category" :aria-labelledby="`${headingId}-shelves`">
@@ -408,6 +415,33 @@ p {
   min-height: 44px;
 }
 
+/* Slim, so that the random cover can be seen below it on phones too. Its button is as wide as the one there. */
+.spin {
+  display: grid;
+  align-items: center;
+  padding: 12px 24px 12px 16px;
+  border-radius: 12px;
+  background: var(--color-surface-raised);
+  column-gap: 14px;
+  grid-template-columns: auto minmax(0, 1fr) calc(50% - 12px);
+}
+
+.wheel {
+  width: 56px;
+  height: 58px;
+}
+
+/* The digits are equally wide, and the time only breaks as a whole, so that nothing moves every second. */
+.time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.spin .error {
+  margin-top: 4px;
+  grid-column: 2 / -1;
+}
+
 .covers {
   display: grid;
   overflow: hidden;
@@ -529,11 +563,6 @@ p {
   color: var(--color-danger);
 }
 
-/* Only as high as its content, as the extensions next to it have more text and buttons. */
-.spin {
-  align-self: start;
-}
-
 @container (min-width: 560px) {
   /* Two cards in the last row share all of it. */
   .item:nth-last-child(2):nth-child(3n + 1),
@@ -590,7 +619,7 @@ p {
     grid-column: span 1;
   }
 
-  .item:last-child:nth-child(2n + 1):not(.spin) {
+  .item:last-child:nth-child(2n + 1) {
     grid-column: 1 / -1;
     text-align: center;
 
@@ -603,37 +632,24 @@ p {
     padding-inline: 6px;
   }
 
-  /* Alone in its row, it is only as wide as its content, with the wheel on the left. */
+  /* The button is below the text here, and the wheel next to both. Even on narrow phones, the countdown fits into one line. */
   .spin {
-    display: grid;
-    width: fit-content;
-    max-width: 100%;
-    padding: 8px 14px 8px 10px;
-    column-gap: 14px;
-    grid-column: 1 / -1;
-    grid-template: 1fr auto auto 1fr / auto auto;
-    justify-self: center;
+    padding: 12px;
+    column-gap: 12px;
+    grid-template-columns: auto minmax(0, 1fr);
 
-    > .picture {
-      width: 104px;
-      height: auto;
-      grid-area: 1 / 1 / 5;
-    }
-
-    > h4 {
-      grid-area: 2 / 2;
+    > .wheel {
+      width: 66px;
+      height: 68px;
+      grid-row: span 2;
     }
 
     > button {
-      min-width: 108px;
-      margin: 0;
-      grid-area: 3 / 2;
+      margin-top: 8px;
     }
 
-    /* Breaks into lines instead of making the card wider. */
     > .error {
-      width: 0;
-      min-width: 100%;
+      margin-top: 8px;
       grid-column: 1 / -1;
     }
   }
@@ -656,8 +672,13 @@ p {
   }
 }
 
-/* So that "Change color" stays in one line. */
+/* So that "Wheel of Fortune" and "Change color" stay in one line. */
 @container (max-width: 320px) {
+  .spin > .wheel {
+    width: 60px;
+    height: 62px;
+  }
+
   .item button {
     padding-inline: 2px;
     font-size: 0.875rem;

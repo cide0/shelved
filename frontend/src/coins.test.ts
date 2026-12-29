@@ -76,6 +76,24 @@ describe('the balance in the menu bar', () => {
     expect(add!.text()).toBe('Add')
   })
 
+  it('has a marker while a spin is waiting, which only phones show', async () => {
+    const wait = (milliseconds: number) =>
+      fetchMock.mockImplementation(async (path: string) =>
+        Response.json(path === '/api/me/coins' ? { coins: 1000 } : { count: 0, wait: milliseconds, respins: 0 }),
+      )
+    wait(0)
+    const bar = show()
+    await flushPromises()
+    const shop = bar.get('[data-balance]')
+    expect(shop.classes()).toContain('ready')
+    expect(shop.text()).toBe('Shop, you have 1,000 coins, a spin is waiting')
+    wait(3_600_000)
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(shop.classes()).not.toContain('ready')
+    expect(shop.text()).toBe('Shop, you have 1,000 coins')
+  })
+
   it('lets only the coin wiggle and glow when coins are earned, but not at first and not for less', async () => {
     vi.useFakeTimers()
     const { button, icon, earn } = await showBalance()

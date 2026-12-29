@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// The button in the menu bar on computers, and the wheel itself. On phones, only the shop opens it.
 import { ref, shallowRef } from 'vue'
 import { user } from '../session.ts'
 import { spinsLeft, useClock } from '../spins.ts'
@@ -82,6 +83,14 @@ p {
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .wheel:hover g {
     transform: rotate(60deg);
+  }
+}
+
+/* The shop has the wheel here, and ShopButton.vue shows that a spin is waiting. When the wheel closes, the focus goes back
+   to that button. */
+@media (max-width: 759px), (max-height: 500px) {
+  .wheel {
+    display: none;
   }
 }
 

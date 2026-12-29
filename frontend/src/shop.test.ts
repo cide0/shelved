@@ -42,7 +42,7 @@ const jonas = { id: 8, username: 'Jonas', picture: null }
 const mushrooms = { id: 1, pattern: 'mushrooms-forest-3' }
 const plaid = { id: 2, pattern: 'plaid-cherry-1' }
 
-let state: { coins: number; respins: number; books: Book[]; covers: OwnCover[]; shelf: OwnShelf; friendShelf: ShelfLook }
+let state: { coins: number; wait: number; respins: number; books: Book[]; covers: OwnCover[]; shelf: OwnShelf; friendShelf: ShelfLook }
 let sent: [method: string, path: string, body: any][]
 /** Takes the place of the next answer to something that is sent. */
 let instead: (() => Response | Promise<Response>) | undefined
@@ -100,7 +100,7 @@ function answer(method: string, path: string, body: any): Response {
 beforeEach(() => {
   addDialogs()
   letTimePass()
-  state = { coins: 12_500, respins: 0, books: [book(1), book(2)], covers: [], shelf: { ...plainShelf, owned: [], sectionsAway: 0, topsAway: 0 }, friendShelf: plainShelf }
+  state = { coins: 12_500, wait: 9_000_000, respins: 0, books: [book(1), book(2)], covers: [], shelf: { ...plainShelf, owned: [], sectionsAway: 0, topsAway: 0 }, friendShelf: plainShelf }
   sent = []
   instead = undefined
   user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null, bookLanguage: 'en' }
@@ -109,7 +109,7 @@ beforeEach(() => {
     if (path.endsWith('/ratings')) return Response.json([])
     if (path.endsWith('/google')) return new Response('', { status: 500 })
     if (path === '/api/me/coins') return Response.json({ coins: state.coins })
-    if (path.startsWith('/api/wheel?')) return Response.json({ wait: 9_000_000, respins: state.respins })
+    if (path.startsWith('/api/wheel?')) return Response.json({ wait: state.wait, respins: state.respins })
     if (path === '/api/shelves/8') {
       return Response.json({ owner: jonas, books: state.books, shelf: state.friendShelf, borrowing: { available: [], asked: [], isShelfFull: false } })
     }
@@ -176,7 +176,7 @@ const click = async (text: string) => {
   await settle()
 }
 const title = () => textOf(all('dialog h2').at(-1))
-const balances = () => all('[data-balance], dialog .coins').map((element) => textOf(element)!.replace('Shop, you have ', ''))
+const balances = () => all('[data-balance], dialog .coins').map((element) => textOf(element)!.replace(/^Shop, you have |, a spin is waiting$/g, ''))
 /** The titles of the cards in each category of the shop, by the name that is read out for the category. */
 const categories = () =>
   Object.fromEntries(
@@ -206,12 +206,12 @@ describe('the shop', () => {
     expect(button('Wheel spin, 3,000 coins')!.disabled).toBe(false)
   })
 
-  it('has categories below the random cover, which is at the very top', async () => {
+  it('has the wheel at the very top, then the random cover, and the categories below', async () => {
     await open()
     await openShop()
-    expect(all('dialog h3').map(textOf)).toEqual(['Random cover', 'Extras', 'Shelves', 'Decorations'])
+    expect(all('dialog h3').map(textOf)).toEqual(['Wheel of Fortune', 'Random cover', 'Extras', 'Shelves', 'Decorations'])
     expect(categories()).toEqual({
-      Extras: ['Shelf top extension', 'Shelf side extension', 'Wheel spin'],
+      Extras: ['Shelf top extension', 'Shelf side extension'],
       Shelves: ['Dark wooden shelf', 'Plastic shelf'],
       Decorations: [
         'Candle', 'Hourglass', 'Plant pot', 'Cactus', 'Table clock', 'Lava lamp', 'Globe', 'Gramophone', 'R.I.P.', 'Wiener dog',
@@ -245,6 +245,50 @@ describe('the shop', () => {
     await open('8')
     await openShop()
     expect(title()).toBe('Shop')
+  })
+
+  it.each([
+    ['a free spin', 0, 0, 'Your free spin is ready'],
+    ['a won spin', 9_000_000, 1, 'A spin is waiting'],
+    ['several spins', 0, 3, '4 spins are waiting'],
+  ])('opens the wheel for %s without buying one', async (_name, wait, respins, text) => {
+    state = { ...state, wait, respins }
+    await open()
+    one('[data-balance]')!.focus()
+    await openShop()
+    expect(textOf(one('dialog .spin p'))).toBe(text)
+    expect(button('Wheel spin, 3,000 coins')).toBeUndefined()
+    await click('Spin, Wheel of Fortune')
+    await vi.waitFor(() => expect(title()).toBe('Wheel of Fortune'))
+    expect(all('dialog')).toHaveLength(1)
+    expect(sent).toEqual([])
+    expect(spinsLeft.value).toBe(respins + (wait ? 0 : 1))
+    expect(balances()).toEqual(['12,500 coins'])
+    // The button of the wheel is hidden on phones.
+    all('dialog button').find((close) => close.getAttribute('aria-label') === 'Close')!.click()
+    await settle()
+    expect(document.activeElement).toBe(one('[data-balance]'))
+  })
+
+  it('shows the countdown and sells a spin only when none is left', async () => {
+    await open()
+    await openShop()
+    expect(textOf(one('dialog .spin p'))).toMatch(/^Next free spin in 2h (30m 00|29m 5\d)s$/)
+    expect(one('dialog .spin [aria-live]')).toBeNull()
+    expect(button('Spin, Wheel of Fortune')).toBeUndefined()
+    expect(all('dialog .spin button').map(textOf)).toEqual(['Wheel spin, 3,000 coins'])
+  })
+
+  it('sells no spin while it is not known whether one is left', async () => {
+    const answers = fetch
+    vi.stubGlobal('fetch', (path: string, options?: RequestInit) =>
+      path.startsWith('/api/wheel?') ? Promise.reject(new Error()) : answers(path, options),
+    )
+    await open()
+    await openShop()
+    expect(textOf(one('dialog .spin p'))).toBe('')
+    expect(button('Wheel spin, 3,000 coins')).toBeUndefined()
+    expect(button('Spin, Wheel of Fortune')!.disabled).toBe(true)
   })
 
   it('opens the wheel with the bought spin', async () => {

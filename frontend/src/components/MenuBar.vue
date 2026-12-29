@@ -46,8 +46,7 @@ header {
     margin-right: 0;
   }
 
-  /* The slot has the plus, which is to the left of the wheel here. */
-  header > :deep(.wheel),
+  /* The slot has the plus, which is to the left of the recommendations here. */
   header > :deep(.recommendations),
   header > :deep(.menu) {
     order: 1;

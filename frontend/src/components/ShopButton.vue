@@ -1,14 +1,16 @@
 <script setup lang="ts">
-// The balance in the menu bar, on phones only its coin. It opens the shop, and the box for a random cover from there.
+// The balance in the menu bar, on phones only its coin. It opens the shop, and the box for a random cover from there. On
+// phones, it also shows that a spin is waiting, as the wheel is only in the shop there.
 import { ref, useTemplateRef, watch } from 'vue'
 import { balance, coinsFlying } from '../coins.ts'
 import { useCoinWiggle } from '../coinWiggle.ts'
+import { spinsLeft } from '../spins.ts'
 import CoinBalance from './CoinBalance.vue'
 import ShopOverlay from './ShopOverlay.vue'
 import UnboxOverlay from './UnboxOverlay.vue'
 
 const emit = defineEmits<{
-  /** A spin on the wheel was bought. */
+  /** Opens the wheel, for a spin that was waiting or was just bought. */
   spin: []
 }>()
 
@@ -37,11 +39,12 @@ function showSpin() {
     ref="shown"
     type="button"
     data-balance
-    :class="{ still: coinsFlying || wiggling }"
+    :class="{ still: coinsFlying || wiggling, ready: spinsLeft > 0 }"
     @click="open = 'shop'"
   >
     <span class="hidden">Shop, you have </span>
     <CoinBalance class="content" />
+    <span v-if="spinsLeft > 0" class="hidden waiting">, a spin is waiting</span>
   </button>
   <!-- Until the balance is loaded, so that the buttons beside it hardly move then. -->
   <span v-else class="space" />
@@ -67,6 +70,11 @@ button {
 
 .content {
   gap: 10px;
+}
+
+/* On computers, the wheel has a button of its own that says this. */
+.waiting {
+  display: none;
 }
 
 /* About as wide as a balance with four digits. */
@@ -100,6 +108,15 @@ button:active:not(.still) {
     justify-content: center;
     padding: 0;
     border-radius: 50%;
+  }
+
+  /* The same border as in WheelButton.vue. */
+  .ready {
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+  }
+
+  .waiting {
+    display: block;
   }
 
   .content > :deep(span) {
