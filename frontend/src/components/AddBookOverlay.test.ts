@@ -402,6 +402,7 @@ describe('a found book', () => {
       pages: '304',
       googleId: null,
       owned: true,
+      reading: null,
       timesRead: 0,
       rating: null,
       comment: '',
@@ -848,14 +849,15 @@ describe('the own details', () => {
 
   it('are sent along', async () => {
     const overlay = await details()
-    await overlay.page.get('input[type="checkbox"]').setValue(false)
+    await overlay.page.get('input[name="owned"]').setValue(false)
+    await overlay.page.get('input[name="reading"]').setValue(true)
     await overlay.click('One more time')
     await overlay.click('One more time')
     await overlay.click('One time less')
     await overlay.page.get('input[type="radio"][value="4"]').setValue(true)
     await overlay.input('Your comment').setValue('Good.')
     await overlay.submit()
-    expect(overlay.sent()).toMatchObject({ owned: false, timesRead: 1, rating: 4, comment: 'Good.' })
+    expect(overlay.sent()).toMatchObject({ owned: false, reading: 'now', timesRead: 1, rating: 4, comment: 'Good.' })
   })
 
   it('say in time how long a comment can be, but not for every letter', async () => {

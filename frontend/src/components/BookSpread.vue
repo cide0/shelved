@@ -6,7 +6,7 @@ import type { Rating } from '../../../shared/friends.ts'
 import { colorsOf } from '../covers.ts'
 import { lastSpread, leftPage, rightPage, type Page, type PageEvents } from '../opening/pages.ts'
 import { coveredByCover, shadows, type Shadow } from '../opening/sheet.ts'
-import { coverSizeOf, type Layout } from '../opening/layout.ts'
+import { coverSizeOf, foldShift, spineAngle, type Layout } from '../opening/layout.ts'
 import BookFront from './BookFront.vue'
 import BookPage from './BookPage.vue'
 import RoundSpine from './RoundSpine.vue'
@@ -67,8 +67,7 @@ const behind = computed(() => ({
   opacity: cover,
   '--opened': single.value ? 0 : coveredByCover(cover),
 }))
-// The closed book is in the middle of the screen, and so is the fold of the open one.
-const moved = computed(() => (single.value ? 0 : (layout.width / 2) * cover))
+const moved = computed(() => foldShift(layout, cover))
 /** The cover is bigger than the pages, by the same share as the closed book was in front of the user. */
 const coverSize = computed(() => coverSizeOf(layout))
 const rims = computed(() => ({
@@ -78,19 +77,18 @@ const rims = computed(() => ({
 }))
 /** The right pages lie on the back of the cover. On an own cover, it has its own color. */
 const backColor = computed(() => colorsOf(book, 'back').ground)
-/** On phones, the spine folds away under the page. */
-const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, (cover - 0.15) / 0.5)) : 0))
 </script>
 
 <template>
   <!-- It is always behind the cover and the pages, and disappears under them. -->
   <div v-if="cover < 1" class="under" :style="{ '--thickness': `${width * scale}px`, transform: `translateX(${moved}px)` }">
-    <div :style="{ transform: `rotateY(${spineAngle}deg) scale3d(${coverSize}, ${coverSize}, ${coverSize})` }">
+    <div :style="{ transform: `rotateY(${spineAngle(layout, cover)}deg) scale3d(${coverSize}, ${coverSize}, ${coverSize})` }">
       <RoundSpine class="spine" v-bind="{ book, width, scale }" />
     </div>
   </div>
   <div class="spread" :style="{ transform: `translateX(${moved}px)`, ...rims }">
-    <div class="behind" :style="behind" />
+    <!-- It would make the glow of a book darker that somebody is reading. -->
+    <div v-if="book.reading !== 'now'" class="behind" :style="behind" />
     <div v-if="!single && cover === 1" class="half left" :style="shadowOf(shade.left)">
       <BookPage v-model:size="textSize" :book="book" :ratings="ratings" v-bind="left(spread)" v-on="listeners" />
     </div>

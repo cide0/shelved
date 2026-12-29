@@ -15,6 +15,7 @@ import { changeCloseUp, roomOf, wholeBook, type CloseUp } from '../opening/close
 import { playCoverClosing, playCoverOpening } from '../opening/coverSound.ts'
 import { useEntries } from '../opening/entries.ts'
 import { useGestures } from '../opening/gestures.ts'
+import { closedOutline, glowOnShelf, openOutlines } from '../opening/glow.ts'
 import {
   backRotation,
   closedPlacing,
@@ -25,6 +26,7 @@ import {
   placingBetween,
   restRotation,
   spotOf,
+  viewDistance,
   widened,
   type Placing,
 } from '../opening/layout.ts'
@@ -60,6 +62,7 @@ import LikesOverlay from './LikesOverlay.vue'
 import LoanNote from './LoanNote.vue'
 import PreviewButton from './PreviewButton.vue'
 import RatingsOverlay from './RatingsOverlay.vue'
+import ReadingGlow from './ReadingGlow.vue'
 import RequestButton from './RequestButton.vue'
 import WriteEntryOverlay from './WriteEntryOverlay.vue'
 
@@ -683,6 +686,20 @@ async function removeAsked() {
   await goTo(Math.min(position.value, lastSpread(pages.value, layout.value.single)))
 }
 
+/** Around a book that somebody is reading. It starts as the glow that the book has on the shelf. */
+const glow = computed(() => {
+  if (item.book.reading !== 'now') return
+  const onShelf = shelfOpacity.value * Math.min(1, shelfBrightness.value)
+  const large = layout.value.width * 0.13
+  return {
+    outlines: isSpread.value
+      ? openOutlines(openLayout.value, thickness.value, cover.value, placing.value)
+      : [closedOutline(closedLayout.value, thickness.value, placing.value, closeUp.value)],
+    reach: large + (glowOnShelf * screen.scale - large) * (1 - arrived.value),
+    strength: 1 + (onShelf - 1) * (1 - out.value),
+  }
+})
+
 const origin = computed(() => {
   const at = (axis: 'x' | 'y') => `${layout.value[axis] + placing.value[axis] + closeUp.value[axis]}px`
   return `${at('x')} ${at('y')}`
@@ -710,7 +727,7 @@ const origin = computed(() => {
       '--below': `${layout.below}px`,
       // Seen straight on, wherever it is, so that no side of it appears too early.
       perspectiveOrigin: origin,
-      perspective: `${2400 * closeUp.scale}px`,
+      perspective: `${viewDistance * closeUp.scale}px`,
       opacity: visible,
     }"
     @cancel.self.prevent="leave"
@@ -722,6 +739,7 @@ const origin = computed(() => {
   >
     <EntriesFiller v-if="entries" :entries="entries" :layout="openLayout" :rights="rights" @filled="sections = $event" />
     <div class="dark" :style="{ opacity: arrived }" @click="clickBeside" />
+    <ReadingGlow v-if="glow" v-bind="glow" />
     <BookSpread
       v-if="isSpread"
       v-model:text-size="textSize"

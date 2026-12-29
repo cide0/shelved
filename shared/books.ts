@@ -65,8 +65,14 @@ export interface AtGoogle {
   previewId: string | null
 }
 
+/** What a book can be for its reader right now. */
+export const readings = ['now'] as const
+export type Reading = (typeof readings)[number]
+
 /** What a user can say about every book on their shelf, also about a borrowed one. */
 export interface Opinion {
+  /** Whether they are reading it right now. Any number of books can have that at the same time. */
+  reading: Reading | null
   timesRead: number
   /** 1 to 5 stars. */
   rating: number | null
@@ -79,7 +85,7 @@ export interface OwnDetails extends Opinion {
 }
 
 /** What a book has when the user says nothing else about it. */
-export const noOwnDetails: OwnDetails = { owned: true, timesRead: 0, rating: null, comment: '' }
+export const noOwnDetails: OwnDetails = { owned: true, reading: null, timesRead: 0, rating: null, comment: '' }
 
 /** The form for adding a book to the wishlist, with the texts as they were typed in. The backend finds the cover. */
 export interface DetailsForm {

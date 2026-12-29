@@ -23,6 +23,7 @@ const book = (id: number, more: Partial<Book> = {}): Book => ({
   pages: 200,
   googleId: null,
   owned: true,
+  reading: null,
   timesRead: 0,
   rating: null,
   comment: '',
@@ -52,6 +53,8 @@ let answer: () => Response
 beforeEach(() => {
   addDialogs()
   letTimePass()
+  // jsdom can't draw.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   vi.mocked(playCoverClosing).mockClear()
   vi.mocked(playCoverOpening).mockClear()
   books = [book(0), book(1), book(2)]
@@ -868,6 +871,40 @@ describe('the book of a friend', () => {
   })
 })
 
+describe('a book that somebody is reading', () => {
+  const glows = () => document.querySelectorAll('dialog .glow').length
+
+  it.each([undefined, '8'])('glows on the shelf, closed and open (shelf %s)', async (id) => {
+    const { onShelf } = await takeOut({ reading: 'now' }, id)
+    expect(onShelf().map((item) => item.classes('reading'))).toEqual([false, true, false])
+    expect(onShelf().map((item) => item.text().includes('Currently reading'))).toEqual([false, true, false])
+    expect([glows(), document.querySelector('dialog .spread')]).toEqual([1, null])
+    await click(named('Open Book 1')!)
+    expect([glows(), Boolean(document.querySelector('dialog .spread'))]).toEqual([1, true])
+  })
+
+  it('is marked in the form, and glows right after that', async () => {
+    const { onShelf } = await takeOut()
+    expect(glows()).toBe(0)
+    await click(button('Edit'))
+    const box = document.querySelector<HTMLInputElement>('dialog [name="reading"]')!
+    expect(box.checked).toBe(false)
+    await click(box)
+    answer = () => Response.json({ ...books[1], reading: 'now' })
+    await click(button('Save'))
+    expect(sent.at(-1)).toMatchObject(['PUT', '/api/books/1', { reading: 'now', timesRead: 0 }])
+    expect([glows(), onShelf()[1]!.classes('reading')]).toEqual([1, true])
+    await click(button('Edit'))
+    const again = document.querySelector<HTMLInputElement>('dialog [name="reading"]')!
+    expect(again.checked).toBe(true)
+    await click(again)
+    answer = () => Response.json(books[1])
+    await click(button('Save'))
+    expect(sent.at(-1)).toMatchObject(['PUT', '/api/books/1', { reading: null }])
+    expect([glows(), onShelf()[1]!.classes('reading')]).toEqual([0, false])
+  })
+})
+
 describe('editing a book', () => {
   const thicknessOf = () =>
     parseFloat(document.querySelector<HTMLElement>('dialog .book')!.style.getPropertyValue('--thickness'))
@@ -883,7 +920,7 @@ describe('editing a book', () => {
     answer = () => Response.json({ ...books[1], title: 'Momo', pages: 700, pose: null })
     await click(button('Save'))
     expect(sent).toEqual([
-      ['PUT', '/api/books/1', { title: 'Momo', author: 'Michael Ende', isbn: '', pages: '700', googleId: null, owned: true, timesRead: 0, rating: 2, comment: 'Old.', zone: expect.any(String) }],
+      ['PUT', '/api/books/1', { title: 'Momo', author: 'Michael Ende', isbn: '', pages: '700', googleId: null, owned: true, reading: null, timesRead: 0, rating: 2, comment: 'Old.', zone: expect.any(String) }],
     ])
     // It stays in the middle and shows what is new.
     expect(document.querySelectorAll('dialog')).toHaveLength(1)

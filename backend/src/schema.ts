@@ -14,7 +14,7 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
-import type { CoverSize } from '../../shared/books.ts'
+import type { CoverSize, Reading } from '../../shared/books.ts'
 import type { DecorationKind, DecorationPlace } from '../../shared/decorations.ts'
 import type { Design } from '../../shared/designs.ts'
 import type { Dog } from '../../shared/dog.ts'
@@ -115,6 +115,8 @@ export const books = pgTable(
     // The place on the shelf. The browser works it out, so it is empty until then.
     pose: jsonb('pose').$type<Pose>(),
     owned: boolean('owned').notNull(),
+    // Only while the user is reading it.
+    reading: text('reading').$type<Reading>(),
     timesRead: integer('times_read').notNull(),
     // 1 to 5 stars.
     rating: integer('rating'),
@@ -300,6 +302,7 @@ export const loans = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     // The same as in the table of the books, but on the shelf of the borrower.
     pose: jsonb('pose').$type<Pose>(),
+    reading: text('reading').$type<Reading>(),
     timesRead: integer('times_read').notNull().default(0),
     rating: integer('rating'),
     comment: text('comment').notNull().default(''),

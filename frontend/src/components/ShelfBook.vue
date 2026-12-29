@@ -45,6 +45,11 @@ watch(
 )
 onUnmounted(() => cancelAnimationFrame(frame))
 
+const label = computed(() => {
+  const { author, reading, loan } = item.book
+  return [` by ${author}`, reading === 'now' && 'Currently reading', loan && loanText(loan)].filter(Boolean).join('. ')
+})
+
 const style = computed(() => {
   const { x, y, angle } = seen.value
   const radians = (angle * Math.PI) / 180
@@ -64,10 +69,13 @@ const style = computed(() => {
 </script>
 
 <template>
-  <li :class="{ held, tipping: isTipping, lent: item.book.loan?.kind === 'lent' }" :style="style">
+  <li
+    :class="{ held, tipping: isTipping, lent: item.book.loan?.kind === 'lent', reading: item.book.reading === 'now' }"
+    :style="style"
+  >
     <button type="button">
       <BookSpine :book="item.book" :width="item.width" />
-      <span class="hidden">{{ ` by ${item.book.author}${item.book.loan ? `. ${loanText(item.book.loan)}` : ''}` }}</span>
+      <span class="hidden">{{ label }}</span>
     </button>
   </li>
 </template>
@@ -159,6 +167,33 @@ button {
 
 .lent.held {
   --shown: 1;
+}
+
+/* The glow of a book that somebody is reading, also on the books next to it. It never moves and only consists of
+   shadows, as the shelf is drawn again with every step of the zoom. OpenBook goes on with the same one. */
+.reading {
+  /* Its own shadow would make the glow darker. */
+  --depth: 0px;
+  --blur: 0px;
+
+  z-index: 1;
+}
+
+.reading button {
+  position: relative;
+}
+
+.reading button::before {
+  position: absolute;
+  border-radius: 3px;
+  box-shadow:
+    0 0 16px 8px color-mix(in srgb, var(--color-accent) 80%, transparent),
+    0 0 4px 5px var(--color-accent);
+  content: '';
+  /* It starts below the edges of the book, as its ends are curved. */
+  inset: 3px;
+  opacity: calc(var(--shown) * (1 - var(--dimmed)));
+  pointer-events: none;
 }
 
 /* The frame of a new book is as thick as the one of a picked book, which also has a handle. */

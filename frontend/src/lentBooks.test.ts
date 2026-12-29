@@ -29,6 +29,7 @@ const book = (id: number, more: Partial<Book> = {}): Book => ({
   pages: 200,
   googleId: null,
   owned: more.loan?.kind !== 'borrowed',
+  reading: null,
   timesRead: 0,
   rating: null,
   comment: '',
@@ -175,14 +176,15 @@ describe('opened', () => {
     await takeOut(1)
     expect(textOf('.below .loan')).toBe('JBorrowed from Jonas')
     await click(button('Edit')!)
-    expect(labels()).toEqual(['Times read', 'Your rating', '', '', '', '', '', 'Your comment'])
+    expect(labels()).toEqual(['I’m currently reading this book', 'Times read', 'Your rating', '', '', '', '', '', 'Your comment'])
     expect(button('Delete book')).toBeUndefined()
+    await click(document.querySelector<HTMLElement>('[name="reading"]')!)
     await click(named('One more time')!)
-    const saved = { ...books[1], timesRead: 1 }
+    const saved = { ...books[1], reading: 'now', timesRead: 1 }
     answer = () => Response.json(saved)
     document.querySelector('dialog form')!.dispatchEvent(new Event('submit'))
     await flushPromises()
-    expect(sent).toEqual([['PUT', '/api/books/1/opinion', { timesRead: 1, rating: null, comment: '', zone: expect.any(String) }]])
+    expect(sent).toEqual([['PUT', '/api/books/1/opinion', { reading: 'now', timesRead: 1, rating: null, comment: '', zone: expect.any(String) }]])
     expect(page.findComponent(ShelfBooks).props('books')[1]).toEqual(saved)
   })
 

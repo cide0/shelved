@@ -23,6 +23,7 @@ const plain: Book = {
   pages: 200,
   googleId: null,
   owned: true,
+  reading: null,
   timesRead: 0,
   rating: null,
   comment: '',

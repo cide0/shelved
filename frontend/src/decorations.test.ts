@@ -16,7 +16,7 @@ enableAutoUnmount(afterEach)
 
 /** 21 of these fit on a board. */
 const book = (id: number, more: Partial<Book> = {}): Book => ({
-  id, title: `Book ${id}`, author: 'Michael Ende', isbn: null, pages: 9999, googleId: null, owned: true, timesRead: 0,
+  id, title: `Book ${id}`, author: 'Michael Ende', isbn: null, pages: 9999, googleId: null, owned: true, reading: null, timesRead: 0,
   rating: null, comment: '', coverUrl: null, coverSize: null, spineColor: '#7A5BD0', textColor: '#FFFFFF', height: 140, pose: null, ...more,
 })
 const books = (count: number) => Array.from({ length: count }, (_, i) => book(i + 1))

@@ -21,9 +21,9 @@ const isBorrowed = book.loan?.kind === 'borrowed'
 /** Who has the book, so that it can't be deleted. */
 const borrower = isBorrowed ? undefined : book.loan?.person?.username
 
-const { title, author, isbn, pages, owned, timesRead, rating, comment } = book
+const { title, author, isbn, pages, owned, reading, timesRead, rating, comment } = book
 const details = ref({ title, author, isbn: isbn ?? '', pages: pages ? String(pages) : '' })
-const own = ref<OwnDetails>({ owned, timesRead, rating, comment })
+const own = ref<OwnDetails>({ owned, reading, timesRead, rating, comment })
 
 /** With the ISBN of another book, it is no longer the book at Google. The backend decides the same. */
 const googleId = computed(() => {
@@ -36,8 +36,8 @@ const room = inject(roomCheck, undefined)
 const saving = reactive(
   useSending(async () => {
     const show = (saved: Book) => emit('saved', saved)
-    const { timesRead, rating, comment } = own.value
-    if (isBorrowed) return saveOpinion(book.id, { timesRead, rating, comment }, show)
+    const { owned, ...opinion } = own.value
+    if (isBorrowed) return saveOpinion(book.id, opinion, show)
     const noRoom = room?.forEdited(book, Number(details.value.pages) || null)
     if (noRoom) return noRoom
     return editBook(book.id, { ...details.value, ...own.value, googleId: googleId.value }, show)

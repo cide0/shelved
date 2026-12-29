@@ -34,8 +34,8 @@ const befriend = (a: typeof mira, b: typeof mira) =>
 
 const details = { title: 'Momo', author: 'Michael Ende', isbn: '9783522202107', pages: 300, googleId: 'XvApAQAAMAAJ' }
 const look = { coverUrl: 'https://example.com/a.jpg', coverSize: null, spineColor: '#A31C0E', textColor: '#FFFFFF', height: 140 }
-const owners = { owned: true, timesRead: 2, rating: 5, comment: 'Mine.', pose: { x: 100, y: 121, angle: 0 } }
-const theirs = { timesRead: 0, rating: 3, comment: 'Theirs.', pose: { x: 500, y: 315, angle: 90 } }
+const owners = { owned: true, reading: null, timesRead: 2, rating: 5, comment: 'Mine.', pose: { x: 100, y: 121, angle: 0 } }
+const theirs = { reading: 'now' as const, timesRead: 0, rating: 3, comment: 'Theirs.', pose: { x: 500, y: 315, angle: 90 } }
 const createBook = async (owner: typeof mira, more: object = {}) =>
   (await db.insert(books).values({ ownerId: owner.id, ...details, ...look, ...owners, ...more }).returning())[0]!.id
 

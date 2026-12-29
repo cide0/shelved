@@ -15,7 +15,7 @@ import ShelfPage from './ShelfPage.vue'
 enableAutoUnmount(afterEach)
 
 const book: Book = {
-  id: 1, title: 'Momo', author: 'Michael Ende', isbn: null, pages: 300, googleId: null, owned: true, timesRead: 0,
+  id: 1, title: 'Momo', author: 'Michael Ende', isbn: null, pages: 300, googleId: null, owned: true, reading: null, timesRead: 0,
   rating: null, comment: '', coverUrl: null, coverSize: null, spineColor: '#7A5BD0', textColor: '#FFFFFF', height: 140, pose: null,
 }
 const jonas = { id: 8, username: 'Jonas', picture: null }

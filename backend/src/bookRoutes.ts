@@ -8,6 +8,7 @@ import {
   maxText,
   maxTimesRead,
   maxTopBooks,
+  readings,
   readIsbn,
   shelfFull,
   type BookDetails,
@@ -17,6 +18,7 @@ import {
   type Opinion,
   type OwnBooks,
   type OwnDetails,
+  type Reading,
 } from '../../shared/books.ts'
 import { bayAt, bayWith, type Pose } from '../../shared/shelf.ts'
 import { cleanLines, isVisible } from '../../shared/text.ts'
@@ -258,13 +260,16 @@ function readForm(form: Unknown<BookForm>): { errors: FormErrors; book?: BookDet
   return { errors, book: { ...details, owned, ...opinion } }
 }
 
+const isReadingOrNull = (value: unknown): value is Reading | null =>
+  value === null || readings.some((reading) => reading === value)
+
 /** Only what a user can say about every book on their shelf. */
 function readOpinion(form: Unknown<Opinion>): { errors: FormErrors; opinion?: Opinion } {
   const comment = cleanLines(textOf(form.comment))
   const wrongComment = tooLong(comment, maxComment)
   const errors: FormErrors = wrongComment ? { comment: wrongComment } : {}
-  const { timesRead, rating = null } = form
+  const { reading = null, timesRead, rating = null } = form
   const isRating = rating === null || isNumber(rating, 1, 5)
-  if (!isRating || !isNumber(timesRead, 0, maxTimesRead)) return { errors: { ...errors, form: notValid } }
-  return wrongComment ? { errors } : { errors, opinion: { timesRead, rating, comment } }
+  if (!isReadingOrNull(reading) || !isRating || !isNumber(timesRead, 0, maxTimesRead)) return { errors: { ...errors, form: notValid } }
+  return wrongComment ? { errors } : { errors, opinion: { reading, timesRead, rating, comment } }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { computed, useId } from 'vue'
 import type { FormErrors } from '../../../shared/accounts.ts'
 import { maxComment, maxTimesRead, type OwnDetails } from '../../../shared/books.ts'
 import CountField from './CountField.vue'
@@ -13,11 +13,15 @@ defineProps<{
 }>()
 const id = useId()
 const book = defineModel<OwnDetails>({ required: true })
+const isReading = computed({
+  get: () => book.value.reading === 'now',
+  set: (isReading) => (book.value.reading = isReading ? 'now' : null),
+})
 </script>
 
 <template>
   <div v-if="!isBorrowed">
-    <label class="owned">
+    <label class="check">
       <input
         v-model="book.owned"
         type="checkbox"
@@ -29,13 +33,17 @@ const book = defineModel<OwnDetails>({ required: true })
     </label>
     <p v-if="errors.owned" :id="id" class="error" role="alert">{{ errors.owned }}</p>
   </div>
+  <label class="check">
+    <input v-model="isReading" type="checkbox" name="reading" />
+    I’m currently reading this book
+  </label>
   <CountField v-model="book.timesRead" label="Times read" :max="maxTimesRead" />
   <StarRating v-model="book.rating" />
   <LongTextField v-model="book.comment" label="Your comment" name="comment" :max="maxComment" :error="errors.comment" />
 </template>
 
 <style scoped>
-.owned {
+.check {
   display: flex;
   min-height: 48px;
   align-items: center;
@@ -49,18 +57,18 @@ const book = defineModel<OwnDetails>({ required: true })
 }
 
 @media (hover: hover) {
-  .owned:hover {
+  .check:hover {
     border-color: var(--color-text);
   }
 }
 
-.owned:has(:focus-visible) {
+.check:has(:focus-visible) {
   border-color: var(--color-accent);
   outline: 2px solid var(--color-accent);
   outline-offset: -1px;
 }
 
-.owned:has([aria-invalid]) {
+.check:has([aria-invalid]) {
   border-color: var(--color-danger);
 }
 

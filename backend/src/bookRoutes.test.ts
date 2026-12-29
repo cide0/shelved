@@ -103,6 +103,7 @@ describe('adding a book', () => {
       height: 139,
       pose: null,
       owned: true,
+      reading: null,
       timesRead: 2,
       rating: 5,
       comment: 'Every year.',
@@ -186,6 +187,8 @@ describe('adding a book', () => {
     { timesRead: 1.5 },
     { timesRead: '2' },
     { rating: 0 },
+    { reading: 'later' },
+    { reading: true },
     { rating: 6 },
     { rating: 2.5 },
     { owned: 'yes' },
@@ -315,6 +318,16 @@ async function send(method: string, id: unknown, fields?: object, cookie = mira.
 }
 
 describe('editing a book', () => {
+  it('can say that the user is reading it right now, also about several books', async () => {
+    const [first, second] = [(await add({ reading: 'now' })).body, (await add({ reading: 'now' })).body]
+    expect((await get('')).body.books.map(({ reading }: Book) => reading)).toEqual(['now', 'now'])
+    const change = async (fields: object) => (await send('PUT', first.id, fields)).body.reading
+    // Whoever has read it once more says themselves if they are done with it.
+    expect(await change({ reading: 'now', timesRead: 3 })).toBe('now')
+    expect(await change({ reading: null })).toBeNull()
+    expect((await get('')).body.books.map(({ id, reading }: Book) => [id, reading])).toEqual([[first.id, null], [second.id, 'now']])
+  })
+
   it('saves the form and keeps the cover, colors, height and place', async () => {
     vi.mocked(findCover).mockResolvedValueOnce(cover)
     const old = (await add()).body

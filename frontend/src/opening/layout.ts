@@ -30,6 +30,8 @@ export interface Layout {
   below: number
 }
 
+const limit = (value: number) => Math.min(1, Math.max(0, value))
+
 /** Covers outside of these shapes get stripes in the color of the book, as nobody could read on such pages. */
 const shapes = { min: 0.55, max: 1 }
 /** Narrower pages have no room for the buttons of a quote. */
@@ -143,6 +145,15 @@ const rim = 8
  */
 export const coverSizeOf = ({ width }: Layout): number => (width + rim) / width
 
+/** How far the user's eye is from the screen, for the perspective. */
+export const viewDistance = 2400
+
+/** How far the open book is moved to the right, as its fold ends in the middle of the screen. On phones, the page stays there. */
+export const foldShift = ({ single, width }: Layout, cover: number): number => (single ? 0 : (width / 2) * cover)
+
+/** By how many degrees the spine is turned while the cover opens. On phones, it folds away under the page. */
+export const spineAngle = ({ single }: Layout, cover: number): number => (single ? -90 * limit((cover - 0.15) / 0.5) : 0)
+
 /** How far the cover of the open book is above its pages. Browsers would mix them up otherwise. */
 export const coverLift = 1
 
@@ -187,8 +198,6 @@ export const spotOf = ({ x, y, angle }: Pose, height: number, { left, top, scale
 
 /** Slow at both ends. */
 export const ease = (part: number): number => (part < 0.5 ? 4 * part ** 3 : 1 - (2 - 2 * part) ** 3 / 2)
-
-const limit = (value: number) => Math.min(1, Math.max(0, value))
 
 export interface Flight extends Placing {
   /** How far it is pulled out, from 0 to 1. Until then, only its spine can be seen. */

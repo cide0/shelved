@@ -19,6 +19,7 @@ const book = (id: number, title: string, author: string, more: Partial<Book> = {
   pages: 200,
   googleId: null,
   owned: true,
+  reading: null,
   timesRead: 0,
   rating: null,
   comment: '',
@@ -132,6 +133,13 @@ it.each([
   expect(titles()).toEqual(['Emil', 'Émile', 'momo', 'Part 2', 'Part 10', 'Zorro'])
   expect(rows()[0]!.querySelector('.text')!.textContent).toBe('EmilErich KästnerBorrowed')
   expect(rows()[2]!.querySelector('.text')!.textContent).toContain('Lent to Anna')
+})
+
+it.each([undefined, '8'])('highlights the books that its user is reading (shelf %s)', async (id) => {
+  books = [book(1, 'Emil', 'Erich Kästner', { reading: 'now' }), book(2, 'Momo', 'Michael Ende')]
+  await open(id)
+  expect(rows().map((row) => row.classList.contains('reading'))).toEqual([true, false])
+  expect(rows().map((row) => row.querySelector('.text .hidden')?.textContent)).toEqual(['Currently reading', undefined])
 })
 
 it('finds the same books as the search of the shelf, and starts empty each time', async () => {

@@ -262,6 +262,7 @@ describe('putting a wish on the shelf', () => {
       height: 139,
       pose: null,
       owned: true,
+      reading: null,
       timesRead: 0,
       rating: null,
       comment: '',

@@ -43,7 +43,7 @@ const createBook = async (owner: typeof mira, more: Partial<typeof books.$inferI
 const createBooks = (owner: typeof mira, count: number) =>
   db.insert(books).values(Array.from({ length: count }, () => ({ ownerId: owner.id, ...details, ...look })))
 
-const owners = { timesRead: 2, rating: 5, comment: 'Mine.', pose: { x: 100, y: 121, angle: 0 }, pages: 300 }
+const owners = { reading: null, timesRead: 2, rating: 5, comment: 'Mine.', pose: { x: 100, y: 121, angle: 0 }, pages: 300 }
 
 beforeAll(async () => {
   db = await createTestDatabase()
@@ -83,7 +83,7 @@ const shelfOf = async (who: typeof mira) => (await send(who, 'GET', 'books')).bo
 const visit = async (who: typeof mira, owner: typeof mira) => (await send(who, 'GET', `shelves/${owner.id}`)).body
 
 const form = { ...details, isbn: '', pages: '300', googleId: null, rating: null }
-const opinion = { timesRead: 1, rating: 3, comment: 'Theirs.' }
+const opinion = { reading: 'now', timesRead: 1, rating: 3, comment: 'Theirs.' }
 const giveOpinion = (who: typeof mira, fields: object = opinion) => send(who, 'PUT', `books/${book}/opinion`, fields)
 const gone = { status: 404, body: { errors: { form: 'This book is no longer on your shelf.' } } }
 
@@ -92,7 +92,7 @@ describe('a lent book', () => {
     const same = { id: book, title: 'Momo', author: 'Michael Ende', isbn: null, googleId: null, coverUrl: null, coverSize: null, ...look }
     const lent = { ...same, ...owners, owned: true, loan: { kind: 'lent', person: jonas.person } }
     expect(await shelfOf(mira)).toEqual([lent])
-    const borrowed = { ...same, pages: 300, owned: false, timesRead: 0, rating: null, comment: '', pose: null }
+    const borrowed = { ...same, pages: 300, owned: false, reading: null, timesRead: 0, rating: null, comment: '', pose: null }
     const own = await createBook(jonas)
     const [first, second] = await shelfOf(jonas)
     expect(first).toMatchObject({ id: own })
@@ -147,10 +147,20 @@ describe('the opinion of the borrower', () => {
     expect((await visit(leni, jonas)).books[0]).toMatchObject(opinion)
   })
 
+  it('can say something else than the owner about who is reading the book', async () => {
+    const readingOf = async () => [(await shelfOf(mira))[0].reading, (await shelfOf(jonas))[0].reading]
+    await giveOpinion(jonas)
+    expect(await readingOf()).toEqual([null, 'now'])
+    await send(mira, 'PUT', `books/${book}`, { ...form, reading: 'now' })
+    await giveOpinion(jonas, { ...opinion, reading: null })
+    expect(await readingOf()).toEqual(['now', null])
+    expect([(await visit(anna, mira)).books[0].reading, (await visit(leni, jonas)).books[0].reading]).toEqual(['now', null])
+  })
+
   it('is checked like the one of the owner', async () => {
     const comment = 'x'.repeat(501)
     expect((await giveOpinion(jonas, { ...opinion, comment })).body.errors).toEqual({ comment: 'Use at most 500 characters.' })
-    for (const wrong of [{ rating: 6 }, { timesRead: -1 }, { timesRead: '1' }]) {
+    for (const wrong of [{ rating: 6 }, { reading: 'yes' }, { timesRead: -1 }, { timesRead: '1' }]) {
       const { status, body } = await giveOpinion(jonas, { ...opinion, ...wrong })
       expect([status, body.errors.form]).toEqual([400, 'This request is not valid.'])
     }

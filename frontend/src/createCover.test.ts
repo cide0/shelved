@@ -47,6 +47,7 @@ const book = (id: number, more: Partial<Book> = {}): Book => ({
   pages: 200,
   googleId: null,
   owned: true,
+  reading: null,
   timesRead: 0,
   rating: null,
   comment: '',

@@ -56,7 +56,7 @@ it('keeps all books when the wishlists are added', async () => {
     old = (await db.execute(all)).rows
   })
   expect(old).toHaveLength(3)
-  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), returned_from: null, cover_size: null })))
+  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), returned_from: null, cover_size: null, reading: null })))
   expect((await db.execute(sql`select * from wishes`)).rows).toEqual([])
 }, 20_000)
 
@@ -87,7 +87,7 @@ it('gives books that are already lent an empty opinion of the borrower and no pl
     await db.execute(sql`insert into loans (book_id, borrower_id) values (1, 2)`)
   })
   expect((await db.execute(sql`select * from loans`)).rows).toEqual([
-    { book_id: 1, borrower_id: 2, pose: null, times_read: 0, rating: null, comment: '' },
+    { book_id: 1, borrower_id: 2, pose: null, reading: null, times_read: 0, rating: null, comment: '' },
   ])
   expect((await db.execute(sql`select times_read, rating, comment from books`)).rows).toEqual([
     { times_read: 2, rating: 5, comment: 'Good.' },
@@ -125,7 +125,7 @@ it('gives everybody 1,000 coins, and nothing more for what they did before there
       insert into loans (book_id, borrower_id, times_read, rating) values (1, 2, 0, null), (2, 2, 1, 4)`)
     old = (await db.execute(all)).rows
   })
-  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), cover_size: null })))
+  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), cover_size: null, reading: null })))
   expect((await db.execute(sql`select username, coins from users order by id`)).rows).toEqual([
     { username: 'mira', coins: 1000 },
     { username: 'jonas', coins: 1000 },
@@ -165,7 +165,7 @@ it('keeps all books and their covers when covers can be unboxed', async () => {
     old = (await db.execute(all)).rows
   })
   expect(old).toHaveLength(2)
-  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), cover_size: null })))
+  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), cover_size: null, reading: null })))
   expect((await db.execute(sql`select coins, respins from users`)).rows).toEqual([{ coins: 4200, respins: 2 }])
   expect((await db.execute(sql`select * from covers`)).rows).toEqual([])
 
@@ -196,8 +196,8 @@ it('gives everybody an oak shelf without more sections, and keeps their books, p
   const look = { sections: 0, tops: [], sections_away: 0, tops_away: 0, owned_shelves: [], shelf_type: 'oak', shelf_color: '#4FA3FF', dog: null }
   expect((await db.execute(all[0]!)).rows).toEqual(accounts!.map((row) => ({ ...(row as object), ...look })))
   const [oldBooks, oldLoans] = others
-  expect((await db.execute(all[1]!)).rows).toEqual(oldBooks!.map((row) => ({ ...(row as object), cover_size: null })))
-  expect((await db.execute(all[2]!)).rows).toEqual(oldLoans)
+  expect((await db.execute(all[1]!)).rows).toEqual(oldBooks!.map((row) => ({ ...(row as object), cover_size: null, reading: null })))
+  expect((await db.execute(all[2]!)).rows).toEqual(oldLoans!.map((row) => ({ ...(row as object), reading: null })))
 }, 20_000)
 
 it('keeps everything on the shelves when decorations are added', async () => {

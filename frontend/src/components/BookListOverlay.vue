@@ -107,11 +107,12 @@ const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', 
       <p role="status">{{ emptyText }}</p>
       <ul v-if="shown.length">
         <li v-for="book in shown" :key="book.id">
-          <button type="button" @click="open(book, $event)">
+          <button type="button" :class="{ reading: book.reading === 'now' }" @click="open(book, $event)">
             <LazyCover class="cover" :book="book" />
             <span class="text">
               <strong>{{ book.title }}</strong>
               <small>{{ book.author }}</small>
+              <span v-if="book.reading === 'now'" class="hidden">Currently reading</span>
               <LoanNote v-if="book.loan" class="loan" :loan="book.loan" :size="20" />
             </span>
           </button>
@@ -202,6 +203,21 @@ button:active {
 .cover {
   width: 48px;
   flex: none;
+}
+
+/* The glow of a book that somebody is reading. It ends inside of the row too. */
+.reading {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-accent) 30%, transparent),
+    color-mix(in srgb, var(--color-accent) 12%, transparent) 45%,
+    transparent 85%
+  );
+}
+
+.reading .cover {
+  border-radius: 5px;
+  box-shadow: 0 0 7px 1px var(--color-accent);
 }
 
 .text {
