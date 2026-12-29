@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Entry } from '../../../shared/entries.ts'
 import { changeCloseUp, placingAt, roomOf, wholeBook } from './closeUp.ts'
 import { useGestures } from './gestures.ts'
-import { backRotation, closedPlacing, coverLift, coverSizeOf, ease, flightAt, flightFrom, frontPlacing, layoutFor, spotOf, widened } from './layout.ts'
+import { backRotation, closedPlacing, coverLift, coverSizeOf, ease, flightAt, flightFrom, frontPlacing, layoutFor, placingToCss, spotOf, widened } from './layout.ts'
 import {
   bookmarkAt,
   fillPages,
@@ -318,13 +318,15 @@ describe('the way to the middle', () => {
     const picture = { left: 300, top: 160, width: 100, height: 150 }
     const start = flightFrom(0, picture, layout, thickness)
     expect(start).toMatchObject({ out: 1, arrived: 0, x: 350 - layout.x, y: 235 - layout.y })
-    // It covers the whole picture, whatever shape it has.
-    expect(start.size * layout.height).toBeGreaterThanOrEqual(150)
-    expect(start.size * layout.width).toBeGreaterThanOrEqual(100)
+    // Exactly as large as the picture, whatever shape the book has.
+    expect(start.size * start.stretch!.x * layout.width).toBeCloseTo(100)
+    expect(start.size * start.stretch!.y * layout.height).toBeCloseTo(150)
+    expect(placingToCss(start)).toContain(`scale3d(${start.size * start.stretch!.x}, ${start.size * start.stretch!.y}, ${start.size})`)
     expectClose(start.rotation, turnSideways(0))
     const end = flightFrom(1, picture, layout, thickness)
     expect(end).toMatchObject({ x: 0, y: layout.lift, arrived: 1 })
     expect(end.size).toBeCloseTo(layout.closedSize)
+    expect(end.stretch).toEqual({ x: 1, y: 1 })
     expectClose(end.rotation, closedPlacing(layout, thickness).rotation)
   })
 

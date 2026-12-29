@@ -19,6 +19,7 @@ const book = (title: string, more: Partial<Suggestion> = {}): Suggestion => ({
   googleId: null,
   coverUrl: null,
   coverSize: null,
+  colors: null,
   rating: null,
   ...more,
 })
@@ -278,6 +279,32 @@ describe('a single book', () => {
     expect(stage()!.querySelector('.back')!.textContent).toBe('')
     expect(stage()!.querySelector('[role="alert"]')).toBeNull()
     expect(onStage('Add to wishlist')).toBeDefined()
+  })
+
+  it('has the colors from the list at once, not those of another cover', async () => {
+    const colors = { spineColor: '#BC2D2D', textColor: '#FFFFFF' }
+    const books = [book('Dune', { coverUrl: 'https://assets.hardcover.app/dune.jpg', colors })]
+    answers['GET /api/recommendations/for-you'] = json(200, { books, hasRead: true })
+    let finish = (_response: Response) => {}
+    answers['GET /api/recommendations/details'] = () => new Promise((resolve) => (finish = resolve))
+    const { take } = await open()
+    await take('Dune')
+    const color = () => stage()!.style.getPropertyValue('--book')
+    expect(color()).toBe('#BC2D2D')
+    finish(Response.json(details({ coverUrl: 'https://covers.openlibrary.org/b/id/1-L.jpg' })))
+    await flushPromises()
+    expect(color()).toBe('#BC2D2D')
+  })
+
+  it('stays as plain as in the list when there is no cover, and gets the colors of one that is found', async () => {
+    const { take } = await open()
+    await take('Dune')
+    const color = () => stage()!.style.getPropertyValue('--book')
+    expect(color()).toBe('var(--color-surface-hover)')
+    await press('Escape')
+    answers['GET /api/recommendations/details'] = json(200, details({ coverUrl: 'https://covers.openlibrary.org/b/id/1-L.jpg' }))
+    await take('Dune')
+    expect(color()).toBe('#7A5BD0')
   })
 
   it('stays as it was turned when its cover is found later', async () => {

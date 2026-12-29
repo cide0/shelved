@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm'
 import type { Book, BookDetails } from '../../shared/books.ts'
 import type { BookLanguage, ForYou, FromFriends, Genre, ReaderRating, Suggestion } from '../../shared/recommendations.ts'
 import { listBooks } from './books.ts'
-import { findGoogleCovers, findOpenLibraryCovers } from './covers.ts'
+import { findColors, findGoogleCovers, findOpenLibraryCovers } from './covers.ts'
 import type { Database } from './database.ts'
 import { areSameBook, plainTitle } from './editions.ts'
 import { listFriends } from './friends.ts'
@@ -174,6 +174,7 @@ async function withCovers<Chosen extends Pick<NewBook, 'book' | 'editions'>>(
       googleId: atGoogle[isbn]?.googleId ?? null,
       coverUrl: url ?? cover?.url ?? null,
       coverSize: url ? null : (cover?.size ?? null),
+      colors: null,
       rating: book.rating,
     }
     return { ...one, suggestion }
@@ -181,6 +182,18 @@ async function withCovers<Chosen extends Pick<NewBook, 'book' | 'editions'>>(
   const hasCover = ({ suggestion }: Covered<Chosen>) => suggestion.coverUrl !== null
   return [covered.filter(hasCover), covered.filter((one) => !hasCover(one))]
 }
+
+/**
+ * With the colors of their covers, so that a book has the right ones from the start when it is opened. Nobody waits long
+ * for them: those that are missing are remembered for the next time, and are found when the book is opened.
+ */
+const withColors = (books: Suggestion[]): Promise<Suggestion[]> =>
+  Promise.all(
+    books.map(async (book) => {
+      const colors = book.coverUrl ? await within(1.5, findColors(book.coverUrl)).catch(() => null) : null
+      return { ...book, colors }
+    }),
+  )
 
 /** How much a book that the user has read counts. Those that they didn't like don't count at all. */
 const weightOf = (rating: number | null) => (rating === null || rating === 3 ? 1 : rating < 3 ? 0 : rating - 2)
@@ -310,7 +323,9 @@ export async function findForYou(db: Database, user: number, language: BookLangu
   const [covered, plain] = await withCovers(spread(fresh, maxChosen))
   const chosen = [...spread(covered, maxSuggestions), ...spread(plain, maxSuggestions)].slice(0, maxSuggestions)
   return {
-    books: chosen.map(({ suggestion, source }) => ({ ...suggestion, reason: `Because you read “${source.title}”` })),
+    books: await withColors(
+      chosen.map(({ suggestion, source }) => ({ ...suggestion, reason: `Because you read “${source.title}”` })),
+    ),
     hasRead: true,
   }
 }
@@ -326,7 +341,7 @@ export async function findOfGenre(db: Database, user: number, genre: Genre, lang
   const candidates = popular.filter((id) => !known.ids.has(id)).slice(0, maxPopular)
   const fresh = await findNew(candidates.map((id) => ({ id, sources: [], score: 0 })), known, language, maxChosen)
   const chosen = await withCovers(fresh)
-  return chosen.flat().slice(0, maxSuggestions).map(({ suggestion }) => suggestion)
+  return withColors(chosen.flat().slice(0, maxSuggestions).map(({ suggestion }) => suggestion))
 }
 
 /** A book that friends like, with those who do. */
@@ -402,9 +417,11 @@ export async function findFromFriends(db: Database, user: number): Promise<FromF
     const rank = (copy: (typeof same)[number]) =>
       Number(canBorrow(copy.book)) * 4 + Number(names.includes(copy.name)) * 2 + Number(copy.book === book)
     const [best] = same.sort((a, b) => rank(b) - rank(a))
-    const { id, title, author, isbn, pages, googleId, coverUrl, coverSize } = best!.book
+    const { id, title, author, isbn, pages, googleId, coverUrl, coverSize, spineColor, textColor } = best!.book
     const onShelf = { owner: best!.owner, book: id }
-    return { title, author, isbn, pages, googleId, coverUrl, coverSize, rating: ratings.get(book) ?? null, reason, onShelf }
+    const colors = { spineColor, textColor }
+    const rating = ratings.get(book) ?? null
+    return { title, author, isbn, pages, googleId, coverUrl, coverSize, colors, rating, reason, onShelf }
   }
 
   // The best one of each friend first, then all second ones and so on.

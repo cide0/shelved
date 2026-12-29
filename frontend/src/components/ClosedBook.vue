@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The closed book as a 3D box, with its cover, rounded spine, back and the edges of its pages. OpenBook
 // says where it is. Its depth is the width of the spine, enlarged as much as its height.
-import { computed, useTemplateRef } from 'vue'
+import { computed, onMounted, useTemplateRef, watch } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
 import type { SuggestionDetails } from '../../../shared/recommendations.ts'
 import { colorsOf, drawingOf, fontOf } from '../covers.ts'
@@ -13,7 +13,7 @@ import BookFront from './BookFront.vue'
 import ReadingTint from './ReadingTint.vue'
 import RoundSpine from './RoundSpine.vue'
 
-const { book, atGoogle, atHardcover, layout, width, scale, placing, out, brightness, opacity, closeUp, detail, sealed } = defineProps<{
+const { book, atGoogle, atHardcover, layout, width, scale, placing, out, brightness, opacity, closeUp, detail, sealed, tile, arrived = 1, picture } = defineProps<{
   book: Book
   picture?: string
   /** Whether the picture is still on its way. */
@@ -37,6 +37,10 @@ const { book, atGoogle, atHardcover, layout, width, scale, placing, out, brightn
   detail: number
   /** It can only be turned and not opened, so nothing on it says so. */
   sealed?: boolean
+  /** The picture of its cover in the list that it comes from. */
+  tile?: HTMLElement
+  /** How far it has come from there, from 0 to 1. */
+  arrived?: number
 }>()
 const emit = defineEmits<{
   open: []
@@ -74,6 +78,50 @@ const onShelf = computed(() => ({
   '--opacity': 1 + (opacity - 1) * (1 - out),
 }))
 
+// At first, the front looks exactly like the picture in the list, which then fades. So nothing changes at once when the
+// book sets off, neither the light on the cover nor its shadow or a plain cover's title.
+const copy = useTemplateRef('copy')
+const fading = computed(() => (tile ? Math.max(0, 1 - arrived / 0.4) : 0))
+/** Again for the way back, as the picture may only have been loaded after the book was taken out. */
+function copyTile() {
+  if (!tile || !fading.value) return
+  const picture = tile.cloneNode(true) as HTMLElement
+  picture.querySelectorAll('img').forEach((image) => (image.decoding = 'sync'))
+  copy.value?.replaceChildren(picture)
+}
+onMounted(copyTile)
+watch(() => fading.value > 0, copyTile, { flush: 'post' })
+const copyStyle = computed(() => {
+  const { offsetWidth: width, offsetHeight: height } = tile ?? {}
+  if (!width || !height) return
+  const transform = `scale(${layout.width / width}, ${layout.height / height})`
+  const style = { width: `${width}px`, height: `${height}px`, opacity: fading.value, transform }
+  // Both show the same picture. The copy shows more of it on the way too, so that they always lie on each other.
+  const { naturalWidth = 0, naturalHeight = 0 } = tile?.querySelector('img') ?? {}
+  const isSame = picture && Math.abs((naturalWidth * layout.height) / (naturalHeight * layout.width) - 1) < 0.02
+  if (!isSame || !placing.stretch) return style
+  const [across, along] = [width / layout.width, height / layout.height]
+  const start = { x: across / Math.max(across, along), y: along / Math.max(across, along) }
+  const { x, y } = placing.stretch
+  return {
+    ...style,
+    '--whole-width': `${100 / start.x}%`,
+    '--whole-height': `${100 / start.y}%`,
+    '--copy-scale': `${start.x / x} ${start.y / y}`,
+  }
+})
+/** While the front has another shape than the picture on it, the picture fills it and is not distorted. */
+const filling = computed(() => {
+  const { x, y } = placing.stretch ?? { x: 1, y: 1 }
+  return x === y ? undefined : { '--filling': `${1 / x} ${1 / y}` }
+})
+/** The spine is round and would stand out beside the front from the start. So it only gets round on the way. */
+const spineTransform = computed(() =>
+  arrived < 1 && tile
+    ? { transform: `rotateY(-90deg) translateZ(${layout.width / 2}px) scaleZ(${Math.max(0.001, arrived)})` }
+    : undefined,
+)
+
 // "zoom" enlarges every length, also these. A transform alone would not do, as browsers draw what is turned in 3D
 // with few details and then stretch it.
 const place = computed(() => {
@@ -89,7 +137,7 @@ const place = computed(() => {
 <template>
   <div
     class="book"
-    :class="{ glowing, pulling: out < 1, 'with-front': out > 0.2, 'with-back': out > 0.4, 'with-edges': out > 0.6 }"
+    :class="{ glowing, sealed, pulling: out < 1, 'with-front': out > 0.2, 'with-back': out > 0.4, 'with-edges': out > 0.6 }"
     :style="{
       '--thickness': `${thickness}px`,
       '--bulge': `${bulgeOf(thickness)}px`,
@@ -103,14 +151,17 @@ const place = computed(() => {
     <div
       ref="front"
       class="side front"
+      :style="filling"
       v-bind="button"
       @keydown.enter.prevent="!$event.repeat && emit('open')"
       @keydown.space.prevent="!$event.repeat && emit('open')"
     >
       <BookFront class="drawn" v-bind="{ book, picture, loading, shape, glowing }" :spine="width / book.height" />
+      <div v-if="tile" v-show="fading" ref="copy" class="copy" :style="copyStyle" />
     </div>
     <RoundSpine
       class="spine"
+      :style="spineTransform"
       v-bind="{ book, width, scale, glowing }"
       :flat="out < 1"
       :look="onShelf"
@@ -207,6 +258,29 @@ const place = computed(() => {
 .spine :deep(.whole) {
   filter: brightness(var(--brightness));
   opacity: var(--opacity);
+}
+
+/* The color of a cover that is only found now. */
+.sealed .back,
+.sealed .spine :deep(.spine) {
+  transition: background-color 0.4s;
+}
+
+.copy {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+.copy :deep(img) {
+  top: 50%;
+  left: 50%;
+  width: var(--whole-width, 100%);
+  height: var(--whole-height, 100%);
+  scale: var(--copy-scale, none);
+  translate: -50% -50%;
 }
 
 .side.front {

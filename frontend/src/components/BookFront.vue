@@ -126,6 +126,8 @@ img {
   height: 100%;
   inset: 0;
   object-fit: contain;
+  /* See ClosedBook. */
+  scale: var(--filling, none);
 }
 
 /* The fold is below, as it would need a layer of its own in a list, where the foil moves. */

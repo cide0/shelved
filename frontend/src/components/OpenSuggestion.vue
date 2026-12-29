@@ -31,6 +31,13 @@ const known = suggestion.coverSize ?? measured()
 /** It stays the same when the cover is found later, so that the book doesn't get thicker at once. */
 const height = heightFor(known ?? { width: 2, height: 3 })
 
+/** Most of the time, the list already knows them. Without a cover, the book stays as plain as in the list. */
+const colors = computed(() => {
+  if (suggestion.colors) return suggestion.colors
+  const { coverUrl, spineColor, textColor } = details.value ?? {}
+  return coverUrl ? { spineColor: spineColor!, textColor: textColor! } : { spineColor: 'var(--color-surface-hover)', textColor: 'var(--color-text)' }
+})
+
 const book = computed<Book>(() => {
   if (onShelf) return onShelf.book
   const { title, author, isbn, pages, googleId, coverUrl } = suggestion
@@ -45,9 +52,7 @@ const book = computed<Book>(() => {
     googleId,
     coverUrl: coverUrl ?? details.value?.coverUrl ?? null,
     coverSize: known ?? details.value?.coverSize ?? null,
-    // Until its own ones are here, those of the plain cover in the list.
-    spineColor: details.value?.spineColor ?? 'var(--color-surface-hover)',
-    textColor: details.value?.textColor ?? 'var(--color-text)',
+    ...colors.value,
     height,
     pose: null,
   }

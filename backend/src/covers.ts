@@ -155,6 +155,24 @@ async function searchCover(isbn: string | null, googleId: string | null) {
   return { cover: tiny, isComplete }
 }
 
+const colorsByUrl = createMemory<Promise<SpineColors | null>>({ minutes: 24 * 60, max: 5000 })
+
+/** The colors that a book with this cover gets, or null when they can't be found right now. */
+export function findColors(url: string): Promise<SpineColors | null> {
+  const known = colorsByUrl.get(url)
+  if (known) return known
+  const search = loadCover(url).then(
+    (cover) => (cover ? { spineColor: cover.spineColor, textColor: cover.textColor } : null),
+    (error: unknown) => {
+      logFailure('The colors of a cover could not be found', error)
+      colorsByUrl.delete(url)
+      return null
+    },
+  )
+  colorsByUrl.set(url, search)
+  return search
+}
+
 const hosts = ['assets.hardcover.app', 'covers.openlibrary.org', 'archive.org', '.archive.org', 'books.google.com']
 const load = (url: string) => loadFile(url, { hosts, maxSize: 5_000_000 })
 

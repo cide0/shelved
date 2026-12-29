@@ -148,6 +148,8 @@ export interface Placing {
   /** How far it is moved back, so that the side that faces the user is not enlarged by the perspective. */
   depth: number
   rotation: Rotation
+  /** While it still has the shape of its picture in a list, one of the two is less than 1. */
+  stretch?: { x: number; y: number }
 }
 
 /** For a book that is turned sideways by this many degrees. */
@@ -250,9 +252,12 @@ export function flightAt(part: number, spot: Spot, layout: Layout, thickness: nu
   }
 }
 
+/** The same, but a book from a list sets off sooner and lands more gently, as nothing has to be pulled out first. */
+const glide = (part: number): number => ease(part ** 0.75)
+
 /**
- * The same from a picture of its cover in a list. The book lies there with its front to the user, and is as large as the
- * picture, which fills its place as with "object-fit: cover".
+ * The same from a picture of its cover in a list. The book lies there with its front to the user and has exactly the
+ * place and the shape of the picture, so nothing can be seen of its spine. It gets its own shape on the way.
  */
 export function flightFrom(
   part: number,
@@ -260,13 +265,16 @@ export function flightFrom(
   layout: Layout,
   thickness: number,
 ): Flight {
-  const arrived = ease(part)
+  const arrived = glide(part)
   const mix = (from: number, to: number) => from + (to - from) * arrived
   const angle = mix(0, restAngle)
+  const [across, along] = [picture.width / layout.width, picture.height / layout.height]
+  const size = Math.max(across, along)
   return {
     x: mix(picture.left + picture.width / 2 - layout.x, 0),
     y: mix(picture.top + picture.height / 2 - layout.y, layout.lift),
-    size: mix(Math.max(picture.width / layout.width, picture.height / layout.height), layout.closedSize),
+    size: mix(size, layout.closedSize),
+    stretch: { x: mix(across / size, 1), y: mix(along / size, 1) },
     depth: depthAt(angle, layout, thickness),
     rotation: turnSideways(angle),
     out: 1,
@@ -274,5 +282,5 @@ export function flightFrom(
   }
 }
 
-export const placingToCss = ({ x, y, size, depth, rotation }: Placing): string =>
-  `translate3d(${x}px, ${y}px, 0) scale3d(${size}, ${size}, ${size}) translateZ(${depth}px) ${toCss(rotation)}`
+export const placingToCss = ({ x, y, size, depth, rotation, stretch = { x: 1, y: 1 } }: Placing): string =>
+  `translate3d(${x}px, ${y}px, 0) scale3d(${size * stretch.x}, ${size * stretch.y}, ${size}) translateZ(${depth}px) ${toCss(rotation)}`

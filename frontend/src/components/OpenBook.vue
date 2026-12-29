@@ -256,8 +256,15 @@ async function act(action: () => Promise<void>) {
   if (wantsToLeave) await leave()
 }
 
+/** Twice, as the first one comes before the browser paints. */
+const painted = () =>
+  new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+
 async function takeOut() {
   let part = 0
+  // Painting a whole book for the first time takes a moment. It still looks like its picture in the list then, so
+  // nobody sees that, and it doesn't miss the start of its way.
+  if (tile && !isCalm()) await painted()
   await animate(tile ? 900 : 1150, (now) => fly((part = now)), () => wantsToLeave)
   if (wantsToLeave) return putBack(part)
   busy = false
@@ -800,7 +807,7 @@ const origin = computed(() => {
         v-if="!isSpread"
         ref="closedBook"
         :book="item.book"
-        v-bind="{ picture, loading, atGoogle, atHardcover, scale, placing, out, closeUp, detail }"
+        v-bind="{ picture, loading, atGoogle, atHardcover, scale, placing, out, closeUp, detail, tile, arrived }"
         :sealed="isSealed"
         :layout="closedLayout"
         :width="item.width"

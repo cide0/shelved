@@ -281,6 +281,18 @@ describe('a service that accepts a question but never answers', () => {
   })
 })
 
+describe('the colors for a list of books', () => {
+  it('finds them once for each cover, and tries again after a failure', async () => {
+    const colors = { spineColor: expect.stringMatching(/^#A[0-9A-F]1[0-9A-F]0[0-9A-F]$/), textColor: '#FFFFFF' }
+    const url = 'https://assets.hardcover.app/red.jpg'
+    expect(await covers.findColors(url)).toBeNull()
+    files[url] = () => new Response(new Uint8Array(red))
+    expect(await covers.findColors(url)).toEqual(colors)
+    expect(await covers.findColors(url)).toEqual(colors)
+    expect(asked('assets.hardcover.app')).toHaveLength(2)
+  })
+})
+
 describe('the larger picture of Google', () => {
   /** A cover with a dark lower half, or a page with only a little text. */
   const draw = (width: number, height: number, isCover = true) =>

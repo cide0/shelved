@@ -6,6 +6,8 @@ export interface Suggestion extends BookDetails {
   coverUrl: string | null
   /** Null without a cover, or when nobody knows it yet. */
   coverSize: CoverSize | null
+  /** Those the book gets from its cover, like #7A5BD0. Null without one, or when they are not known in time. */
+  colors: { spineColor: string; textColor: string } | null
   /** Why it is here, for example "Because you read “Momo”". */
   reason?: string
   /** What the readers at Hardcover think of it. Null when it is not there or nobody has rated it. */

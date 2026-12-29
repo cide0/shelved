@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { Suggestion } from '../../shared/recommendations.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
-import { findCover, findGoogleCovers, findOpenLibraryCovers } from './covers.ts'
+import { findColors, findCover, findGoogleCovers, findOpenLibraryCovers } from './covers.ts'
 import type { Database } from './database.ts'
 import { findAtGoogle } from './editions.ts'
 import {
@@ -82,6 +82,7 @@ beforeEach(async () => {
   vi.mocked(isTiny).mockImplementation((size) => size !== null && size.width < 200)
   vi.mocked(findOpenLibraryCovers).mockImplementation(async (isbns) => Object.fromEntries(isbns.map((isbn) => [isbn, `cover ${isbn}`])))
   vi.mocked(findGoogleCovers).mockResolvedValue({})
+  vi.mocked(findColors).mockResolvedValue(null)
   mira = await createUser('Mira')
   jonas = await createUser('Jonas')
   anna = await createUser('Anna')
@@ -136,6 +137,7 @@ describe('from friends', () => {
       author: 'Michael Ende',
       ...cover,
       googleId: null,
+      colors: { spineColor: expect.any(String), textColor: expect.any(String) },
       rating: null,
       reason: 'In Jonas’s top 5',
       onShelf: { owner: jonas.id, book: momo },
@@ -355,6 +357,21 @@ describe('for you', () => {
       ['e', 'tiny', 98, null],
     ])
     expect(findOpenLibraryCovers).toHaveBeenCalledWith(['c', 'e'])
+  })
+
+  it('has the colors of the covers, and waits only a moment for them', async () => {
+    await addBook(mira, 'Momo', { timesRead: 1 })
+    titles = { Momo: [1] }
+    similar = { 1: [11, 12, 13] }
+    for (const id of [11, 12, 13]) known(id, `Book ${id}`)
+    vi.mocked(findOpenLibraryCovers).mockResolvedValue({ en11: 'cover en11', en12: 'slow' })
+    const red = { spineColor: '#BC2D2D', textColor: '#FFFFFF' }
+    vi.mocked(findColors).mockImplementation((url) => (url === 'slow' ? new Promise(() => {}) : Promise.resolve(red)))
+    const start = Date.now()
+    const { books } = await forYou()
+    expect(books.map(({ isbn, colors }: Suggestion) => [isbn, colors])).toEqual([['en11', red], ['en12', null], ['en13', null]])
+    expect(Date.now() - start).toBeLessThan(4000)
+    expect(findColors).toHaveBeenCalledTimes(2)
   })
 
   /** What the books are recommended for, only the names. */
