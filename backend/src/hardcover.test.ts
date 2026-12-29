@@ -140,3 +140,18 @@ it('waits for its turn when it has asked a lot, and gives up when that takes too
   expect(refused.length).toBeGreaterThan(0)
   expect(refused[0]!.reason.message).toBe('Too many questions for Hardcover at once')
 })
+
+it('finds popular books of a genre, if it is one of their most common ones', async () => {
+  const tags = (...slugs: string[]) => slugs.map((tagSlug) => ({ tagSlug }))
+  answer({
+    books: [
+      { id: 1, cached_tags: tags('fantasy', 'humor') },
+      { id: 2, cached_tags: tags('a', 'b', 'c', 'humor') },
+      { id: 3, cached_tags: null },
+      { id: 4, cached_tags: tags('humor') },
+    ],
+  })
+  expect(await hardcover.findPopular('humor')).toEqual([1, 4])
+  expect(await hardcover.findPopular('humor')).toEqual([1, 4])
+  expect(asked()).toEqual([{ genre: 'humor' }])
+})

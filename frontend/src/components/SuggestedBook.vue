@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // A recommended book, which can go on the wishlist.
-import { reactive } from 'vue'
+import { computed, inject, reactive } from 'vue'
 import type { Suggestion } from '../../../shared/recommendations.ts'
+import { addedKey, nameOf } from '../recommendations.ts'
 import { useSending } from '../sending.ts'
 import { addWish } from '../wishes.ts'
 import BookCover from './BookCover.vue'
@@ -9,14 +10,17 @@ import GoogleLink from './GoogleLink.vue'
 
 const { book } = defineProps<{ book: Suggestion }>()
 
+const added = inject(addedKey, () => reactive(new Set<string>()), true)
+const isAdded = computed(() => added.has(nameOf(book)))
+
 const adding = reactive(
   useSending(() => {
     const { title, author, isbn, pages, googleId } = book
-    return addWish({ title, author, isbn: isbn ?? '', pages: String(pages ?? ''), googleId }, () => {})
+    return addWish({ title, author, isbn: isbn ?? '', pages: String(pages ?? ''), googleId }, () => added.add(nameOf(book)))
   }),
 )
 /** Another click does nothing, but the button keeps the focus. */
-const add = () => adding.done || adding.send()
+const add = () => isAdded.value || adding.send()
 </script>
 
 <template>
@@ -30,15 +34,15 @@ const add = () => adding.done || adding.send()
     <GoogleLink v-if="book.googleId" :id="book.googleId" :title="book.title" class="google" />
     <button
       type="button"
-      :class="{ done: adding.done }"
-      :aria-disabled="adding.sending || adding.done"
-      :aria-label="adding.done ? `“${book.title}” is on your wishlist` : `Add “${book.title}” to your wishlist`"
+      :class="{ done: isAdded }"
+      :aria-disabled="adding.sending || isAdded"
+      :aria-label="isAdded ? `“${book.title}” is on your wishlist` : `Add “${book.title}” to your wishlist`"
       @click="add"
     >
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-        <path :d="adding.done ? 'm5 12.5 4.5 4.5L19 7.5' : 'M12 5v14M5 12h14'" />
+        <path :d="isAdded ? 'm5 12.5 4.5 4.5L19 7.5' : 'M12 5v14M5 12h14'" />
       </svg>
-      {{ adding.done ? 'Added' : adding.sending ? 'Adding…' : 'Wishlist' }}
+      {{ isAdded ? 'Added' : adding.sending ? 'Adding…' : 'Wishlist' }}
     </button>
     <p v-if="Object.keys(adding.errors).length" role="alert">{{ Object.values(adding.errors)[0] }}</p>
   </li>

@@ -6,7 +6,7 @@ import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
 import { findCovers, findGoogleCovers } from './covers.ts'
 import type { Database } from './database.ts'
-import { findIds, findSimilar, findVolumes, loadBooks, type HardcoverBook } from './hardcover.ts'
+import { findIds, findPopular, findSimilar, findVolumes, loadBooks, type HardcoverBook } from './hardcover.ts'
 import { books, earnings, friendships, loans, topBooks, users, wishes } from './schema.ts'
 import { createSession } from './sessions.ts'
 import { createTestDatabase } from './testDatabase.ts'
@@ -290,6 +290,37 @@ describe('for you', () => {
     expect(body.errors.form).toContain('can’t be reached right now')
     expect(JSON.stringify(body)).not.toContain('token')
     expect(log).toHaveBeenCalledWith('Books could not be recommended: The token for Hardcover is wrong or has expired')
+    log.mockRestore()
+  })
+})
+
+describe('genres', () => {
+  it('have popular books that are new to the user, one of each series', async () => {
+    await addBook(mira, 'Volume 1', { timesRead: 1 })
+    await addBook(mira, 'Der Vorleser')
+    titles = { 'Volume 1': [31], 'Der Vorleser': [11] }
+    vi.mocked(findPopular).mockResolvedValue([11, 31, 33, 12])
+    known(11, 'The Reader')
+    known(12, 'Dune')
+    known(31, 'Volume 1', { series: 5 })
+    known(32, 'Volume 2', { series: 5 })
+    known(33, 'Volume 3', { series: 5 })
+    volumes = { 5: [[31], [32], [33]] }
+    const { status, body } = await load('genres/fantasy')
+    expect(status).toBe(200)
+    expect(findPopular).toHaveBeenCalledWith('fantasy')
+    expect(reasons(body.books)).toEqual([
+      ['Volume 2', undefined],
+      ['Dune', undefined],
+    ])
+  })
+
+  it('are only those that exist, and say when Hardcover does not answer', async () => {
+    expect((await load('genres/toString')).status).toBe(404)
+    expect(findPopular).not.toHaveBeenCalled()
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(findPopular).mockRejectedValue(new Error('The limit of Hardcover is reached'))
+    expect((await load('genres/fantasy')).status).toBe(503)
     log.mockRestore()
   })
 })

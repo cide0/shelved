@@ -1,8 +1,9 @@
 import { DrizzleQueryError } from 'drizzle-orm'
 import { Router, type Response } from 'express'
 import type { FormErrors } from '../../shared/accounts.ts'
+import { genres, type Genre } from '../../shared/recommendations.ts'
 import type { Database } from './database.ts'
-import { findForYou, findFromFriends } from './recommendations.ts'
+import { findForYou, findFromFriends, findOfGenre } from './recommendations.ts'
 
 /** What needs Hardcover says so when it does not answer. The reason is in the log. */
 async function answer(response: Response, find: () => Promise<object>): Promise<void> {
@@ -28,6 +29,13 @@ export function recommendationRoutes(db: Database): Router {
 
   router.get('/friends', async (_request, response) => {
     response.json(await findFromFriends(db, response.locals.user!.id))
+  })
+
+  router.get('/genres/:genre', (request, response, next) => {
+    const { genre } = request.params
+    if (!Object.hasOwn(genres, genre)) return next()
+    const { id, bookLanguage } = response.locals.user!
+    return answer(response, async () => ({ books: await findOfGenre(db, id, genre as Genre, bookLanguage) }))
   })
 
   return router

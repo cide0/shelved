@@ -22,3 +22,24 @@ export interface FromFriends {
 /** The languages in which books are recommended. */
 export const bookLanguages = { en: 'English', de: 'German' } as const
 export type BookLanguage = keyof typeof bookLanguages
+
+/** The names that these genres have in the addresses of Hardcover, and what the user sees. */
+export const genres = {
+  fantasy: 'Fantasy',
+  'science-fiction': 'Science Fiction',
+  romance: 'Romance',
+  thriller: 'Thriller',
+  mystery: 'Mystery',
+  crime: 'Crime',
+  horror: 'Horror',
+  'historical-fiction': 'Historical Fiction',
+  'young-adult': 'Young Adult',
+  classics: 'Classics',
+  dystopian: 'Dystopian',
+  humor: 'Humor',
+  biography: 'Biography',
+  history: 'History',
+  science: 'Science',
+  psychology: 'Psychology',
+} as const
+export type Genre = keyof typeof genres

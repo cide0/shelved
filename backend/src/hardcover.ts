@@ -1,6 +1,6 @@
 // Asks Hardcover which books are alike: https://docs.hardcover.app/api/getting-started
 import { maxPages, maxText, readIsbn, type BookDetails } from '../../shared/books.ts'
-import type { BookLanguage } from '../../shared/recommendations.ts'
+import type { BookLanguage, Genre } from '../../shared/recommendations.ts'
 import { areSameBook } from './editions.ts'
 import { cleanText, joinNames } from './library.ts'
 import { createMemory } from './memory.ts'
@@ -154,6 +154,35 @@ export const findSimilar = (books: number[]): Promise<Map<number, number[]>> =>
     )
     return new Map(list(answer.books).map((book) => [book.id, list(book.cached_similar_book_ids).filter(isId)]))
   })
+
+const popular = createMemory<number[]>({ ...day, max: 100 })
+
+/** The ids of well-rated books of a genre, the one with the most readers first. */
+export async function findPopular(genre: Genre): Promise<number[]> {
+  const found = await lookUp(popular, [genre], [], async () => {
+    const answer = await ask(
+      1,
+      `query ($genre: String!) {
+        books(
+          where: {
+            canonical_id: { _is_null: true }, compilation: { _eq: false }
+            rating: { _gte: 3.7 }, ratings_count: { _gte: 20 }
+            taggable_counts: { tag: { slug: { _eq: $genre } }, count: { _gte: 3 } }
+          }
+          order_by: { users_count: desc }
+          limit: 300
+        ) { id cached_tags(path: "Genre") }
+      }`,
+      { genre },
+    )
+    // Every reader can add a genre there, so only the most common ones of a book count.
+    const fitting = list(answer.books).filter((book) =>
+      list(book.cached_tags).slice(0, 3).some((tag) => tag?.tagSlug === genre),
+    )
+    return new Map([[genre, fitting.map(({ id }) => id).filter(isId)]])
+  })
+  return found.get(genre)!
+}
 
 export interface Edition {
   title: string

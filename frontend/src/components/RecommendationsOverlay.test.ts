@@ -157,3 +157,58 @@ describe('the wishlist button', () => {
     expect(button('Add “Momo” to your wishlist')).toBeDefined()
   })
 })
+
+describe('genres', () => {
+  const genre = (name: string, answer: () => Response | Promise<Response>) => (answers[`GET /api/recommendations/genres/${name}`] = answer)
+  const asked = (name: string) => fetchMock.mock.calls.filter(([path]) => path === `/api/recommendations/genres/${name}`).length
+
+  it('are buttons that show the books of one genre', async () => {
+    genre('fantasy', json(200, { books: [book('Mort')] }))
+    genre('science-fiction', json(200, { books: [] }))
+    const { section, names, click, button } = await open()
+    expect(section('Genres').findAll('button')).toHaveLength(16)
+    expect(section('Genres').findAll('[aria-pressed=true], li, p')).toHaveLength(0)
+    await click('Fantasy')
+    expect(names('Genres')).toEqual(['Mort'])
+    expect(button('Fantasy')!.attributes('aria-pressed')).toBe('true')
+    await click('Science Fiction')
+    expect(section('Genres').text()).toContain('no new books for you in this genre')
+    expect(section('Genres').findAll('[aria-pressed=true]').map((one) => one.text())).toEqual(['Science Fiction'])
+    await click('Fantasy')
+    expect(names('Genres')).toEqual(['Mort'])
+    expect(asked('fantasy')).toBe(1)
+  })
+
+  it('are not mixed up by quick clicks', async () => {
+    let finish = (_response: Response) => {}
+    genre('fantasy', () => new Promise((resolve) => (finish = resolve)))
+    genre('horror', json(200, { books: [book('It')] }))
+    const { section, names, click } = await open()
+    await click('Fantasy')
+    expect(section('Genres').text()).toContain('Looking for books…')
+    await click('Horror')
+    finish(Response.json({ books: [book('Mort')] }))
+    await flushPromises()
+    expect(names('Genres')).toEqual(['It'])
+    await click('Fantasy')
+    expect(names('Genres')).toEqual(['Mort'])
+  })
+
+  it('can be tried again after a problem', async () => {
+    genre('fantasy', json(503, { errors: { form: 'Hardcover can’t be reached.' } }))
+    const { section, names, click } = await open()
+    await click('Fantasy')
+    expect(section('Genres').get('[role="alert"]').text()).toBe('Hardcover can’t be reached.')
+    genre('fantasy', json(200, { books: [book('Mort')] }))
+    await click('Try again')
+    expect(names('Genres')).toEqual(['Mort'])
+  })
+
+  it('show when a book was added in another section', async () => {
+    genre('fantasy', json(200, { books: [book('Momo')] }))
+    const { section, click } = await open()
+    await click('Add “Momo” to your wishlist')
+    await click('Fantasy')
+    expect(section('Genres').get('li button').text()).toBe('Added')
+  })
+})

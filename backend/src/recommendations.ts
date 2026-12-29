@@ -2,13 +2,13 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { and, eq } from 'drizzle-orm'
 import type { Book, BookDetails } from '../../shared/books.ts'
-import type { BookLanguage, ForYou, FromFriends, Suggestion } from '../../shared/recommendations.ts'
+import type { BookLanguage, ForYou, FromFriends, Genre, Suggestion } from '../../shared/recommendations.ts'
 import { listBooks } from './books.ts'
 import { findCovers, findGoogleCovers } from './covers.ts'
 import type { Database } from './database.ts'
 import { areSameBook } from './editions.ts'
 import { listFriends } from './friends.ts'
-import { findIds, findSimilar, findVolumes, loadBooks, type Edition, type HardcoverBook } from './hardcover.ts'
+import { findIds, findPopular, findSimilar, findVolumes, loadBooks, type Edition, type HardcoverBook } from './hardcover.ts'
 import { earnings, wishes } from './schema.ts'
 import { listTopBooks } from './topBooks.ts'
 
@@ -60,8 +60,8 @@ const maxCandidates = 60
 const maxChosen = 30
 
 /** Turns the best candidates into books that are new to the user. */
-async function choose(candidates: Candidate[], known: Known, language: BookLanguage): Promise<Suggestion[]> {
-  const best = candidates.filter(({ id }) => !known.ids.has(id)).slice(0, maxCandidates)
+async function choose(candidates: Candidate[], known: Known, language: BookLanguage, max = maxCandidates): Promise<Suggestion[]> {
+  const best = candidates.filter(({ id }) => !known.ids.has(id)).slice(0, max)
   const found = await loadBooks(best.map(({ id }) => id))
   const seriesOf = ({ id }: Candidate) => found.get(id)?.series ?? null
   const volumes = await findVolumes(best.flatMap((candidate) => seriesOf(candidate) ?? []))
@@ -166,6 +166,17 @@ export async function findForYou(db: Database, user: number, language: BookLangu
   const candidates = mix([...scores].map(([id, { score, title }]) => ({ id, score, title })))
   const reasons = candidates.map(({ id, title }) => ({ id, reason: `Because you read “${title}”` }))
   return { books: await choose(reasons, known, language), hasRead: true }
+}
+
+// Popular books often belong to the same few series.
+const maxPopular = 100
+
+/** Popular books of a genre. Throws when Hardcover does not answer. */
+export async function findOfGenre(db: Database, user: number, genre: Genre, language: BookLanguage): Promise<Suggestion[]> {
+  const books = await listKnown(db, user, await listBooks(db, user, user))
+  const [popular, ids] = await Promise.all([findPopular(genre), findIds(books)])
+  const known = { books, ids: new Set(ids.flat()) }
+  return choose(popular.map((id) => ({ id })), known, language, maxPopular)
 }
 
 /** A book that friends like, with those who do. */
