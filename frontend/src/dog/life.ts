@@ -38,7 +38,7 @@ const speed = 0.092
 const startWay = 10
 const stopWay = 8
 /** The dog gets in and out of its bed this far from the middle, and it stands this high in there. */
-export const besideBed = 120
+const besideBed = 120
 const bedHeight = 50
 const turnTime = 960
 /** In a turn, it starts to walk at this time, and it is in the middle of a round when the turn is over. */

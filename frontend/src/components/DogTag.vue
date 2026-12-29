@@ -1,29 +1,49 @@
 <script setup lang="ts">
-// The name of the dog above it, which looks like the box with the title of a book. It is not a part of the shelf, so it
-// has the same size at every zoom.
-defineProps<{
+// The name of the dog close above its back, which looks like the box with the title of a book. It is not a part of the
+// shelf, so it has the same size at every zoom.
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+
+const { name, hint, x, y, highY, room, edges } = defineProps<{
   /** Without one, it says how to give the dog a name. */
   name?: string
   hint: string
   /** The middle of its lower edge on the screen. */
   x: number
   y: number
+  /** Its lower edge if it is too wide for the room between the tail and the head. */
+  highY: number
+  room: number
   /** The part of the screen that shows the shelf. It never leaves it. */
   edges: DOMRect
 }>()
+
+const box = useTemplateRef('box')
+const width = ref(0)
+const measure = () => void (width.value = box.value!.offsetWidth)
+onMounted(measure)
+watch([() => name, () => hint, () => edges.width], measure, { flush: 'post' })
+
+const lowest = computed(() => {
+  const half = width.value / 2
+  // At the edge of the screen, it is not in the middle of the dog.
+  const aside = Math.max(edges.left + 8 + half - x, x - (edges.right - 8 - half), 0)
+  const fits = aside + half <= room / 2
+  return Math.min(fits ? y : Math.min(y, highY), edges.bottom - 8)
+})
 </script>
 
 <template>
   <Teleport to="body">
     <!-- Screen readers find the name on the button that pets the dog. -->
     <p
+      ref="box"
       class="tag"
       :class="{ hint: !name }"
       aria-hidden="true"
       dir="auto"
       :style="{
         '--x': `${x}px`,
-        '--y': `${Math.min(y, edges.bottom - 8)}px`,
+        '--y': `${lowest}px`,
         '--left': `${edges.left + 8}px`,
         '--right': `${edges.right - 8}px`,
         '--top': `${edges.top + 8}px`,
@@ -52,7 +72,7 @@ defineProps<{
   pointer-events: none;
   text-align: center;
   text-wrap: balance;
-  /* In the middle above the dog, if there is room. 100% is the size of the box. */
+  /* In the middle of the dog, if there is room. 100% is the size of the box. */
   translate: clamp(var(--left) - var(--x), -50%, var(--right) - var(--x) - 100%) max(-100%, var(--top) - var(--y));
 }
 

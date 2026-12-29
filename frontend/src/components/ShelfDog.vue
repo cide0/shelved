@@ -10,7 +10,7 @@ import turnPicture from '../assets/dog-turn.webp'
 import { isCalm, isPhone } from '../device.ts'
 import { openWindows } from '../dialog.ts'
 import { createClock } from '../dog/clock.ts'
-import { besideBed, createDog } from '../dog/life.ts'
+import { createDog } from '../dog/life.ts'
 import { bedPoses, bedSize, floorPoses, hopFits, positionOf, sheets, turnEnd, type Sheet } from '../dog/pictures.ts'
 import { followEdge, lowerEdge, onScreen } from '../moving.ts'
 import DecorationBox from './DecorationBox.vue'
@@ -312,7 +312,7 @@ function focus(event: FocusEvent, what: 'bed' | 'dog') {
   reveal(what === 'bed' ? bed.x : dog.x)
 }
 
-// The name above the dog, for the mouse, the keyboard, and for a moment after a touch.
+// The name above the back of the dog, for the mouse, the keyboard, and for a moment after a touch.
 const isHovered = ref(false)
 /** Not while the mouse moves something else. */
 const hover = ({ pointerType, buttons }: PointerEvent) => void (pointerType === 'mouse' && !buttons && (isHovered.value = true))
@@ -325,30 +325,32 @@ function showName() {
 }
 onUnmounted(() => clearTimeout(hiding))
 
-/** How much of its turn is over, up to where it only straightens. */
-const turnPart = () => Math.min(1, dog.picture / turnEnd)
-/** How far it is above the dog, in the pixels of the screen. */
-const tagGap = 9
-/** How far the top of the dog is above the lower edge of the layer. */
-function topOfDog() {
+/** How far the name is above the back of the dog, and at least above its head and its tail, in the pixels of the screen. */
+const backGap = 6
+const headGap = 3
+/** Between the tail and the head, in the middle of the dog. */
+const backWidth = 160
+/**
+ * How far the back of the dog, and its head or its tail, are above the lower edge of the layer. Both move along smoothly
+ * with all that the dog does.
+ */
+function topsOfDog() {
   if (dog.inBed) {
-    // It moves along while the dog wakes up and stands up.
     const { sleep, look, stand } = bedPoses
     const awake = Math.min(1, Math.max(0, (dog.picture - sleep) / (look - sleep)))
     const up = dog.picture > look && dog.picture <= stand ? (dog.picture - look) / (stand - look) : 0
-    return 125 + 36 * awake + 34 * up
+    return { back: 125 + 24 * up, head: 125 + 36 * awake + 34 * up }
   }
-  // Its head or its tail is higher in a jump, and its tail in the middle of a turn.
-  if (dog.doing === 'hopping') return 145 + dog.y + 125 * Math.sin((Math.PI * Math.abs(dog.pitch)) / 180)
-  return dog.doing === 'turning' ? 145 + 30 * Math.sin(Math.PI * turnPart()) : 145
-}
-/** On the floor, the name is closer to the head, as there is only the low back in the middle. */
-function towardsHead() {
-  if (dog.inBed) return 0
-  const turned = dog.doing === 'turning' ? Math.cos(Math.PI * turnPart()) : 1
-  // It gets there while the dog jumps away from its bed.
-  const away = dog.doing === 'hopping' ? Math.min(1, Math.abs(dog.x - dog.bed) / besideBed) : 1
-  return 80 * dog.facing * turned * away
+  if (dog.doing === 'hopping') {
+    const slope = Math.sin((Math.PI * Math.abs(dog.pitch)) / 180)
+    return { back: 99 + dog.y + 60 * slope, head: 145 + dog.y + 125 * slope }
+  }
+  if (dog.doing === 'turning') {
+    // Its head and then its tail come by in the middle.
+    const back = 99 + 76 * Math.exp(-(((dog.picture - 48) / 15) ** 2))
+    return { back, head: Math.max(back, 145 + 30 * Math.sin(Math.PI * Math.min(1, dog.picture / turnEnd))) }
+  }
+  return { back: 99, head: 145 }
 }
 
 const tag = computed(() => {
@@ -362,10 +364,14 @@ const tag = computed(() => {
   // Only a dog that is walking gets out of sight.
   const half = 150 * scale
   if (x + half < edges.left || x - half > edges.right) return
+  const { back, head } = topsOfDog()
+  const yOf = (height: number) => top + (layer.value!.offsetTop - height) * scale
   return {
     name: bed.name,
-    x: x + towardsHead() * scale,
-    y: top + (layer.value!.offsetTop - topOfDog()) * scale - tagGap,
+    x,
+    y: yOf(back) - backGap,
+    highY: yOf(head) - headGap,
+    room: backWidth * scale,
     edges,
   }
 })

@@ -25,6 +25,8 @@ let state: { coins: number; shelf: OwnShelf; friendDog: Dog | null }
 let sent: [method: string, body: any][]
 let isDown: boolean
 let isCalm: boolean
+/** How wide the name of the dog is. */
+let tagWidth: number
 /** Lets the pictures of the dog arrive. */
 let arrive: () => void
 
@@ -35,6 +37,7 @@ beforeEach(() => {
   sent = []
   isDown = false
   isCalm = false
+  tagWidth = 80
   user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null, bookLanguage: 'en' }
   const pictures = new Promise<void>((resolve) => (arrive = resolve))
   HTMLImageElement.prototype.decode = () => pictures
@@ -83,7 +86,8 @@ beforeEach(() => {
   URL.createObjectURL = () => 'blob:drawing'
   Element.prototype.animate = vi.fn()
   // The shelf is drawn at its own size, 30 to the right and 26 down.
-  const sizeOf = (element: HTMLElement) => (element.classList.contains('area') ? [1146, 786] : [1100, 752])
+  const sizeOf = ({ classList }: HTMLElement) =>
+    classList.contains('tag') ? [tagWidth, 40] : classList.contains('area') ? [1146, 786] : [1100, 752]
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
     return sizeOf(this)[0]!
   })
@@ -489,18 +493,22 @@ describe('the name of the dog', () => {
     expect(tag()).toBeUndefined()
   })
 
-  it('is right above the dog, also when it is petted, without room for the hearts', async () => {
+  it.each([
+    ['is close above the middle of its back, also when it is petted', 80, 125 + 6],
+    ['is above its head if it is too wide to be next to it', 200, 161 + 3],
+  ])('%s', async (_, width, whenPetted) => {
+    tagWidth = width
     rename('Waldi')
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
     await open()
     await hover('pointerenter')
     // How far its middle is to the right, and its lower edge above the floor.
     const place = () => ['--x', '--y'].map((name) => parseFloat(find('.tag')!.style.getPropertyValue(name)))
-    expect(place()).toEqual([16 + 850, 8 - 125 - 9])
+    expect(place()).toEqual([16 + 850, 8 - 125 - 6])
     await send('pointerdown', outline(), 850)
     await vi.advanceTimersByTimeAsync(1000)
     expect(hearts()).toBeGreaterThan(0)
-    expect(place()).toEqual([16 + 850, 8 - 161 - 9])
+    expect(place()).toEqual([16 + 850, 8 - whenPetted])
   })
 
   it('is shown for a moment after a touch', async () => {
