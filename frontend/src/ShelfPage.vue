@@ -821,6 +821,11 @@ h1 {
 
 /* On phones, the shelf gets smaller above or beside the panel, so that the user sees all of it. */
 @media (max-width: 759px) and (min-height: 501px) {
+  /* The shelf starts at the upper edge of its area and has free room below, so it can be lower. */
+  .row {
+    margin-bottom: 38px;
+  }
+
   .colors {
     position: static;
     margin: 0 8px 8px;
