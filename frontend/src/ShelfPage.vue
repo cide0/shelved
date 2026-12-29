@@ -722,9 +722,6 @@ h1 {
 }
 
 .count {
-  position: relative;
-  /* The title is mostly small letters, and their middle is below the middle of its line. */
-  top: 2px;
   margin: 0;
   padding: 0 10px;
   border-radius: 13px;
@@ -814,11 +811,6 @@ h1 {
 
   h1 {
     font-size: 1.5rem;
-  }
-
-  /* On the middle of the capitals and ascenders, which is the middle of the title's line. */
-  .count {
-    top: 0;
   }
 
   .error {
