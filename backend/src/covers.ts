@@ -33,6 +33,29 @@ export async function findCovers(isbns: string[]): Promise<Record<string, string
   )
 }
 
+// Google's daily limit is shared with the search, so each answer is kept for a day. Null when there is no cover.
+const googleCovers = createMemory<Cover | null>({ minutes: 24 * 60, max: 5000 })
+
+/** The same from Google Books, for the few that Open Library doesn't have. Leaves out what can't be found right now. */
+export async function findGoogleCovers(isbns: string[]): Promise<Record<string, Cover>> {
+  const found = await Promise.all(
+    isbns.map(async (isbn): Promise<[string, Cover][]> => {
+      try {
+        let cover = googleCovers.get(isbn)
+        if (cover === undefined) {
+          cover = (await findGoogleCover(isbn, null)) ?? null
+          googleCovers.set(isbn, cover)
+        }
+        return cover ? [[isbn, cover]] : []
+      } catch (error) {
+        console.error(`A cover could not be found: ${(error as Error).message}`)
+        return []
+      }
+    }),
+  )
+  return Object.fromEntries(found.flat())
+}
+
 // Open Library allows one question per second.
 let turn: Promise<unknown> = Promise.resolve()
 
@@ -45,7 +68,9 @@ async function lookUp(isbns: string[]): Promise<void> {
   url.search = String(
     new URLSearchParams({ bibkeys: isbns.map((isbn) => `ISBN:${isbn}`).join(), format: 'json' }),
   )
-  const answer = (await loadJson(url, { hosts: ['openlibrary.org'], maxSize: 1_000_000, seconds: 6 })) as any
+  // Many at once take longer, as for a list of recommended books.
+  const seconds = isbns.length > 50 ? 12 : 6
+  const answer = (await loadJson(url, { hosts: ['openlibrary.org'], maxSize: 1_000_000, seconds })) as any
   for (const isbn of isbns) {
     const address = String(answer?.[`ISBN:${isbn}`]?.thumbnail_url)
     const [, id = null] = /^https:\/\/covers\.openlibrary\.org\/b\/id\/(\d{1,12})-S\.jpg$/.exec(address) ?? []

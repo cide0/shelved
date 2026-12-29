@@ -10,7 +10,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   addDialogs()
   vi.stubGlobal('fetch', async () => Response.json({ count: 0 }))
-  user.value = { id: 7, username: 'mira', isAdmin: false, picture: null }
+  user.value = { id: 7, username: 'mira', isAdmin: false, picture: null, bookLanguage: 'en' }
 })
 afterEach(() => {
   vi.useRealTimers()

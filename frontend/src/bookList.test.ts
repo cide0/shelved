@@ -41,7 +41,7 @@ let reachEnd: () => Promise<void>
 beforeEach(() => {
   addDialogs()
   Element.prototype.scrollIntoView = scrollIntoView
-  user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null }
+  user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null, bookLanguage: 'en' }
   isPhone = false
   books = [
     book(1, 'momo', 'Michael Ende', { loan: { kind: 'lent', person: anna } }),

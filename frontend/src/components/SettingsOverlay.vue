@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { nextTick, reactive, ref, useTemplateRef } from 'vue'
+import { bookLanguages, type BookLanguage } from '../../../shared/recommendations.ts'
 import { useSending } from '../sending.ts'
 import { deleteAccount, savePicture, saveSettings, user } from '../session.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
+import ChoiceSwitch from './ChoiceSwitch.vue'
 import DeleteQuestion from './DeleteQuestion.vue'
 import InputField from './InputField.vue'
 import UserPicture from './UserPicture.vue'
@@ -30,6 +32,24 @@ const username = reactive(
     return errors
   }),
 )
+
+/** What was clicked last, until the backend has saved it. */
+const chosen = ref<BookLanguage>()
+const language = reactive(
+  useSending(async () => {
+    let errors
+    // Another click may come while the last one is still being saved.
+    for (let next = chosen.value; next && !errors; next = chosen.value === next ? undefined : chosen.value) {
+      errors = await saveSettings('/me/book-language', { language: next })
+    }
+    chosen.value = undefined
+    return errors
+  }),
+)
+function chooseLanguage(value: BookLanguage) {
+  chosen.value = value
+  void language.send()
+}
 
 const currentPassword = ref('')
 const newPassword = ref('')
@@ -97,6 +117,18 @@ async function cancel() {
         </div>
         <p v-if="username.errors.form" class="error" role="alert">{{ username.errors.form }}</p>
       </form>
+
+      <section v-if="user">
+        <h3>Language of recommended books</h3>
+        <ChoiceSwitch
+          label="Language of recommended books"
+          :options="bookLanguages"
+          :model-value="chosen ?? user.bookLanguage"
+          @update:model-value="chooseLanguage"
+        />
+        <p role="status">{{ language.done ? 'Saved.' : '' }}</p>
+        <p v-if="language.errors.form" class="error" role="alert">{{ language.errors.form }}</p>
+      </section>
 
       <form novalidate @submit.prevent="password.send" @input="password.done = false">
         <h3>Password</h3>

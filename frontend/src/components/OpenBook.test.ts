@@ -55,7 +55,7 @@ beforeEach(() => {
   entries = { quotes: [], notes: [] }
   ratings = []
   atGoogle = undefined
-  user.value = { ...mira, isAdmin: false }
+  user.value = { ...mira, isAdmin: false, bookLanguage: 'en' }
   moved = []
   sent = []
   answer = () => new Response(null, { status: 204 })

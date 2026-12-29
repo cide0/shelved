@@ -53,7 +53,7 @@ let slow: Promise<void> | undefined
 beforeEach(() => {
   addDialogs()
   letTimePass()
-  user.value = { ...mira, isAdmin: false }
+  user.value = { ...mira, isAdmin: false, bookLanguage: 'en' }
   books = [book(0), book(1)]
   entries = { quotes: [], notes: [] }
   sent = []

@@ -40,7 +40,7 @@ beforeEach(() => {
   sent = []
   placed = []
   isDown = false
-  user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null }
+  user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null, bookLanguage: 'en' }
   vi.stubGlobal('fetch', async (path: string, { method = 'GET', body }: RequestInit = {}) => {
     const fields = body && JSON.parse(body as string)
     if (path.endsWith('/entries')) return Response.json({ quotes: [], notes: [] })

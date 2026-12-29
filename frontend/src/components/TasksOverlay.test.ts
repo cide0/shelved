@@ -30,7 +30,7 @@ beforeEach(() => {
     sent.push([options!.method!, path, JSON.parse(options!.body as string)])
     return answer()
   })
-  user.value = { id: 7, username: 'mira', isAdmin: false, picture: null }
+  user.value = { id: 7, username: 'mira', isAdmin: false, picture: null, bookLanguage: 'en' }
 })
 afterEach(() => {
   user.value = null

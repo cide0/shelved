@@ -71,7 +71,7 @@ beforeEach(() => {
   // jsdom has no canvas. Without one, the coins land at once.
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   HTMLElement.prototype.animate = vi.fn()
-  user.value = { id: 7, username: 'mira', isAdmin: false, picture: null }
+  user.value = { id: 7, username: 'mira', isAdmin: false, picture: null, bookLanguage: 'en' }
 })
 afterEach(() => {
   user.value = null
@@ -296,7 +296,7 @@ describe('a spin', () => {
   it('shows nothing of it to somebody else', async () => {
     const { wheel } = await show()
     await wheel.trigger('click')
-    user.value = { id: 8, username: 'jonas', isAdmin: false, picture: null }
+    user.value = { id: 8, username: 'jonas', isAdmin: false, picture: null, bookLanguage: 'en' }
     state = { coins: 300, wait: 5000, respins: 2 }
     await answer!()
     expect([coins.value, spinsLeft.value, turning.value]).toEqual([300, 2, false])

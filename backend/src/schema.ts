@@ -19,6 +19,7 @@ import type { DecorationKind, DecorationPlace } from '../../shared/decorations.t
 import type { Design } from '../../shared/designs.ts'
 import type { Dog } from '../../shared/dog.ts'
 import type { NotificationKind } from '../../shared/friends.ts'
+import type { BookLanguage } from '../../shared/recommendations.ts'
 import { firstColor, type Pose, type ShelfType, type SoldType } from '../../shared/shelf.ts'
 import type { TaskKind } from '../../shared/tasks.ts'
 import { createFriendCode } from './tokens.ts'
@@ -55,6 +56,8 @@ export const users = pgTable(
     shelfColor: text('shelf_color').notNull().default(firstColor),
     // The dog bed in front of the shelf. Empty until the user buys it, and there is only one.
     dog: jsonb('dog').$type<Dog>(),
+    // In which language books are recommended.
+    bookLanguage: text('book_language').$type<BookLanguage>().notNull().default('en'),
   },
   // Each username exists only once, whatever its upper and lower case.
   (table) => [uniqueIndex('users_username_unique').on(sql`lower(${table.username})`)],

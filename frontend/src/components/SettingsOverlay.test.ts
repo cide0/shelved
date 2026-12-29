@@ -6,7 +6,7 @@ import { addDialogs } from './testDialog.ts'
 
 enableAutoUnmount(afterEach)
 
-const mira = { id: 7, username: 'Mira', isAdmin: false, picture: null }
+const mira = { id: 7, username: 'Mira', isAdmin: false, picture: null, bookLanguage: 'en' as const }
 
 let answer: () => Response | Promise<Response>
 const fetchMock = vi.fn<typeof fetch>(async () => answer())
@@ -75,6 +75,9 @@ describe('settings', () => {
       'Upload picture',
       'Username',
       'Save username',
+      'Language of recommended books',
+      'English',
+      'German',
       'Password',
       'Current password',
       'New password',
@@ -94,6 +97,46 @@ describe('settings', () => {
     expect(hint.value).toBe('Mira')
     expect(hint.hidden).toBe(true)
     expect(page.findAll('form')).toHaveLength(2)
+  })
+})
+
+describe('the language of recommended books', () => {
+  const choose = async (page: ReturnType<typeof open>['page'], value: string) => {
+    await page.get(`input[type=radio][value=${value}]`).setValue()
+    await flushPromises()
+  }
+  const chosen = (page: ReturnType<typeof open>['page']) => page.get<HTMLInputElement>('input[type=radio]:checked').element.value
+
+  it('is saved with a click', async () => {
+    const { page, messages } = open()
+    expect(chosen(page)).toBe('en')
+    answer = json(200, { ...mira, bookLanguage: 'de' })
+    await choose(page, 'de')
+    expect(sent()).toEqual({ path: '/api/me/book-language', method: 'PUT', body: { language: 'de' } })
+    expect(user.value!.bookLanguage).toBe('de')
+    expect(chosen(page)).toBe('de')
+    expect(messages()).toEqual(['Saved.'])
+  })
+
+  it('stays as it was when it can’t be saved', async () => {
+    const { page, errors } = open()
+    answer = json(500, {})
+    await choose(page, 'de')
+    expect(errors()).toHaveLength(1)
+    expect(chosen(page)).toBe('en')
+  })
+
+  it('is the last one that was clicked', async () => {
+    const { page } = open()
+    const finish = wait()
+    await choose(page, 'de')
+    await choose(page, 'en')
+    expect(chosen(page)).toBe('en')
+    answer = json(200, mira)
+    await finish(json(200, { ...mira, bookLanguage: 'de' }))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(sent().body).toEqual({ language: 'en' })
+    expect(user.value!.bookLanguage).toBe('en')
   })
 })
 

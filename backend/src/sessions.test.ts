@@ -37,7 +37,7 @@ describe('sessions', () => {
   it('lead to their user, without the password', async () => {
     const token = await createSession(db, userId)
     expect(await findSession(db, token)).toEqual({
-      user: { id: userId, username: 'Mira', isAdmin: false, picture: null },
+      user: { id: userId, username: 'Mira', isAdmin: false, picture: null, bookLanguage: 'en' },
       renewed: false,
     })
   })

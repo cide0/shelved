@@ -39,7 +39,7 @@ beforeEach(() => {
   asked = []
   isHidden = false
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => isHidden)
-  user.value = { ...person(7, 'mira'), isAdmin: false }
+  user.value = { ...person(7, 'mira'), isAdmin: false, bookLanguage: 'en' }
   vi.stubGlobal('fetch', async (path: string, { body }: RequestInit = {}) => {
     asked.push(path)
     if (path === '/api/friends') return Response.json({ code: 'K7M4-2QXP', friends })

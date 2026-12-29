@@ -6,7 +6,7 @@
 
 **shelved** is a web app for the books you own and have read, made for you and your friends. You put your books on a shelf that looks real, arrange them the way you like, open them, and keep your ratings, favorite quotes and notes in them. You visit the shelves and wishlists of your friends, borrow books from them and lend them yours. With what you do and the reading goals you reach, you earn coins, win more on a daily wheel of fortune, and spend them on random covers, covers you make yourself, more shelf space, other kinds of shelves, plants and a dog.
 
-It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers. What is sent to them is described under "Data".
+It uses Google Books (https://books.google.com), the German National Library (https://www.dnb.de) and Open Library (https://openlibrary.org) to find books and their covers, and Hardcover (https://hardcover.app) to recommend books. What is sent to them is described under "Data".
 
 The app has its own PostgreSQL database, which runs next to it in Docker.
 
@@ -41,6 +41,7 @@ Notes: At most 5 accounts per hour can be created from the same internet connect
   - All logged-in users can see your picture. Without one, you have a circle with the first letter of your username.
 - **Username:** Type a new name and click "Save username". The same rules as for signing up apply. You log in with the new name from then on, and somebody else can take your old one.
   - You can also change only the upper and lower case of your name.
+- **Language of recommended books:** Choose English or German. It is saved right away and is English at first. What it changes is described under "Recommendations".
 - **Password:** Enter your current password and a new one, and click "Change password". This logs you out everywhere else, only the browser you are using stays logged in. A reset link that you haven't used stops working.
   - Wrong passwords count for the same limit as at the login, so after 10 of them you have to wait for 15 minutes.
 - **Delete account:** The app asks you once more before it deletes your account with your picture, your shelf, your wishlist, everything you wrote in your books, your friendships, your coins and everything you bought with them for good. After that, you are back on the login page. This also works while books are lent, see "Borrowing books". The admin account doesn't have this button.
@@ -205,12 +206,17 @@ Notes: A wishlist holds up to 200 books. An own link has up to 2000 characters. 
 
 The button with the open book and the star in the menu bar opens books that could be something for you. It is also there on the shelf of a friend, and always shows your own recommendations.
 
-- **Only new books:** You never see a book that is on your shelf or your wishlist, that you have borrowed or that you have read before, also not in another edition with the same title and author.
+- **Only new books:** You never see a book that is on your shelf or your wishlist, that you have borrowed or that you have read before, also not in another edition or language, as far as the app can recognize it.
 - **Each book:** Shows its cover, title and author, and why it is there. **Wishlist** below it puts it on your wishlist.
+- **For you:** Shows books that are similar to those you have read, and which of your books is the reason. Those that are similar to several of your books come first.
+  - Books you gave 4 or 5 stars count more, and those with 1 or 2 stars don't count.
+  - Of each series, you only see one book, the first one you don't have yet.
+  - The books are in the language you have chosen under **Settings**. If there is no edition in this language, you see the other one.
+  - Books with a cover come first.
 - **From friends:** Shows the top 5 books of your friends. Those that several of them have chosen come first. With fewer than 10 of them, books that your friends gave 4 or 5 stars follow, but you don't see the stars there.
   - Without friends, a button leads you to **Friends**.
 
-Notes: Each section shows 6 books, and **Show more** up to 20.
+Notes: Each section shows 6 books, and **Show more** up to 20. The books under "For you" come from Hardcover. If it can't be reached, this section says so, and **Try again** asks it again. The books of your friends are there anyway, but then translations of your own books can be among them.
 
 ### Borrowing books
 
@@ -484,7 +490,7 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 - **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address and its size in pixels are saved, not the picture. Your friends can see your books with your rating, your comment, whether you own them, whether you are currently reading them or want to read them, and how many times you have read them. Your rating also counts in the average that your friends see in the same book, wherever they open it, and they see it there with your username and profile picture. Nobody else can see any of this or learns that you rated a book. A book that you delete is removed from the database at once, except for what is described under "Coins" below, and all of them are deleted together with your account.
 - **Wishlist:** The database contains the details of the books on your wishlist, the address and the size of the cover, the color the book will get on your shelf, and the links you have set yourself. Your friends see the title, author, number of pages, cover and links of each book. Nobody else can see your wishlist. A book that you remove is deleted from the database at once, and all of them are deleted together with your account.
   - The app sends nothing to Amazon or Thalia itself. Only when you click one of the links, your browser opens the shop, which then sees your internet address and which book you look for, as with any website you visit.
-- **Recommendations:** Nothing about them is saved. So that you only see new books, the app compares them with your shelf, your wishlist and the books you have earned coins for by reading them. Your friends see their own recommendations, where your top 5 books and those you gave 4 or 5 stars can be, with your username.
+- **Recommendations:** The database only contains the language you have chosen for them. To find similar books and to recognize translations, the app sends the titles, authors and ISBNs of your books, and of the favorite books of your friends, to Hardcover. It also sends the ISBNs of recommended books to Open Library, and to Google Books if there is no cover. Usernames and internet addresses are not sent along. The app remembers the answers for a day, but only in its memory and not in the database. So that you only see new books, the app compares them with your shelf, your wishlist and the books you have earned coins for by reading them. Your friends see their own recommendations, where your top 5 books and those you gave 4 or 5 stars can be, with your username.
 - **Quotes and notes:** The database contains their text and page number, the book they belong to and who wrote them. Your notes are only ever sent to you. Everybody who can open a book sees its quotes with the username and profile picture of who wrote them. These are the owner of the book and their friends, and while it is lent also the borrower and their friends. When you give a borrowed book back, your quotes and notes stay saved in the book of the owner, where nobody sees your notes, and the copy on your shelf gets its own ones. When you delete a quote, a note or the whole book, they are removed from the database at once. Your account takes all your notes and the quotes in your own books with it. Your quotes in the books of others stay there without your name.
 - **Likes:** The database contains who likes which quote. Everybody who can open the book sees the usernames and profile pictures of all who like a quote, also of people they are not friends with. A like that you take back is deleted at once, and all of them are deleted together with the quote or your account.
 - **Friends and notifications:** The database contains your friend code, who your friends are, the open friend requests and your notifications. Whoever enters your code sees your username, and your friends and everybody you sent a request to also see your profile picture. Your code is only shown to you. A declined request and a removed friend are deleted from the database at once, and all of it is deleted together with your account.
@@ -510,13 +516,15 @@ Notes: When the app starts, it waits for the database first. Until then, the pag
 
 ## Setup
 
-1. Install the tools and get the key you need:
+1. Install the tools and get the keys you need:
    - Docker with Docker Compose: https://docs.docker.com/engine/install/
    - `make`, on Ubuntu with `sudo apt install make`
    - A Google Books API key: create a project at https://console.cloud.google.com/projectcreate, enable the Books API at https://console.cloud.google.com/apis/library/books.googleapis.com and create an API key at https://console.cloud.google.com/apis/credentials. Under "API restrictions", allow only the Books API.
+   - A Hardcover token: sign up at https://hardcover.app, the free plan is enough. Create a key at https://hardcover.app/account/api/keys/new with only the permission `read:catalog`, and copy it right away. It is valid for as long as you choose there, then you need a new one.
 
 2. Copy `.env.example` to `.env` and fill in your values, without spaces, quotation marks or the `$` sign (`make setup` creates the file for you if it doesn't exist yet):
    - `GOOGLE_BOOKS_API_KEY` - Your Google Books API key. Without it, or when its daily limit is reached, the search only shows books from the German National Library, covers only come from Open Library, and books have no summary and no preview. Google shows your limit in the Google Cloud console under "Quotas" of the Books API
+   - `HARDCOVER_API_TOKEN` - Your Hardcover token. Without it, or when it has expired, there are only recommendations from friends, and `make logs` tells you why
    - `ADMIN_USERNAME` - The name of the admin account, with up to 30 characters
    - `ADMIN_PASSWORD` - The first password of the admin account, with at least 8 characters. If it still has the value from `.env.example`, no admin is created and `make logs` tells you so
    - `POSTGRES_USER` - The user of the local database, works as it is

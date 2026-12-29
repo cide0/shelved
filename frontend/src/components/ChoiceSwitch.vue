@@ -1,15 +1,21 @@
-<script setup lang="ts">
-// Decides where a new book goes.
+<script setup lang="ts" generic="Value extends string">
+// A choice between two things, where both can always be seen.
 import { useId } from 'vue'
 
-const list = defineModel<'shelf' | 'wishlist'>({ required: true })
+defineProps<{
+  /** Says what is chosen here. */
+  label: string
+  options: Readonly<Record<Value, string>>
+}>()
+const chosen = defineModel<Value>({ required: true })
 const name = useId()
 </script>
 
 <template>
-  <div class="switch" role="radiogroup" aria-label="Where the book goes">
-    <label><input v-model="list" type="radio" :name="name" value="shelf" />Shelf</label>
-    <label><input v-model="list" type="radio" :name="name" value="wishlist" />Wishlist</label>
+  <div class="switch" role="radiogroup" :aria-label="label">
+    <label v-for="(text, value) in options" :key="value">
+      <input v-model="chosen" type="radio" :name="name" :value="value" />{{ text }}
+    </label>
   </div>
 </template>
 

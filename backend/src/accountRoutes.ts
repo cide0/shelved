@@ -8,6 +8,7 @@ import {
   type Response,
 } from 'express'
 import { maxPictureSize, pictureTooLarge, type FormErrors, type User } from '../../shared/accounts.ts'
+import { bookLanguages, type BookLanguage } from '../../shared/recommendations.ts'
 import {
   accountKey,
   checkLogin,
@@ -17,6 +18,7 @@ import {
   findPicture,
   isTaken,
   passwordProblem,
+  setBookLanguage,
   setPassword,
   setPicture,
   setUsername,
@@ -217,6 +219,13 @@ export function accountRoutes({ db, captcha, onRailway }: Options): Router {
     const user = await setUsername(db, response.locals.user!.id, username)
     if (user === 'taken') return refuse(response, taken)
     response.json(user)
+  })
+
+  router.put('/me/book-language', async (request, response) => {
+    const language: unknown = request.body?.language
+    const isKnown = typeof language === 'string' && Object.hasOwn(bookLanguages, language)
+    if (!isKnown) return refuse(response, { form: 'This language is not available.' })
+    response.json(await setBookLanguage(db, response.locals.user!.id, language as BookLanguage))
   })
 
   router.put('/me/password', async (request, response) => {

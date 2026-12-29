@@ -85,6 +85,7 @@ describe('createAccount', () => {
       id: expect.any(Number),
       username: 'Mira',
       isAdmin: false,
+      bookLanguage: 'en',
       picture: null,
     })
   })
@@ -153,6 +154,7 @@ describe('listUsers', () => {
       id: expect.any(Number),
       username: 'Boss',
       isAdmin: true,
+      bookLanguage: 'en',
       picture: expect.stringMatching(/^[0-9a-f]{32}$/),
     })
   })
@@ -170,6 +172,7 @@ describe('createAdmin', () => {
       id: expect.any(Number),
       username: 'Boss',
       isAdmin: true,
+      bookLanguage: 'en',
       picture: null,
     })
     // Creating it does not count for the limit.

@@ -171,3 +171,29 @@ describe('the larger picture of Google', () => {
     expect(await find()).toMatchObject({ url: googleUrl })
   })
 })
+
+describe('covers from Google for a list of books', () => {
+  it('are remembered for a day, also when there is none', async () => {
+    const volumeInfo = { title: 'Momo', authors: ['Michael Ende'], imageLinks: { thumbnail: 'x' } }
+    const answer = { items: [{ id: '-Ff2DwAAQBAJ', volumeInfo }] }
+    google = (url) => Response.json(url.search.includes(isbn) ? answer : {})
+    const covered = await covers.findGoogleCovers([isbn, other])
+    expect(Object.keys(covered)).toEqual([isbn])
+    expect(covered[isbn]).toMatchObject({ googleId: '-Ff2DwAAQBAJ' })
+    const questions = asked('www.googleapis.com').length
+    expect(await covers.findGoogleCovers([isbn, other])).toEqual(covered)
+    expect(asked('www.googleapis.com')).toHaveLength(questions)
+    vi.setSystemTime(Date.now() + 25 * 60 * 60_000)
+    await covers.findGoogleCovers([other])
+    expect(asked('www.googleapis.com').length).toBeGreaterThan(questions)
+  })
+
+  it('leave out what can’t be found right now, without remembering it', async () => {
+    google = () => new Response(null, { status: 503 })
+    expect(await covers.findGoogleCovers([isbn])).toEqual({})
+    expect(console.error).toHaveBeenCalled()
+    const questions = asked('www.googleapis.com').length
+    await covers.findGoogleCovers([isbn])
+    expect(asked('www.googleapis.com').length).toBeGreaterThan(questions)
+  })
+})

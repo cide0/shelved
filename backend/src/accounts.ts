@@ -1,5 +1,6 @@
 import { and, eq, gt, isNotNull, lte, sql } from 'drizzle-orm'
 import type { User } from '../../shared/accounts.ts'
+import type { BookLanguage } from '../../shared/recommendations.ts'
 import type { Database } from './database.ts'
 import { hashPassword, isPassword } from './passwords.ts'
 import { resetLinks, signUps, users } from './schema.ts'
@@ -10,6 +11,7 @@ export const userFields = {
   username: users.username,
   isAdmin: users.isAdmin,
   picture: users.pictureVersion,
+  bookLanguage: users.bookLanguage,
 }
 
 /** What users see of each other. */
@@ -151,6 +153,11 @@ export async function setPassword(db: Database, id: number, password: string): P
 /** Expects a picture from shrinkPicture. It replaces the old one. */
 export async function setPicture(db: Database, id: number, picture: Uint8Array): Promise<User> {
   const [user] = await db.update(users).set({ picture }).where(eq(users.id, id)).returning(userFields)
+  return user!
+}
+
+export async function setBookLanguage(db: Database, id: number, bookLanguage: BookLanguage): Promise<User> {
+  const [user] = await db.update(users).set({ bookLanguage }).where(eq(users.id, id)).returning(userFields)
   return user!
 }
 

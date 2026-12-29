@@ -100,7 +100,7 @@ beforeEach(() => {
   sent = []
   instead = undefined
   Object.assign(animation, { plays: false, made: [], events: undefined, calls: [] })
-  user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null }
+  user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null, bookLanguage: 'en' }
   vi.stubGlobal('fetch', async (path: string, { method = 'GET', body }: RequestInit = {}) => {
     if (path.endsWith('/entries')) return Response.json({ quotes: [], notes: [] })
     if (path.endsWith('/ratings')) return Response.json([])
@@ -473,7 +473,7 @@ describe('the page', () => {
     localStorage.setItem('shelved-cover-8', '{"front":"broken"}')
     await open()
     expect(textOf(button('Front 1/5'))).toBeDefined()
-    user.value = { id: 8, username: 'Jonas', isAdmin: false, picture: null }
+    user.value = { id: 8, username: 'Jonas', isAdmin: false, picture: null, bookLanguage: 'en' }
     document.body.replaceChildren()
     await open()
     await click('Front 0/5')

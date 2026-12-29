@@ -193,7 +193,7 @@ it('gives everybody an oak shelf without more sections, and keeps their books, p
   })
   const [accounts, ...others] = old
   expect(accounts).toHaveLength(2)
-  const look = { sections: 0, tops: [], sections_away: 0, tops_away: 0, owned_shelves: [], shelf_type: 'oak', shelf_color: '#4FA3FF', dog: null }
+  const look = { sections: 0, tops: [], sections_away: 0, tops_away: 0, owned_shelves: [], shelf_type: 'oak', shelf_color: '#4FA3FF', dog: null, book_language: 'en' }
   expect((await db.execute(all[0]!)).rows).toEqual(accounts!.map((row) => ({ ...(row as object), ...look })))
   const [oldBooks, oldLoans] = others
   expect((await db.execute(all[1]!)).rows).toEqual(oldBooks!.map((row) => ({ ...(row as object), cover_size: null, reading: null })))
@@ -231,7 +231,7 @@ it('keeps the accounts and decorations when the dog is added, which nobody has y
   })
   const [accounts, decorations] = old
   expect([accounts!.length, decorations!.length]).toEqual([2, 2])
-  expect((await db.execute(all[0]!)).rows).toEqual(accounts!.map((row) => ({ ...(row as object), dog: null, tops: [], sections_away: 0, tops_away: 0 })))
+  expect((await db.execute(all[0]!)).rows).toEqual(accounts!.map((row) => ({ ...(row as object), dog: null, tops: [], sections_away: 0, tops_away: 0, book_language: 'en' })))
   expect((await db.execute(all[1]!)).rows).toEqual(decorations)
 }, 20_000)
 

@@ -15,7 +15,7 @@ vi.mock('altcha/external', () => {
   return {}
 })
 
-const mira = { id: 7, username: 'Mira', isAdmin: false, picture: null }
+const mira = { id: 7, username: 'Mira', isAdmin: false, picture: null, bookLanguage: 'en' as const }
 
 type Answer = () => Response | Promise<Response>
 const ownBooks = (books: unknown[]) => ({ books, shelf: { ...plainShelf, owned: [] } })

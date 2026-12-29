@@ -1,3 +1,5 @@
+import type { BookLanguage } from './recommendations.ts'
+
 // A user, as the backend sends it to the user's own browser and to the admin.
 export interface User {
   id: number
@@ -5,6 +7,8 @@ export interface User {
   isAdmin: boolean
   /** The version of the profile picture, which changes with each new one. Null without a picture. */
   picture: string | null
+  /** In which language books are recommended. */
+  bookLanguage: BookLanguage
 }
 
 // A new link that lets a user set a password without the old one.

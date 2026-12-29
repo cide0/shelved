@@ -81,3 +81,12 @@ it('stops after the time limit and when the request is no longer needed', async 
   controller.abort(new Error('gone'))
   await expect(loading).rejects.toThrow('gone')
 })
+
+it('sends a question with POST, and never on to another address', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ data: 1 }))
+  await loadJson('https://covers.example/ask', { ...limits, body: '{}' }).catch(() => {})
+  expect(fetchMock.mock.lastCall![1]).toMatchObject({ method: 'POST', body: '{}' })
+  fetchMock.mockResolvedValueOnce(redirect('https://eu.pictures.example/a'))
+  await expect(loadFile('https://covers.example/ask', { ...limits, body: '{}' })).rejects.toThrow('answered with 302')
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+})

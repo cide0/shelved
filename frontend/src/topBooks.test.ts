@@ -41,7 +41,7 @@ let now: number
 
 beforeEach(() => {
   addDialogs()
-  user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null }
+  user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null, bookLanguage: 'en' }
   topBooks = [3, 1]
   sent = []
   answer = () => new Response(null, { status: 204 })

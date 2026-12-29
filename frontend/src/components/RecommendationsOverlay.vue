@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, shallowRef } from 'vue'
-import type { FromFriends } from '../../../shared/recommendations.ts'
-import { loadFromFriends } from '../recommendations.ts'
+import type { ForYou, FromFriends } from '../../../shared/recommendations.ts'
+import { loadForYou, loadFromFriends } from '../recommendations.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
@@ -14,6 +14,10 @@ const emit = defineEmits<{
   friends: []
 }>()
 
+const forYou = shallowRef<ForYou>()
+const loadingForYou = reactive(useSending(() => loadForYou((found) => (forYou.value = found))))
+void loadingForYou.send()
+
 const fromFriends = shallowRef<FromFriends>()
 const loadingFriends = reactive(useSending(() => loadFromFriends((found) => (fromFriends.value = found))))
 void loadingFriends.send()
@@ -22,6 +26,19 @@ void loadingFriends.send()
 <template>
   <AppOverlay title="Recommendations" size="wide" @close="emit('close')">
     <div class="sections">
+      <SuggestionSection title="For you" :loading="loadingForYou">
+        <template v-if="forYou">
+          <SuggestedBooks v-if="forYou.books.length" :books="forYou.books" />
+          <p v-else-if="forYou.hasRead">
+            There are no new books for you here yet. They will be similar to those you have read, apart from those you gave 1
+            or 2 stars.
+          </p>
+          <p v-else>
+            Books that are similar to those you have read will be here. For each book on your shelf, you can save how many
+            times you have read it.
+          </p>
+        </template>
+      </SuggestionSection>
       <SuggestionSection title="From friends" :loading="loadingFriends">
         <template v-if="fromFriends">
           <SuggestedBooks v-if="fromFriends.books.length" :books="fromFriends.books" />
@@ -34,6 +51,9 @@ void loadingFriends.send()
           </template>
         </template>
       </SuggestionSection>
+      <p class="source">
+        The books under “For you” come from <a href="https://hardcover.app" target="_blank" rel="noopener noreferrer">Hardcover</a>.
+      </p>
     </div>
   </AppOverlay>
 </template>
@@ -43,6 +63,18 @@ void loadingFriends.send()
   display: grid;
   gap: 32px;
   grid-template-columns: minmax(0, 1fr);
+}
+
+.source {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.source a {
+  color: var(--color-accent);
+  font-weight: 600;
+  text-underline-offset: 3px;
 }
 
 .add {

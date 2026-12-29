@@ -5,25 +5,28 @@ interface Limits {
   maxSize: number
   seconds?: number
   headers?: Record<string, string>
+  /** Sent with POST. Such a question is never passed on to another address. */
+  body?: string
   signal?: AbortSignal
 }
 
 /** Throws when there is no usable answer. The error never contains the address. */
 export async function loadFile(address: string | URL, limits: Limits): Promise<Buffer> {
-  const { maxSize, seconds = 8, headers, signal } = limits
+  const { maxSize, seconds = 8, headers, body, signal } = limits
   const timeout = AbortSignal.timeout(seconds * 1000)
   let url = new URL(address)
   for (let step = 0; step < 5; step++) {
     if (!isAllowed(url, limits.hosts)) throw new Error('This address is not allowed')
     const response = await fetch(url, {
       headers: { 'User-Agent': 'shelved', ...headers },
+      ...(body !== undefined && { method: 'POST', body }),
       redirect: 'manual',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
     const location = response.headers.get('location')
     if (response.ok) return read(response, maxSize)
     await response.body?.cancel()
-    if (response.status < 300 || response.status > 399 || !location) {
+    if (response.status < 300 || response.status > 399 || !location || body !== undefined) {
       throw new Error(`${url.host} answered with ${response.status}`, { cause: response.status })
     }
     url = new URL(location, url)

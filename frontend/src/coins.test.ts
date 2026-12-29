@@ -32,7 +32,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   vi.stubGlobal('matchMedia', () => ({ matches: isCalm }))
   HTMLElement.prototype.animate = animate
-  user.value = { id: 7, username: 'mira', isAdmin: false, picture: null }
+  user.value = { id: 7, username: 'mira', isAdmin: false, picture: null, bookLanguage: 'en' }
 })
 afterEach(() => {
   user.value = null
@@ -165,7 +165,7 @@ describe('asking for the balance', () => {
     void loadCoins()
     user.value = null
     expect(coins.value).toBeUndefined()
-    user.value = { id: 8, username: 'jonas', isAdmin: false, picture: null }
+    user.value = { id: 8, username: 'jonas', isAdmin: false, picture: null, bookLanguage: 'en' }
     await answers[0]!(1000)
     expect(coins.value).toBeUndefined()
   })

@@ -132,7 +132,7 @@ describe('sign-up', () => {
     const response = await signUp({ username: ' Mira ' })
     expect(response.status).toBe(201)
     const user = await response.json()
-    expect(user).toEqual({ id: expect.any(Number), username: 'Mira', isAdmin: false, picture: null })
+    expect(user).toEqual({ id: expect.any(Number), username: 'Mira', isAdmin: false, picture: null, bookLanguage: 'en' })
     expect(await (await get('/api/me', cookieOf(response))).json()).toEqual(user)
   })
 
@@ -373,6 +373,20 @@ describe('login limit', () => {
   })
 })
 
+describe('the language of recommended books', () => {
+  it('is English at first and can be changed', async () => {
+    await start()
+    const response = await signUp()
+    const cookie = cookieOf(response)
+    expect(await userIn(response)).toMatchObject({ bookLanguage: 'en' })
+    const choose = (language: unknown) => send('PUT', '/api/me/book-language', { language }, { cookie })
+    expect(await (await choose('de')).json()).toMatchObject({ username: 'Mira', bookLanguage: 'de' })
+    for (const language of ['fr', 'toString', null, ['en']]) expect((await choose(language)).status).toBe(400)
+    expect(await (await get('/api/me', cookie)).json()).toMatchObject({ bookLanguage: 'de' })
+    expect((await send('PUT', '/api/me/book-language', { language: 'en' }, {})).status).toBe(401)
+  })
+})
+
 describe('changing the username', () => {
   const rename = (cookie: string, username: unknown) =>
     send('PUT', '/api/me/username', { username }, { cookie })
@@ -384,7 +398,7 @@ describe('changing the username', () => {
     const { id } = await userIn(response)
     const answer = await rename(cookie, ' Mirabel ')
     expect(answer.status).toBe(200)
-    const user = { id, username: 'Mirabel', isAdmin: false, picture: null }
+    const user = { id, username: 'Mirabel', isAdmin: false, picture: null, bookLanguage: 'en' }
     expect(await answer.json()).toEqual(user)
     expect(await (await get('/api/me', cookie)).json()).toEqual(user)
     expect((await post('/api/login', { ...mira, username: 'mirabel' })).status).toBe(200)
@@ -726,8 +740,8 @@ describe('admin page', () => {
     const cookie = await logInAdmin()
     const { id } = await userIn(await signUp({ username: 'anna' }))
     expect(await list(cookie)).toEqual([
-      { id, username: 'anna', isAdmin: false, picture: null },
-      { id: expect.any(Number), username: 'Boss', isAdmin: true, picture: null },
+      { id, username: 'anna', isAdmin: false, picture: null, bookLanguage: 'en' },
+      { id: expect.any(Number), username: 'Boss', isAdmin: true, picture: null, bookLanguage: 'en' },
     ])
   })
 

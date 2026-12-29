@@ -23,6 +23,7 @@ const fetchMock = vi.fn<typeof fetch>(async (path, options) => answers[`${option
 beforeEach(() => {
   addDialogs()
   answers = {
+    'GET /api/recommendations/for-you': json(200, { books: [book('Dune', { reason: 'Because you read “Momo”' })], hasRead: true }),
     'GET /api/recommendations/friends': json(200, {
       books: [book('Momo', { reason: 'In Jonas’s top 5' }), book('Emma')],
       hasFriends: true,
@@ -52,6 +53,34 @@ async function open() {
     },
   }
 }
+
+describe('for you', () => {
+  it('shows similar books with the reason, and where they come from', async () => {
+    const { page, names, section } = await open()
+    expect(names('For you')).toEqual(['Dune'])
+    expect(section('For you').text()).toContain('Because you read “Momo”')
+    expect(page.get('a[href="https://hardcover.app"]').text()).toBe('Hardcover')
+  })
+
+  it('says why there are none', async () => {
+    answers['GET /api/recommendations/for-you'] = json(200, { books: [], hasRead: false })
+    expect((await open()).section('For you').text()).toContain('similar to those you have read will be here')
+    answers['GET /api/recommendations/for-you'] = json(200, { books: [], hasRead: true })
+    expect((await open()).section('For you').text()).toContain('no new books for you here yet')
+  })
+
+  it('does not hold up the friends, also when it fails', async () => {
+    let finish = (_response: Response) => {}
+    answers['GET /api/recommendations/for-you'] = () => new Promise((resolve) => (finish = resolve))
+    const { section, names } = await open()
+    expect(section('For you').text()).toContain('Looking for books…')
+    expect(names('From friends')).toEqual(['Momo', 'Emma'])
+    finish(Response.json({ errors: { form: 'Hardcover can’t be reached.' } }, { status: 503 }))
+    await flushPromises()
+    expect(section('For you').get('[role="alert"]').text()).toBe('Hardcover can’t be reached.')
+    expect(names('From friends')).toEqual(['Momo', 'Emma'])
+  })
+})
 
 describe('from friends', () => {
   it('shows the books with their author and the reason', async () => {

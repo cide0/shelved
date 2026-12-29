@@ -21,9 +21,9 @@ import BarcodeScanner from './BarcodeScanner.vue'
 import BookCover from './BookCover.vue'
 import BookFields from './BookFields.vue'
 import BookSearch from './BookSearch.vue'
+import ChoiceSwitch from './ChoiceSwitch.vue'
 import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
-import ListSwitch from './ListSwitch.vue'
 import OwnFields from './OwnFields.vue'
 
 const { isShelfFull, addLate } = defineProps<{
@@ -197,7 +197,12 @@ const pagesText = computed(() => {
       <GoogleNote v-if="step !== 'type' && coverId">
         <GoogleLink :id="coverId" :title="found.title" />
       </GoogleNote>
-      <ListSwitch v-model="list" :class="{ early: step === 'details' }" />
+      <ChoiceSwitch
+        v-model="list"
+        label="Where the book goes"
+        :options="{ shelf: 'Shelf', wishlist: 'Wishlist' }"
+        :class="{ early: step === 'details' }"
+      />
       <OwnFields v-if="list === 'shelf'" v-model="own" :errors="adding.errors" />
     </form>
 

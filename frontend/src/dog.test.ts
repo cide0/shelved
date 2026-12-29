@@ -35,7 +35,7 @@ beforeEach(() => {
   sent = []
   isDown = false
   isCalm = false
-  user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null }
+  user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null, bookLanguage: 'en' }
   const pictures = new Promise<void>((resolve) => (arrive = resolve))
   HTMLImageElement.prototype.decode = () => pictures
   vi.stubGlobal('fetch', async (path: string, { method = 'GET', body }: RequestInit = {}) => {

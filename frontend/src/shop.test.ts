@@ -103,7 +103,7 @@ beforeEach(() => {
   state = { coins: 12_500, respins: 0, books: [book(1), book(2)], covers: [], shelf: { ...plainShelf, owned: [], sectionsAway: 0, topsAway: 0 }, friendShelf: plainShelf }
   sent = []
   instead = undefined
-  user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null }
+  user.value = { id: 7, username: 'Mira', isAdmin: false, picture: null, bookLanguage: 'en' }
   vi.stubGlobal('fetch', async (path: string, { method = 'GET', body }: RequestInit = {}) => {
     if (path.endsWith('/entries')) return Response.json({ quotes: [], notes: [] })
     if (path.endsWith('/ratings')) return Response.json([])
