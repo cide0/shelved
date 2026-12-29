@@ -641,7 +641,7 @@ describe('the wishlist', () => {
   it('opens from the menu, and a book from it is highlighted on the shelf', async () => {
     const { page } = await open()
     await page.get('.menu > button').trigger('click')
-    await page.findAll('.menu li button')[0]!.trigger('click')
+    await page.findAll('.menu li button').find((button) => button.text() === 'Wishlist')!.trigger('click')
     await flushPromises()
     expect(titles(page)).toEqual(['Wishlist'])
     await page.get('[aria-label="Put “Emma” on your shelf"]').trigger('click')
@@ -657,7 +657,7 @@ describe('the wishlist', () => {
     const { page } = await open()
     if (from === 'wishlist') {
       await page.get('.menu > button').trigger('click')
-      await page.findAll('.menu li button')[0]!.trigger('click')
+      await page.findAll('.menu li button').find((button) => button.text() === 'Wishlist')!.trigger('click')
       await flushPromises()
       await page.get('[aria-label="Put “Emma” on your shelf"]').trigger('click')
     } else {
