@@ -14,7 +14,7 @@ const few = 6
 const showsAll = ref(false)
 const asked = inject(askedKey)!
 const clicked = inject(clickedKey)!
-const isGone = (book: Suggestion) => wishOf(book).done || asked.has(book)
+const isGone = (book: Suggestion) => wishOf(book).isAdded || asked.has(book)
 /** The one in the middle of the screen stays until it is closed. */
 const left = computed(() => books.filter((book) => book === clicked.value || !isGone(book)))
 const shown = computed(() => (showsAll.value ? left.value : left.value.slice(0, few)))

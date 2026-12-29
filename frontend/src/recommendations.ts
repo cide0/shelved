@@ -1,9 +1,9 @@
-import { reactive, shallowRef, type InjectionKey, type ShallowRef } from 'vue'
+import { computed, reactive, ref, shallowRef, type InjectionKey, type ShallowRef } from 'vue'
 import type { ForYou, FromFriends, Genre, Suggestion, SuggestionDetails } from '../../shared/recommendations.ts'
 import { patient } from './books.ts'
 import { useSending } from './sending.ts'
 import { call, user } from './session.ts'
-import { addWish } from './wishes.ts'
+import { addWish, deleteWish } from './wishes.ts'
 
 export const loadForYou = (use: (found: ForYou) => void) => call('/recommendations/for-you', { signal: patient() }, use)
 
@@ -23,16 +23,25 @@ export function createGenre(genre: Genre) {
   return { books, loading }
 }
 
-const createWish = ({ title, author, isbn, pages, googleId }: Suggestion) =>
-  reactive(
-    useSending(() => addWish({ title, author, isbn: isbn ?? '', pages: String(pages ?? ''), googleId }, () => {})),
-  )
+/** Puts a book on the wishlist, or takes it off again. */
+function createWish({ title, author, isbn, pages, googleId }: Suggestion) {
+  const form = { title, author, isbn: isbn ?? '', pages: String(pages ?? ''), googleId }
+  /** Only while it is on the wishlist. */
+  const id = ref<number>()
+  const { sending, errors, send } = useSending(async () => {
+    if (id.value === undefined) return addWish(form, (wish) => (id.value = wish.id))
+    const errors = await deleteWish(id.value)
+    if (!errors) id.value = undefined
+    return errors
+  })
+  return reactive({ sending, errors, send, isAdded: computed(() => id.value !== undefined) })
+}
 const wishes = new Map<string, ReturnType<typeof createWish>>()
 
 /**
- * Puts a recommended book on the wishlist. The same book can be in several sections, and it or the whole window can be
+ * For a recommended book. The same book can be in several sections, and it or the whole window can be
  * closed and opened again before the answer is here. So there is only one of these for each book, and it can't be added
- * twice. It is `done` once the book is on the wishlist.
+ * twice.
  */
 export function wishOf(book: Suggestion) {
   const name = JSON.stringify([user.value?.id, book.title, book.author]).toLowerCase()

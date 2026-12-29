@@ -1166,6 +1166,11 @@ path {
     padding-inline: 10px;
     font-size: 0.9375rem;
   }
+
+  /* As wide as its longest text. */
+  .recommended .buttons :deep(.wish > button) {
+    min-width: 176px;
+  }
 }
 
 @media (max-width: 379px) {
@@ -1177,6 +1182,12 @@ path {
     min-width: 146px;
     padding-inline: 6px;
     font-size: 0.875rem;
+  }
+
+  .recommended .buttons :deep(.wish > button) {
+    min-width: 146px;
+    padding-inline: 2px;
+    font-size: 0.8125rem;
   }
 }
 

@@ -56,7 +56,7 @@ beforeEach(() => {
       hasFriends: true,
     }),
     'GET /api/recommendations/details': json(200, details()),
-    'POST /api/wishlist': json(201, {}),
+    'POST /api/wishlist': json(201, { id: 5 }),
   }
   fetchMock.mockClear()
   vi.stubGlobal('fetch', fetchMock)
@@ -342,7 +342,9 @@ describe('the wishlist button', () => {
       pages: '304',
       googleId: null,
     })
-    await click('On your wishlist')
+    // The second click of a double click.
+    await click('Remove from wishlist')
+    expect(sent('DELETE')).toHaveLength(0)
     expect(sent('POST')).toHaveLength(1)
     expect(names('For you')).toEqual(['Dune'])
     await press('Escape')
@@ -350,6 +352,26 @@ describe('the wishlist button', () => {
     expect(names('For you')).toEqual([])
     expect(section('For you').text()).toContain('There are no new books for you here yet.')
     expect(names('From friends')).toEqual(['Momo', 'Emma'])
+  })
+
+  it('takes the book off the wishlist again, and it stays in the list then', async () => {
+    let now = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 1000))
+    answers['DELETE /api/wishlist/5'] = json(500, { errors: { form: 'Something went wrong.' } })
+    const { take, names } = await open()
+    await take('Dune')
+    await click('Add to wishlist')
+    await click('Remove from wishlist')
+    expect(stage()!.querySelector('[role="alert"]')!.textContent).toBe('Something went wrong.')
+    answers['DELETE /api/wishlist/5'] = () => new Response(null, { status: 204 })
+    await click('Remove from wishlist')
+    expect(sent('DELETE').at(-1)![0]).toBe('/api/wishlist/5')
+    expect(onStage('Add to wishlist')).toBeDefined()
+    await press('Escape')
+    expect(names('For you')).toEqual(['Dune'])
+    await take('Dune')
+    await click('Add to wishlist')
+    expect(sent('POST')).toHaveLength(2)
   })
 
   it('lets the next book move up, which also gets the focus', async () => {
@@ -375,7 +397,7 @@ describe('the wishlist button', () => {
     await click('Adding…')
     await press('Escape')
     expect(names('For you')).toEqual(['Dune'])
-    finish(Response.json({}, { status: 201 }))
+    finish(Response.json({ id: 5 }, { status: 201 }))
     await flushPromises()
     expect(sent('POST')).toHaveLength(1)
     expect(names('For you')).toEqual([])
@@ -418,9 +440,9 @@ describe('the wishlist button', () => {
     await flushPromises()
     await click('Adding…')
     expect(sent('POST')).toHaveLength(1)
-    finish(Response.json({}, { status: 201 }))
+    finish(Response.json({ id: 5 }, { status: 201 }))
     await flushPromises()
-    expect(onStage('On your wishlist')).toBeDefined()
+    expect(onStage('Remove from wishlist')).toBeDefined()
     // Only the open one is still there.
     expect(names('For you')).toEqual([])
     expect(names('Genres')).toEqual(['Dune'])
@@ -439,9 +461,9 @@ describe('the wishlist button', () => {
     await flushPromises()
     await take('Dune')
     expect(stage()!.querySelector('[role="alert"]')!.textContent).toBe('Your wishlist is full.')
-    answers['POST /api/wishlist'] = json(201, {})
+    answers['POST /api/wishlist'] = json(201, { id: 5 })
     await click('Add to wishlist')
-    expect(onStage('On your wishlist')).toBeDefined()
+    expect(onStage('Remove from wishlist')).toBeDefined()
     expect(stage()!.querySelector('[role="alert"]')).toBeNull()
   })
 })

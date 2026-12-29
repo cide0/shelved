@@ -188,7 +188,7 @@ Notes: You can't move, edit or delete books on a friend's shelf, or write in the
 
 The wishlist is for books you want to have. "Wishlist" is in the menu of the profile button, right below "Tasks".
 
-- **Add a book:** Click the button with the plus, choose a book and set the switch to "Wishlist". This also works while your shelf is full.
+- **Add a book:** Click the button with the plus, choose a book and set the switch to "Wishlist". This also works while your shelf is full. A book that is already there isn't added a second time.
 - **Your books:** You see the cover, title, author and number of pages of each book, with the newest one at the top. If something about a book comes from Google Books, there is also a link to it.
 - **Links to the shops:** "Amazon" and "Thalia" below a book open it at Amazon (https://www.amazon.de) or Thalia (https://www.thalia.de) in a new tab. The app creates both links by itself.
   - With an ISBN, the Amazon link searches for exactly this edition, and the Thalia link opens the book itself. If Thalia doesn't sell this edition, you see its homepage instead.
@@ -211,7 +211,7 @@ The button with the open book and the star in the menu bar opens books that coul
 - **Look at a book:** Click a book to see it in the middle of the screen as a closed book. You can turn it and zoom in on it, as described under "Opening a book", but you can't open it, as you don't have it.
   - The summary is on the back. It comes from Google Books, or from Hardcover if Google Books has none, with a link to the book there.
   - **Google Preview** opens the preview pages of Google Books, if there are some. Hardcover has no pages to read.
-  - Below it, you see the rating with the number of readers, and the button that puts the book on your wishlist. Once you close a book that you have added, it is gone from the recommendations, and the others move up.
+  - Below it, you see the rating with the number of readers, and the button that puts the book on your wishlist. Another click takes it off again. Once you close a book that you have added, it is gone from the recommendations, and the others move up.
 - **For you:** Shows books that are similar to those you have read, and which of your books is the reason. They are spread evenly over the books you have read and liked, as far as Hardcover knows them and has similar ones. Those that are similar to several of your books are preferred.
   - Books you gave 4 or 5 stars come first, and those with 1 or 2 stars don't count.
   - Of each series, you only see one book, the first one you don't have yet.

@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, isNull } from 'drizzle-orm'
 import { noOwnDetails, type Book, type BookDetails } from '../../shared/books.ts'
 import { maxWishes, type Wish } from '../../shared/wishes.ts'
 import { insertBook, lockUser, lookOf } from './books.ts'
@@ -20,7 +20,10 @@ export async function listWishes(db: Database, owner: number): Promise<Wish[]> {
   return list.map(show)
 }
 
-/** Expects details without problems. Returns nothing if the wishlist is full. */
+/**
+ * Expects details without problems. A book that is already there isn't added again, as somebody may click twice while its
+ * cover is still being looked for. Returns nothing if the wishlist is full.
+ */
 export const addWish = (
   db: Database,
   owner: number,
@@ -29,6 +32,10 @@ export const addWish = (
 ): Promise<Wish | undefined> =>
   db.transaction(async (tx) => {
     await lockUser(tx, owner)
+    const { title, author, isbn } = details
+    const isSame = and(eq(wishes.title, title), eq(wishes.author, author), isbn ? eq(wishes.isbn, isbn) : isNull(wishes.isbn))
+    const [known] = await tx.select().from(wishes).where(and(eq(wishes.ownerId, owner), isSame)).limit(1)
+    if (known) return show(known)
     if ((await tx.$count(wishes, eq(wishes.ownerId, owner))) >= maxWishes) return
     const [wish] = await tx
       .insert(wishes)

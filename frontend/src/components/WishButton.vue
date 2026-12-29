@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Puts a recommended book on the wishlist.
+// Puts a recommended book on the wishlist, or takes it off again.
 import type { Suggestion } from '../../../shared/recommendations.ts'
 import { wishOf } from '../recommendations.ts'
 import AppButton from './AppButton.vue'
@@ -11,20 +11,25 @@ const { book } = defineProps<{
 }>()
 
 const wish = wishOf(book)
-/** Another click does nothing, but the button keeps the focus. */
-const add = () => wish.done || wish.send()
+
+let doneAt = -Infinity
+/** The second click of a double click does not take the book off again at once. */
+async function send() {
+  if (wish.sending || performance.now() - doneAt < 500) return
+  await wish.send()
+  doneAt = performance.now()
+}
 </script>
 
 <template>
   <div class="wish">
     <AppButton
-      :variant="quiet || wish.done ? 'outlined' : 'accent'"
-      :class="{ done: wish.done }"
-      :aria-disabled="wish.sending || wish.done"
-      @click="add"
+      :variant="quiet || wish.isAdded ? 'outlined' : 'accent'"
+      :aria-disabled="wish.sending"
+      @click="send"
     >
-      <svg v-if="wish.done" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-      {{ wish.done ? 'On your wishlist' : wish.sending ? 'Adding…' : 'Add to wishlist' }}
+      <template v-if="wish.isAdded">{{ wish.sending ? 'Removing…' : 'Remove from wishlist' }}</template>
+      <template v-else>{{ wish.sending ? 'Adding…' : 'Add to wishlist' }}</template>
     </AppButton>
     <p v-if="Object.keys(wish.errors).length" role="alert"><span>{{ Object.values(wish.errors)[0] }}</span></p>
   </div>
@@ -40,25 +45,8 @@ const add = () => wish.done || wish.send()
 
 /* All texts have the same space, so that nothing moves with a click. */
 button {
-  display: flex;
-  min-width: 192px;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+  min-width: 214px;
   justify-self: var(--button-place, start);
-}
-
-.done {
-  cursor: default;
-}
-
-svg {
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2.5;
 }
 
 p {

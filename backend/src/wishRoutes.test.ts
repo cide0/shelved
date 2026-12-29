@@ -114,6 +114,22 @@ describe('adding a wish', () => {
     expect((await db.select().from(wishes))[0]).toMatchObject({ ownerId: mira.id, amazonLink: null })
   })
 
+  it('never adds the same book twice, also when it is sent again before the first one is saved', async () => {
+    let finish = (_cover: undefined) => {}
+    vi.mocked(findCover).mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    const both = [add(), add()]
+    await vi.waitFor(() => expect(findCover).toHaveBeenCalledTimes(2))
+    finish(undefined)
+    const [one, two] = await Promise.all(both)
+    expect([one!.status, two!.status]).toEqual([201, 201])
+    expect(two!.body).toEqual(one!.body)
+    const editions = [await addId({ isbn: '' }), await addId({ isbn: '' }), await addId({ isbn: '9783522202558' })]
+    expect(editions[0]).toBe(editions[1])
+    expect(await list()).toHaveLength(3)
+    // Somebody else can have the same one.
+    expect((await add({}, jonas)).body.id).not.toBe(one!.body.id)
+  })
+
   it('puts the newest one at the top', async () => {
     for (const title of ['One', 'Two', 'Three']) await add({ title })
     expect((await list()).map(({ title }) => title)).toEqual(['Three', 'Two', 'One'])
@@ -124,10 +140,10 @@ describe('adding a wish', () => {
     await add()
     const { id: _id, ...wish } = (await db.select().from(wishes))[0]!
     await db.insert(wishes).values(Array.from({ length: maxWishes - 2 }, () => wish))
-    const added = await Promise.all([add(), add(), add()])
+    const added = await Promise.all(['One', 'Two', 'Three'].map((title) => add({ title })))
     expect(added.map(({ status }) => status).sort()).toEqual([201, 409, 409])
     const form = 'Your wishlist is full. It holds up to 200 books.'
-    expect(await add()).toEqual({ status: 409, body: { errors: { form } } })
+    expect(await add({ title: 'Four' })).toEqual({ status: 409, body: { errors: { form } } })
     expect(await list()).toHaveLength(maxWishes)
     expect((await add({}, jonas)).status).toBe(201)
   })
@@ -199,7 +215,7 @@ describe('the links', () => {
   const save = (id: number, amazon: unknown, thalia: unknown = '') => send('PUT', `wishlist/${id}/links`, { amazon, thalia })
 
   it('can be replaced, and come back when the field is empty', async () => {
-    const other = await addId()
+    const other = await addId({ title: 'Emma' })
     const id = await addId()
     const own = { amazon: 'https://shop.example/momo?a=1', thalia: 'https://other.example/' }
     expect((await save(id, own.amazon, own.thalia)).body).toMatchObject({ id, title: 'Momo', ...own })
@@ -299,7 +315,7 @@ describe('putting a wish on the shelf', () => {
 
   it('takes only one of two wishes for the last place', async () => {
     await fillShelf(maxBooks(plainShelf) - 1)
-    const ids = [await addId(), await addId()]
+    const ids = [await addId(), await addId({ title: 'Emma' })]
     const answers = await Promise.all(ids.map(shelve))
     expect(answers.map(({ status }) => status).sort()).toEqual([201, 409])
     expect([await db.$count(books), await db.$count(wishes)]).toEqual([maxBooks(plainShelf), 1])
