@@ -144,7 +144,8 @@ header {
 
 h2,
 :slotted(.beside) {
-  font-size: 1.5rem;
+  /* On very narrow phones, a long word such as "Recommendations" still fits into one line. */
+  font-size: min(1.5rem, 7.2cqi);
   line-height: 1.2;
 }
 

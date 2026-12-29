@@ -201,6 +201,17 @@ The wishlist is for books you want to have. "Wishlist" is in the menu of the pro
 
 Notes: A wishlist holds up to 200 books. An own link has up to 2000 characters. The title, the author and the ISBN of a book can't be changed on the wishlist, only before you add it or when it is on your shelf. Nobody gets a notification about a wish.
 
+### Recommendations
+
+The button with the open book and the star in the menu bar opens books that could be something for you. It is also there on the shelf of a friend, and always shows your own recommendations.
+
+- **Only new books:** You never see a book that is on your shelf or your wishlist, that you have borrowed or that you have read before, also not in another edition with the same title and author.
+- **Each book:** Shows its cover, title and author, and why it is there. **Wishlist** below it puts it on your wishlist.
+- **From friends:** Shows the top 5 books of your friends. Those that several of them have chosen come first. With fewer than 10 of them, books that your friends gave 4 or 5 stars follow, but you don't see the stars there.
+  - Without friends, a button leads you to **Friends**.
+
+Notes: Each section shows 6 books, and **Show more** up to 20.
+
 ### Borrowing books
 
 You can ask your friends for the books on their shelves and lend them your own ones. A lent book is on both shelves at the same time, until one of you marks it as given back.
@@ -473,6 +484,7 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 - **Books:** The database contains the details of your books, your own details about them, the color, height, place and angle on the shelf, and when you added them. Of a cover, only its address and its size in pixels are saved, not the picture. Your friends can see your books with your rating, your comment, whether you own them, whether you are currently reading them or want to read them, and how many times you have read them. Your rating also counts in the average that your friends see in the same book, wherever they open it, and they see it there with your username and profile picture. Nobody else can see any of this or learns that you rated a book. A book that you delete is removed from the database at once, except for what is described under "Coins" below, and all of them are deleted together with your account.
 - **Wishlist:** The database contains the details of the books on your wishlist, the address and the size of the cover, the color the book will get on your shelf, and the links you have set yourself. Your friends see the title, author, number of pages, cover and links of each book. Nobody else can see your wishlist. A book that you remove is deleted from the database at once, and all of them are deleted together with your account.
   - The app sends nothing to Amazon or Thalia itself. Only when you click one of the links, your browser opens the shop, which then sees your internet address and which book you look for, as with any website you visit.
+- **Recommendations:** Nothing about them is saved. So that you only see new books, the app compares them with your shelf, your wishlist and the books you have earned coins for by reading them. Your friends see their own recommendations, where your top 5 books and those you gave 4 or 5 stars can be, with your username.
 - **Quotes and notes:** The database contains their text and page number, the book they belong to and who wrote them. Your notes are only ever sent to you. Everybody who can open a book sees its quotes with the username and profile picture of who wrote them. These are the owner of the book and their friends, and while it is lent also the borrower and their friends. When you give a borrowed book back, your quotes and notes stay saved in the book of the owner, where nobody sees your notes, and the copy on your shelf gets its own ones. When you delete a quote, a note or the whole book, they are removed from the database at once. Your account takes all your notes and the quotes in your own books with it. Your quotes in the books of others stay there without your name.
 - **Likes:** The database contains who likes which quote. Everybody who can open the book sees the usernames and profile pictures of all who like a quote, also of people they are not friends with. A like that you take back is deleted at once, and all of them are deleted together with the quote or your account.
 - **Friends and notifications:** The database contains your friend code, who your friends are, the open friend requests and your notifications. Whoever enters your code sees your username, and your friends and everybody you sent a request to also see your profile picture. Your code is only shown to you. A declined request and a removed friend are deleted from the database at once, and all of it is deleted together with your account.

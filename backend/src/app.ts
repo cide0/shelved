@@ -10,6 +10,7 @@ import { entryRoutes } from './entryRoutes.ts'
 import { openStream } from './events.ts'
 import { furnishingRoutes } from './furnishingRoutes.ts'
 import { friendRoutes, notificationRoutes } from './friendRoutes.ts'
+import { recommendationRoutes } from './recommendationRoutes.ts'
 import { shelfRoutes } from './shelfRoutes.ts'
 import { taskRoutes } from './taskRoutes.ts'
 import { unboxingRoutes } from './unboxingRoutes.ts'
@@ -52,6 +53,7 @@ export function createApp({
   app.use('/api/books/:book', entryRoutes(db))
   app.use('/api/covers', unboxingRoutes(db))
   app.use('/api/wishlist', wishRoutes(db))
+  app.use('/api/recommendations', recommendationRoutes(db))
   app.use('/api/wheel', wheelRoutes(db))
   app.use('/api/tasks', taskRoutes(db))
   app.use('/api/shelf', furnishingRoutes(db))

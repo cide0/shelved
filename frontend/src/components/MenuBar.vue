@@ -2,6 +2,7 @@
 import { useTemplateRef } from 'vue'
 import HomeLink from './HomeLink.vue'
 import ProfileMenu from './ProfileMenu.vue'
+import RecommendationsButton from './RecommendationsButton.vue'
 import ShopButton from './ShopButton.vue'
 import WheelButton from './WheelButton.vue'
 
@@ -20,6 +21,7 @@ const wheel = useTemplateRef('wheel')
     <HomeLink @click="emit('home')" />
     <ShopButton @spin="wheel?.open()" />
     <WheelButton ref="wheel" />
+    <RecommendationsButton />
     <slot />
     <ProfileMenu @wishlist="emit('wishlist')" />
   </header>
@@ -46,6 +48,7 @@ header {
 
   /* The slot has the plus, which is to the left of the wheel here. */
   header > :deep(.wheel),
+  header > :deep(.recommendations),
   header > :deep(.menu) {
     order: 1;
   }
