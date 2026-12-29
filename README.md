@@ -185,7 +185,7 @@ Notes: You can't move, edit or delete books on a friend's shelf, or write in the
 
 ### Wishlist
 
-The wishlist is for books you want to have. "Wishlist" is the first entry in the menu of the profile button.
+The wishlist is for books you want to have. "Wishlist" is in the menu of the profile button, right below "Tasks".
 
 - **Add a book:** Click the button with the plus, choose a book and set the switch to "Wishlist". This also works while your shelf is full.
 - **Your books:** You see the cover, title, author and number of pages of each book, with the newest one at the top. If something about a book comes from Google Books, there is also a link to it.
@@ -433,7 +433,7 @@ Notes: The prize is saved as soon as you spin. If you leave the page while the w
 
 ### Tasks
 
-"Tasks" is in the menu of the profile button, below "Notifications". There you set goals for yourself, and each one brings 100 coins when you reach it.
+"Tasks" is the first entry in the menu of the profile button. There you set goals for yourself, and each one brings 100 coins when you reach it.
 
 - **Set a goal:** Enter a number from 1 to 999 and click **Set goal**. **Change** and **Remove** are below it afterwards. Without a goal, a task rests.
 - **Pages per day:** Click **Done** when you have read enough pages today. The app doesn't count them. The task is open again at midnight in the time zone of your device.

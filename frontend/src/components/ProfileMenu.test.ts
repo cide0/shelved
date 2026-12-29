@@ -17,7 +17,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const all = ['Wishlist', 'Friends', 'Notifications', 'Tasks', 'Settings', 'Log out']
+const all = ['Tasks', 'Wishlist', 'Friends', 'Notifications', 'Settings', 'Log out']
 
 function show() {
   const menu = mount(ProfileMenu, { attachTo: document.body })
@@ -190,7 +190,7 @@ describe('profile menu', () => {
     user.value!.isAdmin = true
     const { menu, button, entries, entry } = show()
     await button.trigger('click')
-    expect(entries()).toEqual(['Wishlist', 'Friends', 'Notifications', 'Tasks', 'Admin', 'Settings', 'Log out'])
+    expect(entries()).toEqual(['Tasks', 'Wishlist', 'Friends', 'Notifications', 'Admin', 'Settings', 'Log out'])
     entry('Admin').element.focus()
     await entry('Admin').trigger('click')
     await flushPromises()
