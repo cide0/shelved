@@ -816,6 +816,11 @@ h1 {
     font-size: 1.5rem;
   }
 
+  /* On the middle of the capitals and ascenders, which is the middle of the title's line. */
+  .count {
+    top: 0;
+  }
+
   .error {
     margin: 0 16px 12px;
     text-align: center;
