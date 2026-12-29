@@ -142,24 +142,19 @@ header {
   gap: 10px;
 }
 
+h2,
+:slotted(.beside) {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
 h2 {
   min-width: 0;
   margin: 0;
   overflow-wrap: break-word;
-  font-size: 1.5rem;
   font-weight: 800;
   letter-spacing: -0.02em;
-  line-height: 1.2;
   outline: none;
-}
-
-/* What is beside the title is on the middle of its capitals. The margin gives back what is cut off from
-   the line, so that the header stays as high as it is. */
-@supports (text-box: trim-both cap alphabetic) {
-  h2 {
-    margin-block: 0.25em;
-    text-box: trim-both cap alphabetic;
-  }
 }
 
 .content {

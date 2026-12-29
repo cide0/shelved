@@ -6,6 +6,7 @@ import type { Person } from '../../../shared/friends.ts'
 import { isPhone } from '../device.ts'
 import { matches, wordsOf } from '../matching.ts'
 import AppOverlay from './AppOverlay.vue'
+import BesideTitle from './BesideTitle.vue'
 import BookFilters, { type BookFilter } from './BookFilters.vue'
 import InputField from './InputField.vue'
 import LazyCover from './LazyCover.vue'
@@ -100,10 +101,12 @@ const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', 
   <AppOverlay :title="friend ? `${friend.username}’s books` : 'Your books'" :steady="books.length > 0" @close="emit('close')">
     <!-- How many books the list has, also those whose rows are not there yet. -->
     <template v-if="books.length" #beside-title>
-      <span class="count">
-        <span aria-hidden="true">{{ found.length }}</span>
-        <span class="hidden" role="status">{{ countText }}</span>
-      </span>
+      <BesideTitle>
+        <span class="count">
+          <span aria-hidden="true">{{ found.length }}</span>
+          <span class="hidden" role="status">{{ countText }}</span>
+        </span>
+      </BesideTitle>
     </template>
     <div ref="content" class="books">
       <!-- On a phone, the keyboard would cover the books, so it only opens when the user wants it. -->
@@ -150,7 +153,7 @@ const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', 
   position: relative;
   display: flex;
   height: 26px;
-  align-items: center;
+  align-items: baseline;
   padding: 0 10px;
   border-radius: 13px;
   background: var(--color-surface-raised);
@@ -158,13 +161,14 @@ const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', 
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  line-height: 26px;
+  line-height: 1;
   white-space: nowrap;
 }
 
-/* Only the digits count for the middle, not the empty space of their line. */
-.count > [aria-hidden] {
-  text-box: trim-both cap alphabetic;
+/* The digits stand 18 of the 26 pixels below the top, which puts them exactly in the middle. */
+.count::before {
+  height: 18px;
+  content: '';
 }
 
 .books {

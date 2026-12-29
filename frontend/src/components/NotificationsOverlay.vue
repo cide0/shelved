@@ -5,6 +5,7 @@ import { loadNewer, loadNotifications, useLoadingAgain } from '../notifications.
 import { useRemoving } from '../removing.ts'
 import { useSending } from '../sending.ts'
 import AppOverlay from './AppOverlay.vue'
+import BesideTitle from './BesideTitle.vue'
 import CountBadge from './CountBadge.vue'
 import NotificationRow from './NotificationRow.vue'
 
@@ -49,7 +50,7 @@ async function update(loaded: AppNotification[]) {
 
 <template>
   <AppOverlay title="Notifications" @close="emit('close')">
-    <template #beside-title><CountBadge v-if="count" :count="count" /></template>
+    <template #beside-title><BesideTitle v-if="count"><CountBadge :count="count" /></BesideTitle></template>
     <p v-if="loading.errors.form" class="error" role="alert">{{ loading.errors.form }}</p>
     <p ref="end" role="status" tabindex="-1">
       {{ loading.done && notifications.length === 0 ? 'All quiet here. Friend requests and requests for your books will show up in this list.' : '' }}

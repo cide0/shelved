@@ -9,6 +9,7 @@ import type { Wish } from '../../shared/wishes.ts'
 import { addedOnVisit, loadBooks, saveMoves } from './books.ts'
 import { distantLoanNews, loanNews, useBorrowing } from './borrowing.ts'
 import AddBookOverlay from './components/AddBookOverlay.vue'
+import BesideTitle from './components/BesideTitle.vue'
 import BookListOverlay from './components/BookListOverlay.vue'
 import ColorPanel from './components/ColorPanel.vue'
 import GiftIcon from './components/GiftIcon.vue'
@@ -521,10 +522,12 @@ onUnmounted(() => {
         </div>
         <div v-else class="title">
           <h1>Your shelf</h1>
-          <p v-if="loaded" class="count">
-            <span aria-hidden="true">{{ books.length }} / {{ maxBooks(look) }}</span>
-            <span class="hidden">{{ books.length }} of {{ maxBooks(look) }} books</span>
-          </p>
+          <BesideTitle v-if="loaded" class="beside">
+            <p class="count">
+              <span aria-hidden="true">{{ books.length }} / {{ maxBooks(look) }}</span>
+              <span class="hidden">{{ books.length }} of {{ maxBooks(look) }} books</span>
+            </p>
+          </BesideTitle>
         </div>
         <div class="find">
           <IconButton
@@ -675,21 +678,16 @@ main {
   gap: 12px;
 }
 
-h1 {
-  margin: 0;
+h1,
+.beside {
   font-size: 1.75rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
   line-height: 1.1;
 }
 
-/* The number of books is on the middle of the capitals, whatever their size is. The margin gives back
-   what is cut off from the line, so that nothing else moves. */
-@supports (text-box: trim-both cap alphabetic) {
-  .title:not(.friend) h1 {
-    margin-block: 0.2em;
-    text-box: trim-both cap alphabetic;
-  }
+h1 {
+  margin: 0;
+  font-weight: 800;
+  letter-spacing: -0.03em;
 }
 
 /* Very long names take a second line instead of pushing the search away. */
@@ -751,7 +749,7 @@ h1 {
 .count {
   display: flex;
   height: 26px;
-  align-items: center;
+  align-items: baseline;
   margin: 0;
   padding: 0 10px;
   border-radius: 13px;
@@ -759,13 +757,14 @@ h1 {
   color: var(--color-text-muted);
   font-size: 0.875rem;
   font-weight: 600;
-  line-height: 26px;
+  line-height: 1;
   white-space: nowrap;
 }
 
-/* Only the digits count for the middle, not the empty space of their line. */
-.count > [aria-hidden] {
-  text-box: trim-both cap alphabetic;
+/* The digits stand 18 of the 26 pixels below the top, which puts them exactly in the middle. */
+.count::before {
+  height: 18px;
+  content: '';
 }
 
 .find {
@@ -844,7 +843,8 @@ h1 {
     margin: 20px 16px 22px;
   }
 
-  h1 {
+  h1,
+  .beside {
     font-size: 1.5rem;
   }
 
