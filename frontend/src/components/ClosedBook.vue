@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // The closed book as a 3D box, with its cover, rounded spine, back and the edges of its pages. OpenBook
 // says where it is. Its depth is the width of the spine, enlarged as much as its height.
-import { computed, useTemplateRef } from 'vue'
+import { computed, provide, useTemplateRef } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
 import { colorsOf, drawingOf, fontOf } from '../covers.ts'
 import { placingAt, type CloseUp } from '../opening/closeUp.ts'
 import { placingToCss, type Layout, type Placing } from '../opening/layout.ts'
 import { bulgeOf, pagesOutline } from '../opening/spineArc.ts'
+import { tiltKey, tiltOf } from '../opening/tilt.ts'
 import BookBack from './BookBack.vue'
 import BookFront from './BookFront.vue'
 import ReadingTint from './ReadingTint.vue'
@@ -51,6 +52,7 @@ const spineColor = computed(() => colorsOf(book, 'spine').ground)
 
 /** Its owner is reading it. */
 const glowing = computed(() => book.reading === 'now')
+provide(tiltKey, computed(() => tiltOf(placing.rotation)))
 
 const thickness = computed(() => width * scale)
 const outline = computed(() => ({ clipPath: pagesOutline(thickness.value) }))
@@ -149,7 +151,7 @@ const place = computed(() => {
   transform-style: preserve-3d;
 }
 
-/* The film of ReadingTint, also on the thin parts of the cover. */
+/* As purple as ReadingTint, also on the thin parts of the cover. */
 .glowing {
   --darker:
     linear-gradient(color-mix(in srgb, var(--color-background) 15%, transparent) 0 100%),
@@ -224,7 +226,7 @@ const place = computed(() => {
   transform: rotateY(180deg) translateZ(var(--half));
 }
 
-/* From here, the light goes on to the spine. */
+/* From here, the bands go on to the spine. */
 .back .tint {
   --before: calc(var(--width) * -1);
 }

@@ -46,4 +46,11 @@ defineProps<{
   border-radius: inherit;
   inset: 0;
 }
+
+/* Otherwise, nobody would recognize a cover that is so small below all the colors. */
+.front :deep(.tint) {
+  --coarse: 2;
+
+  opacity: 0.78;
+}
 </style>

@@ -89,7 +89,7 @@ const size = defineModel<Fit>('size')
   box-shadow: inset -22px 0 26px -18px color-mix(in srgb, var(--color-shadow) 50%, transparent);
 }
 
-/* The film of ReadingTint. The light is on the rim around it. */
+/* As purple as ReadingTint, which is on the rim around it. */
 .cover.glowing {
   background:
     linear-gradient(color-mix(in srgb, var(--color-background) 15%, transparent) 0 100%),

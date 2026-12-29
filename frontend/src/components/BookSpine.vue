@@ -139,12 +139,6 @@ const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'
   writing-mode: vertical-rl;
 }
 
-/* Otherwise the light on something so slim would hardly be seen on the shelf. */
-.spine .tint {
-  --line: calc(var(--width) * 0.045);
-  --over: 1;
-}
-
 /* Each row runs from bottom to top. It is above the brighter ground, see ShelfBook. */
 .title {
   position: relative;

@@ -126,10 +126,10 @@ img {
   object-fit: contain;
 }
 
-/* The light comes from the spine, and the fold below it needs no layer of its own. */
+/* The bands come from the spine. The fold is below, as it would need a layer of its own otherwise. */
 .tint {
   --before: var(--thickness, 0px);
-  --over: 1;
+  z-index: 1;
 }
 
 /* The fold next to the spine. */

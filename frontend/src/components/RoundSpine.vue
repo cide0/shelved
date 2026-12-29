@@ -49,6 +49,8 @@ const strips = computed(() =>
           class="strip"
           :style="{
             width: strip.outside,
+            '--from': `${strip.x}px`,
+            '--part': strip.outside,
             transform: `translate3d(${strip.x}px, 0, ${strip.z}px) rotateY(${strip.angle}deg) scaleX(${strip.length / strip.width})`,
           }"
         >

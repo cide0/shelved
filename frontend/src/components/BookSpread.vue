@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The open book: the pages on both sides, or a single one on phones, and the sheet that is just turning.
-import { computed } from 'vue'
+import { computed, provide } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import type { Rating } from '../../../shared/friends.ts'
 import { colorsOf } from '../covers.ts'
@@ -8,6 +8,7 @@ import type { Fit } from '../opening/firstPage.ts'
 import { lastSpread, leftPage, rightPage, type Page, type PageEvents } from '../opening/pages.ts'
 import { coveredByCover, shadows, type Shadow } from '../opening/sheet.ts'
 import { coverSizeOf, type Layout } from '../opening/layout.ts'
+import { tiltKey, tiltOpen } from '../opening/tilt.ts'
 import BookFront from './BookFront.vue'
 import BookPage from './BookPage.vue'
 import ReadingTint from './ReadingTint.vue'
@@ -86,6 +87,7 @@ const backColor = computed(() => colorsOf(book, 'back').ground)
 const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, (cover - 0.15) / 0.5)) : 0))
 /** Its owner is reading it. */
 const glowing = computed(() => book.reading === 'now')
+provide(tiltKey, computed(() => tiltOpen(cover)))
 </script>
 
 <template>
@@ -199,13 +201,7 @@ const glowing = computed(() => book.reading === 'now')
   inset: calc(var(--rim-y) * -1) 0 calc(var(--rim-y) * -1) calc(var(--rim-x) * -1);
 }
 
-/* So little of the cover can be seen here that the bright line would fill it, and no light would show on it. */
-.half .rim,
-.rim.left {
-  --line: calc(var(--width) * 0.003);
-}
-
-/* The light goes on from the left side to the right one. */
+/* The bands go on from the left side to the right one. */
 .right .rim {
   --before: var(--width);
 }
