@@ -8,12 +8,15 @@ import { outlineWidth } from '../spineColors.ts'
 import { widthOf } from '../textWidth.ts'
 import { rowHeight, spineEdge, titleRows } from '../titleRows.ts'
 import CoverLettering from './CoverLettering.vue'
+import ReadingTint from './ReadingTint.vue'
 
 const { book, width, scale = 1 } = defineProps<{
   book: Covered & Pick<Book, 'title' | 'spineColor' | 'textColor'>
   width: number
   /** Bigger than on the shelf, with everything on it. */
   scale?: number
+  /** Its owner is reading it. */
+  glowing?: boolean
 }>()
 
 const drawing = computed(() => drawingOf(book, 'spine'))
@@ -55,7 +58,6 @@ const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'
 <template>
   <span
     class="spine"
-    :class="{ own: lettering }"
     :style="{
       '--width': `${width * scale}px`,
       height: `${book.height * scale}px`,
@@ -64,6 +66,8 @@ const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'
       '--drawing': drawing,
     }"
   >
+    <!-- Below the title, which stays as clear as on other books. -->
+    <ReadingTint v-if="glowing" />
     <template v-if="lettering">
       <CoverLettering :lettering="lettering" />
       <span class="hidden">{{ book.title }}</span>
@@ -117,6 +121,7 @@ const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'
     color-mix(in srgb, var(--dark) 58%, transparent)
   );
 
+  position: relative;
   display: flex;
   overflow: hidden;
   /* It clips the same, but nothing can scroll in it. That is less work for a browser with each step of the zoom. */
@@ -134,6 +139,11 @@ const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'
   writing-mode: vertical-rl;
 }
 
+/* Otherwise the light on something so slim would hardly be seen on the shelf. */
+.spine .tint {
+  --line: calc(var(--width) * 0.045);
+}
+
 /* Each row runs from bottom to top. It is above the brighter ground, see ShelfBook. */
 .title {
   position: relative;
@@ -149,10 +159,5 @@ const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'
 .outline {
   stroke: var(--outline);
   stroke-linejoin: round;
-}
-
-/* The title on it fills the whole spine. */
-.own {
-  position: relative;
 }
 </style>

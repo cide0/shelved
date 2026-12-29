@@ -6,11 +6,13 @@ import { colorsOf } from '../covers.ts'
 import { bulgeOf, spineStrips } from '../opening/spineArc.ts'
 import BookSpine from './BookSpine.vue'
 
-const { book, width, scale, lap = 1 } = defineProps<{
+const { book, width, scale, glowing, lap = 1 } = defineProps<{
   book: InstanceType<typeof BookSpine>['book']
   /** The first two are those on the shelf, and `scale` is how much bigger it is here. */
   width: number
   scale: number
+  /** Its owner is reading it. */
+  glowing?: boolean
   /** As on the shelf. Seen straight from the front, both look the same, so nothing jumps when this changes. */
   flat?: boolean
   /** Of the flat one. */
@@ -39,7 +41,7 @@ const strips = computed(() =>
 <template>
   <div class="round" :style="{ width: `${thickness}px` }" aria-hidden="true">
     <div v-show="flat" class="whole" :style="[look, { transform: `translateZ(${bulgeOf(thickness)}px)` }]">
-      <BookSpine v-bind="{ book, width, scale }" style="height: 100%" />
+      <BookSpine v-bind="{ book, width, scale, glowing }" style="height: 100%" />
     </div>
     <div v-show="!flat || ready" class="bent" :class="{ waiting: flat }">
       <template v-for="strip in strips" :key="strip.x">
@@ -51,7 +53,7 @@ const strips = computed(() =>
           }"
         >
           <BookSpine
-            v-bind="{ book, width, scale }"
+            v-bind="{ book, width, scale, glowing }"
             class="part"
             :style="{ transform: `scale(var(--detail, 1)) translateX(${-strip.x}px)` }"
           />

@@ -6,6 +6,7 @@ import type { Book } from '../../../shared/books.ts'
 import { drawingOf, letteringOf, type Covered } from '../covers.ts'
 import CoverLabel from './CoverLabel.vue'
 import CoverLettering from './CoverLettering.vue'
+import ReadingTint from './ReadingTint.vue'
 import SearchingIcon from './SearchingIcon.vue'
 
 const { book, shape } = defineProps<{
@@ -16,6 +17,8 @@ const { book, shape } = defineProps<{
   loading?: boolean
   /** Its width divided by its height. */
   shape?: number
+  /** Its owner is reading it. */
+  glowing?: boolean
 }>()
 
 const drawing = computed(() => drawingOf(book, 'front', shape))
@@ -35,6 +38,7 @@ const lettering = computed(() => letteringOf(book, 'front'))
       <strong>{{ book.title }}</strong>
       <small>{{ book.author }}</small>
     </div>
+    <ReadingTint v-if="glowing" />
   </div>
 </template>
 

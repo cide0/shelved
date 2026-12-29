@@ -7,9 +7,10 @@ import { colorsOf } from '../covers.ts'
 import type { Fit } from '../opening/firstPage.ts'
 import { lastSpread, leftPage, rightPage, type Page, type PageEvents } from '../opening/pages.ts'
 import { coveredByCover, shadows, type Shadow } from '../opening/sheet.ts'
-import { coverSizeOf, foldShift, spineAngle, type Layout } from '../opening/layout.ts'
+import { coverSizeOf, type Layout } from '../opening/layout.ts'
 import BookFront from './BookFront.vue'
 import BookPage from './BookPage.vue'
+import ReadingTint from './ReadingTint.vue'
 import RoundSpine from './RoundSpine.vue'
 import TurningSheet from './TurningSheet.vue'
 
@@ -69,7 +70,8 @@ const behind = computed(() => ({
   opacity: cover,
   '--opened': single.value ? 0 : coveredByCover(cover),
 }))
-const moved = computed(() => foldShift(layout, cover))
+// The closed book is in the middle of the screen, and so is the fold of the open one.
+const moved = computed(() => (single.value ? 0 : (layout.width / 2) * cover))
 /** The cover is bigger than the pages, by the same share as the closed book was in front of the user. */
 const coverSize = computed(() => coverSizeOf(layout))
 const rims = computed(() => ({
@@ -79,23 +81,28 @@ const rims = computed(() => ({
 }))
 /** The right pages lie on the back of the cover. On an own cover, it has its own color. */
 const backColor = computed(() => colorsOf(book, 'back').ground)
+/** On phones, the spine folds away under the page. */
+const spineAngle = computed(() => (single.value ? -90 * Math.min(1, Math.max(0, (cover - 0.15) / 0.5)) : 0))
+/** Its owner is reading it. */
+const glowing = computed(() => book.reading === 'now')
 </script>
 
 <template>
   <!-- It is always behind the cover and the pages, and disappears under them. -->
   <div v-if="cover < 1" class="under" :style="{ '--thickness': `${width * scale}px`, transform: `translateX(${moved}px)` }">
-    <div :style="{ transform: `rotateY(${spineAngle(layout, cover)}deg) scale3d(${coverSize}, ${coverSize}, ${coverSize})` }">
-      <RoundSpine class="spine" v-bind="{ book, width, scale }" />
+    <div :style="{ transform: `rotateY(${spineAngle}deg) scale3d(${coverSize}, ${coverSize}, ${coverSize})` }">
+      <RoundSpine class="spine" v-bind="{ book, width, scale, glowing }" />
     </div>
   </div>
   <div class="spread" :style="{ transform: `translateX(${moved}px)`, ...rims }">
-    <!-- It would make the glow of a book darker that somebody is reading. -->
-    <div v-if="book.reading !== 'now'" class="behind" :style="behind" />
+    <div class="behind" :style="behind" />
     <div v-if="!single && cover === 1" class="half left">
+      <ReadingTint v-if="glowing" class="rim" />
       <BookPage v-model:size="textSize" :book="book" :ratings="ratings" v-bind="left(spread)" v-on="listeners" />
       <i class="shade" :style="shadowOf(shade.left)" />
     </div>
     <div class="half right" :style="{ '--book': backColor }">
+      <ReadingTint v-if="glowing" class="rim" />
       <BookPage
         v-model:size="textSize"
         :book="book"
@@ -106,8 +113,9 @@ const backColor = computed(() => colorsOf(book, 'back').ground)
       <i class="shade" :style="shadowOf(shade.right)" />
     </div>
     <TurningSheet v-if="cover < 1" stiff :width="layout.width" :part="cover" :single="single">
-      <template #front><BookFront class="front" :book="book" :picture="picture" :loading="loading" :shape="layout.width / layout.height" /></template>
+      <template #front><BookFront class="front" :book="book" :picture="picture" :loading="loading" :shape="layout.width / layout.height" :glowing="glowing" /></template>
       <template #back>
+        <ReadingTint v-if="glowing" class="rim left" />
         <BookPage :size="textSize" :book="book" :ratings="ratings" v-bind="single ? { page: 'cover', left: true } : left(spread)" />
       </template>
     </TurningSheet>
@@ -171,15 +179,21 @@ const backColor = computed(() => colorsOf(book, 'back').ground)
 }
 
 /* The cover below the pages. */
-.half::before {
+.half::before,
+.rim {
   position: absolute;
   border-radius: 0 8px 8px 0;
-  background: var(--book);
-  content: '';
   inset: calc(var(--rim-y) * -1) calc(var(--rim-x) * -1) calc(var(--rim-y) * -1) 0;
 }
 
-.half.left::before {
+.half::before {
+  background: var(--book);
+  content: '';
+}
+
+.half.left::before,
+.left .rim,
+.rim.left {
   border-radius: 8px 0 0 8px;
   inset: calc(var(--rim-y) * -1) 0 calc(var(--rim-y) * -1) calc(var(--rim-x) * -1);
 }

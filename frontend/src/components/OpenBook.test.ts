@@ -53,8 +53,6 @@ let answer: () => Response
 beforeEach(() => {
   addDialogs()
   letTimePass()
-  // jsdom can't draw.
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   vi.mocked(playCoverClosing).mockClear()
   vi.mocked(playCoverOpening).mockClear()
   books = [book(0), book(1), book(2)]
@@ -917,20 +915,27 @@ describe('the book of a friend', () => {
 })
 
 describe('a book that somebody is reading', () => {
-  const glows = () => document.querySelectorAll('dialog .glow').length
+  const glows = () => Boolean(document.querySelector('dialog .tint'))
+  const onShelfGlow = (item: { find: (selector: string) => { exists: () => boolean } }) => item.find('.tint').exists()
 
   it.each([undefined, '8'])('glows on the shelf, closed and open (shelf %s)', async (id) => {
     const { onShelf } = await takeOut({ reading: 'now' }, id)
-    expect(onShelf().map((item) => item.classes('reading'))).toEqual([false, true, false])
+    expect(onShelf().map(onShelfGlow)).toEqual([false, true, false])
     expect(onShelf().map((item) => item.text().includes('Currently reading'))).toEqual([false, true, false])
-    expect([glows(), document.querySelector('dialog .spread')]).toEqual([1, null])
+    // Its front, its back and its spine.
+    for (const side of ['.side.front', '.side.back', '.round .whole']) {
+      expect(document.querySelector(`dialog ${side} .tint`), side).not.toBeNull()
+    }
+    expect(document.querySelector('dialog .spread')).toBeNull()
     await click(named('Open Book 1')!)
-    expect([glows(), Boolean(document.querySelector('dialog .spread'))]).toEqual([1, true])
+    // The cover around the pages does, but not what somebody reads on them.
+    expect(document.querySelector('dialog .spread .rim')).not.toBeNull()
+    expect(document.querySelector('dialog .spread .page .tint')).toBeNull()
   })
 
   it('is marked in the form, and glows right after that', async () => {
     const { onShelf } = await takeOut()
-    expect(glows()).toBe(0)
+    expect(glows()).toBe(false)
     await click(button('Edit'))
     const box = document.querySelector<HTMLInputElement>('dialog [name="reading"]')!
     expect(box.checked).toBe(false)
@@ -938,7 +943,7 @@ describe('a book that somebody is reading', () => {
     answer = () => Response.json({ ...books[1], reading: 'now' })
     await click(button('Save'))
     expect(sent.at(-1)).toMatchObject(['PUT', '/api/books/1', { reading: 'now', timesRead: 0 }])
-    expect([glows(), onShelf()[1]!.classes('reading')]).toEqual([1, true])
+    expect([glows(), onShelfGlow(onShelf()[1]!)]).toEqual([true, true])
     await click(button('Edit'))
     const again = document.querySelector<HTMLInputElement>('dialog [name="reading"]')!
     expect(again.checked).toBe(true)
@@ -946,7 +951,7 @@ describe('a book that somebody is reading', () => {
     answer = () => Response.json(books[1])
     await click(button('Save'))
     expect(sent.at(-1)).toMatchObject(['PUT', '/api/books/1', { reading: null }])
-    expect([glows(), onShelf()[1]!.classes('reading')]).toEqual([0, false])
+    expect([glows(), onShelfGlow(onShelf()[1]!)]).toEqual([false, false])
   })
 })
 
@@ -954,11 +959,11 @@ describe('a book that somebody wants to read', () => {
   const marks = () => [...document.querySelectorAll('dialog .mark')].map((mark) => mark.textContent!.trim())
 
   it.each([undefined, '8'])('says so on the first page, and doesn’t glow (shelf %s)', async (id) => {
-    const { page, onShelf } = await takeOut({ reading: 'wanted', timesRead: 1 }, id)
+    const { page, onShelf } = await takeOut({ reading: 'wanted' }, id)
     await click(named('Open Book 1')!)
-    expect(marks()).toEqual(['Read', 'Want to read', 'Owned'])
-    expect(document.querySelector('dialog .glow')).toBeNull()
-    expect(onShelf().some((item) => item.classes('reading'))).toBe(false)
+    expect(marks()).toEqual(['Want to read', 'Owned'])
+    expect(document.querySelector('dialog .tint')).toBeNull()
+    expect(onShelf().some((item) => item.find('.tint').exists())).toBe(false)
     expect(page.text()).not.toContain('Currently reading')
   })
 
@@ -969,7 +974,7 @@ describe('a book that somebody wants to read', () => {
     answer = () => Response.json({ ...books[1], reading: 'wanted' })
     await click(button('Save'))
     expect(sent.at(-1)).toMatchObject(['PUT', '/api/books/1', { reading: 'wanted' }])
-    expect(document.querySelector('dialog .glow')).toBeNull()
+    expect(document.querySelector('dialog .tint')).toBeNull()
     await click(named('Open Book 1')!)
     expect(marks()).toEqual(['Want to read', 'Owned'])
   })

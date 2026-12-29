@@ -9,6 +9,7 @@ import { placingToCss, type Layout, type Placing } from '../opening/layout.ts'
 import { bulgeOf, pagesOutline } from '../opening/spineArc.ts'
 import BookBack from './BookBack.vue'
 import BookFront from './BookFront.vue'
+import ReadingTint from './ReadingTint.vue'
 import RoundSpine from './RoundSpine.vue'
 
 const { book, layout, width, scale, placing, out, brightness, opacity, closeUp, detail } = defineProps<{
@@ -48,6 +49,9 @@ const drawing = computed(() => drawingOf(book, 'back', shape.value))
 const colors = computed(() => colorsOf(book, 'back'))
 const spineColor = computed(() => colorsOf(book, 'spine').ground)
 
+/** Its owner is reading it. */
+const glowing = computed(() => book.reading === 'now')
+
 const thickness = computed(() => width * scale)
 const outline = computed(() => ({ clipPath: pagesOutline(thickness.value) }))
 const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
@@ -74,7 +78,7 @@ const place = computed(() => {
 <template>
   <div
     class="book"
-    :class="{ pulling: out < 1, 'with-front': out > 0.2, 'with-back': out > 0.4, 'with-edges': out > 0.6 }"
+    :class="{ glowing, pulling: out < 1, 'with-front': out > 0.2, 'with-back': out > 0.4, 'with-edges': out > 0.6 }"
     :style="{
       '--thickness': `${thickness}px`,
       '--bulge': `${bulgeOf(thickness)}px`,
@@ -94,17 +98,18 @@ const place = computed(() => {
       @keydown.enter.prevent="!$event.repeat && emit('open')"
       @keydown.space.prevent="!$event.repeat && emit('open')"
     >
-      <BookFront class="drawn" v-bind="{ book, picture, loading, shape }" />
+      <BookFront class="drawn" v-bind="{ book, picture, loading, shape, glowing }" />
     </div>
     <RoundSpine
       class="spine"
-      v-bind="{ book, width, scale }"
+      v-bind="{ book, width, scale, glowing }"
       :flat="out < 1"
       :look="onShelf"
       :ready="out > 0.8"
       :lap="1.5 / placing.size / detail"
     />
     <div class="side back" :style="{ '--drawing': drawing, '--book': colors.ground, '--on-book': colors.ink }">
+      <ReadingTint v-if="glowing" />
       <div v-if="atGoogle?.summary && atGoogle.summaryId" class="drawn">
         <BookBack
           :title="book.title"
@@ -142,6 +147,13 @@ const place = computed(() => {
   height: var(--height);
   cursor: grab;
   transform-style: preserve-3d;
+}
+
+/* The film of ReadingTint, also on the thin parts of the cover. */
+.glowing {
+  --darker:
+    linear-gradient(color-mix(in srgb, var(--color-background) 15%, transparent) 0 100%),
+    linear-gradient(var(--color-reading) 0 100%);
 }
 
 .side,
