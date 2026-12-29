@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A book that is taken off the shelf. It flies to the middle of the screen, can be turned in every direction,
 // opened and leafed through, and goes back to its spot.
-import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
 import type { Entry, EntryForm, EntryKind, Quote } from '../../../shared/entries.ts'
 import type { Rating } from '../../../shared/friends.ts'
@@ -40,6 +40,7 @@ import {
 import { loadPageSound, playPageSound } from '../opening/pageSound.ts'
 import { useLoadedPicture } from '../opening/picture.ts'
 import { between, combine, degreesBetween, turnAround, turnSideways } from '../opening/rotation.ts'
+import { driftKey } from '../opening/tilt.ts'
 import { useDoubleClicks } from '../removing.ts'
 import type { OnScreen } from '../shelf.ts'
 import type { Standing } from '../standing.ts'
@@ -147,6 +148,8 @@ const state = ref<'moving' | 'closed' | 'open'>('moving')
 /** While something moves by itself, or the mouse or a finger holds a page. */
 let busy = true
 let wantsToLeave = false
+const isGoingBack = ref(false)
+provide(driftKey, { start: performance.now(), isGoingBack })
 
 // The closed book.
 const placing = shallowRef<Placing>(closedPlacing(layout.value, thickness.value))
@@ -236,6 +239,7 @@ async function takeOut() {
 }
 
 async function putBack(from = 1) {
+  isGoingBack.value = true
   shelfBrightness.value = brightness
   shelfOpacity.value = opacity
   await animate(900 * from, (part) => fly(from * (1 - part)))

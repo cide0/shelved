@@ -67,7 +67,7 @@ const layers = computed(() => (titleColors.value.outline ? ['outline', 'letters'
     }"
   >
     <!-- Below the title, which stays as clear as on other books. -->
-    <ReadingTint v-if="glowing" :title="book.title" />
+    <ReadingTint v-if="glowing" :title="book.title" still />
     <template v-if="lettering">
       <CoverLettering :lettering="lettering" />
       <span class="hidden">{{ book.title }}</span>

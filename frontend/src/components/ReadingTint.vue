@@ -5,10 +5,14 @@
 // the same round corners. That element needs a position. `--before` says how much of the book is to the left of this
 // side, so that the bands run over all sides as over a single one. If only a part of the side can be seen, `--from` and
 // `--part` say where it starts and how wide it is, which is less to draw.
-import { computed, inject } from 'vue'
-import { tiltKey } from '../opening/tilt.ts'
+import { computed, inject, useTemplateRef, watch } from 'vue'
+import { driftKey, tiltKey } from '../opening/tilt.ts'
 
-const { title } = defineProps<{ title: string }>()
+const { title, still } = defineProps<{
+  title: string
+  /** It does not move on the shelf, as browsers draw letters that are above something moving less sharply. */
+  still?: boolean
+}>()
 
 const tilt = inject(tiltKey, undefined)
 /** The part of a band by which it is moved. After a whole one, everything looks the same again. */
@@ -20,19 +24,36 @@ const places = computed(() =>
   },
 )
 
-/** All sides of a book show the same moment, also those that appear later. Other books show another one. */
+const drift = inject(driftKey, undefined)
+/** All sides of a book show the same moment, also those that appear later. In a list, each book shows another one. */
 function keepTime({ target }: AnimationEvent) {
   let sum = 0
   for (const letter of title) sum = (sum * 31 + letter.codePointAt(0)!) % 1009
-  for (const animation of (target as Element).getAnimations?.() ?? []) animation.startTime = sum * -100
+  const start = drift ? drift.start : sum * -100
+  for (const animation of (target as Element).getAnimations?.() ?? []) animation.startTime = start
 }
+
+// Sides that can't be seen yet are still at once, and the others get there from where they are.
+const isStill = computed(() => (drift ? drift.isGoingBack.value : still))
+const bands = useTemplateRef('bands')
+const light = useTemplateRef('light')
+watch(
+  isStill,
+  () => {
+    for (const layer of [bands.value, light.value]) {
+      if (!layer?.getAnimations?.().length) continue
+      const { transform } = getComputedStyle(layer)
+      layer.animate([{ transform, offset: 0 }], { duration: 600, easing: 'ease-in-out' })
+    }
+  },
+)
 </script>
 
 <template>
   <span class="tint" aria-hidden="true">
-    <span class="foil" :class="{ flat: !tilt }" @animationstart="keepTime">
-      <span class="bands" :style="places?.bands" />
-      <span class="light" :style="places?.light" />
+    <span class="foil" :class="{ flat: !tilt, still: isStill }" @animationstart="keepTime">
+      <span ref="bands" class="bands" :style="places?.bands" />
+      <span ref="light" class="light" :style="places?.light" />
     </span>
   </span>
 </template>
@@ -129,11 +150,11 @@ function keepTime({ target }: AnimationEvent) {
 
 /* Only what a browser can move without drawing it again. */
 @media (prefers-reduced-motion: no-preference) {
-  .bands {
+  .foil:not(.still) .bands {
     animation: up 12s ease-in-out infinite alternate;
   }
 
-  .light {
+  .foil:not(.still) .light {
     animation: down 16s ease-in-out infinite alternate;
   }
 }

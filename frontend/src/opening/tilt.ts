@@ -7,6 +7,12 @@ import type { Rotation } from './rotation.ts'
 export const tiltKey: InjectionKey<Readonly<Ref<number>>> = Symbol('tilt')
 
 /**
+ * By itself, the foil only moves while the book is off the shelf. It starts from how it looks there when the book is
+ * taken off, and goes back to that when `isGoingBack`, so that nothing jumps.
+ */
+export const driftKey: InjectionKey<{ start: number; isGoingBack: Readonly<Ref<boolean>> }> = Symbol('drift')
+
+/**
  * It depends on how much the front, the spine and the top face the user, so it never jumps, however the book is turned.
  * It is 0 while only the spine can be seen, as on the shelf, where the foil has to look the same.
  */
