@@ -2,10 +2,11 @@
 // The rounded spine of the 3D book. It is as wide as the book is thick, and bulges out towards its front.
 // The elements around it need transform-style: preserve-3d.
 import { computed, type StyleValue } from 'vue'
+import { colorsOf } from '../covers.ts'
 import { bulgeOf, spineStrips } from '../opening/spineArc.ts'
 import BookSpine from './BookSpine.vue'
 
-const { width, scale, lap = 1 } = defineProps<{
+const { book, width, scale, lap = 1 } = defineProps<{
   book: InstanceType<typeof BookSpine>['book']
   /** The first two are those on the shelf, and `scale` is how much bigger it is here. */
   width: number
@@ -21,6 +22,8 @@ const { width, scale, lap = 1 } = defineProps<{
 }>()
 
 const thickness = computed(() => width * scale)
+/** On an own cover, the spine has its own color. */
+const color = computed(() => colorsOf(book, 'spine').ground)
 const strips = computed(() =>
   spineStrips(thickness.value).map((strip, i) => ({
     ...strip,
@@ -55,7 +58,7 @@ const strips = computed(() =>
         </div>
         <div
           class="strip inside"
-          :style="{ width: strip.inside, transform: `${strip.end} rotateY(${strip.angle + 180}deg)` }"
+          :style="{ '--book': color, width: strip.inside, transform: `${strip.end} rotateY(${strip.angle + 180}deg)` }"
         />
       </template>
     </div>

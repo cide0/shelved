@@ -44,8 +44,9 @@ defineExpose({ front })
 
 const shape = computed(() => layout.width / layout.height)
 const drawing = computed(() => drawingOf(book, 'back', shape.value))
-/** On an own cover, the back has its own color. */
+/** On an own cover, the back and the spine have their own colors. */
 const colors = computed(() => colorsOf(book, 'back'))
+const spineColor = computed(() => colorsOf(book, 'spine').ground)
 
 const thickness = computed(() => width * scale)
 const outline = computed(() => ({ clipPath: pagesOutline(thickness.value) }))
@@ -78,6 +79,8 @@ const place = computed(() => {
       '--thickness': `${thickness}px`,
       '--bulge': `${bulgeOf(thickness)}px`,
       '--detail': detail,
+      '--spine': spineColor,
+      '--back': colors.ground,
       ...place,
     }"
     @click="emit('open')"
@@ -125,13 +128,11 @@ const place = computed(() => {
 <style scoped>
 .book {
   --half: calc(var(--thickness) / 2);
-  /* The inside of the cover, and its rim around the pages. */
-  --dark-book:
-    linear-gradient(
-      color-mix(in srgb, var(--color-background) 30%, transparent),
-      color-mix(in srgb, var(--color-background) 30%, transparent)
-    ),
-    var(--book);
+  /* Darkens the inside of the cover, and its rim around the pages. */
+  --darker: linear-gradient(
+    color-mix(in srgb, var(--color-background) 30%, transparent),
+    color-mix(in srgb, var(--color-background) 30%, transparent)
+  );
 
   position: absolute;
   /* Its middle stays where it is, however large it is drawn. */
@@ -219,15 +220,16 @@ const place = computed(() => {
 
 .inside-front,
 .inside-back {
-  background: var(--dark-book);
   inset: 0;
 }
 
 .inside-front {
+  background: var(--darker), var(--book);
   transform: translateZ(calc(var(--half) - 1px)) rotateY(180deg);
 }
 
 .inside-back {
+  background: var(--darker), var(--back);
   transform: translateZ(calc(1px - var(--half)));
 }
 
@@ -235,7 +237,10 @@ const place = computed(() => {
    the other corners, paper meets paper. All surfaces end exactly where the others end and never cut through
    them, because browsers draw thin wrong lines where two surfaces cross. */
 .edge {
-  background: var(--dark-book);
+  /* From the front to the back. */
+  background:
+    var(--darker),
+    linear-gradient(var(--to-back), var(--book) 4px, var(--spine) 4px calc(100% - 4px), var(--back) calc(100% - 4px));
 }
 
 i {
@@ -250,6 +255,7 @@ i {
 
 .right {
   --across: 90deg;
+  --to-back: 90deg;
 
   top: 0;
   left: calc((var(--width) - var(--thickness)) / 2 + 1px);
@@ -277,6 +283,7 @@ i {
 .top,
 .bottom {
   --across: 0deg;
+  --to-back: 0deg;
 
   top: calc((var(--height) - var(--thickness)) / 2);
   left: calc(-1 * var(--bulge));
@@ -286,6 +293,8 @@ i {
 }
 
 .bottom {
+  --to-back: 180deg;
+
   transform: rotateX(-90deg) translateZ(calc(var(--height) / 2));
 }
 </style>
