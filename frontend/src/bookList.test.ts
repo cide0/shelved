@@ -97,7 +97,9 @@ afterEach(() => {
 const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)]
 const rows = () => all('dialog li button')
 const titles = () => all('dialog li .text strong').map((title) => title.textContent)
-const status = () => document.querySelector('dialog [role="status"]')!.textContent
+const status = () => document.querySelector('dialog p[role="status"]')!.textContent
+/** The number next to the title, and what a screen reader says instead. */
+const count = () => all('dialog header .count > span').map((part) => part.textContent)
 const field = () => document.querySelector<HTMLInputElement>('dialog input')
 /** The places in the row on the shelf of the books that are taken out. */
 const taken = () => all('[aria-label="Books"] li').flatMap((item, index) => (item.classList.contains('taken') ? [index + 1] : []))
@@ -136,7 +138,7 @@ it.each([
 })
 
 it.each([undefined, '8'])('highlights the books that its user is reading (shelf %s)', async (id) => {
-  books = [book(1, 'Emil', 'Erich Kästner', { reading: 'now' }), book(2, 'Momo', 'Michael Ende')]
+  books = [book(1, 'Emil', 'Erich Kästner', { reading: 'now' }), book(2, 'Momo', 'Michael Ende', { reading: 'wanted' })]
   await open(id)
   expect(rows().map((row) => row.classList.contains('reading'))).toEqual([true, false])
   expect(rows().map((row) => row.querySelector('.text .hidden')?.textContent)).toEqual(['Currently reading', undefined])
@@ -173,6 +175,25 @@ it('shows the rows of a very full shelf bit by bit, but the search finds all boo
   await reachEnd()
   expect(titles()).toHaveLength(70)
   expect(titles().at(-1)).toBe('Book 70')
+})
+
+it.each([undefined, '8'])('counts the books of the list next to the title, also while searching (shelf %s)', async (id) => {
+  await open(id)
+  expect(count()).toEqual(['6', '6 books'])
+  await search(field()!, 'austen')
+  expect(count()).toEqual(['2', '2 books'])
+  await search(field()!, 'momo')
+  expect(count()).toEqual(['1', '1 book'])
+  // Only the empty text is read out then.
+  await search(field()!, 'nothing like this')
+  expect(count()).toEqual(['0', ''])
+})
+
+it('counts all books of a very full shelf, also those whose rows are not there yet', async () => {
+  books = Array.from({ length: 70 }, (_, index) => book(index + 1, `Book ${index + 1}`, 'Michael Ende'))
+  await open()
+  expect(titles()).toHaveLength(30)
+  expect(count()).toEqual(['70', '70 books'])
 })
 
 it('ends the search with the first Esc', async () => {
@@ -234,4 +255,5 @@ it.each([
   await open(id)
   expect(status()).toBe(text)
   expect(field()).toBeNull()
+  expect(count()).toEqual([])
 })

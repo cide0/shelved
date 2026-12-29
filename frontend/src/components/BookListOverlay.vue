@@ -38,6 +38,12 @@ const emptyText = computed(() => {
   return friend ? `${friend.username} has no books here yet.` : 'Your shelf is still empty. Add a book with the plus button.'
 })
 
+/** For screen readers. Without a match, the empty text already says it, so it is not said twice. */
+const countText = computed(() => {
+  const count = found.value.length
+  return count ? `${count} ${count === 1 ? 'book' : 'books'}` : ''
+})
+
 /** A full shelf would make a phone wait for all of its rows, so more of them only follow while the user scrolls. */
 const rowsAtOnce = 30
 const limit = ref(rowsAtOnce)
@@ -84,6 +90,13 @@ const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', 
 
 <template>
   <AppOverlay :title="friend ? `${friend.username}’s books` : 'Your books'" :steady="books.length > 0" @close="emit('close')">
+    <!-- How many books the list has, also those whose rows are not there yet. -->
+    <template v-if="books.length" #beside-title>
+      <span class="count">
+        <span aria-hidden="true">{{ found.length }}</span>
+        <span class="hidden" role="status">{{ countText }}</span>
+      </span>
+    </template>
     <div ref="content" class="books">
       <!-- On a phone, the keyboard would cover the books, so it only opens when the user wants it. -->
       <form v-if="books.length" class="search" role="search" @submit.prevent="submitSearch">
@@ -124,6 +137,20 @@ const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', 
 </template>
 
 <style scoped>
+/* Like the number next to the title of the own shelf. Centered on the middle of the title's line. */
+.count {
+  position: relative;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 26px;
+  white-space: nowrap;
+}
+
 .books {
   position: relative;
 }
