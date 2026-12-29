@@ -71,7 +71,7 @@ import RequestButton from './RequestButton.vue'
 import WishButton from './WishButton.vue'
 import WriteEntryOverlay from './WriteEntryOverlay.vue'
 
-const { item, screen, tile, highlighted, byKeyboard, brightness = 1, opacity = 1, readOnly, suggestion, details } = defineProps<{
+const { item, screen, tile, highlighted, byKeyboard, brightness = 1, opacity = 1, readOnly, suggestion, details, gone } = defineProps<{
   item: Standing
   /** Where the shelf is right now. The user may turn the phone while the book is open. */
   screen?: OnScreen
@@ -93,6 +93,8 @@ const { item, screen, tile, highlighted, byKeyboard, brightness = 1, opacity = 1
   suggestion?: Suggestion
   /** What a sealed book shows, as soon as it is known. */
   details?: SuggestionDetails
+  /** The place it comes from is gone, so it just fades when it is closed. */
+  gone?: boolean
 }>()
 const emit = defineEmits<{
   /** It is back at its spot. */
@@ -345,6 +347,10 @@ async function leave() {
   busy = true
   state.value = 'moving'
   spinning = zooming = undefined
+  if (gone) {
+    await fade()
+    return emit('close')
+  }
   if (isSpread.value) await shut()
   const isTurned = degreesBetween(placing.value.rotation, restRotation) > 1
   if (isTurned || placing.value.y !== layout.value.lift || closeUp.value !== wholeBook) {
@@ -623,6 +629,7 @@ async function showCovered(book: Book) {
 
 const editing = ref(false)
 const visible = ref(1)
+const fade = () => animate(300, (part) => (visible.value = 1 - part))
 
 /** The book stays in the middle, as the user has turned it, and shows what is new. */
 async function showEdited(book: Book) {
@@ -648,7 +655,7 @@ async function vanish() {
   editing.value = false
   state.value = 'moving'
   busy = true
-  await animate(300, (part) => (visible.value = 1 - part))
+  await fade()
   emit('deleted')
 }
 

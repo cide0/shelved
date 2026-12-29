@@ -1,33 +1,42 @@
 <script setup lang="ts">
 // A recommended book in the list. A click takes it out, like a book from the shelf.
-import { computed, inject, nextTick, reactive, shallowRef, useTemplateRef } from 'vue'
+import { computed, inject, reactive, shallowRef, useTemplateRef } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import type { VisitedShelf } from '../../../shared/friends.ts'
 import type { Suggestion } from '../../../shared/recommendations.ts'
 import { distantLoanNews, useBorrowing, type BorrowingHere } from '../borrowing.ts'
 import { loadDesigns, loadPatterns } from '../covers.ts'
 import { visitShelf } from '../friends.ts'
-import { clickedKey, wishingKey } from '../recommendations.ts'
+import { askedKey, clickedKey } from '../recommendations.ts'
 import { useSending } from '../sending.ts'
 import BookCover from './BookCover.vue'
 import OpenSuggestion from './OpenSuggestion.vue'
 import ReaderStars from './ReaderStars.vue'
 import SearchingIcon from './SearchingIcon.vue'
 
-const { book } = defineProps<{ book: Suggestion }>()
+const { book, gone } = defineProps<{
+  book: Suggestion
+  /** It isn't recommended any more, and leaves the list once it is closed. */
+  gone: boolean
+}>()
+const emit = defineEmits<{ closed: [] }>()
 
-const wish = inject(wishingKey)!(book)
+const asked = inject(askedKey)!
 const clicked = inject(clickedKey)!
 
-const button = useTemplateRef('button')
 const cover = useTemplateRef('cover')
 const opened = shallowRef<{ byKeyboard: boolean; onShelf?: { book: Book; borrowing: BorrowingHere } }>()
 
-/** The shelf behind this window may be the one of this friend. The answer can come after the book was closed. */
-const tellShelf = (ask: BorrowingHere['ask']): BorrowingHere['ask'] => async (...request) => {
-  const errors = await ask(...request)
-  if (!errors) distantLoanNews.value++
-  return errors
+/**
+ * A book that the user has asked for isn't recommended any more, unless they take the request back. The shelf behind this
+ * window may be the one of this friend. The answer can come after the book was closed.
+ */
+const telling = ({ ask, isAsked }: BorrowingHere): BorrowingHere['ask'] => async (id, isAsking) => {
+  const errors = await ask(id, isAsking)
+  if (errors) return errors
+  if (isAsked(id)) asked.add(book)
+  else asked.delete(book)
+  distantLoanNews.value++
 }
 
 let byKeyboard = false
@@ -46,7 +55,7 @@ const loading = reactive(
     if (clicked.value !== book) return
     const borrowing = useBorrowing()
     borrowing.set(shelf.borrowing)
-    opened.value = { byKeyboard, onShelf: { book: onShelf, borrowing: { ...borrowing, ask: tellShelf(borrowing.ask) } } }
+    opened.value = { byKeyboard, onShelf: { book: onShelf, borrowing: { ...borrowing, ask: telling(borrowing) } } }
   }),
 )
 const isLoading = computed(() => loading.sending && clicked.value === book)
@@ -60,16 +69,17 @@ function open(event: MouseEvent) {
   else opened.value = { byKeyboard }
 }
 
-async function putBack() {
+function putBack() {
+  if (!opened.value) return
   opened.value = undefined
-  await nextTick()
-  button.value?.focus({ preventScroll: true })
+  if (clicked.value === book) clicked.value = undefined
+  emit('closed')
 }
 </script>
 
 <template>
-  <li>
-    <button ref="button" type="button" aria-haspopup="dialog" :aria-busy="isLoading" @click="open">
+  <li :class="{ gone: gone && opened }">
+    <button type="button" aria-haspopup="dialog" :aria-busy="isLoading" @click="open">
       <span class="picture" :class="{ taken: opened, loading: isLoading }">
         <BookCover ref="cover" :title="book.title" :url="book.coverUrl" :searching="false" />
         <SearchingIcon v-if="isLoading" class="icon" />
@@ -78,19 +88,20 @@ async function putBack() {
       <span class="author">{{ book.author }}</span>
       <ReaderStars v-if="book.rating" class="stars" :rating="book.rating" />
       <small v-if="book.reason">{{ book.reason }}</small>
-      <span v-if="wish.done" class="added">
-        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-        On your wishlist
-      </span>
     </button>
     <p v-if="loading.errors.form" role="alert">{{ loading.errors.form }}</p>
-    <OpenSuggestion v-if="opened" :suggestion="book" :tile="cover!.$el" v-bind="opened" @close="putBack" />
+    <OpenSuggestion v-if="opened" :suggestion="book" :tile="cover!.$el" v-bind="opened" :gone="gone" @close="putBack" />
   </li>
 </template>
 
 <style scoped>
 li {
   min-width: 0;
+}
+
+/* Behind the book in the middle of the screen. */
+.gone {
+  opacity: 0;
 }
 
 /* The background for the mouse is a little larger than the tile, so that nothing touches its edge. */
@@ -163,30 +174,13 @@ small {
 }
 
 small,
-.stars,
-.added {
+.stars {
   color: var(--color-text-muted);
   font-size: 0.8125rem;
 }
 
 small {
   -webkit-line-clamp: 3;
-}
-
-.added {
-  display: flex;
-  gap: 4px;
-}
-
-/* In the middle of the first line. */
-.added svg {
-  flex: none;
-  margin-top: 1.5px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2.5;
 }
 
 p {

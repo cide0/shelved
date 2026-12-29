@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // Puts a recommended book on the wishlist.
-import { inject } from 'vue'
 import type { Suggestion } from '../../../shared/recommendations.ts'
-import { wishingKey } from '../recommendations.ts'
+import { wishOf } from '../recommendations.ts'
 import AppButton from './AppButton.vue'
 
 const { book } = defineProps<{
@@ -11,7 +10,7 @@ const { book } = defineProps<{
   quiet?: boolean
 }>()
 
-const wish = inject(wishingKey)!(book)
+const wish = wishOf(book)
 /** Another click does nothing, but the button keeps the focus. */
 const add = () => wish.done || wish.send()
 </script>

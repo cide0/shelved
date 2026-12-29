@@ -211,14 +211,14 @@ The button with the open book and the star in the menu bar opens books that coul
 - **Look at a book:** Click a book to see it in the middle of the screen as a closed book. You can turn it and zoom in on it, as described under "Opening a book", but you can't open it, as you don't have it.
   - The summary is on the back. It comes from Google Books, or from Hardcover if Google Books has none, with a link to the book there.
   - **Google Preview** opens the preview pages of Google Books, if there are some. Hardcover has no pages to read.
-  - Below it, you see the rating with the number of readers, and the button that puts the book on your wishlist.
+  - Below it, you see the rating with the number of readers, and the button that puts the book on your wishlist. Once you close a book that you have added, it is gone from the recommendations, and the others move up.
 - **For you:** Shows books that are similar to those you have read, and which of your books is the reason. They are spread evenly over the books you have read and liked, as far as Hardcover knows them and has similar ones. Those that are similar to several of your books are preferred.
   - Books you gave 4 or 5 stars come first, and those with 1 or 2 stars don't count.
   - Of each series, you only see one book, the first one you don't have yet.
   - The books are in the language you have chosen under **Settings**. If there is no edition in this language, you see the other one.
   - Books with a cover come first.
 - **From friends:** Shows the top 5 books of your friends. Those that several of them have chosen come first. With fewer than 10 of them, books that your friends gave 4 or 5 stars follow, but the list doesn't show you these stars. The star with the number is the rating from Hardcover here too.
-  - A click opens the book from the shelf of your friend. You can open it and see its quotes, as when you visit them. If your friend owns it and has not lent it, you can also click **Request to borrow**, see "Borrowing books".
+  - A click opens the book from the shelf of your friend. You can open it and see its quotes, as when you visit them. If your friend owns it and has not lent it, you can also click **Request to borrow**, see "Borrowing books". A book you have asked for is gone from here once you close it, and can only come back when the request is over or you take it back.
   - If several friends have the book, you see one that you can borrow, if there is one.
   - Without friends, a button leads you to **Friends**.
 - **Genres:** A click on one of the 16 genres, such as Fantasy or Thriller, shows popular books of this genre that have good ratings. As under "For you", you see one book of each series, and all are in the language you have chosen.

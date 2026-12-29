@@ -14,6 +14,8 @@ const { suggestion, tile, onShelf } = defineProps<{
   /** The picture of its cover in the list. */
   tile: HTMLElement
   byKeyboard: boolean
+  /** Its tile leaves the list, so it doesn't go back there. */
+  gone: boolean
   /** The book as it is on the shelf of the friend, and what can be borrowed there. */
   onShelf?: { book: Book; borrowing: BorrowingHere }
 }>()
@@ -64,6 +66,6 @@ const borrowing = onShelf?.borrowing ?? useBorrowing()
 
 <template>
   <Teleport to="body">
-    <OpenBook v-bind="{ item, tile, byKeyboard, suggestion, details, borrowing }" read-only @close="emit('close')" />
+    <OpenBook v-bind="{ item, tile, byKeyboard, suggestion, details, borrowing, gone }" read-only @close="emit('close')" />
   </Teleport>
 </template>

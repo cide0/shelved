@@ -30,8 +30,7 @@ function choose(genre: Genre) {
       </div>
     </template>
     <template v-if="current?.books.value">
-      <SuggestedBooks v-if="current.books.value.length" :key="chosen" :books="current.books.value" />
-      <p v-else>There are no new books for you in this genre.</p>
+      <SuggestedBooks :key="chosen" :books="current.books.value">There are no new books for you in this genre.</SuggestedBooks>
     </template>
   </SuggestionSection>
 </template>

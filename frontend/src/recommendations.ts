@@ -2,7 +2,7 @@ import { reactive, shallowRef, type InjectionKey, type ShallowRef } from 'vue'
 import type { ForYou, FromFriends, Genre, Suggestion, SuggestionDetails } from '../../shared/recommendations.ts'
 import { patient } from './books.ts'
 import { useSending } from './sending.ts'
-import { call } from './session.ts'
+import { call, user } from './session.ts'
 import { addWish } from './wishes.ts'
 
 export const loadForYou = (use: (found: ForYou) => void) => call('/recommendations/for-you', { signal: patient() }, use)
@@ -23,25 +23,30 @@ export function createGenre(genre: Genre) {
   return { books, loading }
 }
 
-const nameOf = ({ title, author }: Suggestion) => JSON.stringify([title, author]).toLowerCase()
+const createWish = ({ title, author, isbn, pages, googleId }: Suggestion) =>
+  reactive(
+    useSending(() => addWish({ title, author, isbn: isbn ?? '', pages: String(pages ?? ''), googleId }, () => {})),
+  )
+const wishes = new Map<string, ReturnType<typeof createWish>>()
 
 /**
- * Puts recommended books on the wishlist. The same book can be in several sections, and can be closed and opened again
- * before the answer is here, so there is only one of these for each book. It is `done` once the book is on the wishlist.
+ * Puts a recommended book on the wishlist. The same book can be in several sections, and it or the whole window can be
+ * closed and opened again before the answer is here. So there is only one of these for each book, and it can't be added
+ * twice. It is `done` once the book is on the wishlist.
  */
-export function useWishing() {
-  const createWish = ({ title, author, isbn, pages, googleId }: Suggestion) =>
-    reactive(
-      useSending(() => addWish({ title, author, isbn: isbn ?? '', pages: String(pages ?? ''), googleId }, () => {})),
-    )
-  const wishes = new Map<string, ReturnType<typeof createWish>>()
-  return (book: Suggestion) => {
-    const name = nameOf(book)
-    if (!wishes.has(name)) wishes.set(name, createWish(book))
-    return wishes.get(name)!
-  }
+export function wishOf(book: Suggestion) {
+  const name = JSON.stringify([user.value?.id, book.title, book.author]).toLowerCase()
+  if (!wishes.has(name)) wishes.set(name, createWish(book))
+  return wishes.get(name)!
 }
-export const wishingKey: InjectionKey<ReturnType<typeof useWishing>> = Symbol('wishing')
 
-/** The one that was clicked last. If another one is still loading by then, it doesn't open any more. */
+/** When the books are loaded again, only those matter that are still being added, as they can be among them. */
+export function forgetWishes() {
+  for (const [name, { sending }] of wishes) if (!sending) wishes.delete(name)
+}
+
+/** The books of friends that the user has asked for since the window was opened. */
+export const askedKey: InjectionKey<Set<Suggestion>> = Symbol('asked')
+
+/** The one that was clicked last, until it is closed. If another one is still loading by then, it doesn't open any more. */
 export const clickedKey: InjectionKey<ShallowRef<Suggestion | undefined>> = Symbol('clicked')

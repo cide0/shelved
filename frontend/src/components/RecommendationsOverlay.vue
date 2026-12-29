@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { provide, reactive, shallowRef } from 'vue'
+import { provide, reactive, shallowReactive, shallowRef } from 'vue'
 import type { ForYou, FromFriends, Suggestion } from '../../../shared/recommendations.ts'
-import { clickedKey, loadForYou, loadFromFriends, useWishing, wishingKey } from '../recommendations.ts'
+import { askedKey, clickedKey, forgetWishes, loadForYou, loadFromFriends } from '../recommendations.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
@@ -15,7 +15,8 @@ const emit = defineEmits<{
   friends: []
 }>()
 
-provide(wishingKey, useWishing())
+forgetWishes()
+provide(askedKey, shallowReactive(new Set<Suggestion>()))
 provide(clickedKey, shallowRef<Suggestion>())
 
 const forYou = shallowRef<ForYou>()
@@ -32,11 +33,10 @@ void loadingFriends.send()
     <div class="sections">
       <SuggestionSection title="For you" :loading="loadingForYou">
         <template v-if="forYou">
-          <SuggestedBooks v-if="forYou.books.length" :books="forYou.books" />
-          <p v-else-if="forYou.hasRead">
+          <SuggestedBooks v-if="forYou.hasRead" :books="forYou.books">
             There are no new books for you here yet. They will be similar to those you have read, apart from those you gave 1
             or 2 stars.
-          </p>
+          </SuggestedBooks>
           <p v-else>
             Books that are similar to those you have read will be here. For each book on your shelf, you can save how many
             times you have read it.
@@ -45,10 +45,9 @@ void loadingFriends.send()
       </SuggestionSection>
       <SuggestionSection title="From friends" :loading="loadingFriends">
         <template v-if="fromFriends">
-          <SuggestedBooks v-if="fromFriends.books.length" :books="fromFriends.books" />
-          <p v-else-if="fromFriends.hasFriends">
+          <SuggestedBooks v-if="fromFriends.hasFriends" :books="fromFriends.books">
             Your friends have no new books for you yet. Books from their top 5 and those they give 4 or 5 stars will be here.
-          </p>
+          </SuggestedBooks>
           <template v-else>
             <p>Add friends to get recommendations from them.</p>
             <AppButton variant="outlined" class="add" @click="emit('friends')">Add friends</AppButton>

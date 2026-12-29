@@ -331,8 +331,8 @@ describe('a single book', () => {
 })
 
 describe('the wishlist button', () => {
-  it('adds the book once and says so, also in the list', async () => {
-    const { take, tile } = await open()
+  it('adds the book once and says so, and the book leaves the list when it is closed', async () => {
+    const { take, names, section } = await open()
     await take('Dune')
     await click('Add to wishlist')
     expect(JSON.parse(sent('POST')[0]![1]!.body as string)).toEqual({
@@ -344,11 +344,52 @@ describe('the wishlist button', () => {
     })
     await click('On your wishlist')
     expect(sent('POST')).toHaveLength(1)
+    expect(names('For you')).toEqual(['Dune'])
     await press('Escape')
-    expect(tile('Dune').text()).toContain('On your wishlist')
-    expect(tile('Emma').text()).not.toContain('On your wishlist')
+    expect(stage()).toBeNull()
+    expect(names('For you')).toEqual([])
+    expect(section('For you').text()).toContain('There are no new books for you here yet.')
+    expect(names('From friends')).toEqual(['Momo', 'Emma'])
+  })
+
+  it('lets the next book move up, which also gets the focus', async () => {
+    const books = Array.from({ length: 8 }, (_, i) => book(`Book ${i + 1}`))
+    answers['GET /api/recommendations/for-you'] = json(200, { books, hasRead: true })
+    const { take, names, tile } = await open()
+    await take('Book 2')
+    await click('Add to wishlist')
+    await press('Escape')
+    expect(names('For you')).toEqual(['Book 1', 'Book 3', 'Book 4', 'Book 5', 'Book 6', 'Book 7'])
+    expect(document.activeElement).toBe(tile('Book 3').get('button').element)
+  })
+
+  it('knows that a book is still being added after the whole window was closed and opened again', async () => {
+    let finish = (_response: Response) => {}
+    answers['POST /api/wishlist'] = () => new Promise((resolve) => (finish = resolve))
+    const first = await open()
+    await first.take('Dune')
+    await click('Add to wishlist')
+    first.page.unmount()
+    const { take, names } = await open()
     await take('Dune')
-    expect(onStage('On your wishlist')).toBeDefined()
+    await click('Adding…')
+    await press('Escape')
+    expect(names('For you')).toEqual(['Dune'])
+    finish(Response.json({}, { status: 201 }))
+    await flushPromises()
+    expect(sent('POST')).toHaveLength(1)
+    expect(names('For you')).toEqual([])
+  })
+
+  it('shows a book again that was taken off the wishlist since', async () => {
+    const first = await open()
+    await first.take('Dune')
+    await click('Add to wishlist')
+    first.page.unmount()
+    const { names, take } = await open()
+    expect(names('For you')).toEqual(['Dune'])
+    await take('Dune')
+    expect(onStage('Add to wishlist')).toBeDefined()
   })
 
   it('shows why it did not work', async () => {
@@ -364,12 +405,12 @@ describe('the wishlist button', () => {
     let finish = (_response: Response) => {}
     answers['POST /api/wishlist'] = () => new Promise((resolve) => (finish = resolve))
     answers['GET /api/recommendations/genres/fantasy'] = json(200, { books: [book('Dune')] })
-    const { take, tile, section, click: choose } = await open()
+    const { take, names, section, click: choose } = await open()
     await choose('Fantasy')
     await take('Dune')
     await click('Add to wishlist')
     await press('Escape')
-    expect(tile('Dune').text()).not.toContain('On your wishlist')
+    expect(names('For you')).toEqual(['Dune'])
     await take('Dune')
     await click('Adding…')
     await press('Escape')
@@ -380,7 +421,11 @@ describe('the wishlist button', () => {
     finish(Response.json({}, { status: 201 }))
     await flushPromises()
     expect(onStage('On your wishlist')).toBeDefined()
-    expect(tile('Dune').text()).toContain('On your wishlist')
+    // Only the open one is still there.
+    expect(names('For you')).toEqual([])
+    expect(names('Genres')).toEqual(['Dune'])
+    await press('Escape')
+    expect(names('Genres')).toEqual([])
   })
 
   it('still says what went wrong after the book was closed too early', async () => {
@@ -446,20 +491,27 @@ describe('the book of a friend', () => {
     // A click right after another one does nothing.
     let now = 0
     vi.spyOn(performance, 'now').mockImplementation(() => (now += 1000))
-    const { take } = await open()
+    const { take, names } = await open()
     await take('Momo')
     await click('Request to borrow')
     expect(sent('PUT').map(([path]) => path)).toEqual(['/api/borrowing/books/31'])
+    expect(names('From friends')).toEqual(['Momo', 'Emma'])
     await click('Take back request')
     expect(sent('DELETE').map(([path]) => path)).toEqual(['/api/borrowing/books/31'])
     expect(onStage('Request to borrow')).toBeDefined()
+    await press('Escape')
+    expect(names('From friends')).toEqual(['Momo', 'Emma'])
+    await take('Momo')
+    await click('Request to borrow')
+    await press('Escape')
+    expect(names('From friends')).toEqual(['Emma'])
   })
 
   it('tells the shelf behind it about a request, also if the answer comes after the book was closed', async () => {
     answers['GET /api/shelves/8'] = visited([onShelf], [31])
     let finish = (_response: Response) => {}
     answers['PUT /api/borrowing/books/31'] = () => new Promise((resolve) => (finish = resolve))
-    const { take } = await open()
+    const { take, names } = await open()
     const before = distantLoanNews.value
     await take('Momo')
     await click('Request to borrow')
@@ -468,6 +520,7 @@ describe('the book of a friend', () => {
     finish(new Response(null, { status: 204 }))
     await flushPromises()
     expect(distantLoanNews.value).toBe(before + 1)
+    expect(names('From friends')).toEqual(['Emma'])
   })
 
   it('can’t be requested while the own shelf is full', async () => {
@@ -576,13 +629,13 @@ describe('genres', () => {
     expect(names('Genres')).toEqual(['Mort'])
   })
 
-  it('show when a book was added in another section', async () => {
-    genre('fantasy', json(200, { books: [book('Dune')] }))
-    const { section, take, click: choose } = await open()
+  it('leave out a book that was added in another section', async () => {
+    genre('fantasy', json(200, { books: [book('Dune'), book('Mort')] }))
+    const { names, take, click: choose } = await open()
     await take('Dune')
     await click('Add to wishlist')
     await press('Escape')
     await choose('Fantasy')
-    expect(section('Genres').get('li button').text()).toContain('On your wishlist')
+    expect(names('Genres')).toEqual(['Mort'])
   })
 })

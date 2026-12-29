@@ -20,7 +20,7 @@ import {
   type Edition,
   type HardcoverBook,
 } from './hardcover.ts'
-import { books, earnings, friendships, loans, topBooks, users, wishes } from './schema.ts'
+import { books, borrowRequests, earnings, friendships, loans, topBooks, users, wishes } from './schema.ts'
 import { createSession } from './sessions.ts'
 import { createTestDatabase } from './testDatabase.ts'
 
@@ -223,6 +223,19 @@ describe('the very book of a friend', () => {
 
     await db.update(books).set({ owned: true }).where(eq(books.id, unowned))
     expect((await only()).onShelf).toEqual({ owner: anna.id, book: unowned })
+  })
+
+  it('is left out while the user has asked for it, also those of other friends', async () => {
+    const asked = await addBook(jonas, 'Momo', { rating: 5 })
+    await addBook(anna, 'Momo', { rating: 5 })
+    await addBook(anna, 'Emma', { rating: 4 })
+    const titlesNow = async () => (await load('friends')).body.books.map(({ title }: Suggestion) => title)
+    await db.insert(borrowRequests).values({ bookId: asked, userId: leni.id })
+    expect(await titlesNow()).toEqual(['Momo', 'Emma'])
+    await db.insert(borrowRequests).values({ bookId: asked, userId: mira.id })
+    expect(await titlesNow()).toEqual(['Emma'])
+    await db.delete(borrowRequests)
+    expect(await titlesNow()).toEqual(['Momo', 'Emma'])
   })
 
   it('can also be one that the friend has borrowed, and that the user can open there', async () => {

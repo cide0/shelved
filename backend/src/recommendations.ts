@@ -19,7 +19,7 @@ import {
   type HardcoverBook,
 } from './hardcover.ts'
 import { logFailure, within } from './outside.ts'
-import { earnings, wishes } from './schema.ts'
+import { books as allBooks, borrowRequests, earnings, wishes } from './schema.ts'
 import { listTopBooks } from './topBooks.ts'
 
 /** How many books each section has at most. */
@@ -395,7 +395,10 @@ async function askAbout(books: Named[], known: Named[]) {
   return { translated, ratings }
 }
 
-/** The favorite books of the friends, and if these are only a few, also those they gave 4 or 5 stars. */
+/**
+ * The favorite books of the friends, and if these are only a few, also those they gave 4 or 5 stars. One that the user has
+ * already asked for is left out, no matter whose it is.
+ */
 export async function findFromFriends(db: Database, user: number): Promise<FromFriends> {
   const friends = await listFriends(db, user)
   if (friends.length === 0) return { books: [], hasFriends: false }
@@ -406,7 +409,12 @@ export async function findFromFriends(db: Database, user: number): Promise<FromF
       return { id, name: username, books, top }
     }),
   ])
-  const known = await listKnown(db, user, shelf)
+  const requested = await db
+    .select({ title: allBooks.title, author: allBooks.author, isbn: allBooks.isbn })
+    .from(borrowRequests)
+    .innerJoin(allBooks, eq(allBooks.id, borrowRequests.bookId))
+    .where(eq(borrowRequests.userId, user))
+  const known = [...(await listKnown(db, user, shelf)), ...requested]
   const isLiked = (top: number[]) => (book: Book) => top.includes(book.id) || (book.rating ?? 0) >= 4
   const { translated, ratings } = await askAbout(shelves.flatMap(({ books, top }) => books.filter(isLiked(top))), known)
   const seen = createIndex([...known, ...translated])
