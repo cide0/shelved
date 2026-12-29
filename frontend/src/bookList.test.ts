@@ -145,7 +145,7 @@ it.each([undefined, '8'])('puts light on the covers of the books that its user i
   ]
   await open(id)
   expect(rows().map((row) => row.querySelectorAll('.cover .tint').length)).toEqual([1, 0, 1])
-  expect(rows().map((row) => row.querySelector('.text .hidden')?.textContent)).toEqual([
+  expect(rows().map((row) => row.querySelector('.text .reading')?.textContent)).toEqual([
     'Currently reading',
     undefined,
     'Currently reading',

@@ -11,6 +11,7 @@ import BookFilters, { type BookFilter } from './BookFilters.vue'
 import InputField from './InputField.vue'
 import LazyCover from './LazyCover.vue'
 import LoanNote from './LoanNote.vue'
+import ReadingNote from './ReadingNote.vue'
 import SearchIcon from './SearchIcon.vue'
 
 const { friend, books } = defineProps<{
@@ -136,7 +137,7 @@ const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', 
             <span class="text">
               <strong>{{ book.title }}</strong>
               <small>{{ book.author }}</small>
-              <span v-if="book.reading === 'now'" class="hidden">Currently reading</span>
+              <span v-if="book.reading === 'now'" class="reading"><ReadingNote /></span>
               <LoanNote v-if="book.loan" class="loan" :loan="book.loan" :size="20" />
             </span>
           </button>
@@ -278,6 +279,12 @@ small {
   color: var(--color-text-muted);
   font-size: 0.875rem;
   -webkit-line-clamp: 1;
+}
+
+/* In a line of its own, also next to a short note about the loan. */
+.reading {
+  display: flex;
+  margin-top: 6px;
 }
 
 .loan {

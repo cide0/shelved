@@ -1,11 +1,12 @@
 <script setup lang="ts">
-// Title and author of the highlighted book, who has it if it is lent, and on the shelf of a friend the button to
-// borrow it. It is not a part of the shelf, so it has the same size at every zoom. x is its middle on the screen, or the edge next
+// Title and author of the highlighted book, if it is being read, who has it if it is lent, and on the shelf of a friend
+// the button to borrow it. It is not a part of the shelf, so it has the same size at every zoom. x is its middle on the screen, or the edge next
 // to the book if it is `beside` it. The rest comes from infoPlace.
 import { onMounted, useTemplateRef } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import type { BorrowingHere } from '../borrowing.ts'
 import LoanNote from './LoanNote.vue'
+import ReadingNote from './ReadingNote.vue'
 import RequestButton from './RequestButton.vue'
 
 const { room, tappable } = defineProps<{
@@ -96,6 +97,8 @@ defineExpose({
       <!-- Screen readers find all of it in the list of the books. -->
       <p class="title" aria-hidden="true">{{ book.title }}</p>
       <p class="author" aria-hidden="true">{{ book.author }}</p>
+      <!-- In a line of its own, also next to a short note about the loan. -->
+      <div v-if="book.reading === 'now'" class="reading" aria-hidden="true"><ReadingNote /></div>
       <LoanNote v-if="book.loan" class="loan" aria-hidden="true" :loan="book.loan" />
       <RequestButton v-if="borrowing" class="request" :book="book.id" :borrowing="borrowing" />
     </div>
@@ -145,6 +148,11 @@ defineExpose({
   -webkit-user-select: none;
 }
 
+.reading {
+  display: flex;
+}
+
+.reading,
 .loan,
 .request {
   margin-top: 8px;

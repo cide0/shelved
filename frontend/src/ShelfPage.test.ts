@@ -152,6 +152,15 @@ describe('the mouse over a book', () => {
     expect(info()).toBeNull()
   })
 
+  it('also says there if its owner is reading it', async () => {
+    stored = books.map((book) => (book.id === 1 ? { ...book, reading: 'now' as const } : book))
+    const { mouse, info } = await open()
+    await mouse(1, 'pointermove')
+    expect(info()!.textContent).toContain('Currently reading')
+    await mouse(0, 'pointermove')
+    expect(info()!.textContent).not.toContain('Currently reading')
+  })
+
   it('shows them at the same height for each board', async () => {
     const { mouse, height } = await open()
     const heights = []
