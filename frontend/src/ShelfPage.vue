@@ -7,7 +7,7 @@ import type { Person } from '../../shared/friends.ts'
 import { plainShelf, type Pose, type ShelfLook } from '../../shared/shelf.ts'
 import type { Wish } from '../../shared/wishes.ts'
 import { addedOnVisit, loadBooks, saveMoves } from './books.ts'
-import { loanNews, useBorrowing } from './borrowing.ts'
+import { distantLoanNews, loanNews, useBorrowing } from './borrowing.ts'
 import AddBookOverlay from './components/AddBookOverlay.vue'
 import BookListOverlay from './components/BookListOverlay.vue'
 import ColorPanel from './components/ColorPanel.vue'
@@ -106,14 +106,21 @@ const { ids: topIds, saving: savingTop, show: showTop, change: changeTop } = use
 
 const poses = () => books.value.flatMap(({ pose }) => pose ?? [])
 
-async function load() {
+/** The user has something in their hands, which has to stay as it is. */
+const isBusy = () => Boolean(shelfBooks.value?.held || shelfBooks.value?.isOpen || isTopOpen.value)
+/** Something has happened somewhere else, and the shelf doesn't show it yet. */
+const isBehind = ref(false)
+
+/** If it is `distant`, the user doesn't expect it. Then nothing changes while they are busy, and it is loaded again later. */
+async function load(distant = false) {
   const before = changes
   const own = ++loads
   const isOld = () => own !== loads || before !== changes
+  const isInTheWay = () => distant && own === loads && isBusy() && (isBehind.value = true)
   const takeOver = expectShelf()
   const errors = isVisit
     ? await visitShelf(id!, (shelf) => {
-        if (isOld()) return
+        if (isInTheWay() || isOld()) return
         owner.value = shelf.owner
         borrowing.set(shelf.borrowing)
         friendShelf.value = shelf.shelf
@@ -121,6 +128,7 @@ async function load() {
         showBooks(shelf.books)
       })
     : await loadBooks(({ books, shelf, topBooks }) => {
+        if (isInTheWay()) return
         takeOver(shelf)
         holdPlaces({ moveDecorations, moveDog, poses })
         if (isOld()) return
@@ -130,8 +138,8 @@ async function load() {
         addedOnVisit.value = undefined
       })
   // A newer answer is on its way, or needed as something else has changed the shelf since then.
-  if (own !== loads) return
-  if (isOld()) return load()
+  if (own !== loads || isInTheWay()) return
+  if (isOld()) return load(distant)
   missing.value = errors?.shelf
   failed.value = Boolean(errors && !errors.shelf && !loaded.value)
 }
@@ -164,6 +172,16 @@ watch(loanNews, () => {
   if (shelfBooks.value?.held) shelfBooks.value.letGo()
   void load()
 })
+
+watch(distantLoanNews, () => (isBehind.value = true))
+watch(
+  () => isBehind.value && !isBusy(),
+  (isReady) => {
+    if (!isReady) return
+    isBehind.value = false
+    void load(true)
+  },
+)
 
 const { failed: savingFailed, save } = useSavingMoves<Pose>((poses) => change(saveMoves(poses)))
 

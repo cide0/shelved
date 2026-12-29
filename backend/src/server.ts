@@ -10,6 +10,7 @@ import {
   waitForDatabase,
   withoutValues,
 } from './database.ts'
+import { endAllStreams } from './events.ts'
 import { deleteExpiredResetLinks } from './resetLinks.ts'
 import { deleteExpiredSessions } from './sessions.ts'
 
@@ -28,6 +29,7 @@ function shutDown(): void {
     await pool.end()
     process.exit()
   })
+  endAllStreams()
   // Requests that are still running get a few seconds to finish.
   setTimeout(() => process.exit(), 5000).unref()
 }

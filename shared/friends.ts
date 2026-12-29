@@ -67,6 +67,27 @@ export type NotificationKind =
   | 'borrower_deleted'
   | 'owner_deleted'
 
+/** After these, the user's own shelf has other books, or others can be requested on the one of a friend. */
+export const loanKinds: NotificationKind[] = [
+  'borrow_accepted',
+  'borrow_declined',
+  'borrow_missed',
+  'book_returned',
+  'book_marked_returned',
+  'borrower_deleted',
+  'owner_deleted',
+]
+
+/** What an open page is told right away. After "loans", the books on its shelf may be different too. */
+export type News = 'news' | 'loans'
+
+export interface NewCount {
+  /** How many notifications the user has not seen yet. */
+  count: number
+  /** The id of the latest one in `loanKinds`, or 0. With a higher one, the page has missed something about loans. */
+  latestLoan: number
+}
+
 export interface AppNotification {
   id: number
   kind: NotificationKind

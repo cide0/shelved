@@ -2,6 +2,7 @@ import { and, eq, gt, lte, ne, sql } from 'drizzle-orm'
 import type { User } from '../../shared/accounts.ts'
 import { isUnchanged, userFields, type CheckedLogin } from './accounts.ts'
 import type { Database } from './database.ts'
+import { endStreams } from './events.ts'
 import { sessions, users } from './schema.ts'
 import { createToken, hashToken } from './tokens.ts'
 
@@ -53,5 +54,6 @@ export async function deleteOtherSessions(db: Database, userId: number, token: s
 }
 
 export async function deleteExpiredSessions(db: Database): Promise<void> {
-  await db.delete(sessions).where(lte(sessions.expiresAt, sql`now()`))
+  const ended = await db.delete(sessions).where(lte(sessions.expiresAt, sql`now()`)).returning({ user: sessions.userId })
+  for (const { user } of ended) endStreams(user)
 }

@@ -26,6 +26,7 @@ import type { Captcha } from './captcha.ts'
 import { countCoins } from './coins.ts'
 import type { Database } from './database.ts'
 import { deleteUser } from './deleteUser.ts'
+import { endStreams } from './events.ts'
 import { createLoginLimit } from './loginLimit.ts'
 import { shrinkPicture } from './pictures.ts'
 import { findResetLink, useResetLink } from './resetLinks.ts'
@@ -180,6 +181,7 @@ export function accountRoutes({ db, captcha, onRailway }: Options): Router {
 
   router.post('/logout', async (request, response) => {
     await deleteSession(db, sessionToken(request))
+    endStreams(response.locals.user!.id)
     response.clearCookie(cookieName, cookieOptions(onRailway)).sendStatus(204)
   })
 
@@ -238,6 +240,7 @@ export function accountRoutes({ db, captcha, onRailway }: Options): Router {
         return true
       }))
     if (!isChanged) return refuse(response, { currentPassword: 'Wrong password.' })
+    endStreams(id)
     response.json(checked.user)
   })
 

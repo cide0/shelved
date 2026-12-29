@@ -5,7 +5,7 @@ import { copyFrom } from '../copying.ts'
 import { isPhone } from '../device.ts'
 import { askFriend, loadFriends, renewCode } from '../friends.ts'
 import { textMatches, wordsOf } from '../matching.ts'
-import { refresh } from '../notifications.ts'
+import { refresh, useLoadingAgain } from '../notifications.ts'
 import { useRemoving } from '../removing.ts'
 import { useSending } from '../sending.ts'
 import AppOverlay from './AppOverlay.vue'
@@ -27,6 +27,15 @@ const loading = reactive(
   ),
 )
 void loading.send()
+
+// Somebody may have accepted a request. Those who are still there stay the same, also while their row asks something.
+useLoadingAgain(() =>
+  loadFriends((answer) => {
+    if (loading.sending) return
+    const known = new Map(friends.value.map((friend) => [friend.id, friend]))
+    friends.value = answer.friends.map((friend) => known.get(friend.id) ?? friend)
+  }),
+)
 
 const entered = ref('')
 const asked = ref<Asked>()

@@ -1,14 +1,19 @@
-import { and, desc, eq, inArray, isNull, notInArray } from 'drizzle-orm'
-import type { AppNotification } from '../../shared/friends.ts'
+import { and, desc, eq, inArray, isNull, max, notInArray } from 'drizzle-orm'
+import { loanKinds, type AppNotification, type NewCount } from '../../shared/friends.ts'
 import { personFields } from './accounts.ts'
 import type { Database } from './database.ts'
+import { tell } from './events.ts'
 import { notifications, users } from './schema.ts'
 
 const maxNotifications = 100
 
-/** Adds a notification. Only the latest 100 of a user are kept, and all requests that are still open. */
+/**
+ * Adds a notification and tells the user, so it belongs in `telling`. Only the latest 100 of a user are kept, and all
+ * requests that are still open.
+ */
 export async function notify(db: Database, notification: typeof notifications.$inferInsert): Promise<void> {
   await db.insert(notifications).values(notification)
+  tell(db, notification.userId, loanKinds.includes(notification.kind) ? 'loans' : 'news')
   const isTheirs = eq(notifications.userId, notification.userId)
   const latest = db
     .select({ id: notifications.id })
@@ -42,10 +47,20 @@ export async function listNotifications(db: Database, user: number): Promise<App
 export const countNew = (db: Database, user: number): Promise<number> =>
   db.$count(notifications, and(eq(notifications.userId, user), eq(notifications.seen, false)))
 
+/** For the number at the profile button, which is asked for again and again. */
+export async function findNew(db: Database, user: number): Promise<NewCount> {
+  const isAboutLoan = and(eq(notifications.userId, user), inArray(notifications.kind, loanKinds))
+  const [count, [latest]] = await Promise.all([
+    countNew(db, user),
+    db.select({ id: max(notifications.id) }).from(notifications).where(isAboutLoan),
+  ])
+  return { count, latestLoan: latest?.id ?? 0 }
+}
+
 /** Only those the user has really loaded. What arrived in the meantime stays new. */
 export async function markSeen(db: Database, user: number, ids: number[]): Promise<void> {
-  await db
-    .update(notifications)
-    .set({ seen: true })
-    .where(and(eq(notifications.userId, user), inArray(notifications.id, ids)))
+  const isLoaded = and(eq(notifications.userId, user), eq(notifications.seen, false), inArray(notifications.id, ids))
+  const seen = await db.update(notifications).set({ seen: true }).where(isLoaded).returning({ id: notifications.id })
+  // The number also goes down on the other devices of the user.
+  if (seen.length) tell(db, user)
 }

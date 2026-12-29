@@ -7,6 +7,7 @@ import { borrowRoutes } from './borrowRoutes.ts'
 import { createCaptcha, type Captcha } from './captcha.ts'
 import { isUnreachable, withoutValues, type Database } from './database.ts'
 import { entryRoutes } from './entryRoutes.ts'
+import { openStream } from './events.ts'
 import { furnishingRoutes } from './furnishingRoutes.ts'
 import { friendRoutes, notificationRoutes } from './friendRoutes.ts'
 import { shelfRoutes } from './shelfRoutes.ts'
@@ -59,6 +60,7 @@ export function createApp({
   app.use('/api/friends', friendRoutes(db))
   app.use('/api/notifications', notificationRoutes(db))
   app.use('/api/admin', adminRoutes(db))
+  app.get('/api/events', (_request, response) => openStream(response.locals.user!.id, response))
 
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: 'Not found' })

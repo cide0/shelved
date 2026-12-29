@@ -2,6 +2,7 @@ import { and, eq, gt, lte, sql } from 'drizzle-orm'
 import type { ResetLink } from '../../shared/accounts.ts'
 import { setPassword } from './accounts.ts'
 import type { Database } from './database.ts'
+import { endStreams } from './events.ts'
 import { resetLinks, sessions, users } from './schema.ts'
 import { createToken, hashToken } from './tokens.ts'
 
@@ -46,7 +47,7 @@ export async function useResetLink(
   token: string,
   password: string,
 ): Promise<string | undefined> {
-  return db.transaction(async (tx) => {
+  const user = await db.transaction(async (tx) => {
     // Of two simultaneous tries, only one can delete the link.
     const [link] = await tx
       .delete(resetLinks)
@@ -56,11 +57,13 @@ export async function useResetLink(
     await setPassword(tx, link.userId, password)
     await tx.delete(sessions).where(eq(sessions.userId, link.userId))
     const [user] = await tx
-      .select({ username: users.username })
+      .select({ id: users.id, username: users.username })
       .from(users)
       .where(eq(users.id, link.userId))
-    return user?.username
+    return user
   })
+  if (user) endStreams(user.id)
+  return user?.username
 }
 
 export async function deleteExpiredResetLinks(db: Database): Promise<void> {

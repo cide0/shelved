@@ -517,6 +517,8 @@ defineExpose({
   },
   /** Whether something is in the user's hand. */
   held: isBusy,
+  /** Whether a book is taken off the shelf. */
+  isOpen: computed(() => Boolean(taken.value)),
 })
 </script>
 

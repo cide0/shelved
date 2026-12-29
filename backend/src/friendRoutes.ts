@@ -16,7 +16,7 @@ import {
   unknownCode,
 } from './friends.ts'
 import { createLoginLimit } from './loginLimit.ts'
-import { countNew, listNotifications, markSeen } from './notifications.ts'
+import { countNew, findNew, listNotifications, markSeen } from './notifications.ts'
 
 /** Everything below /api/friends. The ids in the addresses are those of the other users. */
 export function friendRoutes(db: Database): Router {
@@ -88,7 +88,7 @@ export function notificationRoutes(db: Database): Router {
   })
 
   router.get('/count', async (_request, response) => {
-    response.json({ count: await countNew(db, response.locals.user!.id) })
+    response.json(await findNew(db, response.locals.user!.id))
   })
 
   router.post('/seen', async (request, response) => {

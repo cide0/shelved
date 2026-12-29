@@ -40,5 +40,5 @@ export function useRemoving<Row>(rows: Ref<Row[]>, shown: Readonly<Ref<Row[]>> =
     ;((element as HTMLElement | undefined) ?? end.value)?.focus()
   }
 
-  return { list, end, remove, skipDoubleClick }
+  return { list, end, remove, justChanged, skipDoubleClick }
 }

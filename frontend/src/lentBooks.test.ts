@@ -9,6 +9,7 @@ import { answerBorrowRequest, loanNews } from './borrowing.ts'
 import ShelfBooks from './components/ShelfBooks.vue'
 import { letTimePass } from './components/testClock.ts'
 import { addDialogs } from './components/testDialog.ts'
+import { addEvents } from './components/testEvents.ts'
 import { createTestRouter } from './components/testRouter.ts'
 import { loadNotifications } from './notifications.ts'
 import { user } from './session.ts'
@@ -263,6 +264,66 @@ describe('without reloading the page', () => {
     finish()
     await flushPromises()
     expect(items().map((item) => item.get('.title').text())).toEqual(['Book 1'])
+  })
+})
+
+describe('when somebody else lends a book or gives it back', () => {
+  /** The first book is back on the shelf of its owner. */
+  async function openLent() {
+    books = [book(0, { loan: lent }), book(1)]
+    const events = addEvents()
+    const shelf = await open()
+    const comeBack = () => {
+      books = [book(0), book(1)]
+      return events.say('loans')
+    }
+    return { ...shelf, events, comeBack, isLent: () => shelf.items()[0]!.classes('lent') }
+  }
+
+  it('the shelf shows it by itself, and only loads again for that', async () => {
+    const { events, comeBack, isLent } = await openLent()
+    books = [book(0), book(1)]
+    await events.say('news')
+    expect(isLent()).toBe(true)
+    await comeBack()
+    expect(isLent()).toBe(false)
+  })
+
+  it.each([0, 1])('an open book stays as it is until the user puts it back: %s', async (index) => {
+    const { takeOut, comeBack, isLent } = await openLent()
+    await takeOut(index)
+    await click(button('Edit')!)
+    const stage = document.querySelector('dialog')
+    await comeBack()
+    expect(isLent()).toBe(true)
+    expect(document.querySelector('dialog')).toBe(stage)
+    expect(button('Save')).toBeDefined()
+    await click(named('Close')!)
+    await click(named('Close the book')!)
+    await flushPromises()
+    expect(document.querySelector('dialog')).toBeNull()
+    expect(isLent()).toBe(false)
+  })
+
+  it('a book that is carried stays in the hand, also if the answer was already on its way', async () => {
+    const { page, comeBack, isLent } = await openLent()
+    let finish = () => {}
+    slow = new Promise((resolve) => (finish = resolve))
+    await comeBack()
+    const shelf = page.findComponent(ShelfBooks).vm
+    const press = (type: string, clientX: number) =>
+      new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 1, pointerType: 'mouse', clientX, clientY: 121 })
+    expect(shelf.grab(press('pointerdown', 132), press('pointermove', 300), false)).toBe(true)
+    await flushPromises()
+    finish()
+    slow = undefined
+    await flushPromises()
+    expect(shelf.held).toBe(true)
+    expect(isLent()).toBe(true)
+    window.dispatchEvent(press('pointerup', 300))
+    await flushPromises()
+    expect(shelf.held).toBe(false)
+    expect(isLent()).toBe(false)
   })
 })
 

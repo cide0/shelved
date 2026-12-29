@@ -3,6 +3,7 @@ import type { PgColumn } from 'drizzle-orm/pg-core'
 import { byName, type Asked, type Person } from '../../shared/friends.ts'
 import { personFields } from './accounts.ts'
 import type { Database } from './database.ts'
+import { tell, telling } from './events.ts'
 import { notify } from './notifications.ts'
 import { books, borrowRequests, friendRequests, friendships, users } from './schema.ts'
 import { createFriendCode } from './tokens.ts'
@@ -84,6 +85,7 @@ async function befriend(tx: Database, from: number, to: number): Promise<boolean
   if (deleted.length === 0) return false
   await tx.insert(friendships).values({ firstId: Math.min(from, to), secondId: Math.max(from, to) })
   await notify(tx, { userId: from, kind: 'friend_accepted', personId: to })
+  tell(tx, to)
   return true
 }
 
@@ -91,7 +93,7 @@ async function befriend(tx: Database, from: number, to: number): Promise<boolean
 export async function askFriend(db: Database, user: number, other: Person): Promise<Asked | string> {
   if (other.id === user) return 'This is your own code.'
   const { username } = other
-  return db.transaction(async (tx) => {
+  return telling(db, async (tx) => {
     if (!(await lockPair(tx, user, other.id))) return unknownCode
     if ((await tx.$count(friendships, isPair(user, other.id))) > 0) {
       return `You and ${username} are already friends.`
@@ -112,21 +114,25 @@ export const unknownCode = 'Nobody has this friend code.'
 
 /** Returns whether both are friends now, also if they already were. */
 export const acceptRequest = (db: Database, user: number, from: number): Promise<boolean> =>
-  db.transaction(async (tx) => {
+  telling(db, async (tx) => {
     if (!(await lockPair(tx, user, from))) return false
     return (await befriend(tx, from, user)) || (await tx.$count(friendships, isPair(user, from))) > 0
   })
 
 /** Nobody is told about it, and the other one can ask again. */
 export async function declineRequest(db: Database, user: number, from: number): Promise<void> {
-  await db.delete(friendRequests).where(isRequest(from, user))
+  const deleted = await db.delete(friendRequests).where(isRequest(from, user)).returning({ id: friendRequests.id })
+  // Only the user's own pages, where the notification is gone.
+  if (deleted.length) tell(db, user)
 }
 
-/** Nobody is told about this either. The open requests for each other's books end with it. */
+/** There is no notification about this either. The open requests for each other's books end with it. */
 export const removeFriend = (db: Database, user: number, friend: number): Promise<void> =>
-  db.transaction(async (tx) => {
+  telling(db, async (tx) => {
     await lockPair(tx, user, friend)
-    await tx.delete(friendships).where(isPair(user, friend))
+    const deleted = await tx.delete(friendships).where(isPair(user, friend)).returning({ id: friendships.firstId })
+    // The list of friends is another one now, and the notifications about the requests are gone.
+    if (deleted.length) for (const id of [user, friend]) tell(tx, id)
     for (const [from, owner] of [[user, friend], [friend, user]] as const) {
       const theirBooks = tx.select({ id: books.id }).from(books).where(eq(books.ownerId, owner))
       await tx

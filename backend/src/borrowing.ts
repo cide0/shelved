@@ -4,6 +4,7 @@ import type { Borrowing } from '../../shared/friends.ts'
 import { findReadable, findReturned, isBorrowed, isShelfFull, listBooks, lockUser } from './books.ts'
 import { earn, keepEarnings } from './coins.ts'
 import type { Database } from './database.ts'
+import { tell, telling } from './events.ts'
 import { lockPair } from './friends.ts'
 import { notify } from './notifications.ts'
 import { countRead, moveRead } from './readBooks.ts'
@@ -39,7 +40,7 @@ export const requestBook = (
   user: number,
   id: number,
 ): Promise<'requested' | 'gone' | 'unavailable' | 'full'> =>
-  db.transaction(async (tx) => {
+  telling(db, async (tx) => {
     const [found] = await tx.select({ owner: books.ownerId }).from(books).where(eq(books.id, id))
     if (!found) return 'gone'
     if (found.owner === user) return 'unavailable'
@@ -68,7 +69,9 @@ export const requestBook = (
 /** It is fine if there is no request. Returns false if the owner was faster and has already lent the book. */
 export async function takeBackRequest(db: Database, user: number, book: number): Promise<boolean> {
   // This also deletes the notification of the owner.
-  await db.delete(borrowRequests).where(isRequest(book, user))
+  const deleted = await db.delete(borrowRequests).where(isRequest(book, user)).returning({ id: borrowRequests.id })
+  const [found] = deleted.length ? await db.select({ owner: books.ownerId }).from(books).where(eq(books.id, book)) : []
+  if (found) tell(db, found.owner)
   return (await db.$count(loans, and(eq(loans.bookId, book), eq(loans.borrowerId, user)))) === 0
 }
 
@@ -78,7 +81,7 @@ export async function takeBackRequest(db: Database, user: number, book: number):
  * longer.
  */
 export const answerRequest = (db: Database, owner: number, id: number, isLent: boolean): Promise<boolean> =>
-  db.transaction(async (tx) => {
+  telling(db, async (tx) => {
     const isAsked = and(eq(borrowRequests.id, id), eq(books.ownerId, owner))
     const [asked] = await tx
       .select({ book: books.id })
@@ -107,6 +110,8 @@ export const answerRequest = (db: Database, owner: number, id: number, isLent: b
 
     const [request] = await tx.delete(borrowRequests).where(eq(borrowRequests.id, id)).returning()
     if (!request) return false
+    // Also the other devices of the owner, where the request is gone and the book looks lent.
+    tell(tx, owner, isLent ? 'loans' : 'news')
     const about = { personId: owner, bookTitle: book.title }
     if (!isLent) {
       await notify(tx, { ...about, userId: request.userId, kind: 'borrow_declined' })
@@ -125,7 +130,7 @@ export const answerRequest = (db: Database, owner: number, id: number, isLent: b
  * book as it is on the shelf of the user from then on, or nothing if it is no longer there.
  */
 export const giveBack = (db: Database, user: number, id: number, borrower: number): Promise<Book | undefined> =>
-  db.transaction(async (tx) => {
+  telling(db, async (tx) => {
     const [found] = await tx.select({ owner: books.ownerId }).from(books).where(eq(books.id, id))
     if (!found || (user !== found.owner && user !== borrower)) return
     // From here on, neither of them can delete their account.
@@ -165,6 +170,7 @@ async function endLoan(tx: Database, user: number, id: number, borrower: number)
   const kind = user === borrower ? 'book_returned' : 'book_marked_returned'
   const userId = user === borrower ? book.ownerId : borrower
   await notify(tx, { userId, kind, personId: user, bookTitle: book.title })
+  tell(tx, user, 'loans')
 }
 
 const isReturned = (user: number, id: number) =>

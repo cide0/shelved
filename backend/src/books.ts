@@ -19,6 +19,7 @@ import { earn, earnOpinion, keepEarnings, remember } from './coins.ts'
 import { plainColors, type SpineColors } from './colors.ts'
 import type { FoundCover } from './covers.ts'
 import type { Database } from './database.ts'
+import { tell, telling } from './events.ts'
 import { mayVisit } from './friends.ts'
 import { countRead } from './readBooks.ts'
 import { books, borrowRequests, covers, loans, users } from './schema.ts'
@@ -228,11 +229,13 @@ export const changeCover = (
   id: number,
   cover: number | null,
 ): Promise<Book | undefined> =>
-  db.transaction(async (tx) => {
+  telling(db, async (tx) => {
     await lockUser(tx, owner)
-    if (!(await lockBook(tx, owner, id))) return
+    const found = await lockBook(tx, owner, id)
+    if (!found) return
     if (cover === null) await tx.update(covers).set({ bookId: null }).where(eq(covers.bookId, id))
     else if (!(await putOn(tx, owner, id, cover))) return
+    if (found.borrower) tell(tx, found.borrower.id, 'loans')
     return (await listBooks(tx, owner, owner)).find((book) => book.id === id)
   })
 
@@ -258,7 +261,7 @@ export async function changeBook(
     ...lookOf(details, cover),
     ...(cover && { height: heightFor(cover.coverSize) }),
   }
-  return db.transaction(async (tx) => {
+  return telling(db, async (tx) => {
     await lockUser(tx, owner)
     const found = await lockBook(tx, owner, id)
     if (!found) return
@@ -273,10 +276,16 @@ export async function changeBook(
     if (isRenamed) await keepEarnings(tx, owner, old, book!)
     await earnOpinion(tx, owner, old, book!)
     await countRead(tx, owner, zone, old.timesRead, book!)
-    if (!details.owned) await tx.delete(borrowRequests).where(eq(borrowRequests.bookId, id))
+    if (!details.owned) {
+      const ended = await tx.delete(borrowRequests).where(eq(borrowRequests.bookId, id)).returning({ id: borrowRequests.id })
+      // Their notifications are gone.
+      if (ended.length) tell(tx, owner)
+    }
     const [cover] = await tx.select(coverFields).from(covers).where(eq(covers.bookId, id))
     const shown = { ...book!, ...(cover && { cover: showCover(cover) }) }
     if (!borrower) return shown
+    // The borrower sees none of the rest.
+    if (isRenamed || details.pages !== old.pages || newLook) tell(tx, borrower.id, 'loans')
     // It may have another size now, so the browser of the borrower finds a new place for it.
     if (details.pages !== old.pages || book!.height !== old.height) await tx.update(loans).set({ pose: null }).where(eq(bookId, id))
     return { ...shown, loan: { kind: 'lent', person: borrower } }
@@ -305,11 +314,13 @@ export const changeOpinion = (
 
 /** This is refused while the book is lent. Returns false if the user has no such book. */
 export const deleteBook = (db: Database, owner: number, id: number): Promise<boolean | LentTo> =>
-  db.transaction(async (tx) => {
+  telling(db, async (tx) => {
     await lockUser(tx, owner)
     const found = await lockBook(tx, owner, id)
     if (!found) return false
     if (found.borrower) return { lentTo: found.borrower }
+    // The notifications about its requests go with it.
+    if ((await tx.$count(borrowRequests, eq(borrowRequests.bookId, id))) > 0) tell(tx, owner)
     await tx.delete(books).where(isOwn(owner, id))
     return true
   })

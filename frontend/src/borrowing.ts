@@ -33,6 +33,8 @@ export type BorrowingHere = ReturnType<typeof useBorrowing>
 
 /** Counts up when a book was lent or given back, or may have been by somebody else. The open shelf then loads its books again. */
 export const loanNews = ref(0)
+/** The same when it happened somewhere else, while the user may be busy. The shelf then waits for the right moment. */
+export const distantLoanNews = ref(0)
 
 export const answerBorrowRequest = (request: number, isLent: boolean) =>
   isLent
