@@ -37,7 +37,7 @@ const field = { type: 'text', inputmode: 'url', autocomplete: 'off', autocapital
 <template>
   <form novalidate>
     <div class="book">
-      <div class="picture"><BookCover :title="wish.title" :url="wish.coverUrl" /></div>
+      <div class="picture"><BookCover :title="wish.title" :url="wish.coverUrl" :searching="false" /></div>
       <div class="text">
         <strong>{{ wish.title }}</strong>
         <span>{{ wish.author }}</span>

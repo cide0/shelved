@@ -17,7 +17,7 @@ const emit = defineEmits<{ edit: []; shelve: [] }>()
 
 <template>
   <li>
-    <div class="picture"><BookCover :title="wish.title" :url="wish.coverUrl" /></div>
+    <div class="picture"><BookCover :title="wish.title" :url="wish.coverUrl" :searching="false" /></div>
     <div class="text">
       <strong>{{ wish.title }}</strong>
       <span class="author">{{ wish.author }}</span>

@@ -118,6 +118,43 @@ describe('the list', () => {
   })
 })
 
+describe('the covers', () => {
+  const covers = [
+    'https://covers.openlibrary.org/b/id/1-L.jpg',
+    'https://books.google.com/books/content?id=XvApAQAAMAAJ',
+  ]
+
+  it('turn a circle until the picture is there, in the list and next to the links', async () => {
+    for (const coverUrl of covers) {
+      answers['GET /api/wishlist'] = json(200, [wish(2, 'Emma', { coverUrl })])
+      const { page, click } = await open()
+      const check = async (place: string) => {
+        const cover = page.get(`${place} .cover`)
+        expect(cover.find('.icon').exists()).toBe(true)
+        expect(cover.find('span').exists()).toBe(false)
+        await cover.get('img').trigger('load')
+        expect(cover.find('.icon').exists()).toBe(false)
+        expect(cover.get('img').classes()).not.toContain('waiting')
+      }
+      await check('li')
+      await click(edit('Emma'))
+      await check('form')
+    }
+  })
+
+  it('show the title if the picture is broken or there is none', async () => {
+    answers['GET /api/wishlist'] = json(200, [wish(2, 'Emma', { coverUrl: covers[0]! }), wish(1, 'Faust')])
+    const { page } = await open()
+    const [broken, none] = page.findAll('li .cover')
+    expect(none!.find('.icon').exists()).toBe(false)
+    expect(none!.get('span').text()).toBe('Faust')
+    await broken!.get('img').trigger('error')
+    expect(broken!.find('.icon').exists()).toBe(false)
+    expect(broken!.find('img').exists()).toBe(false)
+    expect(broken!.get('span').text()).toBe('Emma')
+  })
+})
+
 describe('putting a book on the shelf', () => {
   it('hands it over, and only one at a time', async () => {
     let finish = (_response: Response) => {}
