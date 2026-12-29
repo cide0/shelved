@@ -65,13 +65,13 @@ export interface AtGoogle {
   previewId: string | null
 }
 
-/** What a book can be for its reader right now. */
-export const readings = ['now'] as const
+/** What a book can be for its reader: they are reading it right now, or want to read it, maybe once more. */
+export const readings = ['now', 'wanted'] as const
 export type Reading = (typeof readings)[number]
 
 /** What a user can say about every book on their shelf, also about a borrowed one. */
 export interface Opinion {
-  /** Whether they are reading it right now. Any number of books can have that at the same time. */
+  /** Any number of books can be read or wanted at the same time. */
   reading: Reading | null
   timesRead: number
   /** 1 to 5 stars. */

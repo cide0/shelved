@@ -860,6 +860,26 @@ describe('the own details', () => {
     expect(overlay.sent()).toMatchObject({ owned: false, reading: 'now', timesRead: 1, rating: 4, comment: 'Good.' })
   })
 
+  it('can say that the user is reading the book or wants to read it, but not both', async () => {
+    const overlay = await details()
+    const boxes = () =>
+      overlay.page.findAll<HTMLInputElement>('[name="reading"], [name="wanted"]').map(({ element }) => element.checked)
+    const wanted = overlay.page.get('input[name="wanted"]')
+    expect(boxes()).toEqual([false, false])
+    await wanted.setValue(true)
+    expect(boxes()).toEqual([false, true])
+    await overlay.page.get('input[name="reading"]').setValue(true)
+    expect(boxes()).toEqual([true, false])
+    await wanted.setValue(true)
+    expect(boxes()).toEqual([false, true])
+    await wanted.setValue(false)
+    expect(boxes()).toEqual([false, false])
+    await wanted.setValue(true)
+    await overlay.click('One more time')
+    await overlay.submit()
+    expect(overlay.sent()).toMatchObject({ reading: 'wanted', timesRead: 1 })
+  })
+
   it('say in time how long a comment can be, but not for every letter', async () => {
     const overlay = await details()
     const comment = overlay.input('Your comment')

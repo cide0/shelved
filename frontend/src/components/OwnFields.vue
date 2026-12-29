@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import type { FormErrors } from '../../../shared/accounts.ts'
-import { maxComment, maxTimesRead, type OwnDetails } from '../../../shared/books.ts'
+import { maxComment, maxTimesRead, type OwnDetails, type Reading } from '../../../shared/books.ts'
 import CountField from './CountField.vue'
 import LongTextField from './LongTextField.vue'
 import StarRating from './StarRating.vue'
@@ -13,10 +13,14 @@ defineProps<{
 }>()
 const id = useId()
 const book = defineModel<OwnDetails>({ required: true })
-const isReading = computed({
-  get: () => book.value.reading === 'now',
-  set: (isReading) => (book.value.reading = isReading ? 'now' : null),
-})
+/** A checkbox. As a book is only one of the two, checking one unchecks the other. */
+const isMarked = (reading: Reading) =>
+  computed({
+    get: () => book.value.reading === reading,
+    set: (isMarked) => (book.value.reading = isMarked ? reading : null),
+  })
+const isReading = isMarked('now')
+const isWanted = isMarked('wanted')
 </script>
 
 <template>
@@ -36,6 +40,10 @@ const isReading = computed({
   <label class="check">
     <input v-model="isReading" type="checkbox" name="reading" />
     I’m currently reading this book
+  </label>
+  <label class="check">
+    <input v-model="isWanted" type="checkbox" name="wanted" />
+    I want to read this book
   </label>
   <CountField v-model="book.timesRead" label="Times read" :max="maxTimesRead" />
   <StarRating v-model="book.rating" />

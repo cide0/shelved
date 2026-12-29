@@ -157,6 +157,14 @@ describe('the opinion of the borrower', () => {
     expect([(await visit(anna, mira)).books[0].reading, (await visit(leni, jonas)).books[0].reading]).toEqual(['now', null])
   })
 
+  it('can say that the borrower wants to read the book, which the friends of each see', async () => {
+    await giveOpinion(jonas, { ...opinion, reading: 'wanted' })
+    expect([(await visit(anna, mira)).books[0].reading, (await visit(leni, jonas)).books[0].reading]).toEqual([null, 'wanted'])
+    await send(mira, 'PUT', `books/${book}`, { ...form, reading: 'wanted' })
+    await giveOpinion(jonas, { ...opinion, reading: null })
+    expect([(await visit(anna, mira)).books[0].reading, (await visit(leni, jonas)).books[0].reading]).toEqual(['wanted', null])
+  })
+
   it('is checked like the one of the owner', async () => {
     const comment = 'x'.repeat(501)
     expect((await giveOpinion(jonas, { ...opinion, comment })).body.errors).toEqual({ comment: 'Use at most 500 characters.' })

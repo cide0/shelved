@@ -328,6 +328,14 @@ describe('editing a book', () => {
     expect((await get('')).body.books.map(({ id, reading }: Book) => [id, reading])).toEqual([[first.id, null], [second.id, 'now']])
   })
 
+  it('can say that the user wants to read it, also once more', async () => {
+    const { id, reading } = (await add({ reading: 'wanted' })).body
+    expect(reading).toBe('wanted')
+    expect((await send('PUT', id, { reading: 'wanted', timesRead: 3 })).body).toMatchObject({ reading: 'wanted', timesRead: 3 })
+    expect((await get('')).body.books[0].reading).toBe('wanted')
+    expect((await send('PUT', id, { reading: 'now' })).body.reading).toBe('now')
+  })
+
   it('saves the form and keeps the cover, colors, height and place', async () => {
     vi.mocked(findCover).mockResolvedValueOnce(cover)
     const old = (await add()).body

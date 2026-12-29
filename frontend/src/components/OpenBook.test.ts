@@ -905,6 +905,31 @@ describe('a book that somebody is reading', () => {
   })
 })
 
+describe('a book that somebody wants to read', () => {
+  const marks = () => [...document.querySelectorAll('dialog .mark')].map((mark) => mark.textContent!.trim())
+
+  it.each([undefined, '8'])('says so on the first page, and doesn’t glow (shelf %s)', async (id) => {
+    const { page, onShelf } = await takeOut({ reading: 'wanted', timesRead: 1 }, id)
+    await click(named('Open Book 1')!)
+    expect(marks()).toEqual(['Read', 'Want to read', 'Owned'])
+    expect(document.querySelector('dialog .glow')).toBeNull()
+    expect(onShelf().some((item) => item.classes('reading'))).toBe(false)
+    expect(page.text()).not.toContain('Currently reading')
+  })
+
+  it('is marked in the form', async () => {
+    await takeOut({ reading: 'now' })
+    await click(button('Edit'))
+    await click(document.querySelector<HTMLElement>('dialog [name="wanted"]')!)
+    answer = () => Response.json({ ...books[1], reading: 'wanted' })
+    await click(button('Save'))
+    expect(sent.at(-1)).toMatchObject(['PUT', '/api/books/1', { reading: 'wanted' }])
+    expect(document.querySelector('dialog .glow')).toBeNull()
+    await click(named('Open Book 1')!)
+    expect(marks()).toEqual(['Want to read', 'Owned'])
+  })
+})
+
 describe('editing a book', () => {
   const thicknessOf = () =>
     parseFloat(document.querySelector<HTMLElement>('dialog .book')!.style.getPropertyValue('--thickness'))

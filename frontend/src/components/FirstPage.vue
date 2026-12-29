@@ -60,6 +60,10 @@ watch(size, fit, { flush: 'post' })
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500" /></svg>
         Read{{ book.timesRead > 1 ? ` ${book.timesRead} times` : '' }}
       </span>
+      <span v-if="book.reading === 'wanted'" class="mark not wanted">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4.5h10v15l-5-4-5 4z" /></svg>
+        Want to read
+      </span>
       <LoanNote v-if="book.loan" class="mark not loan" :class="{ named: book.loan.person }" :loan="book.loan" :size="24" />
       <span v-else class="mark not">{{ book.owned ? 'Owned' : 'Not owned' }}</span>
     </div>
@@ -210,6 +214,10 @@ path {
   background: none;
   box-shadow: inset 0 0 0 1.5px var(--color-ink-muted);
   color: var(--color-ink);
+}
+
+.wanted {
+  padding-left: 9px;
 }
 
 /* A long name takes a second line. */

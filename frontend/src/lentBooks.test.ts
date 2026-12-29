@@ -176,7 +176,7 @@ describe('opened', () => {
     await takeOut(1)
     expect(textOf('.below .loan')).toBe('JBorrowed from Jonas')
     await click(button('Edit')!)
-    expect(labels()).toEqual(['I’m currently reading this book', 'Times read', 'Your rating', '', '', '', '', '', 'Your comment'])
+    expect(labels()).toEqual(['I’m currently reading this book', 'I want to read this book', 'Times read', 'Your rating', '', '', '', '', '', 'Your comment'])
     expect(button('Delete book')).toBeUndefined()
     await click(document.querySelector<HTMLElement>('[name="reading"]')!)
     await click(named('One more time')!)
