@@ -196,8 +196,10 @@ it('counts all books of a very full shelf, also those whose rows are not there y
   expect(count()).toEqual(['70', '70 books'])
 })
 
-const filter = (name: string) => all('dialog [aria-label="Show only"] button').find((button) => button.textContent.trim() === name)!
-async function toggle(name: string) {
+const filter = (name: string) =>
+  all('dialog [role="radiogroup"] label').find((label) => label.textContent.trim() === name)!.querySelector('input')!
+const chosen = () => all('dialog [role="radiogroup"] label:has(:checked)').map((label) => label.textContent.trim())
+async function show(name: string) {
   filter(name).click()
   await flushPromises()
 }
@@ -212,39 +214,46 @@ it.each([undefined, '8'])('filters the books, also together with the search (she
     book(5, 'E borrowed', 'Michael Ende', { timesRead: 1, loan: { kind: 'borrowed' } }),
   ]
   await open(id)
-  expect(filter('Read').getAttribute('aria-pressed')).toBe('false')
+  expect(all('dialog [role="radiogroup"] label').map((label) => label.textContent.trim())).toEqual([
+    'All',
+    'Want to read',
+    'Read',
+    'Owned',
+  ])
+  expect(chosen()).toEqual(['All'])
   expect(titles()).toHaveLength(5)
 
-  await toggle('Want to read')
+  await show('Want to read')
+  expect(chosen()).toEqual(['Want to read'])
   expect(titles()).toEqual(['A wanted', 'C both'])
   expect(scrollIntoView).toHaveBeenCalled()
-  await toggle('Read')
-  expect(filter('Read').getAttribute('aria-pressed')).toBe('true')
-  expect(titles()).toEqual(['A wanted', 'B read', 'C both', 'E borrowed'])
-  await toggle('Owned')
-  expect(titles()).toEqual(['B read', 'C both'])
-  expect(count()).toEqual(['2', '2 books'])
-  await toggle('Want to read')
+  // Each one replaces the one before, and a second click changes nothing.
+  await show('Read')
+  await show('Read')
+  expect(chosen()).toEqual(['Read'])
+  expect(titles()).toEqual(['B read', 'C both', 'E borrowed'])
+  await show('Owned')
+  expect(chosen()).toEqual(['Owned'])
+  expect(titles()).toEqual(['B read', 'C both', 'D reading'])
+  expect(count()).toEqual(['3', '3 books'])
+
   await search(field()!, 'ende')
-  expect(titles()).toEqual(['C both'])
-  await search(field()!, 'reading')
+  expect(titles()).toEqual(['C both', 'D reading'])
+  await search(field()!, 'borrowed')
   expect(status()).toBe('No matching books')
   expect(count()).toEqual(['0', ''])
-
+  await show('All')
+  expect(titles()).toEqual(['E borrowed'])
   await search(field()!, '')
-  await toggle('Read')
-  expect(titles()).toEqual(['B read', 'C both', 'D reading'])
-  await toggle('Owned')
   expect(titles()).toHaveLength(5)
-  await toggle('Read')
-  expect(titles()).toEqual(['B read', 'C both', 'E borrowed'])
+  await show('Read')
 
-  // They are not kept for the next time.
+  // It is not kept for the next time.
   all('dialog [aria-label="Close"]')[0]!.click()
   await flushPromises()
   await openList(id)
   expect(titles()).toHaveLength(5)
-  expect(filter('Read').getAttribute('aria-pressed')).toBe('false')
+  expect(chosen()).toEqual(['All'])
 })
 
 it('shows the first rows again after a filter has changed', async () => {
@@ -252,15 +261,15 @@ it('shows the first rows again after a filter has changed', async () => {
   await open()
   await reachEnd()
   expect(titles()).toHaveLength(60)
-  await toggle('Owned')
+  await show('Owned')
   expect(titles()).toHaveLength(30)
   expect(count()).toEqual(['70', '70 books'])
 })
 
-it('keeps the filters when Esc ends the search, also from one of their buttons', async () => {
+it('keeps the filter when Esc ends the search, also from one of the filters', async () => {
   await open()
   await search(field()!, 'momo')
-  await toggle('Owned')
+  await show('Owned')
   const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
   filter('Owned').dispatchEvent(event)
   await flushPromises()
@@ -329,6 +338,6 @@ it.each([
   await open(id)
   expect(status()).toBe(text)
   expect(field()).toBeNull()
-  expect(all('dialog [aria-label="Show only"]')).toEqual([])
+  expect(all('dialog [role="radiogroup"]')).toEqual([])
   expect(count()).toEqual([])
 })

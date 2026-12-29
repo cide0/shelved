@@ -29,12 +29,12 @@ const { compare } = new Intl.Collator('en', { numeric: true })
 const sorted = computed(() => [...books].sort((a, b) => compare(a.title, b.title) || compare(a.author, b.author)))
 
 const search = ref('')
-const filters = ref<BookFilter[]>([])
-/** Wanted and read books are shown together when both are chosen. A borrowed book belongs to somebody else. */
+const filter = ref<BookFilter>('all')
 function passes({ reading, timesRead, owned, loan }: Book) {
-  const [wanted, read, own] = (['wanted', 'read', 'owned'] as const).map((filter) => filters.value.includes(filter))
-  if (own && (!owned || loan?.kind === 'borrowed')) return false
-  return (!wanted && !read) || (wanted && reading === 'wanted') || (read && timesRead > 0)
+  if (filter.value === 'wanted') return reading === 'wanted'
+  if (filter.value === 'read') return timesRead > 0
+  // A borrowed book belongs to somebody else.
+  return filter.value === 'all' || (owned && loan?.kind !== 'borrowed')
 }
 const found = computed(() => {
   const words = wordsOf(search.value)
@@ -74,7 +74,7 @@ onBeforeUnmount(() => observer.disconnect())
 
 /** The first match is always visible, also after the user has scrolled down. */
 const content = useTemplateRef('content')
-watch([search, filters], async () => {
+watch([search, filter], async () => {
   limit.value = rowsAtOnce
   await nextTick()
   content.value?.scrollIntoView({ block: 'start' })
@@ -123,7 +123,7 @@ const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', 
         >
           <template #icon><SearchIcon /></template>
         </InputField>
-        <BookFilters v-model="filters" class="filters" />
+        <BookFilters v-model="filter" class="filters" />
       </form>
       <p role="status">{{ emptyText }}</p>
       <ul v-if="shown.length">
