@@ -1,12 +1,21 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-/** When every noise and tone starts, and which of them is a tone. */
-let started: { at: number; isTone: boolean }[]
+/** When every noise and tone starts and stops. */
+let started: { at: number; end: number }[]
+/** How loud each of them gets, and the frequencies of the filters. */
+let peaks: number[]
+let filters: number[]
 
 const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} })
 const node = (more = {}) => ({ connect: (to: unknown) => to, ...more })
-const source = (isTone: boolean) =>
-  node({ frequency: param(), start: (at: number) => started.push({ at, isTone }), stop() {} })
+const source = () => {
+  const times = { at: 0, end: 0 }
+  return node({
+    frequency: param(),
+    start: (at: number) => started.push(Object.assign(times, { at })),
+    stop: (end: number) => (times.end = end),
+  })
+}
 
 class FakeAudio {
   state = 'running'
@@ -14,10 +23,16 @@ class FakeAudio {
   currentTime = 10
   sampleRate = 100
   createBuffer = (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) })
-  createBufferSource = () => source(false)
-  createOscillator = () => source(true)
-  createGain = () => node({ gain: param() })
-  createBiquadFilter = () => node({ Q: param(), frequency: param() })
+  createBufferSource = () => source()
+  createOscillator = () => source()
+  createGain = () => {
+    const values: number[] = []
+    // It rises to its peak first, and fades away then.
+    const exponentialRampToValueAtTime = (value: number) => values.push(value) === 1 && peaks.push(value)
+    return node({ gain: { ...param(), exponentialRampToValueAtTime } })
+  }
+  createBiquadFilter = () =>
+    node({ Q: param(), frequency: { ...param(), setValueAtTime: (value: number) => filters.push(value) } })
   createDynamicsCompressor = () =>
     node({ threshold: param(), ratio: param(), attack: param(), release: param() })
 }
@@ -30,38 +45,48 @@ async function start() {
 
 beforeEach(() => {
   started = []
+  peaks = []
+  filters = []
   vi.stubGlobal('AudioContext', FakeAudio)
 })
 afterEach(() => vi.unstubAllGlobals())
 
-const thump = () => started.find(({ isTone }) => isTone)!.at
+const first = () => Math.min(...started.map(({ at }) => at))
+const end = () => Math.max(...started.map(({ end }) => end))
 
-test('a cover that opens can be heard at once, and differently each time', async () => {
+test('a cover that opens is one short, dull thump at once, a little different each time', async () => {
   const { playCoverOpening } = await start()
   playCoverOpening()
-  const first = started.map(({ at }) => at)
-  expect(Math.min(...first)).toBeLessThan(10.1)
-  expect(Math.max(...first)).toBeLessThan(10.9)
-  started = []
+  expect(first()).toBe(10)
+  expect(end()).toBeLessThan(10.25)
   playCoverOpening()
-  expect(started.map(({ at }) => at)).not.toEqual(first)
+  expect(filters).toHaveLength(2)
+  expect(filters[0]).not.toBe(filters[1])
+  expect(Math.max(...filters)).toBeLessThan(450)
 })
 
-test('a cover that closes lands at the end of its way, and swishes before', async () => {
+test('a cover that closes is silent until it lands at the end of its way', async () => {
   const { playCoverClosing } = await start()
   playCoverClosing(0.7)
-  expect(thump()).toBeGreaterThan(10.6)
-  expect(thump()).toBeLessThanOrEqual(10.7)
-  const first = Math.min(...started.map(({ at }) => at))
-  expect(first).toBeGreaterThanOrEqual(10)
-  expect(first).toBeLessThan(10.4)
+  expect(first()).toBeGreaterThan(10.6)
+  expect(first()).toBeLessThanOrEqual(10.7)
+  expect(end() - first()).toBeLessThan(0.35)
+  expect(Math.max(...filters)).toBeLessThan(450)
 })
 
-test('a cover that is closed at once only lands', async () => {
+test('a cover that is closed at once lands at once', async () => {
   const { playCoverClosing } = await start()
   playCoverClosing(0)
-  expect(thump()).toBe(10)
-  expect(Math.min(...started.map(({ at }) => at))).toBe(10)
+  expect(first()).toBe(10)
+})
+
+test('the less a cover was open, the softer it lands', async () => {
+  const { playCoverClosing } = await start()
+  playCoverClosing(0.7, 1)
+  const loud = Math.max(...peaks)
+  peaks = []
+  playCoverClosing(0.21, 0.3)
+  expect(Math.max(...peaks)).toBeLessThan(loud * 0.5)
 })
 
 test('a cover that was not open yet makes no sound', async () => {
