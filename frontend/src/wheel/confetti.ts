@@ -20,9 +20,9 @@ const gravity = 520
 const star = [[0.5, 0], [0.61, 0.39], [1, 0.5], [0.61, 0.61], [0.5, 1], [0.39, 0.61], [0, 0.5], [0.39, 0.39]] as const
 
 export const confettiColors = {
-  common: ['--color-purple-300', '--color-purple-500', '--color-gold-bright', '--color-text'],
-  rare: ['--color-blue', '--color-violet', '--color-pink', '--color-gold-bright', '--color-text'],
-  epic: ['--color-pink', '--color-gold', '--color-gold-bright', '--color-gold-shine', '--color-violet'],
+  common: ['--color-accent', '--color-wheel-bright', '--color-gold-bright', '--color-text'],
+  rare: ['--color-accent', '--color-wheel-bright', '--color-wheel-deep', '--color-gold-bright', '--color-text'],
+  epic: ['--color-accent', '--color-gold', '--color-gold-bright', '--color-gold-shine', '--color-wheel-bright'],
   jackpot: ['--color-gold', '--color-gold-bright', '--color-gold-shine', '--color-gold-deep', '--color-text'],
 } satisfies Partial<Record<Tier, string[]>>
 

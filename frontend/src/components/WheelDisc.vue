@@ -21,13 +21,13 @@ const along = { gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: rim.x, y2: ri
 const frame = placeAt(56, middleOf(golden))
 
 const colors = {
-  none: 'var(--color-shadow)',
-  common: 'var(--color-purple-800)',
-  rare: 'var(--color-violet)',
-  epic: 'var(--color-purple-400)',
+  none: 'var(--color-background)',
+  common: 'var(--color-wheel-dark)',
+  rare: 'var(--color-wheel-deep)',
+  epic: 'var(--color-accent)',
   jackpot: 'url(#wheel-gold)',
 }
-const colorOf = ({ tier, respins }: Prize) => (respins ? 'var(--color-purple-300)' : colors[tier])
+const colorOf = ({ tier, respins }: Prize) => (respins ? 'var(--color-wheel-bright)' : colors[tier])
 
 function nameOf({ coins, respins }: Prize) {
   if (coins) return formatCoins(coins)
@@ -123,7 +123,7 @@ defineExpose({ turnTo })
         </g>
       </template>
       <!-- Runs along the middle of the field, from the inside to the outside. -->
-      <g :transform="`rotate(${middleOf(field) - 90})`" :class="{ dark: field === golden }">
+      <g :transform="`rotate(${middleOf(field) - 90})`" :class="field.prize.tier">
         <text :x="field.prize.coins ? 74 : 86" text-anchor="end" dominant-baseline="central" font-size="8.2">
           {{ nameOf(field.prize) }}
         </text>
@@ -228,7 +228,13 @@ text {
   stroke-width: 1.4px;
 }
 
-.dark text {
+/* Dark letters on the two bright fields. */
+.epic text {
+  fill: var(--color-on-accent);
+  stroke: none;
+}
+
+.jackpot text {
   fill: var(--color-shadow);
   stroke: none;
 }
@@ -238,8 +244,8 @@ text {
 }
 
 .peg {
-  fill: var(--color-purple-300);
-  stroke: var(--color-purple-900);
+  fill: var(--color-accent);
+  stroke: var(--color-surface);
   stroke-width: 0.8;
 }
 
@@ -257,7 +263,7 @@ text {
 }
 
 .glow path {
-  fill: color-mix(in srgb, var(--win-color) 40%, transparent);
+  fill: color-mix(in srgb, var(--win-color) 20%, transparent);
   filter: drop-shadow(0 0 6px var(--win-color));
   stroke: var(--win-color);
   stroke-linejoin: round;

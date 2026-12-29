@@ -112,7 +112,7 @@ async function spin() {
     <div ref="panel" class="panel" :class="won?.tier">
       <div class="view">
         <header>
-          <h2 :id="titleId" class="golden">Wheel of Fortune</h2>
+          <h2 :id="titleId">Wheel of Fortune</h2>
           <!-- Its place stays free without it, so that the wheel does not move. -->
           <p class="countdown">
             <template v-if="countdown">
@@ -199,18 +199,18 @@ dialog::backdrop {
 }
 
 .panel {
-  --win-color: var(--color-purple-500);
+  --win-color: var(--color-accent);
 
   display: grid;
   max-width: 560px;
   max-height: 100%;
-  border: 1px solid var(--color-purple-900);
+  border: 1px solid var(--color-surface);
   border-radius: 12px;
   margin: 0 auto;
   background: radial-gradient(
     circle at 50% 38%,
-    color-mix(in srgb, var(--color-purple-700) 55%, var(--color-purple-900)),
-    var(--color-purple-900) 68%
+    color-mix(in srgb, var(--color-accent) 24%, var(--color-surface)),
+    var(--color-surface) 70%
   );
   grid-template-columns: 100%;
   overflow: hidden auto;
@@ -227,16 +227,9 @@ dialog::backdrop {
   overflow: clip;
 }
 
-.common {
-  --win-color: var(--color-purple-400);
-}
-
-.rare {
-  --win-color: var(--color-violet);
-}
-
+/* Brighter than its field, which has the accent color itself. */
 .epic {
-  --win-color: var(--color-pink);
+  --win-color: color-mix(in srgb, var(--color-accent), var(--color-text) 45%);
 }
 
 .jackpot {
@@ -316,7 +309,7 @@ h2 {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--color-purple-900) 70%, var(--color-purple-950));
+  background: var(--color-surface-raised);
   color: var(--color-text);
   cursor: pointer;
   grid-area: 1 / 2 / 3;
@@ -325,11 +318,11 @@ h2 {
 }
 
 .close:hover {
-  background: var(--color-purple-800);
+  background: var(--color-surface-hover);
 }
 
 .close:disabled {
-  background: color-mix(in srgb, var(--color-purple-900) 70%, var(--color-purple-950));
+  background: var(--color-surface-raised);
   cursor: default;
   opacity: 0.4;
 }
@@ -372,12 +365,12 @@ h2 {
 }
 
 .outer {
-  stroke: color-mix(in srgb, var(--color-purple-950) 50%, var(--color-purple-900));
+  stroke: var(--color-surface-raised);
   stroke-width: 8;
 }
 
 .inner {
-  stroke: var(--color-purple-900);
+  stroke: var(--color-surface-hover);
 }
 
 .hub {
@@ -391,9 +384,9 @@ h2 {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--color-purple-950) 50%, var(--color-purple-900));
+  background: var(--color-surface-raised);
   box-shadow:
-    0 0 0 1px var(--color-purple-900),
+    0 0 0 1px var(--color-surface-hover),
     0 4px 12px color-mix(in srgb, var(--color-shadow) 60%, transparent);
   line-height: 1;
 }
@@ -506,7 +499,7 @@ h2 {
 }
 
 .rare .win {
-  color: var(--color-purple-200);
+  color: var(--color-accent);
 }
 
 :is(.epic, .jackpot) .win {

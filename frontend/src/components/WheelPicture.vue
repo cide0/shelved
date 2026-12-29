@@ -28,11 +28,11 @@ svg {
 }
 
 .rim {
-  fill: var(--color-purple-900);
+  fill: var(--color-surface-hover);
 }
 
 .dark {
-  fill: var(--color-purple-800);
+  fill: var(--color-wheel-dark);
 }
 
 .gold {
@@ -41,19 +41,19 @@ svg {
 
 .black,
 .hub {
-  fill: var(--color-purple-950);
+  fill: var(--color-background);
 }
 
 .violet {
-  fill: var(--color-violet);
+  fill: var(--color-wheel-deep);
 }
 
 .light {
-  fill: var(--color-purple-300);
+  fill: var(--color-accent);
 }
 
 .ring {
-  stroke: var(--color-purple-700);
+  stroke: var(--color-border);
   stroke-width: 2;
 }
 
