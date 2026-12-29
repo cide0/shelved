@@ -27,8 +27,9 @@ svg {
   display: block;
 }
 
-.rim {
-  fill: var(--color-surface-hover);
+.rim,
+.hub {
+  fill: var(--color-wheel-rim);
 }
 
 .dark {
@@ -39,8 +40,7 @@ svg {
   fill: var(--color-gold);
 }
 
-.black,
-.hub {
+.black {
   fill: var(--color-background);
 }
 

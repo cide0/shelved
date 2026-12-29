@@ -64,6 +64,6 @@ const shape = 'M17 45 L4.5 13.5 A13 13 0 1 1 29.5 13.5 Z'
 }
 
 .pin {
-  fill: var(--color-surface-raised);
+  fill: var(--color-wheel-rim);
 }
 </style>

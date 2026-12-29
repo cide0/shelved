@@ -245,7 +245,7 @@ text {
 
 .peg {
   fill: var(--color-accent);
-  stroke: var(--color-surface);
+  stroke: var(--color-wheel-edge);
   stroke-width: 0.8;
 }
 

@@ -15,6 +15,7 @@ import { flyCoins } from '../wheel/flyingCoins.ts'
 import { layerEmpty } from '../wheel/layer.ts'
 import { turnWheel } from '../wheel/turning.ts'
 import CoinIcon from './CoinIcon.vue'
+import IconButton from './IconButton.vue'
 import WheelDisc from './WheelDisc.vue'
 import WheelPointer from './WheelPointer.vue'
 
@@ -55,7 +56,7 @@ onMounted(async () => {
   // Now, as the first tick would come too late otherwise.
   startAudio()
   prepareClinks()
-  const first = spinsLeft.value ? machine.value! : closing.value!
+  const first = spinsLeft.value ? machine.value! : (closing.value!.$el as HTMLElement)
   first.focus({ preventScroll: true })
   const errors = await loadSpins()
   if (errors && !turning.value) problem.value = errors.form
@@ -112,7 +113,7 @@ async function spin() {
     <div ref="panel" class="panel" :class="won?.tier">
       <div class="view">
         <header>
-          <h2 :id="titleId">Wheel of Fortune</h2>
+          <h2 :id="titleId" class="golden">Wheel of Fortune</h2>
           <!-- Its place stays free without it, so that the wheel does not move. -->
           <p class="countdown">
             <template v-if="countdown">
@@ -123,9 +124,11 @@ async function spin() {
               <span class="hidden">Next free spin in </span>{{ countdown }}
             </template>
           </p>
-          <button ref="closing" type="button" class="close" aria-label="Close" :disabled="turning" @click="close">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-          </button>
+          <IconButton ref="closing" class="close" label="Close" :disabled="turning" @click="close">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" />
+            </svg>
+          </IconButton>
         </header>
 
         <!-- The whole wheel is the button. -->
@@ -222,7 +225,8 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 1rem 1.25rem 1.25rem;
+  /* With the border, the X is as far from the corner as in the other overlays. */
+  padding: 15px 15px 1.25rem;
   gap: 0.75rem;
   overflow: clip;
 }
@@ -240,6 +244,7 @@ header {
   display: grid;
   align-items: center;
   align-self: stretch;
+  padding-left: 5px;
   gap: 0.125rem 0.5rem;
   grid-template-columns: 1fr auto;
 }
@@ -292,8 +297,7 @@ h2 {
   white-space: nowrap;
 }
 
-.countdown svg,
-.close svg {
+.countdown svg {
   flex: none;
   fill: none;
   stroke: currentColor;
@@ -303,28 +307,13 @@ h2 {
 }
 
 .close {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--color-surface-raised);
-  color: var(--color-text);
-  cursor: pointer;
+  align-self: start;
   grid-area: 1 / 2 / 3;
-  place-items: center;
-  transition: background-color 0.15s;
-}
-
-.close:hover {
-  background: var(--color-surface-hover);
 }
 
 .close:disabled {
-  background: var(--color-surface-raised);
-  cursor: default;
   opacity: 0.4;
+  pointer-events: none;
 }
 
 .machine {
@@ -365,12 +354,12 @@ h2 {
 }
 
 .outer {
-  stroke: var(--color-surface-raised);
+  stroke: var(--color-wheel-rim);
   stroke-width: 8;
 }
 
 .inner {
-  stroke: var(--color-surface-hover);
+  stroke: var(--color-wheel-edge);
 }
 
 .hub {
@@ -384,9 +373,9 @@ h2 {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--color-surface-raised);
+  background: var(--color-wheel-rim);
   box-shadow:
-    0 0 0 1px var(--color-surface-hover),
+    0 0 0 1px var(--color-wheel-edge),
     0 4px 12px color-mix(in srgb, var(--color-shadow) 60%, transparent);
   line-height: 1;
 }
@@ -529,8 +518,8 @@ h2 {
 }
 
 @media (max-width: 400px) {
-  .view {
-    padding-inline: 1rem;
+  header {
+    padding-left: 1px;
   }
 
   .countdown {
@@ -552,7 +541,7 @@ h2 {
 
   .view {
     display: grid;
-    padding: 1rem;
+    padding: 15px;
     gap: 0 1rem;
     grid-template: auto 1fr / 1fr auto auto;
   }
@@ -567,7 +556,6 @@ h2 {
   }
 
   .close {
-    align-self: start;
     grid-area: 1 / 3 / 3;
   }
 

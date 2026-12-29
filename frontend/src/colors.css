@@ -9,6 +9,8 @@
   --color-text-muted: #B4B8BF;
   --color-accent: #B69CFF;
   --color-on-accent: #1E0F45;
+  /* The film on a book that its owner is reading. */
+  --color-reading: hsl(from var(--color-accent) h 92% 64% / 44%);
   --color-danger: #FF8F85;
   --color-badge: #FFD54A;
   --color-gold-shine: #FFF3C4;
@@ -19,7 +21,7 @@
   --color-oak: #D9B682;
   --color-oak-dark: #BD945A;
   /* Laid over the oak, it makes dark wood. */
-  --color-dark-stain: hsl(2 96% 10% / 48%);
+  --color-dark-stain: hsl(2 96% 10% / 44%);
   --color-dark-oak-light: #8F735C;
   --color-cardboard: #C89B66;
   --color-cardboard-dark: #8D663B;
@@ -33,6 +35,8 @@
   --color-wheel-dark: #3B2F63;
   --color-wheel-deep: #573CA9;
   --color-wheel-bright: #7054C6;
+  --color-wheel-rim: #1F022F;
+  --color-wheel-edge: #2E0345;
   /* The workshop in which own covers are made */
   --color-steel: #C9CED6;
   --color-handle: #5B3BB0;
