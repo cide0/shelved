@@ -89,10 +89,11 @@ const backColor = computed(() => colorsOf(book, 'back').ground)
   <div class="spread" :style="{ transform: `translateX(${moved}px)`, ...rims }">
     <!-- It would make the glow of a book darker that somebody is reading. -->
     <div v-if="book.reading !== 'now'" class="behind" :style="behind" />
-    <div v-if="!single && cover === 1" class="half left" :style="shadowOf(shade.left)">
+    <div v-if="!single && cover === 1" class="half left">
       <BookPage v-model:size="textSize" :book="book" :ratings="ratings" v-bind="left(spread)" v-on="listeners" />
+      <i class="shade" :style="shadowOf(shade.left)" />
     </div>
-    <div class="half right" :style="{ '--book': backColor, ...shadowOf(shade.right) }">
+    <div class="half right" :style="{ '--book': backColor }">
       <BookPage
         v-model:size="textSize"
         :book="book"
@@ -100,6 +101,7 @@ const backColor = computed(() => colorsOf(book, 'back').ground)
         v-bind="right(turned ? spread + 1 : spread)"
         v-on="listeners"
       />
+      <i class="shade" :style="shadowOf(shade.right)" />
     </div>
     <TurningSheet v-if="cover < 1" stiff :width="layout.width" :part="cover" :single="single">
       <template #front><BookFront class="front" :book="book" :picture="picture" :loading="loading" :shape="layout.width / layout.height" /></template>
@@ -180,8 +182,8 @@ const backColor = computed(() => colorsOf(book, 'back').ground)
   inset: calc(var(--rim-y) * -1) 0 calc(var(--rim-y) * -1) calc(var(--rim-x) * -1);
 }
 
-/* The shadow of a turning page. */
-.half::after {
+/* The shadow of a turning page. It is an element for the same reason as in TurningSheet. */
+.shade {
   --brown: hsl(from var(--color-oak-dark) h 58% 7%);
 
   position: absolute;
@@ -192,13 +194,12 @@ const backColor = computed(() => colorsOf(book, 'back').ground)
     hsl(from var(--brown) h s l / 0.12) calc(var(--reach) * 0.72),
     hsl(from var(--brown) h s l / 0) var(--reach)
   );
-  content: '';
   inset: 0;
   opacity: var(--shade);
   pointer-events: none;
 }
 
-.half.left::after {
+.left .shade {
   --to: 270deg;
 }
 </style>

@@ -34,13 +34,15 @@ const opacity = computed(() => (single ? Math.min(1, (1 - part) / 0.3) : 1))
         '--overlap': `${overlap}px`,
       }"
     >
-      <div class="side" :style="{ opacity, '--from': left * 0.3, '--to': right * 0.3 }">
+      <div class="side" :style="{ opacity }">
         <div class="content" :style="{ left: `${-i * stripWidth}px` }"><slot name="front" /></div>
+        <i v-if="!stiff" class="shade" :style="{ '--from': left * 0.3, '--to': right * 0.3 }" />
       </div>
-      <div class="side back" :style="{ opacity, '--from': right * 0.18, '--to': left * 0.18 }">
+      <div class="side back" :style="{ opacity }">
         <div class="content" :style="{ left: `${stiff ? 0 : (i + 1) * stripWidth - width + overlap}px` }">
           <slot name="back" />
         </div>
+        <i v-if="!stiff" class="shade" :style="{ '--from': right * 0.18, '--to': left * 0.18 }" />
       </div>
     </div>
   </div>
@@ -85,23 +87,20 @@ const opacity = computed(() => (single ? Math.min(1, (1 - part) / 0.3) : 1))
   height: 100%;
 }
 
-.side::after {
+/* Not a pseudo-element, as its variables would have to be on the side then. With every step of the turning, the browser
+   would work out the style of the whole page on it again. */
+.shade {
   position: absolute;
   background: linear-gradient(
     90deg,
     hsl(from var(--color-oak-dark) h 58% 7% / var(--from)),
     hsl(from var(--color-oak-dark) h 58% 7% / var(--to))
   );
-  content: '';
   inset: 0;
 }
 
 .stiff .side {
   overflow: visible;
-}
-
-.stiff .side::after {
-  display: none;
 }
 
 /* The cover is a little bigger than the pages. BookSpread says by how much. The front is enlarged and not laid out in

@@ -11,7 +11,7 @@ import BookBack from './BookBack.vue'
 import BookFront from './BookFront.vue'
 import RoundSpine from './RoundSpine.vue'
 
-const { book, layout, width, scale, placing, out, closeUp, detail } = defineProps<{
+const { book, layout, width, scale, placing, out, brightness, opacity, closeUp, detail } = defineProps<{
   book: Book
   picture?: string
   /** Whether the picture is still on its way. */
@@ -51,6 +51,13 @@ const thickness = computed(() => width * scale)
 const outline = computed(() => ({ clipPath: pagesOutline(thickness.value) }))
 const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
 
+/** Only for the flat spine, as the browser works out the style of everything below an element whose variables change. */
+const onShelf = computed(() => ({
+  '--curve': 1 - out,
+  '--brightness': 1 + (brightness - 1) * (1 - out),
+  '--opacity': 1 + (opacity - 1) * (1 - out),
+}))
+
 // "zoom" enlarges every length, also these. A transform alone would not do, as browsers draw what is turned in 3D
 // with few details and then stretch it.
 const place = computed(() => {
@@ -66,14 +73,10 @@ const place = computed(() => {
 <template>
   <div
     class="book"
-    :class="{ pulling: out < 1 }"
+    :class="{ pulling: out < 1, 'with-front': out > 0.2, 'with-back': out > 0.4, 'with-edges': out > 0.6 }"
     :style="{
       '--thickness': `${thickness}px`,
       '--bulge': `${bulgeOf(thickness)}px`,
-      '--lap': `${1.5 / placing.size / detail}px`,
-      '--curve': 1 - out,
-      '--brightness': 1 + (brightness - 1) * (1 - out),
-      '--opacity': 1 + (opacity - 1) * (1 - out),
       '--detail': detail,
       ...place,
     }"
@@ -90,7 +93,14 @@ const place = computed(() => {
     >
       <BookFront class="drawn" v-bind="{ book, picture, loading, shape }" />
     </div>
-    <RoundSpine class="spine" v-bind="{ book, width, scale }" :flat="out < 1" />
+    <RoundSpine
+      class="spine"
+      v-bind="{ book, width, scale }"
+      :flat="out < 1"
+      :look="onShelf"
+      :ready="out > 0.8"
+      :lap="1.5 / placing.size / detail"
+    />
     <div class="side back" :style="{ '--drawing': drawing, '--book': colors.ground, '--on-book': colors.ink }">
       <div v-if="atGoogle?.summary && atGoogle.summaryId" class="drawn">
         <BookBack
@@ -155,8 +165,17 @@ const place = computed(() => {
   zoom: calc(1 / var(--detail));
 }
 
+/* Only the spine can be seen. The browser already draws the other sides, but one after another, as the book would
+   stop for a moment if all of them had to be drawn when it starts to turn. */
 .pulling .side {
+  opacity: 0.001;
   visibility: hidden;
+}
+
+.with-front .side:is(.front, .inside-front),
+.with-back .side:is(.back, .inside-back),
+.with-edges .edge {
+  visibility: visible;
 }
 
 .spine {

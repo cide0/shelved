@@ -120,10 +120,13 @@ function lastOnly<Found>(load: (book: number, use: (found: Found) => void) => un
 // They are loaded while the book is on its way, which never waits for them.
 const { entries, failed, load, save, remove, like } = useEntries(() => item.book.id)
 // So are the summary and the preview. Without an answer, the back just stays empty.
-const atGoogle = shallowRef<AtGoogle>()
-const findAtGoogle = lastOnly(loadAtGoogle, (found) => (atGoogle.value = found))
+const foundAtGoogle = shallowRef<AtGoogle>()
+const findAtGoogle = lastOnly(loadAtGoogle, (found) => (foundAtGoogle.value = found))
 findAtGoogle()
 void loadPageSound()
+/** Finding out how all these texts fit takes so long that the book would not fly smoothly. Until then, nobody sees them. */
+const hasLanded = ref(false)
+const atGoogle = computed(() => (hasLanded.value ? foundAtGoogle.value : undefined))
 const rights = computed(() => {
   const { loan, returnedFrom } = item.book
   // After giving a book back, the user first says whether it stays on their shelf.
@@ -230,6 +233,7 @@ async function takeOut() {
   busy = false
   measure()
   state.value = 'closed'
+  hasLanded.value = true
   await focusOn(front)
 }
 
@@ -576,7 +580,7 @@ async function showEdited(book: Book) {
   textSize.value = undefined
   findRatings()
   if (title !== book.title || author !== book.author || isbn !== book.isbn || googleId !== book.googleId) {
-    atGoogle.value = undefined
+    foundAtGoogle.value = undefined
     findAtGoogle()
   }
   await closeWindow()
@@ -737,7 +741,7 @@ const origin = computed(() => {
     @click.self="clickBeside"
     @dragstart.prevent
   >
-    <EntriesFiller v-if="entries" :entries="entries" :layout="openLayout" :rights="rights" @filled="sections = $event" />
+    <EntriesFiller v-if="entries && hasLanded" :entries="entries" :layout="openLayout" :rights="rights" @filled="sections = $event" />
     <div class="dark" :style="{ opacity: arrived }" @click="clickBeside" />
     <ReadingGlow v-if="glow" v-bind="glow" />
     <BookSpread
@@ -755,18 +759,21 @@ const origin = computed(() => {
       @raters="rating = !busy"
       @retry="retry"
     />
-    <ClosedBook
-      v-else
-      ref="closedBook"
-      :book="item.book"
-      v-bind="{ picture, loading, atGoogle, scale, placing, out, closeUp, detail }"
-      :layout="closedLayout"
-      :width="item.width"
-      :brightness="shelfBrightness"
-      :opacity="shelfOpacity"
-      @open="open"
-      @show-back="showBack"
-    />
+    <!-- It is kept, as it would take too long to make it again while the open book turns into it. -->
+    <KeepAlive>
+      <ClosedBook
+        v-if="!isSpread"
+        ref="closedBook"
+        :book="item.book"
+        v-bind="{ picture, loading, atGoogle, scale, placing, out, closeUp, detail }"
+        :layout="closedLayout"
+        :width="item.width"
+        :brightness="shelfBrightness"
+        :opacity="shelfOpacity"
+        @open="open"
+        @show-back="showBack"
+      />
+    </KeepAlive>
 
     <div
       v-if="state === 'closed'"
@@ -837,10 +844,13 @@ const origin = computed(() => {
   background: none;
 }
 
-.stage:active :deep(:is(.book, .page)),
-.stage.holding,
-.stage.holding :deep(*) {
-  cursor: grabbing;
+/* Not on phones, as the browser would work out the style of everything again for nothing when a page starts to turn. */
+@media (any-pointer: fine) {
+  .stage:active :deep(:is(.book, .page)),
+  .stage.holding,
+  .stage.holding :deep(*) {
+    cursor: grabbing;
+  }
 }
 
 .dark {
