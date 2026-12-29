@@ -70,12 +70,12 @@ it('is an oak shelf without more sections at the start', async () => {
 
 describe('more shelf space', () => {
   it('can be bought again and again, as long as there are enough coins', async () => {
-    for (const sections of [1, 2, 3, 4]) {
+    for (const sections of [1, 2, 3]) {
       const shelf = { ...plain, sections }
-      expect(await send(mira, 'POST', 'shelf/sections')).toEqual({ status: 200, body: { coins: 10_000 - 2500 * sections, shelf } })
+      expect(await send(mira, 'POST', 'shelf/sections')).toEqual({ status: 200, body: { coins: 10_000 - 3000 * sections, shelf } })
     }
     expect(await send(mira, 'POST', 'shelf/sections')).toEqual(poor)
-    expect(await shelfOf(mira)).toMatchObject({ sections: 4 })
+    expect(await shelfOf(mira)).toMatchObject({ sections: 3 })
     expect(await shelfOf(jonas)).toEqual(plain)
   })
 
@@ -126,7 +126,7 @@ describe('small shelves on top', () => {
     await buySection()
     expect((await shelfOf(mira)).tops).toEqual([2, 1])
     for (const tops of [[3, 1], [3, 2], [3, 3], [3, 3, 1]]) expect((await buy()).body.shelf.tops).toEqual(tops)
-    expect(await coinsOf(mira)).toBe(1000)
+    expect(await coinsOf(mira)).toBe(500)
     expect(await shelfOf(jonas)).toEqual(plain)
     expect((await send(jonas, 'GET', `shelves/${mira.id}`)).body.shelf).toMatchObject({ sections: 1, tops: [3, 3, 1] })
   })

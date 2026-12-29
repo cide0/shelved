@@ -6,7 +6,7 @@ export const prices = {
   cover: 1000,
   design: 2500,
   spin: 3000,
-  section: 2500,
+  section: 3000,
   top: 1500,
   dark: 2000,
   plastic: 3000,

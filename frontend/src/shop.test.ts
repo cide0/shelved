@@ -75,7 +75,7 @@ function answer(method: string, path: string, body: any): Response {
   }
   if (path.startsWith('/api/shelf/')) {
     if (path.endsWith('/sections')) {
-      state.coins -= 2500
+      state.coins -= 3000
       state.shelf = { ...state.shelf, sections: state.shelf.sections + 1 }
     } else if (path.endsWith('/tops')) {
       state.coins -= 1500
@@ -210,7 +210,7 @@ describe('the shop', () => {
     await openShop()
     expect(all('dialog h3').map(textOf)).toEqual(['Random cover', 'Extras', 'Shelves', 'Decorations'])
     expect(categories()).toEqual({
-      Extras: ['Shelf top extension', 'Shelf side extension', 'Wheel spin'],
+      Extras: ['Shelf top extension', 'Wheel spin', 'Shelf side extension'],
       Shelves: ['Dark wooden shelf', 'Plastic shelf'],
       Decorations: [
         'Candle', 'Hourglass', 'Plant pot', 'Cactus', 'Table clock', 'Lava lamp', 'Globe', 'Gramophone', 'R.I.P.', 'Wiener dog',
@@ -499,12 +499,12 @@ describe('more shelf space', () => {
     await open()
     expect([count(), shown()[2], view()]).toEqual(['2 / 50', 1, [30, 26, 1]])
     await openShop()
-    await click('Shelf side extension, 2,500 coins')
+    await click('Shelf side extension, 3,000 coins')
     expect(one('dialog')).toBeNull()
     expect(sent).toEqual([['POST', '/api/shelf/sections', {}]])
     expect([count(), shown()[2]]).toEqual(['2 / 75', 2])
     expect(note()).toBe('Your shelf now has room for 75 books.')
-    expect(balances()).toEqual(['10,000 coins'])
+    expect(balances()).toEqual(['9,500 coins'])
     await expectWhole(1650)
     one('.view')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, clientX: 300, clientY: 300 }))
     await settle()
@@ -520,7 +520,7 @@ describe('more shelf space', () => {
     await open()
     expect(all('[aria-label="Books"] li')).toHaveLength(63)
     await openShop()
-    await click('Shelf side extension, 2,500 coins')
+    await click('Shelf side extension, 3,000 coins')
     expect(all('[aria-label="Books"] li')).toHaveLength(65)
   })
 
@@ -543,7 +543,7 @@ describe('more shelf space', () => {
     const page = await open('8')
     expect(shown()).toEqual(['plastic', '#112233', 3])
     await openShop()
-    await click('Shelf side extension, 2,500 coins')
+    await click('Shelf side extension, 3,000 coins')
     expect(one('dialog')).toBeNull()
     expect(page.vm.$router.currentRoute.value.path).toBe('/')
     page.unmount()
@@ -598,7 +598,7 @@ describe('putting extensions away', () => {
     state.shelf = { ...state.shelf, sections: 2 }
     await open()
     await openShop()
-    expect(card(side)).toBe('Shelf side extensionRoom for 25 more books2 placed Put away, Shelf side extensionShelf side extension, 2,500 coins')
+    expect(card(side)).toBe('Shelf side extensionRoom for 25 more books2 placed Put away, Shelf side extensionShelf side extension, 3,000 coins')
     button(`Put away, ${side}`)!.focus()
     await click(`Put away, ${side}`)
     expect(card(side)).toContain('1 placed, 1 put away Place it')
@@ -769,7 +769,7 @@ describe('the types of the shelf', () => {
     state.shelf = { ...state.shelf, owned: ['dark'] }
     await open()
     await openShop()
-    expect(button('Shelf side extension, 2,500 coins')!.disabled).toBe(true)
+    expect(button('Shelf side extension, 3,000 coins')!.disabled).toBe(true)
     expect(button('Plastic shelf, 3,000 coins')!.disabled).toBe(true)
     expect(button('Use, Dark wooden shelf')!.disabled).toBe(false)
   })

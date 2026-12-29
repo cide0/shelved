@@ -346,8 +346,8 @@ Click your coins in the menu bar to open the shop. It is there on every shelf yo
 | --- | --- |
 | Random cover | 1,000 |
 | Shelf top extension | 1,500 |
-| Shelf side extension | 2,500 |
 | Wheel spin | 3,000 |
+| Shelf side extension | 3,000 |
 | Dark wooden shelf | 2,000 |
 | Plastic shelf | 3,000 |
 | Candle | 1,000 |
