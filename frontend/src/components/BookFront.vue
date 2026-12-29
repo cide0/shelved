@@ -29,18 +29,18 @@ const lettering = computed(() => letteringOf(book, 'front'))
 
 <template>
   <div class="front" :style="{ backgroundImage: drawing }">
-    <CoverLettering v-if="lettering" :lettering="lettering" />
-    <CoverLabel v-else-if="drawing && book.title" :title="book.title" :author="book.author" />
+    <ReadingTint v-if="glowing" class="tint" :title="book.title" side="front" :shape="shape ?? 2 / 3" :before="spine" />
+    <CoverLettering v-if="lettering" class="above" :lettering="lettering" />
+    <CoverLabel v-else-if="drawing && book.title" class="above" :title="book.title" :author="book.author" />
     <img v-else-if="picture && !drawing" :src="picture" alt="" decoding="sync" draggable="false" />
     <div v-else-if="loading && !drawing" class="loading">
       <SearchingIcon class="icon" />
       <span>Loading cover…</span>
     </div>
-    <div v-else-if="!drawing" class="texts">
+    <div v-else-if="!drawing" class="texts above">
       <strong>{{ book.title }}</strong>
       <small>{{ book.author }}</small>
     </div>
-    <ReadingTint v-if="glowing" class="tint" :title="book.title" side="front" :shape="shape ?? 2 / 3" :before="spine" />
   </div>
 </template>
 
@@ -128,8 +128,9 @@ img {
   object-fit: contain;
 }
 
-/* The fold is below, as it would need a layer of its own otherwise. */
-.tint {
+/* The fold is below, as it would need a layer of its own in a list, where the foil moves. */
+.tint,
+.above {
   z-index: 1;
 }
 
