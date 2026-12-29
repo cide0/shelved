@@ -288,13 +288,14 @@ function attendDog() {
   picked.value = undefined
 }
 
-/** A finger first highlights a book, and only the second tap opens it. */
+/** A finger first highlights a book, and only the second tap opens it. Two quick taps zoom instead. */
 function tap(event: PointerEvent) {
   hideBox()
   if (bed.value?.isOn(event)) {
     attendDog()
     return bed.value.tap(event)
   }
+  if (area?.zoomByTap(event)) return
   const item = itemAt(event)
   if (item && isDecoration(item)) return ask(item)
   const before = picked.value
@@ -303,6 +304,11 @@ function tap(event: PointerEvent) {
   if (!item) return
   if (event.pointerType === 'mouse' || item.book.id === highlighted) takeOut(item)
   else if (item.book.id !== before) light(item, true)
+}
+
+/** Where there is little room, the title and author appear below the finger, so the second quick tap may be on them. */
+function tapInfo(event: PointerEvent, id: number) {
+  if (!area?.zoomByTap(event)) takeOut(itemWith(id)!)
 }
 
 // The book that is taken off the shelf. It is invisible here until it is back.
@@ -622,7 +628,7 @@ defineExpose({
     @leave="info.borrowing && lightSoon()"
     @tab="leaveButton"
     @blur="unlight"
-    @open="takeOut(itemWith(info.book.id)!)"
+    @open="tapInfo($event, info.book.id)"
   />
   <Teleport to="body">
     <OpenBook

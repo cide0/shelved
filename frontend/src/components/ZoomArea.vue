@@ -77,6 +77,12 @@ const handleRoom = 134
 /** Where the view was before it came closer by itself. */
 let before: View | undefined
 
+/** At least this big, books are easy to hit with a finger. */
+const closeScale = 0.8
+
+/** The last single tap, and whether the shelf was bigger than at the start when it came. */
+let lastTap: { event: PointerEvent; wasClose: boolean } | undefined
+
 function measure() {
   const size = (element: HTMLElement) => ({
     width: element.offsetWidth,
@@ -258,10 +264,29 @@ defineExpose({
     if (!view.value || view.value.scale >= 0.7 || !isPhone()) return
     before ??= view.value
     const point = pointOf(event)
-    const near = changeView(view.value, sizes, point, point, 0.8 / view.value.scale)
+    const near = changeView(view.value, sizes, point, point, closeScale / view.value.scale)
     // Close to the upper edge, the handle of a picked book would be outside.
     const down = sizes.atTop ? followY(near, sizes, Math.max(0, handleRoom - point.y)) : 0
     fly({ ...near, y: near.y + down })
+  },
+  /**
+   * On phones, two quick taps on the same place make the shelf bigger there, or show all of it again. Asked with the
+   * start of every tap, before it does anything else. Says whether it was the second one, which does nothing else then.
+   */
+  zoomByTap: (event: PointerEvent) => {
+    if (!view.value || !isPhone() || event.pointerType === 'mouse') return false
+    const whole = wholeView(sizes)
+    const first = lastTap
+    // The first tap may already have sent the view back, so what counts is how it was before.
+    lastTap = { event, wasClose: (target ?? view.value).scale > whole.scale * 1.1 }
+    if (!first || event.timeStamp - first.event.timeStamp > 350) return false
+    if (Math.hypot(event.clientX - first.event.clientX, event.clientY - first.event.clientY) > 30) return false
+    lastTap = before = undefined
+    const point = pointOf(event)
+    const scale = Math.max(closeScale, 2 * whole.scale)
+    fly(first.wasClose ? whole : changeView(view.value, sizes, point, point, scale / view.value.scale))
+    emit('change')
+    return true
   },
   /** Back to where the view was before it came closer. */
   goBack: () => {

@@ -148,8 +148,9 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
 - **Title and author:** Move the mouse over a book to highlight it and to see its title and author, and if you are currently reading it. They appear just below the board, at the same height for all books on it, and have the same size at every zoom.
   - If there is no room below the board, they appear just above the highest book on it. If you have zoomed in so far that there is no room there either, they are at the bottom of the screen and cover a part of the books.
   - Where there is little room, long titles get wider instead of higher. If a title or an author still doesn't fit, it ends with three dots.
-  - On phones, tap a book. It stays highlighted until you tap somewhere else or move the view. A second tap on the book, or a tap on its title and author, opens it. If you just miss a thin book, the closest one counts.
+  - On phones, tap a book. It stays highlighted until you tap somewhere else or move the view. A second tap on the book, or a tap on its title and author, opens it. Wait a moment before the second tap, as two quick taps zoom. If you just miss a thin book, the closest one counts.
 - **Zoom:** Turn the mouse wheel or use two fingers on a trackpad. On phones, you pinch with two fingers. The place under the mouse or between your fingers stays where it is.
+  - On phones, you can also tap twice quickly anywhere on the shelf or beside it, also on a book. This makes the shelf bigger around that place. Two more quick taps show the whole shelf again, also after you have zoomed in with two fingers. Only on the dog and its bed, quick taps don't zoom.
   - Only the shelf gets bigger, not the menu bar or the text.
   - The page always starts with the whole shelf in the middle, no matter how many extensions it has. On phones held upright, it is close to the search field instead, with the free space below it.
   - You can zoom out again until you see the whole shelf.

@@ -31,8 +31,8 @@ const emit = defineEmits<{
   tab: [KeyboardEvent]
   /** The button has lost the focus. */
   blur: []
-  /** A tap on the box, but not on its button. */
-  open: []
+  /** A tap on the box, but not on its button, with the event that started it. */
+  open: [PointerEvent]
 }>()
 
 const box = useTemplateRef('box')
@@ -49,7 +49,7 @@ function click({ target, clientX, clientY }: MouseEvent) {
   start = undefined
   if (!tappable || !from || (target as Element).closest('.request')) return
   // A pen also clicks after a swipe.
-  if (Math.hypot(clientX - from.clientX, clientY - from.clientY) < 9) emit('open')
+  if (Math.hypot(clientX - from.clientX, clientY - from.clientY) < 9) emit('open', from)
 }
 
 // If it is too high, it gets wider first. Only what still doesn't fit then is cut.

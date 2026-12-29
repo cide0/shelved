@@ -305,6 +305,92 @@ describe('the title and author of a book', () => {
   })
 })
 
+describe('two quick taps', () => {
+  const empty = [500, 270] as const
+  const isTaken = () => document.querySelector('dialog') !== null
+  async function openOnPhone(id?: string) {
+    isPhone = true
+    const { page, tap, ...rest } = await open(id)
+    const transform = () => page.get<HTMLElement>('.content').element.style.transform
+    const tapTwice = async (x: number, y: number) => {
+      await tap(x, y)
+      await tap(x + 5, y - 5)
+      await wait(50)
+    }
+    return { page, tap, ...rest, transform, tapTwice }
+  }
+
+  it.each([['a book', first], ['an empty place', empty]] as const)('on %s bring the shelf closer, and two more show all of it again', async (_, [x, y]) => {
+    const { transform, tapTwice, lit } = await openOnPhone()
+    const before = transform()
+    await tapTwice(x, y)
+    expect(transform()).toContain('scale(1)')
+    expect(lit()).toEqual([])
+    await wait(400)
+    await tapTwice(x, y)
+    expect(transform()).toBe(before)
+    expect(isTaken()).toBe(false)
+  })
+
+  it('also work on the shelf of a friend', async () => {
+    const { transform, tapTwice } = await openOnPhone('8')
+    await tapTwice(...first)
+    expect(transform()).toContain('scale(1)')
+  })
+
+  it('show all of the shelf again after a held book has brought it closer', async () => {
+    const { finger, transform, tapTwice } = await openOnPhone()
+    const before = transform()
+    await finger('pointerdown', ...first)
+    await wait(400)
+    await finger('pointerup', ...first)
+    expect(transform()).not.toBe(before)
+    await wait(400)
+    // The first of them already puts the handle away and lets the view go back.
+    await tapTwice(...empty)
+    expect(transform()).toBe(before)
+  })
+
+  it('zoom out too if the second one is on the title and author', async () => {
+    const { tap, info, transform, tapTwice } = await openOnPhone()
+    const before = transform()
+    await tapTwice(...first)
+    await wait(400)
+    await tap(...first)
+    const init = { bubbles: true, isPrimary: true, pointerId: 1, pointerType: 'touch', clientX: first[0], clientY: first[1] }
+    const box = info()
+    if (!box) throw new Error('No book is highlighted.')
+    box.dispatchEvent(new PointerEvent('pointerdown', init))
+    box.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: first[0], clientY: first[1] }))
+    await wait(50)
+    expect(isTaken()).toBe(false)
+    expect(transform()).toBe(before)
+  })
+
+  it('are two single ones if they are slow or far apart', async () => {
+    const { tap, lit, transform } = await openOnPhone()
+    const before = transform()
+    await tap(...first)
+    await tap(...empty)
+    await tap(...first)
+    expect(lit()).toEqual([0])
+    await wait(400)
+    await tap(...first)
+    expect(isTaken()).toBe(true)
+    expect(transform()).toBe(before)
+  })
+
+  it('do not zoom with the mouse', async () => {
+    const { finger, transform } = await openOnPhone()
+    const before = transform()
+    for (const type of ['pointerdown', 'pointerup', 'pointerdown', 'pointerup']) {
+      await finger(type, ...empty, { pointerType: 'mouse' })
+    }
+    await wait(50)
+    expect(transform()).toBe(before)
+  })
+})
+
 describe('a tap', () => {
   it('highlights a book, also when the finger leaves the screen', async () => {
     const { tap, finger, lit, info } = await open()
