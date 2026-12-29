@@ -260,7 +260,7 @@ Notes: There is no message with a request and no date for giving a book back. An
   - On phones, you pinch with two fingers to zoom, and move one finger to see another part. The place between your fingers stays where it is. When you let go, the page takes the nearest size that Google offers, so it can jump a little.
   - If your edition has no preview, the one of another edition with the same title and author opens. Its pages can look different from your book.
   - Without the button, Google Books has no preview that the app may show.
-- **Open it:** Click or tap the closed book, or press Enter. If you have turned it or zoomed in, it first goes back to its whole cover. You hear a short, dull thump when the cover is lifted, and another one when it lands again.
+- **Open it:** Click or tap the closed book, or press Enter. If you have turned it or zoomed in, it first goes back to its whole cover.
 - **First page:** It shows the title, the author, the rating and your comment, or your friend's comment in one of their books. Below them, you see if you have read the book and how many times, "Want to read" if it is marked that way, and "Owned" or "Not owned". While the book is lent or borrowed, it says that instead of "Owned" or "Not owned". The ISBN is at the bottom. What you haven't filled in is left out.
   - Long texts get a little smaller so that everything fits, and you never have to scroll. If that is not enough, for example with a very long comment in a small book, you see the beginning of the comment, and **Read more** shows all of it.
 - **Ratings of your friends:** As soon as somebody else has rated the book too, the first page shows the average of all ratings instead of your own stars, with the numbers next to it, for example "4.2 from 6 ratings". With 4.2, four stars are full and the fifth is filled to 20%. Click the line to see who gave how many stars.
@@ -281,7 +281,7 @@ Notes: There is no message with a request and no date for giving a book back. An
 - **Turn the pages:** Click the arrow on the edge of a page, drag the page with the mouse, or use the left and right arrow keys. You hear a page of a real book being turned.
   - Computers show two pages side by side, phones one at a time. There, you swipe or tap the edge. The page follows your mouse or finger, with its shadow below it, and falls back if you let go too early.
   - Turning back from the first page, by dragging or with the left arrow key, closes the cover.
-- **Put it back:** The X at the top right, a click next to the book or the Esc key brings the book back to exactly the same place on your shelf, also while it is still moving. If the book is open, its cover closes first, and you hear it land on the pages with a soft thump.
+- **Put it back:** The X at the top right, a click next to the book or the Esc key brings the book back to exactly the same place on your shelf, also while it is still moving.
 - **Edit a book:** On your own shelf, the button **Edit** below the closed book opens the same fields as for adding a book. "Save" changes the book, which stays in front of you and shows what is new. For a borrowed book, there are only your own details.
   - If you enter another ISBN, the app looks for the cover again, and the color of the book changes with it. Otherwise both stay as they are.
   - With more pages, the book gets thicker. It stays at its place, and the books next to it slide aside. Books that lie on it move up. If only your decorations leave no room for that, the app asks you to put one away first.
@@ -294,7 +294,7 @@ Notes: There is no message with a request and no date for giving a book back. An
 - **Delete a book:** "Delete book" is at the bottom of the same fields. The app asks you once more before the book is gone for good. What lay or leaned on it falls down. While a book is lent, you can't delete it. An unboxed or own cover on it stays among your covers.
 - **Google Books:** If something about the book comes from Google Books, the link to it is below the closed book and on the first page.
 
-Notes: A quote or a note has up to 500 characters and needs a page number from 1 to 9999. Each book holds up to 200 quotes and 200 of your notes. If they can't be loaded, the page after the first one says so, and **Try again** loads them again. If Google Books can't be reached or its daily limit is used up, the back stays empty and the button for the preview is missing. Both are there again when you open the book later. The sounds can't be turned off in the app. If your device is set to show less motion, the book opens and closes without animations.
+Notes: A quote or a note has up to 500 characters and needs a page number from 1 to 9999. Each book holds up to 200 quotes and 200 of your notes. If they can't be loaded, the page after the first one says so, and **Try again** loads them again. If Google Books can't be reached or its daily limit is used up, the back stays empty and the button for the preview is missing. Both are there again when you open the book later. The sound can't be turned off in the app. If your device is set to show less motion, the book opens and closes without animations.
 
 ### Creating a cover
 
