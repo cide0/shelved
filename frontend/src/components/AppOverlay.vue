@@ -153,6 +153,15 @@ h2 {
   outline: none;
 }
 
+/* What is beside the title is on the middle of its capitals. The margin gives back what is cut off from
+   the line, so that the header stays as high as it is. */
+@supports (text-box: trim-both cap alphabetic) {
+  h2 {
+    margin-block: 0.25em;
+    text-box: trim-both cap alphabetic;
+  }
+}
+
 .content {
   /* Otherwise what is positioned inside, such as a text for screen readers, does not scroll with the
      rest and makes the whole dialog longer. */

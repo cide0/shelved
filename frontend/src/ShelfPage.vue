@@ -665,6 +665,15 @@ h1 {
   line-height: 1.1;
 }
 
+/* The number of books is on the middle of the capitals, whatever their size is. The margin gives back
+   what is cut off from the line, so that nothing else moves. */
+@supports (text-box: trim-both cap alphabetic) {
+  .title:not(.friend) h1 {
+    margin-block: 0.2em;
+    text-box: trim-both cap alphabetic;
+  }
+}
+
 /* Very long names take a second line instead of pushing the search away. */
 .friend {
   min-width: 0;
@@ -722,6 +731,9 @@ h1 {
 }
 
 .count {
+  display: flex;
+  height: 26px;
+  align-items: center;
   margin: 0;
   padding: 0 10px;
   border-radius: 13px;
@@ -731,6 +743,11 @@ h1 {
   font-weight: 600;
   line-height: 26px;
   white-space: nowrap;
+}
+
+/* Only the digits count for the middle, not the empty space of their line. */
+.count > [aria-hidden] {
+  text-box: trim-both cap alphabetic;
 }
 
 .find {

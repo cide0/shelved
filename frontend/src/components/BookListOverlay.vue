@@ -145,9 +145,12 @@ const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', 
 </template>
 
 <style scoped>
-/* Like the number next to the title of the own shelf. Centered on the middle of the title's line. */
+/* Like the number next to the title of the own shelf. */
 .count {
   position: relative;
+  display: flex;
+  height: 26px;
+  align-items: center;
   padding: 0 10px;
   border-radius: 13px;
   background: var(--color-surface-raised);
@@ -157,6 +160,11 @@ const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', 
   font-weight: 600;
   line-height: 26px;
   white-space: nowrap;
+}
+
+/* Only the digits count for the middle, not the empty space of their line. */
+.count > [aria-hidden] {
+  text-box: trim-both cap alphabetic;
 }
 
 .books {
