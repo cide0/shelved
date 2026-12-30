@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A row of a list that can be dragged sideways on phones, like the songs in a music app. A colored field next to it
 // says what will happen. Everything that a drag does also has to be somewhere else, as not everybody can drag.
-import { shallowRef, useTemplateRef } from 'vue'
+import { shallowRef, useTemplateRef, watch } from 'vue'
 import { isCalm, isPhone } from '../device.ts'
 
 export type SwipeAction = {
@@ -22,16 +22,17 @@ const { left, right } = defineProps<{
   right?: SwipeAction
 }>()
 
-/** How far the finger has to go, in pixels. The text of the field is exactly as wide. */
-const threshold = 88
-
 const row = useTemplateRef('row')
 const mover = useTemplateRef('mover')
+const label = useTemplateRef('label')
+
+/** How far the finger has to go, in pixels. Exactly as far as the text of the field and the space around it are wide. */
+let threshold = 88
 
 /** Pressed, but it is not clear yet if the finger drags the row or scrolls the list. */
 let start: PointerEvent | undefined
-/** The finger that drags, and where it started to. */
-let drag: { pointerId: number; from: number } | undefined
+/** The finger that drags, where it started to, and how far it has moved since. */
+let drag: { pointerId: number; from: number; moved: number } | undefined
 /** Where the row is now. */
 let x = 0
 /** Until the next press. A click that comes after a drag is not meant for the row. */
@@ -61,12 +62,23 @@ function move(event: PointerEvent) {
     if (down >= across) return
     row.value!.setPointerCapture(event.pointerId)
     // From here, so that the row does not jump.
-    drag = { pointerId: event.pointerId, from: event.clientX }
+    drag = { pointerId: event.pointerId, from: event.clientX, moved: 0 }
     isMoving.value = wasDragged = true
   } else if (drag?.pointerId === event.pointerId) {
-    follow(event.clientX - drag.from)
+    drag.moved = event.clientX - drag.from
+    follow(drag.moved)
   }
 }
+
+// Only once the field is there, it is known how wide its text is.
+watch(
+  shown,
+  () => {
+    threshold = label.value?.offsetWidth || 88
+    if (drag) follow(drag.moved)
+  },
+  { flush: 'post' },
+)
 
 function follow(moved: number) {
   const side = moved > 0 ? 'right' : 'left'
@@ -75,6 +87,8 @@ function follow(moved: number) {
   if (shown.value?.side !== side) {
     shown.value = action && { side, action }
     isArmed.value = false
+    // It goes on as soon as the field is there, still before anything is drawn.
+    if (action) return
   }
   // Nobody holds a finger completely still, so it takes a little more to get back below the threshold.
   const arms = Boolean(shown.value) && distance >= threshold - (isArmed.value ? 8 : 0)
@@ -144,7 +158,7 @@ function skipClick(event: MouseEvent) {
     <div ref="mover" class="mover">
       <slot />
       <div v-if="shown" class="field" :class="[shown.side, shown.action.color, { armed: isArmed }]" aria-hidden="true">
-        <span class="action">
+        <span ref="label" class="action">
           <svg viewBox="0 0 24 24" width="24" height="24"><path :d="shown.action.icon" /></svg>
           {{ shown.action.text }}
         </span>
@@ -193,15 +207,16 @@ function skipClick(event: MouseEvent) {
 
 .action {
   display: flex;
-  width: 88px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  /* The same space between every text and the row, however long the text is. */
+  padding-inline: 19.5px;
   font-size: 0.8125rem;
   font-weight: 700;
   gap: 6px;
   line-height: 1.1;
-  text-align: center;
+  white-space: nowrap;
 }
 
 svg {

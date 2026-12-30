@@ -86,6 +86,29 @@ it('does nothing below the threshold, also after going back there', async () => 
   expect(run.right).not.toHaveBeenCalled()
 })
 
+it('has to be dragged further for a longer text', async () => {
+  const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+  width.mockImplementation(function (this: HTMLElement) {
+    return this.textContent.trim() === 'Not reading' ? 110 : 88
+  })
+  const { drag, letGo, isArmed } = open({ left: { ...left, text: 'Not reading' }, right })
+  await drag(-100)
+  expect(isArmed()).toBe(false)
+  await letGo()
+  // The text of the other side does not count any more.
+  await drag(-60, 100)
+  expect(isArmed()).toBe(true)
+  await letGo()
+  await drag(100, -100)
+  expect(isArmed()).toBe(false)
+  await letGo()
+  await drag(-110)
+  expect(isArmed()).toBe(true)
+  await letGo()
+  expect([run.right, run.left].map(({ mock }) => mock.calls.length)).toEqual([1, 1])
+  width.mockRestore()
+})
+
 it('changes to the other side without letting go', async () => {
   const { drag, letGo, field } = open()
   await drag(120, -130)
