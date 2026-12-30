@@ -58,7 +58,7 @@ function drag(items: Item[], next: ReturnType<typeof numbers>, check: (item: Ite
 
 describe.each([
   ['with some room', 30, 636, 701107.346],
-  ['that is full', 75, 312, 372098.051],
+  ['that is full', 75, 312, 366577.043],
 ])('a book that is carried over a shelf %s', (_, count, moved, sum) => {
   const next = numbers(count)
   const items = crowd(count, next)
@@ -72,7 +72,7 @@ describe.each([
         total.sum += x + 2 * y + 3 * angle
       }
     })
-    // As it was before there was something to remember.
+    // Only changes if the books land somewhere else than before.
     expect(total.moved).toBe(moved)
     expect(total.sum).toBeCloseTo(sum, 3)
   })

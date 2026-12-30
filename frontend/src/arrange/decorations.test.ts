@@ -73,9 +73,17 @@ describe('a book next to a decoration', () => {
     expectApart(after, middle)
   })
 
-  it.each([500, 700])('never leans on it, but lies flat beside it (%i)', (x) => {
+  // At 15.9 degrees, the middle of the book is exactly above the corner that it stands on.
+  it.each([
+    [500, 25],
+    [500, 15.9],
+    [500, 1],
+    [700, -25],
+    [700, -15.9],
+    [700, -1],
+  ])('never leans on it, but lies flat beside it (%i, %d)', (x, angle) => {
     const items = [standing('a', 200)]
-    const after = letGo(items, items[0]!, { x, angle: x < 600 ? 25 : -25 })
+    const after = letGo(items, items[0]!, { x, angle })
     expect(Math.abs(poseOf(after, 'a').angle)).toBe(90)
     expect(sides(after[0]!).bottom).toBeCloseTo(board)
     expectApart(after, middle)

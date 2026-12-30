@@ -126,6 +126,25 @@ describe('a tilted book', () => {
     expect(poseOf(letGo([a], a, { angle: 25 }), 'a')).toMatchObject({ angle: 90, y: board - 20 })
   })
 
+  // At 15.9 degrees, the middle of the book is exactly above the corner that it stands on. At 1 degree, both of its
+  // lower corners almost touch the board.
+  it.each([1, 15.5, 15.9, 16.4, -1, -15.9])('does not balance on its corner (%d)', (angle) => {
+    const a = standing('a', 500)
+    const flat = { angle: Math.sign(angle) * 90, y: board - 20 }
+    expect(poseOf(letGo([a], a, { angle }), 'a')).toMatchObject(flat)
+    // Also one that was saved like that.
+    const saved = apply([a], turn(a, angle, [a], plainShelf))
+    expect(poseOf(saved, 'a').angle).toBeCloseTo(angle)
+    expect(poseOf(apply(saved, settle(saved, plainShelf)), 'a')).toMatchObject(flat)
+  })
+
+  it.each([1, 20, -20])('does not balance on its corner on another book either (%d)', (angle) => {
+    const items = [lying('a', 800), book('b', 500, board - 55, 0, 40, 110)]
+    const after = letGo(items, items[1]!, { x: 800, y: 80, angle })
+    expect(Math.abs(poseOf(after, 'b').angle)).toBeGreaterThan(80)
+    expectNoOverlaps(after)
+  })
+
   it('falls flat when the book it leaned on is moved away', () => {
     const items = [standing('a', 400), standing('b', 300)]
     const leaning = letGo(items, items[1]!, { x: 300, y: 115, angle: 25 })

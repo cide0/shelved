@@ -1,7 +1,7 @@
 // The whole shelf after a change: every book that has lost its support falls until it stands, leans or
 // lies again. No book floats.
 import { bayOnShelf, type Pose } from '../../../shared/shelf.ts'
-import { bounds, corners, isLying, isNear, isStraight, lowestCorner, overlaps, type Item } from './geometry.ts'
+import { bounds, corners, isLying, isNear, isStraight, lowestCorner, overlaps, tolerance, type Item } from './geometry.ts'
 import { closest, place } from './place.ts'
 import { gap, neighbors, spaceBelow, stretchAt, type Moves, type Space, type Stretch } from './space.ts'
 import { edgeOf, isBalanced, supportOf, tipOver } from './support.ts'
@@ -146,10 +146,16 @@ function settleTilted<T extends Item>(piece: Piece<T>, pieces: Piece<T>[], space
   const walls = isOld ? { ...bay, left: oldLeft } : bay
   const others = neighbors(pieces, piece, bay, space)
   const shapes = others.map(({ shape }) => shape)
-  if (isBalanced(start, supportOf(corners(piece, start), bay, shapes, 1))) return false
+  const [x, y] = lowestCorner(corners(piece, start))
+  const flat = start.angle > 0 ? 90 : -90
+  const side = Math.sign(flat - start.angle)
+  const support = supportOf(corners(piece, start), bay, shapes, 1)
+  // It can't stand on its lowest corner alone, not even with its middle exactly above it. Something else has to hold it
+  // on the side to which it falls.
+  const isHeld = support && (side > 0 ? support.right - x : x - support.left) > tolerance
+  if (isHeld && isBalanced(start, support)) return false
 
   let pose = start
-  const [x, y] = lowestCorner(corners(piece, start))
   const [level] = levelsBelow(x, y, bay, others, 1.5)
   if (Math.abs(level! - y) > 0.5) {
     pose = { ...start, y: start.y + level! - y }
@@ -160,7 +166,6 @@ function settleTilted<T extends Item>(piece: Piece<T>, pieces: Piece<T>[], space
     }
   }
   if (!isStraight(pose.angle)) pose = fall(piece, pose, walls, neighbors(pieces, piece, bay, space))
-  const flat = pose.angle > 0 ? 90 : -90
   if (!isStraight(pose.angle) && Math.abs(flat - pose.angle) < 25) {
     // It is almost flat: make a little room, so that it really lies flat.
     pose = moveOthers(piece, place(piece, { ...pose, angle: flat }, pieces, space)) ?? pose
