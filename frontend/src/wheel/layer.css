@@ -44,3 +44,11 @@
 .wheel-effects .balance {
   position: absolute;
 }
+
+/* The coin in it while it wiggles, around its middle. The same size as in coinPicture.ts. */
+.wheel-effects .coin {
+  width: 80px;
+  height: 80px;
+  margin: -40px 0 0 -40px;
+  inset: auto;
+}

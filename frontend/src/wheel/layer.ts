@@ -7,7 +7,9 @@ const running = new Set<Promise<unknown>>()
 /** The overlays that were already open when the layer came to the front. */
 let below: Element[] = []
 
-const openDialogs = () => [...document.querySelectorAll('dialog[open]')]
+/** The browser keeps this list up to date by itself, as looking through the whole page for every picture is slow. */
+const dialogs = document.getElementsByTagName('dialog')
+const openDialogs = () => [...dialogs].filter(({ open }) => open)
 
 /** Brings the layer to the front, also over an overlay that was opened later. */
 export function raiseLayer(): HTMLElement {

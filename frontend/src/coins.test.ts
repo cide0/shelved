@@ -403,6 +403,20 @@ describe('coins that fly to the balance', () => {
     dialog.remove()
   })
 
+  it('let the coin wiggle on their canvas and not on the page, which is slow on phones', async () => {
+    const { icon, earn } = await showBalance()
+    await earn(1500)
+    const styles = new Set<string>()
+    for (let i = 0; i < 300; i++) {
+      await vi.advanceTimersByTimeAsync(16)
+      styles.add(icon.style.cssText)
+    }
+    // It is only hidden once, and there again as soon as the canvas is gone.
+    expect([...styles]).toEqual(['', 'visibility: hidden;'])
+    expect(icon.hasAttribute('style')).toBe(false)
+    expect(document.querySelector('.wheel-effects')).toBeNull()
+  })
+
   it('don’t fly for the first balance or for less', async () => {
     const { button, earn } = await showBalance()
     await earn(700)

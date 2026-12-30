@@ -1,8 +1,9 @@
 // Coins of the user that fly to the balance in the menu bar, which counts them as they land.
+import { drawnWiggle, wiggleOnCanvas } from '../coinWiggle.ts'
 import { formatCoins, landCoins } from '../coins.ts'
 import { isCalm } from '../device.ts'
 import { clinkLandings, clinkTwice, prepareClinks, spill } from './clinks.ts'
-import { drawCoin, prepareCoin } from './coinPicture.ts'
+import { drawCoin, drawWiggle, prepareCoin } from './coinPicture.ts'
 import type { Point } from './confetti.ts'
 import { clearCanvas, layerEmpty, raiseLayer, showFor, stayOnTop, track } from './layer.ts'
 
@@ -28,7 +29,8 @@ function handful(amount: number): Size {
 }
 
 interface Flight {
-  start: number
+  /** How many milliseconds after the first coin it starts. */
+  after: number
   duration: number
   burst: Point
   /** How far beside the balance the curve bends up to it. */
@@ -36,6 +38,8 @@ interface Flight {
   halfTurns: number
 }
 interface Shower {
+  /** When the first coin starts. */
+  start: number
   from: Point
   flights: Flight[]
   /** Called for each coin that lands. */
@@ -53,6 +57,11 @@ const mix = (a: number, b: number, part: number) => a + (b - a) * part
 
 let context: CanvasRenderingContext2D | null | undefined
 let showing: Shower[] = []
+/** For the coin in the balance. */
+let coinContext: CanvasRenderingContext2D | null | undefined
+/** When a coin was last flying. */
+let lastFlight = 0
+let finish: (() => void) | undefined
 /** The middle of the coin in the balance. If the balance is gone, they fly on to where it was. */
 let to: Point
 
@@ -84,7 +93,7 @@ function drawCoins(now: number) {
   const ratio = clearCanvas(context!)
   for (const shower of showing) {
     shower.flights = shower.flights.filter((flight) => {
-      const part = (now - flight.start) / flight.duration
+      const part = (now - shower.start - flight.after) / flight.duration
       // The last picture shows it exactly in the middle of the coin in the balance.
       if (part >= 0) drawFlight(shower, flight, Math.min(1, part), ratio)
       if (part >= 1) shower.land()
@@ -94,6 +103,40 @@ function drawCoins(now: number) {
   showing = showing.filter(({ flights }) => flights.length)
   if (showing.length) requestAnimationFrame(drawCoins)
   else context!.canvas.remove()
+}
+
+/**
+ * Shows the coin in the balance while it wiggles. It has a small canvas of its own, as it goes on after the last coin has
+ * landed, and to show the large one takes phones much longer.
+ */
+function openCoin(layer: HTMLElement) {
+  coinContext ??= document.createElement('canvas').getContext('2d')
+  if (!coinContext) return
+  coinContext.canvas.className = 'coin'
+  layer.append(coinContext.canvas)
+  lastFlight = performance.now()
+  if (finish) return
+  // Without the last picture of the flight before, as the balance may have moved since.
+  coinContext.canvas.width = 0
+  void track(new Promise<void>((resolve) => (finish = resolve)))
+  wiggleOnCanvas(true)
+  requestAnimationFrame(drawBalanceCoin)
+}
+
+function drawBalanceCoin(now: number) {
+  const { canvas } = coinContext!
+  const wiggle = drawnWiggle()
+  if (wiggle) {
+    Object.assign(canvas.style, { left: `${to.x}px`, top: `${to.y}px` })
+    drawWiggle(coinContext!, wiggle)
+  }
+  if (showing.length) lastFlight = now
+  // It only starts after the first coin has landed.
+  if (wiggle || now - lastFlight < 200) return void requestAnimationFrame(drawBalanceCoin)
+  wiggleOnCanvas(false)
+  canvas.remove()
+  finish?.()
+  finish = undefined
 }
 
 /** "+500" rises where the coins come from. */
@@ -132,11 +175,14 @@ function liftBalance(real: HTMLElement): { copy: HTMLElement; letGo: () => void 
   copy.classList.add('balance')
   const [copiedCoin, copiedNumber] = partsOf(copy)
   let last: HTMLElement | undefined
+  let parts = partsOf(real)
   let movesSeen = 0
   function follow() {
-    const now = findBalance()
+    // It is only looked for again when it is gone, as this happens with every picture.
+    const now = last?.isConnected ? last : findBalance()
     if (now) {
-      const [coin, number] = partsOf(now)
+      if (now !== last) parts = partsOf(now)
+      const [coin, number] = parts
       const isLonger = copiedNumber.data.length !== number.data.length
       if (copiedNumber.data !== number.data) copiedNumber.data = number.data
       // Measuring it makes the browser arrange the page once more, so that only happens when it can be somewhere else.
@@ -190,6 +236,10 @@ export async function flyEarned(amount: number, place?: Point) {
   await layerEmpty()
 }
 
+/** To show all that is new on the page takes the browser a moment. This ends when it is done with the first picture. */
+const firstPicture = () =>
+  new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+
 function fly(amount: number, from: Point, { count, launchTime }: Size): Promise<void> {
   const balance = findBalance()
   context ??= isCalm() ? undefined : document.createElement('canvas').getContext('2d')
@@ -203,7 +253,6 @@ function fly(amount: number, from: Point, { count, launchTime }: Size): Promise<
   const layer = raiseLayer()
   // More coins spread wider.
   const spread = 1 + Math.min(count, 90) / 90
-  void spill(Math.min(count, 6))
   showAmount(amount, from, coin)
 
   const flights = Array.from({ length: count }, (_, i): Flight => {
@@ -211,17 +260,13 @@ function fly(amount: number, from: Point, { count, launchTime }: Size): Promise<
     const reach = (45 + Math.random() * 85) * spread
     const duration = flightTime + Math.random() * 250
     return {
-      start: performance.now() + (i * launchTime) / count,
+      after: (i * launchTime) / count,
       duration,
       burst: { x: from.x + Math.cos(angle) * reach, y: from.y + Math.sin(angle) * reach },
       bend: 20 - Math.random() * 150,
       halfTurns: duration / (280 + Math.random() * 220),
     }
   })
-  void clinkLandings(
-    flights.map(({ start, duration }) => start + duration),
-    Math.min(count, Math.round(30 * Math.max(1, launchTime / 1800))),
-  )
 
   // Each coin brings the same, and the last one the rest.
   const share = Math.floor(amount / count)
@@ -236,10 +281,22 @@ function fly(amount: number, from: Point, { count, launchTime }: Size): Promise<
         resolve()
       }
       if (!showing.length) requestAnimationFrame(drawCoins)
-      showing.push({ from, flights, land })
+      const shower: Shower = { start: Infinity, from, flights, land }
+      showing.push(shower)
       const { copy, letGo } = liftBalance(balance)
-      layer.append(copy, context!.canvas)
+      layer.append(copy)
+      openCoin(layer)
+      layer.append(context!.canvas)
       copy.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })
+      // Otherwise, the first coins would skip the part of their flight in which the browser is still busy.
+      void firstPicture().then(() => {
+        const start = (shower.start = performance.now())
+        void spill(Math.min(count, 6))
+        void clinkLandings(
+          flights.map(({ after, duration }) => start + after + duration),
+          Math.min(count, Math.round(30 * Math.max(1, launchTime / 1800))),
+        )
+      })
     }),
   )
 }

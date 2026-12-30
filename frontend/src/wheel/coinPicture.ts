@@ -1,4 +1,5 @@
 // The coin as a picture that can be drawn many times on a canvas.
+import type { Wiggle } from '../coinWiggle.ts'
 
 const coinSize = 26
 /** With its glow. */
@@ -21,6 +22,8 @@ export function paint(color: string): string {
 }
 
 let picture: HTMLCanvasElement | undefined
+/** Without its glow, and as finished pixels too, as the browser would draw the image itself anew each time. */
+let plain: HTMLCanvasElement | undefined
 
 /** Has to be called with a coin on the page before others can fly, as it takes a moment to load. */
 export function prepareCoin(coin: SVGSVGElement) {
@@ -40,7 +43,13 @@ export function prepareCoin(coin: SVGSVGElement) {
 
   const size = coinSize * sharpness
   const image = new Image(size, size)
-  image.onload = () => context.drawImage(image, middle - size / 2, middle - size / 2, size, size)
+  image.onload = () => {
+    context.drawImage(image, middle - size / 2, middle - size / 2, size, size)
+    const pixels = document.createElement('canvas')
+    pixels.width = pixels.height = size
+    pixels.getContext('2d')?.drawImage(image, 0, 0, size, size)
+    plain = pixels
+  }
   image.src = addressOf(coin, size)
 }
 
@@ -67,4 +76,37 @@ export function drawCoin(context: CanvasRenderingContext2D, ratio: number, x: nu
   const width = 0.12 + 0.88 * Math.abs(Math.cos(Math.PI * halfTurns))
   context.setTransform(ratio * size * width, 0, 0, ratio * size, x * ratio, y * ratio)
   context.drawImage(picture, -pictureSize / 2, -pictureSize / 2, pictureSize, pictureSize)
+}
+
+/** The size of the coin in the balance. */
+const iconSize = 24
+/** How strong the glow around it is, by the distance from its middle. Together, that looks like two soft shadows. */
+const halo = [[11, 80], [12, 61], [14, 41], [16, 26], [18, 17], [20, 11], [24, 4], [28, 1], [32, 0]] as const
+
+/** The size of the canvas for it, with room for the glow when it is largest. The same as in layer.css. */
+const wiggleSize = 80
+
+/** Draws the coin in the balance while others land in it, in the middle of a canvas of its own. */
+export function drawWiggle(context: CanvasRenderingContext2D, { angle, scale, strength }: Wiggle) {
+  if (!plain) return
+  const ratio = Math.min(window.devicePixelRatio, sharpness)
+  const size = Math.round(wiggleSize * ratio)
+  if (context.canvas.width !== size) context.canvas.width = context.canvas.height = size
+  context.setTransform(1, 0, 0, 1, 0, 0)
+  context.clearRect(0, 0, size, size)
+  const turned = (angle * Math.PI) / 180
+  const cos = Math.cos(turned) * scale * ratio
+  const sin = Math.sin(turned) * scale * ratio
+  context.setTransform(cos, sin, -sin, cos, size / 2, size / 2)
+  // The glow grows out of the edge of the coin.
+  const edge = iconSize / 2
+  const radius = (distance: number) => edge + (distance - edge) * strength
+  const reach = radius(32)
+  const glow = context.createRadialGradient(0, 0, 0, 0, 0, reach)
+  for (const [distance, part] of halo) {
+    glow.addColorStop(radius(distance) / reach, paint(`color-mix(in srgb, var(--color-gold-bright) ${part}%, transparent)`))
+  }
+  context.fillStyle = glow
+  context.fillRect(-reach, -reach, reach * 2, reach * 2)
+  context.drawImage(plain, -edge, -edge, iconSize, iconSize)
 }
