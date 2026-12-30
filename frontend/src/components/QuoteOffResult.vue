@@ -11,7 +11,6 @@ import {
 } from '../../../shared/quoteOffs.ts'
 import { formatCoins } from '../coins.ts'
 import { outcomeOf } from '../quoteOffs.ts'
-import AppButton from './AppButton.vue'
 import BookCover from './BookCover.vue'
 import CoinIcon from './CoinIcon.vue'
 
@@ -21,7 +20,6 @@ const { progress, name } = defineProps<{
   /** Of the friend. */
   name: string
 }>()
-const emit = defineEmits<{ close: [] }>()
 
 const result = computed(() => progress.result)
 const own = computed(() => progress.guessed.filter(({ chosen, right }) => chosen === right).length)
@@ -73,7 +71,6 @@ const answersTo = ({ chosen, theirs }: GuessedQuote) => [
         </div>
       </li>
     </ol>
-    <AppButton @click="emit('close')">Done</AppButton>
   </div>
 </template>
 

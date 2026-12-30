@@ -14,13 +14,15 @@ import InputField from './InputField.vue'
 import QuoteOffResult from './QuoteOffResult.vue'
 import SearchIcon from './SearchIcon.vue'
 
-const { friend, round, isPaidToday } = defineProps<{
+const { friend, round, isPaidToday, footer } = defineProps<{
   /** Null if the account is gone. */
   friend: Person | null
   /** Without one, it is a new challenge. */
   round?: QuoteOff
   /** Whether a round with this friend has already paid coins today. */
   isPaidToday?: boolean
+  /** Where the buttons go, so that they stay visible while the rest scrolls. */
+  footer: HTMLElement | null
 }>()
 const emit = defineEmits<{
   /** Whether the time for a quote is running. */
@@ -72,6 +74,7 @@ onBeforeUnmount(() => clearInterval(timer))
 // ---- Going on ----
 
 const root = useTemplateRef('root')
+const actions = useTemplateRef('actions')
 const { justChanged, skipDoubleClick } = useDoubleClicks()
 
 async function use(next: Progress) {
@@ -86,8 +89,8 @@ async function use(next: Progress) {
   await nextTick()
   root.value?.scrollIntoView?.({ block: 'start' })
   // On a phone, the keyboard would cover the books, so it only opens when the user wants it.
-  const target = next.current && !isPhone() ? 'input' : next.current ? '.quote' : '.next'
-  root.value?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
+  const target = next.current ? root.value?.querySelector<HTMLElement>(isPhone() ? '.quote' : 'input') : actions.value?.querySelector('button')
+  target?.focus({ preventScroll: true })
 }
 
 const going = reactive(
@@ -105,6 +108,7 @@ const chosen = ref<number | null>(null)
 const answering = reactive(
   useSending(() => answerQuote(progress.value!.id, guessed.value.length, chosen.value, use)),
 )
+const problem = computed(() => answering.errors.form ?? going.errors.form)
 function choose(book: number | null) {
   if (answering.sending || !current.value) return
   chosen.value = book
@@ -150,18 +154,17 @@ function submitSearch() {
 
 <template>
   <div ref="root" class="game" tabindex="-1" @click.capture="skipDoubleClick">
-    <QuoteOffResult v-if="isOver && progress" :progress="progress" :books="books" :name="name" @close="emit('close')" />
+    <QuoteOffResult v-if="isOver && progress" :progress="progress" :books="books" :name="name" />
 
     <div v-else-if="!current && !answered" class="start">
       <h3>Which book is it from?</h3>
       <p v-if="isPaidToday">
         You two have already earned your coins today. A round that ends today only counts for the leaderboard.
       </p>
-      <AppButton class="next" :disabled="going.sending" @click="going.send()">Start</AppButton>
     </div>
 
     <template v-else>
-      <div class="top">
+      <div class="top" :class="{ kept: current }">
         <div class="line">
           <h3>Quote {{ number }} of {{ quotesPerRound }}</h3>
           <ol class="dots">
@@ -212,16 +215,23 @@ function submitSearch() {
         </p>
         <ChoiceRow :book="books[answered!.right]!" mark="right" note="The right book" />
         <ChoiceRow v-if="answered!.chosen !== null && !isRight" :book="books[answered!.chosen]!" mark="wrong" note="Your answer" />
-        <AppButton v-if="progress!.state === 'play'" class="next" :disabled="going.sending" @click="going.send()">Next quote</AppButton>
-        <AppButton v-else class="next" @click="finish">{{ progress!.state === 'finished' ? 'See result' : 'Finish' }}</AppButton>
       </div>
     </template>
 
-    <div v-if="answering.errors.form ?? going.errors.form" class="failed">
-      <p class="error" role="alert">{{ answering.errors.form ?? going.errors.form }}</p>
-      <!-- The time is over, so there is nothing left to choose. -->
-      <AppButton v-if="current && left === 0" variant="outlined" @click="choose(null)">Try again</AppButton>
-    </div>
+    <Teleport v-if="footer" :to="footer">
+      <div v-if="!current || problem" ref="actions" class="actions" @click.capture="skipDoubleClick">
+        <p v-if="problem" class="error" role="alert">{{ problem }}</p>
+        <template v-if="current">
+          <!-- The time is over, so there is nothing left to choose. -->
+          <AppButton v-if="left === 0" variant="outlined" @click="choose(null)">Try again</AppButton>
+        </template>
+        <AppButton v-else-if="isOver" @click="emit('close')">Done</AppButton>
+        <AppButton v-else-if="progress && progress.state !== 'play'" @click="finish">
+          {{ progress.state === 'finished' ? 'See result' : 'Finish' }}
+        </AppButton>
+        <AppButton v-else :disabled="going.sending" @click="going.send()">{{ answered ? 'Next quote' : 'Start' }}</AppButton>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -254,8 +264,7 @@ ol {
 }
 
 .start,
-.answer,
-.failed {
+.answer {
   display: grid;
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
@@ -269,17 +278,29 @@ ol {
   font-size: 1.25rem;
 }
 
-/* Stays at the top while the books scroll. A little wider than the content, like the rows. */
+.actions {
+  display: grid;
+  padding: 14px 24px 20px;
+  border-top: 1px solid var(--color-surface-hover);
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A little wider than the content, like the rows. */
 .top {
-  position: sticky;
-  z-index: 1;
-  top: -4px;
   display: grid;
   margin: -4px -8px 0;
   padding: 4px 8px 8px;
   background: var(--color-surface);
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* Stays at the top while the books scroll. After the answer, there is no need for it. */
+.kept {
+  position: sticky;
+  z-index: 1;
+  top: -4px;
 }
 
 .line {
@@ -384,10 +405,6 @@ ol {
 .verdict.wrong,
 .error {
   color: var(--color-danger);
-}
-
-.next {
-  margin-top: 4px;
 }
 
 @media (prefers-reduced-motion: no-preference) {

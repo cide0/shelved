@@ -144,6 +144,28 @@ it('ignores the second click of a double click, which would be meant for what is
   expect(sent).toHaveLength(2)
 })
 
+it('has the buttons below what scrolls, and gives them the focus after an answer', async () => {
+  const { page, click, button } = await open()
+  /** The names of the buttons in the footer. */
+  const shown = () => page.findAll('.footer button').map((one) => one.text())
+  expect(shown()).toEqual([])
+  await click('Challenge')
+  expect(shown()).toEqual(['Start'])
+  await click('Start')
+  expect(shown()).toEqual([])
+  await click('EmmaEmma')
+  expect(shown()).toEqual(['Next quote'])
+  expect(document.activeElement).toBe(button('Next quote')!.element)
+  await click('Next quote')
+  answer = () => Response.json({ ...progress, state: 'finished', current: null, guessed: [{ text: 'One', right: 0, chosen: 0 }] })
+  await click('EmmaEmma')
+  expect(shown()).toEqual(['See result'])
+  await click('See result')
+  expect(shown()).toEqual(['Done'])
+  await click('Done')
+  expect(shown()).toEqual([])
+})
+
 it('counts a quote as wrong when the time is over', async () => {
   const { page, click, pass } = await open()
   await click('Challenge')

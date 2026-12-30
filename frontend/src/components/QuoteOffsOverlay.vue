@@ -28,6 +28,7 @@ const isAsking = ref(false)
 const isReady = ref(false)
 
 const overlay = useTemplateRef('overlay')
+const footer = useTemplateRef('footer')
 async function show(next: typeof game.value) {
   game.value = next
   isAsking.value = false
@@ -71,6 +72,7 @@ const title = computed(() => {
       :friend="game.friend"
       :round="game.round"
       :is-paid-today="game.isPaidToday"
+      :footer="footer"
       @asking="isAsking = $event"
       @ready="isReady = $event"
       @close="show(undefined)"
@@ -88,6 +90,10 @@ const title = computed(() => {
       />
       <QuoteOffLeaders v-else />
     </div>
+    <template #footer>
+      <!-- The game puts its buttons here. -->
+      <div ref="footer" class="footer" />
+    </template>
   </AppOverlay>
 </template>
 
@@ -96,6 +102,15 @@ const title = computed(() => {
   display: grid;
   gap: 16px;
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* At the bottom, also below a short text. When everything scrolls together, it stays there too. */
+.footer {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  margin-top: auto;
+  background: var(--color-surface);
 }
 
 .error {
