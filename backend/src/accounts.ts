@@ -33,7 +33,7 @@ export const cleanUsername = (value: unknown): string =>
 export function usernameProblem(username: string): string | undefined {
   // Letters, numbers, punctuation and symbols can be seen, but for example no zero-width spaces.
   if (!/[\p{L}\p{N}\p{P}\p{S}]/u.test(username)) return 'Enter a username.'
-  if ([...username].length > 30) return 'Use at most 30 characters.'
+  if ([...username].length > 20) return 'Use at most 20 characters.'
 }
 
 export function passwordProblem(password: string): string | undefined {

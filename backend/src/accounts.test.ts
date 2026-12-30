@@ -49,11 +49,11 @@ describe('username rules', () => {
     expect(usernameProblem(name)).toBe('Enter a username.')
   })
 
-  it('allows 30 characters', () => {
+  it('allows 20 characters', () => {
     expect(usernameProblem('x')).toBeUndefined()
-    expect(usernameProblem('x'.repeat(30))).toBeUndefined()
-    expect(usernameProblem('😀'.repeat(30))).toBeUndefined()
-    expect(usernameProblem('x'.repeat(31))).toBe('Use at most 30 characters.')
+    expect(usernameProblem('x'.repeat(20))).toBeUndefined()
+    expect(usernameProblem('😀'.repeat(20))).toBeUndefined()
+    expect(usernameProblem('x'.repeat(21))).toBe('Use at most 20 characters.')
   })
 })
 
@@ -191,7 +191,7 @@ describe('createAdmin', () => {
   it.each([
     ['ADMIN_USERNAME', {}],
     ['ADMIN_USERNAME', { username: ' ', password: 'admin horse' }],
-    ['ADMIN_USERNAME', { username: 'x'.repeat(31), password: 'admin horse' }],
+    ['ADMIN_USERNAME', { username: 'x'.repeat(21), password: 'admin horse' }],
     ['ADMIN_PASSWORD', { username: 'Boss' }],
     ['ADMIN_PASSWORD', { username: 'Boss', password: 'secret7' }],
     // The value in .env.example, which everybody can read.

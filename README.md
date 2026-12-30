@@ -15,7 +15,7 @@ The app has its own PostgreSQL database, which runs next to it in Docker.
 ### Accounts
 
 - **Sign up:** Create an account with only a username and a password. You are logged in right away and don't have to confirm anything.
-  - Each username exists only once, no matter how it is capitalized. It has up to 30 characters. Invisible characters are left out.
+  - Each username exists only once, no matter how it is capitalized. It has up to 20 characters. Invisible characters are left out.
   - The password needs at least 8 characters. There are no other rules for it.
   - "I'm not a robot" keeps bots away. When you tick it, your browser solves a small calculation, which usually takes a few seconds at most. It uses ALTCHA (https://altcha.org), which runs inside the app and not as an outside service.
   - If something is missing or wrong, a short red text below the field tells you what to do.
@@ -571,7 +571,7 @@ Notes: When the app starts, it waits for the database first. Until then, the pag
 2. Copy `.env.example` to `.env` and fill in your values, without spaces, quotation marks or the `$` sign (`make setup` creates the file for you if it doesn't exist yet):
    - `GOOGLE_BOOKS_API_KEY` - Your Google Books API key. Without it, or when its daily limit is reached, the search only shows books from the German National Library, covers only come from Hardcover and Open Library, books have no preview, and only recommended books can have a summary, from Hardcover. Google shows your limit in the Google Cloud console under "Quotas" of the Books API
    - `HARDCOVER_API_TOKEN` - Your Hardcover token. Without it, or when it has expired, there are only recommendations from friends, without the ratings of other readers, and covers only come from Open Library and Google Books. `make logs` tells you why
-   - `ADMIN_USERNAME` - The name of the admin account, with up to 30 characters
+   - `ADMIN_USERNAME` - The name of the admin account, with up to 20 characters
    - `ADMIN_PASSWORD` - The first password of the admin account, with at least 8 characters. If it still has the value from `.env.example`, no admin is created and `make logs` tells you so
    - `POSTGRES_USER` - The user of the local database, works as it is
    - `POSTGRES_PASSWORD` - The password of the local database, works as it is

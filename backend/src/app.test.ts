@@ -429,7 +429,7 @@ describe('changing the username', () => {
     [' ', 'Enter a username.'],
     [undefined, 'Enter a username.'],
     [['Mirabel'], 'Enter a username.'],
-    ['x'.repeat(31), 'Use at most 30 characters.'],
+    ['x'.repeat(21), 'Use at most 20 characters.'],
   ])('has the same rules as the sign-up: %o', async (username, problem) => {
     await start()
     const response = await rename(cookieOf(await signUp()), username)
