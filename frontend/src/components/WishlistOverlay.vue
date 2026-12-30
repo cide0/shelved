@@ -1,18 +1,25 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onUnmounted, reactive, ref, shallowRef, useId, useTemplateRef } from 'vue'
+// The books that somebody wants to have. The dots in each row open a menu, and on phones the rows can be dragged, like
+// in the list of all books.
+import { computed, inject, nextTick, onUnmounted, reactive, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import type { FormErrors } from '../../../shared/accounts.ts'
 import type { Book } from '../../../shared/books.ts'
 import type { Person } from '../../../shared/friends.ts'
 import type { LinksForm, Wish } from '../../../shared/wishes.ts'
+import { useDoubleClicks } from '../removing.ts'
 import { roomCheck } from '../room.ts'
 import { useSending } from '../sending.ts'
-import { loadWishes, saveLinks, shelveWish } from '../wishes.ts'
+import { deleteWish, loadWishes, saveLinks, shelveWish } from '../wishes.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
 import EditLinks from './EditLinks.vue'
 import GoogleNote from './GoogleNote.vue'
+import MenuEntry from './MenuEntry.vue'
+import RowMenu from './RowMenu.vue'
+import type { SwipeAction } from './SwipeRow.vue'
 import WishRow from './WishRow.vue'
 
-const { friend, addLate } = defineProps<{
+const { friend, added, addLate } = defineProps<{
   /** Whose wishlist it is. Without a friend, it is the user's own one. */
   friend?: Person
   /** The book that the user has just added. */
@@ -20,7 +27,11 @@ const { friend, addLate } = defineProps<{
   /** Takes a book that only arrives after the window was closed, when it can't tell anything any more. */
   addLate?: (book: Book) => void
 }>()
-const emit = defineEmits<{ close: []; shelved: [book: Book] }>()
+const emit = defineEmits<{
+  close: []
+  /** A book has moved to the shelf. The wishlist stays open. */
+  shelved: [book: Book]
+}>()
 
 let isClosed = false
 onUnmounted(() => (isClosed = true))
@@ -46,8 +57,8 @@ const links = ref<LinksForm>({ amazon: '', thalia: '' })
 const saving = reactive(
   useSending(() =>
     saveLinks(edited.value!.id, links.value, (saved) => {
-      wishes.value = wishes.value.map((wish) => (wish === edited.value ? saved : wish))
-      void showList(wishes.value.indexOf(saved))
+      wishes.value = wishes.value.map((wish) => (wish.id === saved.id ? saved : wish))
+      if (edited.value?.id === saved.id) showList()
     }),
   ),
 )
@@ -60,37 +71,105 @@ async function edit(wish: Wish) {
   overlay.value!.startAgain()
 }
 
-/** The focus goes on in the row at this place, or in the last one. */
-async function showList(index: number) {
+const rowOf = ({ id }: Wish) => list.value?.querySelector<HTMLElement>(`[data-id="${id}"]`)
+
+/** The focus goes back to the book whose links were open. */
+function showList() {
+  const wish = edited.value!
   edited.value = undefined
+  void nextTick(() => rowOf(wish)?.querySelector<HTMLElement>('.open')?.focus())
+}
+
+/** The book whose menu is open. */
+const opened = shallowRef<Wish>()
+function openMenu(wish: Wish) {
+  delete errors.value[wish.id]
+  opened.value = wish
+}
+
+// The second click of a double click in the menu would hit the row behind it.
+const { justChanged, skipDoubleClick } = useDoubleClicks()
+function choose(action: (wish: Wish) => unknown) {
+  const wish = opened.value!
+  opened.value = undefined
+  justChanged()
+  action(wish)
+}
+
+/** The book leaves the list. The focus goes on in the row that takes its place, or in the last one. */
+async function takeOut({ id }: Wish) {
+  if (opened.value?.id === id) opened.value = undefined
+  // Otherwise, the row of the open menu would move away from it.
+  if (opened.value) await new Promise((resolve) => watch(opened, resolve, { once: true }))
+  const index = wishes.value.findIndex((wish) => wish.id === id)
+  if (index < 0) return
+  const row = rowOf(wishes.value[index]!)
+  const wasEdited = edited.value?.id === id
+  if (wasEdited) edited.value = undefined
+  wishes.value = wishes.value.filter((wish) => wish.id !== id)
   await nextTick()
-  const row = list.value?.children[Math.min(index, wishes.value.length - 1)]
-  ;(row?.querySelector('button') ?? end.value)?.focus()
+  // The user may be somewhere else already.
+  if (!wasEdited && document.activeElement !== document.body && !row?.contains(document.activeElement)) return
+  const next = wishes.value[Math.min(index, wishes.value.length - 1)]
+  const target = next && !edited.value && rowOf(next)?.querySelector<HTMLElement>(wasEdited ? '.open' : '.dots')
+  ;(target || end.value)?.focus()
 }
 
-function showWithout(wish: Wish) {
-  const index = wishes.value.indexOf(wish)
-  wishes.value = wishes.value.filter((other) => other !== wish)
-  void showList(index)
+/** Why something did not work, by the id of the book. */
+const errors = ref<Record<number, string | undefined>>({})
+/** The ids of the books that are on their way to the shelf or being removed, and to which side their rows will go. */
+const leaving = reactive(new Map<number, 'left' | 'right'>())
+/** One after the other, as each new book on the shelf leaves less room for the next one. */
+let queue: Promise<unknown> = Promise.resolve()
+/** Hands over whether it worked. */
+function send({ id }: Wish, side: 'left' | 'right', action: () => Promise<FormErrors | undefined>) {
+  if (leaving.has(id)) return false
+  leaving.set(id, side)
+  delete errors.value[id]
+  const result = queue.then(async () => {
+    const found = await action()
+    if (!found) return true
+    leaving.delete(id)
+    errors.value[id] = found.form
+    return false
+  })
+  queue = result
+  return result
 }
 
-/** The last book that the user wanted to put on the shelf. */
-const shelved = shallowRef<Wish>()
 const room = inject(roomCheck, undefined)
-const shelving = reactive(
-  useSending(async () => {
-    const { id, pages } = shelved.value!
-    const noRoom = await room?.forNew(pages)
-    return noRoom ?? shelveWish(id, (book) => (isClosed ? addLate?.(book) : emit('shelved', book)))
-  }),
-)
-function shelve(wish: Wish) {
-  // One after the other, as the overlay closes after the first one.
-  if (shelving.sending) return
-  shelved.value = wish
-  void shelving.send()
-}
+/** For screen readers. */
+const news = ref('')
+const shelve = (wish: Wish) =>
+  send(wish, 'right', async () => {
+    const noRoom = await room?.forNew(wish.pages)
+    return (
+      noRoom ??
+      shelveWish(wish.id, (book) => {
+        if (isClosed) return addLate?.(book)
+        news.value = `“${wish.title}” is on your shelf now.`
+        emit('shelved', book)
+        void takeOut(wish)
+      })
+    )
+  })
+const remove = (wish: Wish) =>
+  send(wish, 'left', async () => {
+    const found = await deleteWish(wish.id)
+    if (!found) void takeOut(wish)
+    return found
+  })
 
+const books = 'M5.5 4v13M10 4v13M14.2 4.5 18 17M3 20.5h18'
+const trashCan = 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.25 11v5M13.75 11v5'
+const swipes = (wish: Wish): { left: SwipeAction; right: SwipeAction } => ({
+  left: { text: 'Remove', icon: trashCan, color: 'danger', leaves: true, run: () => remove(wish) },
+  right: { text: 'Add to shelf', icon: books, color: 'accent', leaves: true, run: () => shelve(wish) },
+})
+
+const addedText = computed(() =>
+  added && wishes.value.some(({ id }) => id === added.id) ? `“${added.title}” is on your wishlist now.` : '',
+)
 const emptyText = computed(() => {
   if (!loading.done || wishes.value.length > 0) return ''
   if (friend) return `${friend.username} has no books here yet.`
@@ -104,7 +183,7 @@ const emptyText = computed(() => {
     :title="title"
     :can-go-back="Boolean(edited)"
     @close="emit('close')"
-    @back="showList(wishes.indexOf(edited!))"
+    @back="showList"
   >
     <EditLinks
       v-if="edited"
@@ -113,26 +192,32 @@ const emptyText = computed(() => {
       :wish="edited"
       :errors="saving.errors"
       @submit.prevent="saving.send"
-      @removed="showWithout(edited)"
+      @removed="takeOut(edited)"
     />
     <!-- Stays in the page, so that the covers are not loaded again. -->
-    <div v-show="!edited">
+    <div v-show="!edited" @click.capture="skipDoubleClick">
       <p v-if="loading.errors.form || loading.errors.shelf" class="error" role="alert">
         {{ loading.errors.form ?? loading.errors.shelf }}
       </p>
       <p ref="end" role="status" tabindex="-1">{{ emptyText }}</p>
-      <p class="hidden" role="status">{{ added && wishes.some(({ id }) => id === added!.id) ? `“${added.title}” is on your wishlist now.` : '' }}</p>
+      <p class="hidden" role="status">{{ news || addedText }}</p>
       <GoogleNote v-if="wishes.some(({ googleId }) => googleId)" class="google" />
-      <ul v-if="wishes.length" ref="list">
-        <WishRow
-          v-for="wish in wishes"
-          :key="wish.id"
-          :wish="wish"
-          :is-own="!friend"
-          :error="wish.id === shelved?.id ? shelving.errors.form : undefined"
-          @edit="edit(wish)"
-          @shelve="shelve(wish)"
-        />
+      <ul ref="list">
+        <TransitionGroup name="rows">
+          <WishRow
+            v-for="wish in wishes"
+            :key="wish.id"
+            :data-id="wish.id"
+            v-bind="friend ? {} : swipes(wish)"
+            :class="leaving.has(wish.id) && `to-${leaving.get(wish.id)}`"
+            :wish="wish"
+            :is-own="!friend"
+            :chosen="wish.id === opened?.id"
+            :error="errors[wish.id]"
+            @edit="edit(wish)"
+            @menu="openMenu(wish)"
+          />
+        </TransitionGroup>
       </ul>
     </div>
     <template v-if="edited" #footer>
@@ -142,6 +227,17 @@ const emptyText = computed(() => {
       </div>
     </template>
   </AppOverlay>
+  <RowMenu v-if="opened" :title="opened.title" :anchor="rowOf(opened)?.querySelector<HTMLElement>('.dots')" @close="opened = undefined">
+    <MenuEntry text="Add to shelf" @choose="choose(shelve)">
+      <path :d="books" />
+    </MenuEntry>
+    <MenuEntry text="Edit" @choose="choose(edit)">
+      <path d="m4 20 1-4.5L16 4.5a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.5 19zM14 6.5l3.5 3.5" />
+    </MenuEntry>
+    <MenuEntry text="Remove from wishlist" @choose="choose(remove)">
+      <path :d="trashCan" />
+    </MenuEntry>
+  </RowMenu>
 </template>
 
 <style scoped>
@@ -162,13 +258,17 @@ p {
   margin: -4px 0 14px;
 }
 
+/* As wide as in the list of all books, a little wider than the content. */
 ul {
   display: grid;
-  margin: 0;
+  margin: 0 -8px -12px;
   padding: 0;
-  gap: 18px;
   grid-template-columns: minmax(0, 1fr);
   list-style: none;
+}
+
+ul:not(:has(li)) {
+  display: none;
 }
 
 .footer {

@@ -36,8 +36,8 @@ const { books, decorations, space, area, found, added, readOnly, borrowing } = d
   readOnly: boolean
   /** What can be borrowed here, which is nothing on the own shelf. */
   borrowing: BorrowingHere
-  /** The id of the book that was just added, as long as it has a frame. */
-  added?: number
+  /** The ids of the books that were just added, as long as they have a frame. */
+  added?: number[]
   /** The decoration that was just placed from the shop, by its id, or the dog. */
   arrived?: number | 'dog'
   /** The ids of the books that a search has found, during a search. */
@@ -169,7 +169,7 @@ const focused = ref<number>()
  * styles of all books with every step of the zoom if they inherited it.
  */
 const scaleFor = ({ book: { id } }: Standing) =>
-  id === picked.value || id === focused.value || id === added ? { '--scale': screen.value?.scale } : undefined
+  id === picked.value || id === focused.value || added?.includes(id) ? { '--scale': screen.value?.scale } : undefined
 
 const bed = useTemplateRef('bed')
 /** The dog bed is carried by itself, and nothing else moves with it. */
@@ -553,7 +553,7 @@ defineExpose({
         isLayered(item),
         scaleFor(item)?.['--scale'],
         found,
-        item.book.id === added,
+        added?.includes(item.book.id),
         item.book.id === lit,
         item.book.id === picked,
         item.book.id === taken?.id,
@@ -563,7 +563,7 @@ defineExpose({
       :held="item === held?.item"
       :style="scaleFor(item)"
       :class="{
-        new: item.book.id === added,
+        new: added?.includes(item.book.id),
         found: found?.has(item.book.id),
         missed: found && !found.has(item.book.id),
         lit: item.book.id === lit,

@@ -1,0 +1,65 @@
+/* What the rows of the book list and of the wishlist have in common. Both use it as scoped styles. */
+.row {
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  transition: background-color 0.15s;
+}
+
+.chosen {
+  background: var(--color-surface-raised);
+}
+
+.row:has(.open:active) {
+  background: var(--color-surface-hover);
+}
+
+/* Not where a click does nothing. */
+@media (hover: hover) {
+  .row:has(.open):hover:not(:has(.open:active)) {
+    background: var(--color-surface-raised);
+  }
+}
+
+.cover {
+  width: 48px;
+  flex: none;
+}
+
+.text {
+  min-width: 0;
+  flex: 1;
+  line-height: 1.3;
+}
+
+strong,
+small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+small {
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  -webkit-line-clamp: 1;
+}
+
+/* Below the text of the row. */
+.error {
+  margin: 0;
+  padding: 4px 8px 8px 72px;
+  color: var(--color-danger);
+  font-size: 0.875rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row {
+    transition: none;
+  }
+}

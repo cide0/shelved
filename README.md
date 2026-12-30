@@ -199,11 +199,14 @@ The wishlist is for books you want to have. "Wishlist" is in the menu of the pro
 - **Links to the shops:** "Amazon" and "Thalia" below a book open it at Amazon (https://www.amazon.de) or Thalia (https://www.thalia.de) in a new tab. The app creates both links by itself.
   - With an ISBN, the Amazon link searches for exactly this edition, and the Thalia link opens the book itself. If Thalia doesn't sell this edition, you see its homepage instead.
   - Without an ISBN, both links search the shop for the title and the author.
-- **Edit links:** The round button with the pencil lets you replace both links with your own ones, for example if you want another edition. Clear a field to get the automatic link back.
+- **Menu of a book:** The three dots at the right of each row open the same small menu as in the list of your books, with "Add to shelf", "Edit" and "Remove from wishlist".
+- **Edit links:** A click anywhere on a book, except on its links and the dots, or "Edit" in its menu lets you replace both links with your own ones, for example if you want another edition. Clear a field to get the automatic link back.
   - A link has to start with `https://` and can't contain a username or a password. If something is wrong, a short red text below the field tells you.
-- **Put a book on your shelf:** The round button with the books moves a book from your wishlist to your shelf, where it has a purple frame. It is saved as owned and not read yet, and you can change that with **Edit** as for every other book. It keeps the cover it has on your wishlist.
-  - If your shelf is full, "Your shelf is full." appears in red below the button, and the book stays on your wishlist. The same happens with "Put away a decoration to make room."
-- **Remove a book:** "Remove from wishlist" is below the fields of "Edit links". The app asks you once more before the book is gone.
+- **Put a book on your shelf:** "Add to shelf" in the menu moves a book from your wishlist to your shelf. It is saved as owned and not read yet, and you can change that with **Edit** as for every other book. It keeps the cover it has on your wishlist.
+  - The wishlist stays open, so you can add several books. After you close it, all of them have a purple frame on your shelf until your next click or tap. If you are on the shelf of a friend, you see the frames when you get back to your own shelf.
+  - If your shelf is full, "Your shelf is full." appears in red below the book, and it stays on your wishlist. The same happens with "Put away a decoration to make room."
+- **Remove a book:** "Remove from wishlist" in the menu removes a book at once. The same button is below the fields of "Edit links", where the app asks you once more.
+- **Drag a book:** On phones, drag a book to the right to put it on your shelf, and to the left to remove it, like in the list of your books.
 - **Wishlists of friends:** On the shelf of a friend, the round button with the gift next to the name opens their wishlist. You see the same books and links as they do, but can't change anything.
 
 Notes: A wishlist holds up to 200 books. An own link has up to 2000 characters. The title, the author and the ISBN of a book can't be changed on the wishlist, only before you add it or when it is on your shelf. Nobody gets a notification about a wish.

@@ -1,158 +1,169 @@
 <script setup lang="ts">
-// A book on a wishlist.
+// A book on a wishlist. It looks like a row in the list of all books.
 import type { Wish } from '../../../shared/wishes.ts'
 import BookCover from './BookCover.vue'
+import DotsButton from './DotsButton.vue'
 import GoogleLink from './GoogleLink.vue'
-import IconButton from './IconButton.vue'
+import SwipeRow, { type SwipeAction } from './SwipeRow.vue'
 
 defineProps<{
   wish: Wish
   /** Friends can only look at it. */
   isOwn: boolean
-  /** Why it could not be put on the shelf. */
+  /** Its menu is open. */
+  chosen?: boolean
+  /** What dragging it does on phones. */
+  left?: SwipeAction
+  right?: SwipeAction
+  /** Why it could not be put on the shelf or removed. */
   error?: string
 }>()
-const emit = defineEmits<{ edit: []; shelve: [] }>()
+const emit = defineEmits<{ edit: []; menu: [] }>()
 </script>
 
 <template>
   <li>
-    <div class="picture"><BookCover :title="wish.title" :url="wish.coverUrl" :searching="false" /></div>
-    <div class="text">
-      <strong>{{ wish.title }}</strong>
-      <span class="author">{{ wish.author }}</span>
-      <div class="facts">
-        <small v-if="wish.pages">{{ wish.pages }} {{ wish.pages === 1 ? 'page' : 'pages' }}</small>
-        <GoogleLink v-if="wish.googleId" :id="wish.googleId" :title="wish.title" />
-      </div>
-    </div>
-    <div v-if="isOwn" class="buttons">
-      <IconButton :label="`Edit the links of “${wish.title}”`" @click="emit('edit')">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-          <path d="m4 20 1-4L16.500 4.500l3 3L8 19z" />
-        </svg>
-      </IconButton>
-      <IconButton :label="`Put “${wish.title}” on your shelf`" @click="emit('shelve')">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-          <path d="M5.500 4v13M10 4v13M14.200 4.500 18 17M3 20.500h18" />
-        </svg>
-      </IconButton>
-    </div>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <div class="links">
-      <a
-        v-for="[shop, link] in [['Amazon', wish.amazon], ['Thalia', wish.thalia]]"
-        :key="shop"
-        :href="link"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        {{ shop }}<span class="hidden">: {{ wish.title }}</span>
-        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
-          <path
-            d="M10 13a5 5 0 0 0 7.500.500l3-3a5 5 0 0 0-7-7l-1.700 1.700M14 11a5 5 0 0 0-7.500-.500l-3 3a5 5 0 0 0 7 7l1.700-1.700"
+    <!-- One element around everything, which gets lower when the row goes away. -->
+    <div class="whole">
+      <SwipeRow :left="left" :right="right">
+        <div class="row" :class="{ chosen }">
+          <BookCover class="cover" :title="wish.title" :url="wish.coverUrl" :searching="false" />
+          <div class="text">
+            <!-- Can be clicked anywhere in the row. The links can't be inside of it. -->
+            <button
+              v-if="isOwn"
+              type="button"
+              class="open"
+              :aria-label="`Edit the links of “${wish.title}”`"
+              @click="$event.detail < 2 && emit('edit')"
+            >
+              <strong>{{ wish.title }}</strong>
+            </button>
+            <strong v-else>{{ wish.title }}</strong>
+            <small>{{ wish.author }}</small>
+            <div class="facts">
+              <small v-if="wish.pages">{{ wish.pages }} {{ wish.pages === 1 ? 'page' : 'pages' }}</small>
+              <GoogleLink v-if="wish.googleId" :id="wish.googleId" :title="wish.title" />
+            </div>
+            <div class="links">
+              <a
+                v-for="[shop, link] in [['Amazon', wish.amazon], ['Thalia', wish.thalia]]"
+                :key="shop"
+                :href="link"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {{ shop }}<span class="hidden">: {{ wish.title }}</span>
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                  <path
+                    d="M10 13a5 5 0 0 0 7.500.500l3-3a5 5 0 0 0-7-7l-1.700 1.700M14 11a5 5 0 0 0-7.500-.500l-3 3a5 5 0 0 0 7 7l1.700-1.700"
+                  />
+                </svg>
+              </a>
+            </div>
+          </div>
+          <DotsButton
+            v-if="isOwn"
+            :label="`More for “${wish.title}”`"
+            :aria-expanded="Boolean(chosen)"
+            @click="$event.detail < 2 && emit('menu')"
           />
-        </svg>
-      </a>
+        </div>
+      </SwipeRow>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
     </div>
   </li>
 </template>
 
+<style scoped src="./listRow.css"></style>
 <style scoped>
 li {
   display: grid;
-  column-gap: 14px;
-  grid-template:
-    'picture text buttons' auto
-    'picture text error' 1fr
-    'picture links links' auto / 56px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
 }
 
-.picture {
-  grid-area: picture;
+/* As far apart as in the list of all books. */
+li:not(:last-child) {
+  padding-bottom: 2px;
 }
 
-.text {
-  display: grid;
-  align-content: start;
-  grid-area: text;
-  line-height: 1.35;
+.whole {
+  min-height: 0;
 }
 
-li:not(:has(.buttons)) .text {
-  grid-column-end: -1;
+.row {
+  position: relative;
+  padding: 8px 0 8px 8px;
+  gap: 16px;
 }
 
-strong,
-.author {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow-wrap: anywhere;
+.open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  line-height: inherit;
+  text-align: left;
 }
 
-.author {
-  -webkit-line-clamp: 2;
+.open::after {
+  position: absolute;
+  border-radius: 12px;
+  content: '';
+  inset: 0;
+}
+
+.open:focus-visible {
+  outline: none;
+}
+
+.open:focus-visible::after {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }
 
 .facts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  margin-top: 2px;
   column-gap: 12px;
 }
 
-small {
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-  white-space: nowrap;
+.facts small {
+  margin: 0;
 }
 
-/* Easy to hit without needing more room than its text. */
-.facts a {
-  margin-block: -12.5px;
-}
-
-/* Its frame would be behind the links to the shops otherwise. */
-.facts a:focus-visible {
+/* Above the button that fills the row. */
+.facts a,
+.links a,
+.dots {
   position: relative;
   z-index: 1;
 }
 
-.buttons {
-  display: flex;
-  gap: 8px;
-  grid-area: buttons;
-}
-
-/* Exactly below the buttons, whose column it does not make wider. */
-p {
-  width: 0;
-  min-width: 100%;
-  margin: 6px 0 0;
-  color: var(--color-danger);
-  font-size: 0.875rem;
-  grid-area: error;
-  line-height: 1.2;
-  text-align: center;
-  text-wrap: balance;
+/* Easy to hit without needing more room than its text. */
+.facts a {
+  margin-block: -13px;
 }
 
 .links {
-  /* Can be hit where the link to Google above it would be in the way. */
-  position: relative;
   display: flex;
-  column-gap: 24px;
-  grid-area: links;
+  margin-block: -4px -10px;
+  column-gap: 20px;
 }
 
 .links a {
   display: inline-flex;
-  min-height: 44px;
+  min-height: 40px;
   align-items: center;
   border-radius: 4px;
   color: var(--color-accent);
+  font-size: 0.875rem;
   font-weight: 600;
   gap: 6px;
   text-decoration: none;
@@ -165,7 +176,7 @@ p {
   }
 }
 
-svg {
+.links svg {
   flex: none;
   fill: none;
   stroke: currentColor;
@@ -174,25 +185,49 @@ svg {
   stroke-width: 2;
 }
 
-/* The title needs the space more. */
+.dots {
+  margin: 0 4px 0 -12px;
+}
+
+/* The links would reach below the dots. */
 @media (max-width: 350px) {
-  li {
-    grid-template-areas:
-      'picture text buttons'
-      'picture error error'
-      'picture links links';
+  .links svg {
+    display: none;
   }
+}
 
-  .buttons {
-    flex-direction: column;
-  }
+/* The row slides away to the side to which it can be dragged for the same, and the others close the gap. */
+.rows-leave-active {
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    grid-template-rows 0.25s ease-out 0.05s,
+    padding 0.25s ease-out 0.05s,
+    opacity 0.25s;
+}
 
-  p {
-    text-align: right;
-  }
+.rows-leave-active .whole {
+  transition: translate 0.25s ease-in;
+}
 
-  .links {
-    column-gap: 18px;
+li.rows-leave-to {
+  padding: 0;
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.rows-leave-to.to-left .whole {
+  translate: -100%;
+}
+
+.rows-leave-to.to-right .whole {
+  translate: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rows-leave-active,
+  .rows-leave-active .whole {
+    transition: none;
   }
 }
 </style>

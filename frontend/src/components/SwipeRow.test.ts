@@ -197,3 +197,20 @@ it('does nothing else than what it says', async () => {
   await letGo()
   expect(run.right).not.toHaveBeenCalled()
 })
+
+it.each([true, false])('waits where it is if the row may leave the list, and only goes back if it stays (it leaves: %s)', async (isLeaving) => {
+  isCalm = false
+  let answer!: (isLeaving: boolean) => void
+  const run = () => new Promise<boolean>((resolve) => (answer = resolve))
+  const { drag, letGo, at, field } = open({ left: { ...left, leaves: true, run } })
+  await drag(-88)
+  await letGo()
+  expect([at(), field()]).toEqual([-88, 'Remove'])
+  // Nothing else can be done with it until then.
+  await drag(-20)
+  expect(at()).toBe(-88)
+  answer(isLeaving)
+  await flushPromises()
+  expect(at()).toBe(isLeaving ? -88 : 0)
+  expect(animate).toHaveBeenCalledTimes(isLeaving ? 0 : 1)
+})

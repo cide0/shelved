@@ -1,6 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Wish } from '../../../shared/wishes.ts'
+import { roomCheck } from '../room.ts'
 import { addDialogs } from './testDialog.ts'
 import WishlistOverlay from './WishlistOverlay.vue'
 
@@ -28,6 +29,8 @@ beforeEach(() => {
     'GET /api/wishlist': json(200, [wish(3, 'Momo'), wish(2, 'Emma'), wish(1, 'Faust')]),
     'GET /api/shelves/8/wishlist': json(200, [wish(9, 'Dune')]),
     'DELETE /api/wishlist/2': () => new Response(null, { status: 204 }),
+    'POST /api/wishlist/2/shelf': json(201, { id: 72 }),
+    'POST /api/wishlist/3/shelf': json(201, { id: 73 }),
   }
   fetchMock.mockClear()
   vi.stubGlobal('fetch', fetchMock)
@@ -36,28 +39,35 @@ afterEach(() => vi.unstubAllGlobals())
 
 const anna = { id: 8, username: 'anna', picture: null }
 
-async function open(props = {}) {
-  const page = mount(WishlistOverlay, { attachTo: document.body, props })
+async function open(props = {}, provide = {}) {
+  const page = mount(WishlistOverlay, { attachTo: document.body, props, global: { provide } })
   await flushPromises()
   const button = (label: string) =>
     page.findAll('button').find((button) => (button.attributes('aria-label') ?? button.text()) === label)!
+  const click = async (label: string) => {
+    button(label).element.focus()
+    button(label).element.click()
+    await flushPromises()
+  }
   return {
     page,
     button,
+    click,
+    /** With the dots of a book. */
+    choose: async (title: string, entry: string) => {
+      await click(dots(title))
+      await click(entry)
+    },
     title: () => page.get('h2').text(),
     names: () => page.findAll('li strong').map((name) => name.text()),
     errors: () => page.findAll('[role="alert"]').map((error) => error.text()),
     focused: () => document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.textContent.trim(),
     listIsHidden: () => page.get('ul').element.parentElement!.style.display === 'none',
-    click: async (label: string) => {
-      button(label).element.focus()
-      button(label).element.click()
-      await flushPromises()
-    },
   }
 }
 const edit = (title: string) => `Edit the links of “${title}”`
-const shelve = (title: string) => `Put “${title}” on your shelf`
+const dots = (title: string) => `More for “${title}”`
+const posts = () => fetchMock.mock.calls.flatMap(([path, options]) => (options?.method === 'POST' ? [path] : []))
 
 describe('the list', () => {
   it('shows each book with its links, which open safely in a new tab', async () => {
@@ -155,28 +165,173 @@ describe('the covers', () => {
   })
 })
 
-describe('putting a book on the shelf', () => {
-  it('hands it over, and only one at a time', async () => {
-    let finish = (_response: Response) => {}
-    answers['POST /api/wishlist/2/shelf'] = () => new Promise((resolve) => (finish = resolve))
-    const { page, click } = await open()
-    await click(shelve('Emma'))
-    await click(shelve('Emma'))
-    await click(shelve('Momo'))
-    expect(fetchMock.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(1)
-    finish(Response.json({ id: 77 }, { status: 201 }))
-    await flushPromises()
-    expect(page.emitted('shelved')).toEqual([[{ id: 77 }]])
+describe('the menu of a book', () => {
+  it('has the same dots as the list of all books, and gives the focus back to them', async () => {
+    const { page, button, click, focused } = await open()
+    await click(dots('Emma'))
+    expect(button(dots('Emma')).attributes('aria-expanded')).toBe('true')
+    const menu = page.findAll('dialog')[1]!
+    expect(menu.get('h2').text()).toBe('Emma')
+    expect(menu.findAll('button:not([aria-label])').map((entry) => entry.text())).toEqual([
+      'Add to shelf',
+      'Edit',
+      'Remove from wishlist',
+    ])
+    await menu.trigger('cancel')
+    expect(page.findAll('dialog')).toHaveLength(1)
+    expect(focused()).toBe(dots('Emma'))
   })
 
-  it('says next to the book that the shelf is full', async () => {
+  it('opens the links', async () => {
+    const { choose, click, title, focused } = await open()
+    await choose('Emma', 'Edit')
+    expect(title()).toBe('Edit links')
+    expect(focused()).toBe('Edit links')
+    await click('Back')
+    expect(focused()).toBe(edit('Emma'))
+  })
+
+  it('removes the book, and the focus goes on in the next row', async () => {
+    const { choose, focused, names } = await open()
+    await choose('Emma', 'Remove from wishlist')
+    expect(names()).toEqual(['Momo', 'Faust'])
+    expect(focused()).toBe(dots('Faust'))
+  })
+
+  it('says in the row why the book could not be removed, until its menu opens again', async () => {
+    answers['DELETE /api/wishlist/2'] = json(404, { errors: { form: 'This book is no longer on your wishlist.' } })
+    const { page, choose, click, errors, focused } = await open()
+    await choose('Emma', 'Remove from wishlist')
+    expect(page.findAll('li')[1]!.get('[role="alert"]').text()).toBe('This book is no longer on your wishlist.')
+    expect(focused()).toBe(dots('Emma'))
+    await click(dots('Emma'))
+    expect(errors()).toEqual([])
+  })
+
+  it('does not let its double click reach the row behind it', async () => {
+    const { page, choose, title } = await open()
+    await choose('Emma', 'Remove from wishlist')
+    page.get('li .open').element.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    await flushPromises()
+    expect(title()).toBe('Wishlist')
+  })
+})
+
+describe('dragging a row on a phone', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    Element.prototype.setPointerCapture = vi.fn()
+  })
+  afterEach(() => void Reflect.deleteProperty(Element.prototype, 'setPointerCapture'))
+
+  /** From its link to Amazon, and with the click that the browser may send afterwards. */
+  async function drag(page: Awaited<ReturnType<typeof open>>['page'], row: number, way: number) {
+    const link = page.findAll('li')[row]!.get('.links a').element
+    const finger = (name: string, clientX: number) =>
+      link.dispatchEvent(new PointerEvent(name, { bubbles: true, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX }))
+    finger('pointerdown', 0)
+    finger('pointermove', Math.sign(way) * 10)
+    finger('pointermove', way)
+    await flushPromises()
+    const field = page.find('.field')
+    const text = field.exists() ? field.text() : undefined
+    finger('pointerup', way)
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })
+    link.dispatchEvent(click)
+    await flushPromises()
+    return { text, isOpened: !click.defaultPrevented }
+  }
+
+  it('to the right puts the book on the shelf, and to the left removes it', async () => {
+    const { page, names, title } = await open()
+    expect(await drag(page, 1, 120)).toEqual({ text: 'Add to shelf', isOpened: false })
+    expect(page.emitted('shelved')).toEqual([[{ id: 72 }]])
+    expect(names()).toEqual(['Momo', 'Faust'])
+    answers['DELETE /api/wishlist/1'] = () => new Response(null, { status: 204 })
+    expect(await drag(page, 1, -120)).toEqual({ text: 'Remove', isOpened: false })
+    expect([names(), title()]).toEqual([['Momo'], 'Wishlist'])
+  })
+
+  it('does nothing if it is let go too early, or on the wishlist of a friend', async () => {
+    const own = await open()
+    await drag(own.page, 1, 60)
+    expect(own.names()).toHaveLength(3)
+    const { page, names } = await open({ friend: anna })
+    expect((await drag(page, 0, 120)).text).toBeUndefined()
+    expect(names()).toEqual(['Dune'])
+    expect(posts()).toEqual([])
+  })
+})
+
+describe('putting a book on the shelf', () => {
+  it('hands it over and stays open, with the focus in the next row', async () => {
+    const { page, choose, focused, names } = await open()
+    await choose('Emma', 'Add to shelf')
+    expect(page.emitted('shelved')).toEqual([[{ id: 72 }]])
+    expect(page.emitted('close')).toBeUndefined()
+    expect(names()).toEqual(['Momo', 'Faust'])
+    expect(focused()).toBe(dots('Faust'))
+    expect(page.text()).toContain('“Emma” is on your shelf now.')
+  })
+
+  it('sends several one after the other, each only once, and checks the room again for each', async () => {
+    let finish = (_response: Response) => {}
+    answers['POST /api/wishlist/2/shelf'] = () => new Promise((resolve) => (finish = resolve))
+    const forNew = vi.fn(async () => undefined)
+    const { page, choose, names, focused } = await open({}, { [roomCheck as symbol]: { forNew } })
+    await choose('Emma', 'Add to shelf')
+    await choose('Emma', 'Add to shelf')
+    await choose('Momo', 'Add to shelf')
+    expect(posts()).toEqual(['/api/wishlist/2/shelf'])
+    expect(forNew).toHaveBeenCalledTimes(1)
+    expect(names()).toHaveLength(3)
+    finish(Response.json({ id: 72 }, { status: 201 }))
+    await flushPromises()
+    expect(posts()).toEqual(['/api/wishlist/2/shelf', '/api/wishlist/3/shelf'])
+    expect(forNew).toHaveBeenCalledTimes(2)
+    expect(page.emitted('shelved')).toEqual([[{ id: 72 }], [{ id: 73 }]])
+    expect(names()).toEqual(['Faust'])
+    expect(focused()).toBe(dots('Faust'))
+  })
+
+  it('leaves the focus where the user is in the meantime', async () => {
+    let finish = (_response: Response) => {}
+    answers['POST /api/wishlist/2/shelf'] = () => new Promise((resolve) => (finish = resolve))
+    const { choose, click, title, focused } = await open()
+    await choose('Emma', 'Add to shelf')
+    await click(edit('Momo'))
+    finish(Response.json({ id: 72 }, { status: 201 }))
+    await flushPromises()
+    expect([title(), focused()]).toEqual(['Edit links', 'Edit links'])
+  })
+
+  it('waits with the row until the menu of another one is closed', async () => {
+    let finish = (_response: Response) => {}
+    answers['POST /api/wishlist/2/shelf'] = () => new Promise((resolve) => (finish = resolve))
+    const { page, choose, click, names, focused } = await open()
+    await choose('Emma', 'Add to shelf')
+    await click(dots('Faust'))
+    finish(Response.json({ id: 72 }, { status: 201 }))
+    await flushPromises()
+    expect(page.emitted('shelved')).toHaveLength(1)
+    expect(names()).toHaveLength(3)
+    await page.findAll('dialog')[1]!.trigger('cancel')
+    await flushPromises()
+    expect(names()).toEqual(['Momo', 'Faust'])
+    expect(focused()).toBe(dots('Faust'))
+  })
+
+  it('says next to the book that the shelf is full, and goes on with the next one', async () => {
     answers['POST /api/wishlist/2/shelf'] = json(409, { errors: { form: 'Your shelf is full.' } })
-    const { page, click, names } = await open()
-    await click(shelve('Emma'))
+    const { page, choose, names } = await open()
+    await choose('Emma', 'Add to shelf')
     expect(page.findAll('li')[1]!.get('[role="alert"]').text()).toBe('Your shelf is full.')
     expect(page.findAll('[role="alert"]')).toHaveLength(1)
     expect(names()).toHaveLength(3)
     expect(page.emitted('shelved')).toBeUndefined()
+    await choose('Momo', 'Add to shelf')
+    expect(names()).toEqual(['Emma', 'Faust'])
+    expect(page.findAll('li')[0]!.find('[role="alert"]').exists()).toBe(true)
   })
 })
 

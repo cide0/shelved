@@ -94,11 +94,11 @@ const overhang = computed(() => overhangOf(look.value))
 const missing = ref<string>()
 /** The book that was added last. */
 const added = shallowRef<Book>()
-/** Its id, as long as it has a frame. The next click or tap takes the frame away. */
-const framed = ref<number>()
-function showAsNew(book: Book) {
-  added.value = book
-  framed.value = book.id
+/** The ids of new books, as long as they have a frame. The next click or tap takes the frames away. */
+const framed = ref<number[]>([])
+function showAsNew(...news: Book[]) {
+  added.value = news.at(-1) ?? added.value
+  framed.value = [...framed.value, ...news.map(({ id }) => id)]
 }
 
 /** Changes with every book that is added, edited or deleted here. */
@@ -138,8 +138,8 @@ async function load(distant = false) {
         if (isOld()) return
         showTop(topBooks)
         showBooks(keepPlaces(books))
-        if (addedOnVisit.value) showAsNew(addedOnVisit.value)
-        addedOnVisit.value = undefined
+        showAsNew(...addedOnVisit.value.filter((book) => books.some(({ id }) => id === book.id)))
+        addedOnVisit.value = []
       })
   // A newer answer is on its way, or needed as something else has changed the shelf since then.
   if (own !== loads || isInTheWay()) return
@@ -412,30 +412,31 @@ function openWishlist(what: typeof wishlist.value = {}) {
   wishlist.value = what
 }
 
-function showNew(book: Book) {
-  adding.value = false
-  wishlist.value = undefined
-  if (isVisit) {
-    addedOnVisit.value = book
-    return void router.push('/')
-  }
+let isGone = false
+onUnmounted(() => (isGone = true))
+/** The user may have closed the window and be doing something else, so the book only appears on the shelf. */
+function addLate(book: Book) {
+  // The own shelf loads its books when it is opened.
+  if (isVisit) return void (addedOnVisit.value = [...addedOnVisit.value, book])
+  if (isGone) return
   showAsNew(book)
-  search.value = ''
   changes++
   showBooks([...books.value, book])
+}
+
+/** From the wishlist, which stays open on top of the shelf. */
+function showNew(book: Book) {
+  addLate(book)
+  if (isVisit) return
+  search.value = ''
   // It may be somewhere else than where the user has zoomed in.
   area.value?.showStart()
 }
 
-let isGone = false
-onUnmounted(() => (isGone = true))
-/** The user has closed the window and may be doing something else, so the book only appears on the shelf. */
-function addLate(book: Book) {
-  // The own shelf loads its books when it is opened.
-  if (isVisit || isGone) return
-  showAsNew(book)
-  changes++
-  showBooks([...books.value, book])
+function showAdded(book: Book) {
+  adding.value = false
+  showNew(book)
+  if (isVisit) void router.push('/')
 }
 
 /** Its place is only known here for sure, as the last move may not be saved yet. */
@@ -474,22 +475,23 @@ function press(event: PointerEvent) {
   if (!(event.target as Element).closest('.view')) shelfBooks.value?.letGo()
 }
 
-/** The latest press with the mouse or one finger, and which book had the frame at that time. */
-let pressed: { framed?: number; x: number; y: number; onShelf: boolean } | undefined
+/** The latest press with the mouse or one finger, and which books had a frame at that time. */
+let pressed: { framed: number[]; x: number; y: number; onShelf: boolean } | undefined
 function notePress({ target, isPrimary, button, clientX: x, clientY: y }: PointerEvent) {
   const onShelf = target instanceof Element && Boolean(target.closest('.view'))
-  pressed = isPrimary && !button ? { framed: framed.value, x, y, onShelf } : undefined
+  // The new books are behind the wishlist, so the user hasn't seen them yet.
+  pressed = isPrimary && !button && !wishlist.value ? { framed: framed.value, x, y, onShelf } : undefined
 }
 /** A book that has only appeared during the press keeps its frame. */
 function endFrame() {
-  if (pressed?.framed === framed.value) framed.value = undefined
+  framed.value = framed.value.filter((id) => !pressed?.framed.includes(id))
 }
 /** Not by a click, as phones send none for a mere text. On the shelf, only the taps count, see ZoomArea. */
 function release({ clientX, clientY }: PointerEvent) {
   if (pressed && !pressed.onShelf && Math.hypot(clientX - pressed.x, clientY - pressed.y) < 10) endFrame()
 }
 /** Only a click with the keyboard has no detail. */
-const click = ({ detail }: MouseEvent) => void (detail || (framed.value = undefined))
+const click = ({ detail }: MouseEvent) => void (detail || wishlist.value || (framed.value = []))
 // Something is carried, which is not a tap.
 watch(() => shelfBooks.value?.held, (held) => held && endFrame())
 // Overlays are not always inside of the page, and some clicks are stopped on their way.
@@ -621,7 +623,7 @@ onUnmounted(() => {
       :is-shelf-full="!isVisit && isFull"
       :add-late="addLate"
       @close="adding = false"
-      @added="showNew"
+      @added="showAdded"
       @wished="(wish) => openWishlist({ added: wish })"
     />
     <TopBooksOverlay

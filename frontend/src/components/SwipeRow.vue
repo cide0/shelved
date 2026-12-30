@@ -11,6 +11,8 @@ export type SwipeAction = {
   icon: string
   /** The color once letting go does it. "plain" is for taking something back, "danger" for removing. */
   color: 'accent' | 'plain' | 'danger'
+  /** If it returns a promise of true, the row leaves the list. It waits where it is, and only goes back otherwise. */
+  leaves?: boolean
   run: () => unknown
 }
 
@@ -85,29 +87,36 @@ function follow(moved: number) {
   mover.value!.style.transform = `translateX(${x}px)`
 }
 
-function letGo({ pointerId }: PointerEvent) {
+async function letGo({ pointerId }: PointerEvent) {
   if (start?.pointerId === pointerId) start = undefined
   if (drag?.pointerId !== pointerId) return
+  drag = undefined
   // In the meantime, something else may be possible than what the field says.
   const now = shown.value?.side === 'right' ? right : left
-  if (isArmed.value && now?.text === shown.value!.action.text) now.run()
+  if (isArmed.value && now?.text === shown.value!.action.text) {
+    const result = now.run()
+    if (now.leaves && (await result)) return
+  }
   void goBack()
 }
 
 function cancel({ pointerId }: PointerEvent) {
   if (start?.pointerId === pointerId) start = undefined
-  if (drag?.pointerId === pointerId) void goBack()
+  if (drag?.pointerId !== pointerId) return
+  drag = undefined
+  void goBack()
 }
 
 async function goBack() {
+  // The list may have been closed in the meantime.
+  if (!mover.value) return
   const from = x
-  drag = undefined
   x = 0
-  mover.value!.style.transform = ''
+  mover.value.style.transform = ''
   if (from && !isCalm()) {
     const steps = [{ transform: `translateX(${from}px)` }, { transform: 'none' }]
     // It is also over when the row disappears.
-    await mover.value!.animate(steps, { duration: 300, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }).finished.catch(() => {})
+    await mover.value.animate(steps, { duration: 300, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }).finished.catch(() => {})
   }
   isMoving.value = isArmed.value = false
   shown.value = undefined

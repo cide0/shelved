@@ -5,8 +5,8 @@ import { json, call } from './session.ts'
 import type { Pose } from '../../shared/shelf.ts'
 import type { AtGoogle, Book, BookForm, Cover, MovedBook, Opinion, OwnBooks, SearchResult } from '../../shared/books.ts'
 
-/** A book that was added while the user visited a friend. The own shelf shows it as new. */
-export const addedOnVisit = shallowRef<Book>()
+/** Books that were added while the user visited a friend. The own shelf shows them as new. */
+export const addedOnVisit = shallowRef<Book[]>([])
 
 /** Hands over the books of the user, and how their shelf looks. */
 export const loadBooks = (use: (own: OwnBooks) => void) => call('/books', undefined, use)

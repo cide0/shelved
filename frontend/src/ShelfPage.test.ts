@@ -61,7 +61,8 @@ beforeEach(() => {
       return requestAnswer()
     }
     if (path === '/api/wishlist/3/shelf') return Response.json({ ...stored[0], id: 98 }, { status: 201 })
-    if (path.endsWith('/wishlist')) return Response.json([wish])
+    if (path === '/api/wishlist/4/shelf') return Response.json({ ...stored[0], id: 97 }, { status: 201 })
+    if (path.endsWith('/wishlist')) return Response.json([wish, { ...wish, id: 4, title: 'Faust' }])
     if (path === '/api/shelves/8') return Response.json({ owner: { id: 8, username: 'Anna', picture: null }, books: stored, shelf: look, borrowing })
     if (path === '/api/books' && options?.method === 'POST') return Response.json({ ...stored[0], id: 99 }, { status: 201 })
     if (path !== '/api/books/poses') return Response.json(path === '/api/books' ? { books: stored, shelf: look } : stored)
@@ -767,18 +768,61 @@ describe('the number of books', () => {
 
 const titles = (page: Awaited<ReturnType<typeof open>>['page']) => page.findAll('dialog h2').map((title) => title.text())
 
+/** The own one. */
+async function openWishlist(page: Awaited<ReturnType<typeof open>>['page']) {
+  await page.get('.menu > button').trigger('click')
+  await page.findAll('.menu li button').find((button) => button.text() === 'Wishlist')!.trigger('click')
+  await flushPromises()
+}
+async function shelve(page: Awaited<ReturnType<typeof open>>['page'], title: string) {
+  await page.get(`[aria-label="More for “${title}”"]`).trigger('click')
+  await page.findAll('dialog button').find((button) => button.text() === 'Add to shelf')!.trigger('click')
+  await flushPromises()
+}
+
 describe('the wishlist', () => {
-  it('opens from the menu, and a book from it is highlighted on the shelf', async () => {
-    const { page } = await open()
-    await page.get('.menu > button').trigger('click')
-    await page.findAll('.menu li button').find((button) => button.text() === 'Wishlist')!.trigger('click')
-    await flushPromises()
+  it('stays open, and all books from it have a frame until the first click after it was closed', async () => {
+    const { page, tap } = await open()
+    await openWishlist(page)
     expect(titles(page)).toEqual(['Wishlist'])
-    await page.get('[aria-label="Put “Emma” on your shelf"]').trigger('click')
-    await flushPromises()
+    const framed = () => page.getComponent(ShelfBooks).props('added')
+    const press = (place: string) => {
+      const { element } = page.get(place)
+      for (const type of ['pointerdown', 'pointerup']) {
+        element.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true }))
+      }
+      element.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+      return flushPromises()
+    }
+    await shelve(page, 'Emma')
+    await press('dialog h2')
+    await shelve(page, 'Faust')
+    expect(titles(page)).toEqual(['Wishlist'])
+    expect(page.get('.count').text()).toContain('24 / 50')
+    await press('dialog [aria-label="Close"]')
     expect(titles(page)).toEqual([])
-    expect(page.getComponent(ShelfBooks).props('added')).toBe(98)
-    expect(page.get('.count').text()).toContain('23 / 50')
+    expect(framed()).toEqual([98, 97])
+    expect(page.findAll('.new')).toHaveLength(2)
+    await tap(500, 270)
+    expect(framed()).toEqual([])
+    expect(page.findAll('.new')).toHaveLength(0)
+  })
+
+  it('of the user stays open on the shelf of a friend, and the own shelf shows the new books later', async () => {
+    const { page } = await open('8')
+    await page.get('[aria-label="Add a book"]').trigger('click')
+    page.getComponent(AddBookOverlay).vm.$emit('wished', wish)
+    await flushPromises()
+    await shelve(page, 'Emma')
+    await shelve(page, 'Faust')
+    expect(titles(page)).toEqual(['Wishlist'])
+    expect(page.findAll('[aria-label="Books"] li')).toHaveLength(22)
+    page.unmount()
+    stored = [...books, { ...books[0]!, id: 98 }, { ...books[0]!, id: 97 }]
+    const own = await open()
+    expect(own.page.getComponent(ShelfBooks).props('added')).toEqual([98, 97])
+    own.page.unmount()
+    expect((await open()).page.getComponent(ShelfBooks).props('added')).toEqual([])
   })
 
   it.each(['wishlist', 'plus'])('shows a book on the shelf even if the window (%s) was closed before it arrived', async (from) => {
@@ -786,10 +830,8 @@ describe('the wishlist', () => {
     slow = new Promise((resolve) => (arrive = resolve))
     const { page } = await open()
     if (from === 'wishlist') {
-      await page.get('.menu > button').trigger('click')
-      await page.findAll('.menu li button').find((button) => button.text() === 'Wishlist')!.trigger('click')
-      await flushPromises()
-      await page.get('[aria-label="Put “Emma” on your shelf"]').trigger('click')
+      await openWishlist(page)
+      await shelve(page, 'Emma')
     } else {
       await page.get('[aria-label="Add a book"]').trigger('click')
       await page.findAll('dialog button').find((button) => button.text() === 'Type it in')!.trigger('click')
@@ -803,7 +845,7 @@ describe('the wishlist', () => {
     arrive()
     await flushPromises()
     expect(titles(page)).toEqual([])
-    expect(page.getComponent(ShelfBooks).props('added')).toBe(from === 'wishlist' ? 98 : 99)
+    expect(page.getComponent(ShelfBooks).props('added')).toEqual([from === 'wishlist' ? 98 : 99])
     expect(page.get('.count').text()).toContain('23 / 50')
     expect(page.get<HTMLInputElement>('.search input').element.value).toBe('book 1')
   })
@@ -813,7 +855,7 @@ describe('the wishlist', () => {
     await page.get('[aria-label="Anna’s wishlist"]').trigger('click')
     await flushPromises()
     expect(titles(page)).toEqual(['Anna’s wishlist'])
-    expect(page.findAll('.buttons')).toHaveLength(0)
+    expect(page.findAll('li .dots')).toHaveLength(0)
     await page.get('[aria-label="Close"]').trigger('click')
     await page.get('[aria-label="Add a book"]').trigger('click')
     const adding = page.getComponent(AddBookOverlay)
@@ -822,7 +864,7 @@ describe('the wishlist', () => {
     adding.vm.$emit('wished', wish)
     await flushPromises()
     expect(titles(page)).toEqual(['Wishlist'])
-    expect(page.findAll('.buttons')).toHaveLength(1)
+    expect(page.findAll('li .dots')).toHaveLength(2)
   })
 })
 

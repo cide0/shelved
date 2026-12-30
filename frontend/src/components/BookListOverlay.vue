@@ -272,6 +272,7 @@ defineExpose({
   </template>
 </template>
 
+<style scoped src="./listRow.css"></style>
 <style scoped>
 /* Like the number next to the title of the own shelf. */
 .count {
@@ -327,7 +328,7 @@ defineExpose({
   margin-top: 8px;
 }
 
-p {
+p[role='status'] {
   margin: 0;
   color: var(--color-text-muted);
   line-height: 1.4;
@@ -354,14 +355,7 @@ li {
   content-visibility: auto;
 }
 
-/* Two buttons that look like one row. */
-.row {
-  display: flex;
-  align-items: center;
-  border-radius: 12px;
-  transition: background-color 0.15s;
-}
-
+/* Next to the dots, but both look like one row. */
 .open {
   display: flex;
   min-width: 0;
@@ -384,51 +378,9 @@ li {
   outline-offset: -2px;
 }
 
-.chosen {
-  background: var(--color-surface-raised);
-}
-
-.row:has(.open:active) {
-  background: var(--color-surface-hover);
-}
-
 .dots {
   margin: 0 4px;
   scroll-margin-top: 104px;
-}
-
-li .error {
-  padding: 0 8px 8px 72px;
-  color: var(--color-danger);
-  font-size: 0.875rem;
-  line-height: 1.2;
-}
-
-.cover {
-  width: 48px;
-  flex: none;
-}
-
-.text {
-  min-width: 0;
-  flex: 1;
-  line-height: 1.3;
-}
-
-strong,
-small {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
-}
-
-small {
-  margin-top: 2px;
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-  -webkit-line-clamp: 1;
 }
 
 /* In a line of its own, also next to a short note about the loan. */
@@ -473,18 +425,8 @@ small {
 }
 
 @media (hover: hover) {
-  .row:hover:not(:has(.open:active)) {
-    background: var(--color-surface-raised);
-  }
-
   .muted .row:hover:not(:has(.open:active)) {
     background: color-mix(in srgb, var(--color-text) 5%, transparent);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .row {
-    transition: none;
   }
 }
 </style>
