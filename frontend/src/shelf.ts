@@ -72,8 +72,8 @@ export function headsFor(
 /** Around the box with the title and author, and its height with one line of each. */
 const infoMargin = 8
 const infoHeight = 66
-/** What the button for a request adds to it, with a text below. */
-export const requestHeight = 81
+/** What the button for a request adds to it, with a text below and the label of the request above. */
+export const requestHeight = 113
 /** The same for the line that says who has the book. */
 export const loanHeight = 36
 

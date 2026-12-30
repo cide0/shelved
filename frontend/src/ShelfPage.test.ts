@@ -168,6 +168,34 @@ describe('the mouse over a book', () => {
     expect(info()!.textContent).not.toContain('Currently reading')
   })
 
+  it('also says there if the user has asked a friend for it, as soon as that changes', async () => {
+    letTimePass()
+    borrowing = { available: [1, 2], asked: [2], isShelfFull: true }
+    stored = books.map((book) => (book.id === 2 ? { ...book, reading: 'now' as const } : book))
+    const { page, mouse, info } = await open('8')
+    const labels = () => [...info()!.querySelectorAll('.label:not(.gone)')].map((label) => label.textContent)
+    const name = (id: number) => page.findAll('[aria-label="Books"] li')[id]!.text()
+    const click = async () => {
+      info()!.querySelector('button')!.click()
+      await flushPromises()
+    }
+    await mouse(2, 'pointermove')
+    expect(labels()).toEqual(['Currently reading', 'Requested'])
+    expect(name(2)).toContain('Currently reading. Requested')
+    await click()
+    expect(labels()).toEqual(['Currently reading'])
+    expect(name(2)).not.toContain('Requested')
+  })
+
+  it('shows the label of a request with the click that sends it', async () => {
+    const { mouse, info } = await open('8')
+    await mouse(1, 'pointermove')
+    expect(info()!.textContent).not.toContain('Requested')
+    info()!.querySelector('button')!.click()
+    await flushPromises()
+    expect(info()!.querySelector('.label:not(.gone)')!.textContent).toBe('Requested')
+  })
+
   it('shows them at the same height for each board', async () => {
     const { mouse, height } = await open()
     const heights = []
@@ -296,6 +324,10 @@ describe('the title and author of a book', () => {
     expect(isTaken()).toBe(false)
     // Other than here, browsers don't send clicks to a disabled button at all.
     if (!isShelfFull) expect(requests).toEqual(['PUT 1'])
+    if (isShelfFull) return
+    // The new label has moved the button away from the second tap of a double tap.
+    await tapInfo()
+    expect(isTaken()).toBe(false)
   })
 
   it('are nothing for the mouse, also after a tap', async () => {

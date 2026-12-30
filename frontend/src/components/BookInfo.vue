@@ -1,15 +1,18 @@
 <script setup lang="ts">
 // Title and author of the highlighted book, if it is being read, who has it if it is lent, and on the shelf of a friend
-// the button to borrow it. It is not a part of the shelf, so it has the same size at every zoom. x is its middle on the screen, or the edge next
-// to the book if it is `beside` it. The rest comes from infoPlace.
-import { onMounted, useTemplateRef } from 'vue'
+// the button to borrow it, with a label once the user has asked for it. It is not a part of the shelf, so it has the
+// same size at every zoom. x is its middle on the screen, or the edge next to the book if it is `beside` it. The rest
+// comes from infoPlace.
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { Book } from '../../../shared/books.ts'
+import { sent } from '../bookSwipes.ts'
 import type { BorrowingHere } from '../borrowing.ts'
+import BookLabel from './BookLabel.vue'
 import LoanNote from './LoanNote.vue'
 import ReadingNote from './ReadingNote.vue'
 import RequestButton from './RequestButton.vue'
 
-const { room, tappable } = defineProps<{
+const { book, room, borrowing, tappable } = defineProps<{
   book: Book
   x: number
   y: number
@@ -37,6 +40,15 @@ const emit = defineEmits<{
 
 const box = useTemplateRef('box')
 
+const isAsked = computed(() => Boolean(borrowing?.isAsked(book.id)))
+/** The label keeps its place when the request is taken back, so that the button stays under the mouse or the finger. */
+const hasPlace = ref(isAsked.value)
+let askedAt = -Infinity
+watch(isAsked, () => {
+  hasPlace.value = true
+  askedAt = performance.now()
+})
+
 /** Where a tap on the box has started. The tap that shows the box may also end with a click on it, but starts before. */
 let start: PointerEvent | undefined
 function press(event: PointerEvent) {
@@ -48,6 +60,8 @@ function click({ target, clientX, clientY }: MouseEvent) {
   const from = start
   start = undefined
   if (!tappable || !from || (target as Element).closest('.request')) return
+  // The label has moved the button away from the second tap of a double tap.
+  if (performance.now() - askedAt < 500) return
   // A pen also clicks after a swipe.
   if (Math.hypot(clientX - from.clientX, clientY - from.clientY) < 9) emit('open', from)
 }
@@ -57,7 +71,9 @@ onMounted(() => {
   const { style } = box.value!
   // The button may get a text below it later.
   const hasText = !box.value!.querySelector('button') || box.value!.querySelector('[role="alert"]')
-  const tooHigh = () => box.value!.offsetHeight + (hasText ? 0 : 25) > room
+  // The same goes for the label of a request.
+  const later = (hasText ? 0 : 25) + (borrowing && !hasPlace.value ? 32 : 0)
+  const tooHigh = () => box.value!.offsetHeight + later > room
   for (let width = 320; tooHigh() && width < window.innerWidth + 40; width += 40) {
     style.setProperty('--width', `${width}px`)
   }
@@ -97,8 +113,11 @@ defineExpose({
       <!-- Screen readers find all of it in the list of the books. -->
       <p class="title" aria-hidden="true">{{ book.title }}</p>
       <p class="author" aria-hidden="true">{{ book.author }}</p>
-      <!-- In a line of its own, also next to a short note about the loan. -->
-      <div v-if="book.reading === 'now'" class="reading" aria-hidden="true"><ReadingNote /></div>
+      <!-- In a line of their own, also next to a short note about the loan. -->
+      <div v-if="book.reading === 'now' || hasPlace" class="labels" aria-hidden="true">
+        <ReadingNote v-if="book.reading === 'now'" />
+        <BookLabel v-if="hasPlace" :class="{ gone: !isAsked }" text="Requested" :icon="sent" />
+      </div>
       <LoanNote v-if="book.loan" class="loan" aria-hidden="true" :loan="book.loan" />
       <RequestButton v-if="borrowing" class="request" :book="book.id" :borrowing="borrowing" />
     </div>
@@ -113,7 +132,8 @@ defineExpose({
   top: var(--y);
   left: var(--x);
   width: max-content;
-  max-width: min(var(--width, 280px), 100vw - 2 * var(--gap));
+  /* Both labels fit next to each other. */
+  max-width: min(var(--width, 288px), 100vw - 2 * var(--gap));
   padding: 12px 16px;
   border-radius: 12px;
   background: var(--color-surface-raised);
@@ -148,11 +168,17 @@ defineExpose({
   -webkit-user-select: none;
 }
 
-.reading {
+.labels {
   display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.reading,
+.gone {
+  visibility: hidden;
+}
+
+.labels,
 .loan,
 .request {
   margin-top: 8px;

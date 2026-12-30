@@ -10,11 +10,13 @@ import type { Standing } from '../standing.ts'
 import { tipping, tippingTime } from '../tipping.ts'
 import BookSpine from './BookSpine.vue'
 
-const { item, pose, held } = defineProps<{
+const { item, pose, held, asked } = defineProps<{
   item: Standing
   pose: Pose
   /** In the user's hand, so it follows at once. */
   held: boolean
+  /** The user has asked a friend for it. */
+  asked: boolean
 }>()
 
 const seen = shallowRef(pose)
@@ -47,7 +49,9 @@ onUnmounted(() => cancelAnimationFrame(frame))
 
 const label = computed(() => {
   const { author, reading, loan } = item.book
-  return [` by ${author}`, reading === 'now' && 'Currently reading', loan && loanText(loan)].filter(Boolean).join('. ')
+  return [` by ${author}`, reading === 'now' && 'Currently reading', asked && 'Requested', loan && loanText(loan)]
+    .filter(Boolean)
+    .join('. ')
 })
 
 const style = computed(() => {

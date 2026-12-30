@@ -128,6 +128,8 @@ function lightSoon(item?: Standing) {
 }
 onUnmounted(stay)
 
+const isAsked = ({ book: { id } }: Standing) => borrowing.isAvailable(id) && borrowing.isAsked(id)
+
 const info = computed(() => {
   const item = itemWith(lit.value)
   if (!item || !screen.value) return
@@ -557,10 +559,12 @@ defineExpose({
         item.book.id === lit,
         item.book.id === picked,
         item.book.id === taken?.id,
+        isAsked(item),
       ]"
       :item="item"
       :pose="poseOf(item)"
       :held="item === held?.item"
+      :asked="isAsked(item)"
       :style="scaleFor(item)"
       :class="{
         new: added?.includes(item.book.id),
