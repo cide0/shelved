@@ -217,7 +217,7 @@ defineExpose({
       </form>
       <p role="status">{{ emptyText }}</p>
       <ul v-if="shown.length" ref="list">
-        <li v-for="book in shown" :key="book.id" :class="{ muted: book.loan || !book.owned }">
+        <li v-for="book in shown" :key="book.id">
           <SwipeRow v-bind="bookSwipes(book, actions, Boolean(friend))">
             <div class="row" :class="{ chosen: book === chosen }">
               <button type="button" class="open" @click="open(book, $event)">
@@ -343,7 +343,7 @@ ul {
   display: grid;
   margin: 0 -8px -12px;
   padding: 0;
-  /* Keeps the backgrounds of two grayed out rows apart. */
+  /* Keeps the backgrounds of two rows apart while the mouse goes from one to the next. */
   gap: 2px;
   grid-template-columns: minmax(0, 1fr);
   list-style: none;
@@ -395,38 +395,5 @@ li {
   margin-top: 4px;
   font-size: 0.875rem;
   gap: 6px;
-}
-
-/* A book that is lent, borrowed or not owned is grayed out. */
-.muted {
-  border-radius: 12px;
-  background: var(--color-surface-muted);
-}
-
-.muted .cover {
-  filter: grayscale(0.8) brightness(0.7);
-}
-
-.muted strong {
-  color: var(--color-text-muted);
-}
-
-/* Darker than its row, so that it stays easy to read. */
-.muted .labels > * {
-  background: var(--color-surface);
-}
-
-.muted .chosen {
-  background: color-mix(in srgb, var(--color-text) 5%, transparent);
-}
-
-.muted .row:has(.open:active) {
-  background: color-mix(in srgb, var(--color-text) 9%, transparent);
-}
-
-@media (hover: hover) {
-  .muted .row:hover:not(:has(.open:active)) {
-    background: color-mix(in srgb, var(--color-text) 5%, transparent);
-  }
 }
 </style>
