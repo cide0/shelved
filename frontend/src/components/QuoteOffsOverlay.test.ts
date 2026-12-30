@@ -1,5 +1,5 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { secondsPerQuote, type Progress, type QuoteOff, type Ranked, type Rival } from '../../../shared/quoteOffs.ts'
 import { refresh } from '../notifications.ts'
 import { user } from '../session.ts'
@@ -246,10 +246,42 @@ it('shows the result with both answers and the coins', async () => {
   expect(sent).toHaveLength(1)
 })
 
+it('marks what the user got right, and leads from each dot to its quote', async () => {
+  const scrollIntoView = vi.fn()
+  Element.prototype.scrollIntoView = scrollIntoView
+  onTestFinished(() => void Reflect.deleteProperty(Element.prototype, 'scrollIntoView'))
+  progress = {
+    id: 3,
+    state: 'finished',
+    current: null,
+    guessed: [
+      { text: 'One', right: 0, chosen: 0, theirs: 2 },
+      { text: 'Two', right: 1, chosen: null, theirs: 1 },
+    ],
+    result: { own: 1, theirs: 1, coins: 500, isPaid: true },
+  }
+  const { page } = await open(3)
+  const cards = page.findAll('.result li')
+  expect(cards.map((card) => card.classes('solved'))).toEqual([true, false])
+  const labelsOf = (group: string) => page.findAll(`[aria-label="${group}"] button`).map((dot) => dot.attributes('aria-label'))
+  expect(labelsOf('Your answers')).toEqual(['Quote 1: right', 'Quote 2: wrong'])
+  expect(labelsOf('Answers of Jonas')).toEqual(['Quote 1: wrong', 'Quote 2: right'])
+
+  await page.get('[aria-label="Your answers"] [aria-label="Quote 2: wrong"]').trigger('click')
+  await flushPromises()
+  expect(scrollIntoView.mock.contexts).toEqual([cards[1]!.element])
+  expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' })
+  expect(document.activeElement).toBe(cards[1]!.element)
+  expect(cards[1]!.classes('shown')).toBe(true)
+  await cards[1]!.trigger('animationend')
+  expect(cards[1]!.classes('shown')).toBe(false)
+})
+
 it('leaves out the answers of the friend as long as the round is not finished', async () => {
   progress = { id: 3, state: 'wait', current: null, guessed: [{ text: 'One', right: 0, chosen: 2 }], result: null }
   const { page } = await open(3)
   expect(page.findAll('.result .answers p').map((row) => row.text())).toEqual(['You: Momo'])
+  expect(page.findAll('.result .dots button').map((dot) => dot.attributes('aria-label'))).toEqual(['Quote 1: wrong'])
 })
 
 it('names the right books after the last answer, when the list is another one', async () => {

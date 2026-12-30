@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What came out of a quote off: the scores as soon as both have played, and every quote with its answers.
-import { computed } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import {
   daysToAccept,
   daysToPlay,
@@ -10,9 +10,11 @@ import {
   type Progress,
 } from '../../../shared/quoteOffs.ts'
 import { formatCoins } from '../coins.ts'
+import { isCalm } from '../device.ts'
 import { outcomeOf } from '../quoteOffs.ts'
 import BookCover from './BookCover.vue'
 import CoinIcon from './CoinIcon.vue'
+import QuoteOffDots from './QuoteOffDots.vue'
 
 const { progress, name } = defineProps<{
   progress: Progress
@@ -33,16 +35,43 @@ const answersTo = ({ chosen, theirs }: GuessedQuote) => [
   { who: 'You', book: chosen },
   ...(theirs === undefined ? [] : [{ who: name, book: theirs }]),
 ]
+
+const ownAnswers = computed(() => progress.guessed.map(({ chosen, right }) => chosen === right))
+const theirAnswers = computed(() => progress.guessed.map(({ theirs, right }) => theirs === right))
+
+// ---- From a dot to its quote ----
+
+const cards = useTemplateRef('cards')
+/** The quote that stands out for a moment. */
+const shown = ref<number>()
+async function show(quote: number) {
+  // Otherwise, a second click on the same dot would not start it again.
+  shown.value = undefined
+  await nextTick()
+  shown.value = quote
+  const card = cards.value![quote]!
+  card.focus({ preventScroll: true })
+  card.scrollIntoView({ block: 'start', behavior: isCalm() ? 'instant' : 'smooth' })
+}
 </script>
 
 <template>
   <div class="result">
     <h3>{{ heading }}</h3>
+    <QuoteOffDots v-if="!result && progress.guessed.length" label="Your answers" :answers="ownAnswers" @choose="show" />
     <template v-if="result">
       <div class="scores">
-        <p><strong>{{ result.own }}</strong>You</p>
+        <div>
+          <strong>{{ result.own }}</strong>
+          <QuoteOffDots label="Your answers" :answers="ownAnswers" @choose="show" />
+          <p>You</p>
+        </div>
         <span aria-hidden="true">:</span>
-        <p><strong>{{ result.theirs }}</strong>{{ name }}</p>
+        <div>
+          <strong>{{ result.theirs }}</strong>
+          <QuoteOffDots :label="`Answers of ${name}`" :answers="theirAnswers" @choose="show" />
+          <p>{{ name }}</p>
+        </div>
       </div>
       <p v-if="result.coins" class="coins"><CoinIcon />+{{ formatCoins(result.coins) }}<span class="hidden"> coins</span></p>
       <p v-else-if="!result.isPaid" class="note">You two had already earned your coins that day. This round counts for the leaderboard.</p>
@@ -51,7 +80,14 @@ const answersTo = ({ chosen, theirs }: GuessedQuote) => [
       {{ name }} has {{ daysToAccept }} days to accept, and then {{ daysToPlay }} {{ daysToPlay === 1 ? 'day' : 'days' }} to play. You get a notification with the result.
     </p>
     <ol v-if="progress.guessed.length">
-      <li v-for="(quote, i) in progress.guessed" :key="i">
+      <li
+        v-for="(quote, i) in progress.guessed"
+        :key="i"
+        ref="cards"
+        :class="{ solved: ownAnswers[i], shown: shown === i }"
+        tabindex="-1"
+        @animationend.self="shown = undefined"
+      >
         <!-- Empty lines would leave no room for the text. -->
         <blockquote>{{ quote.text.replace(/\s*\n\s*/g, '\n') }}</blockquote>
         <div class="book">
@@ -118,6 +154,23 @@ blockquote {
   line-height: 1.1;
 }
 
+/* On a phone, six dots only just fit beside each other. The size is that of the overlay. */
+@container (max-width: 400px) {
+  .scores {
+    gap: 0;
+  }
+}
+
+@container (max-width: 350px) {
+  .scores {
+    margin: 0 -12px;
+  }
+}
+
+.scores p {
+  padding: 0 8px;
+}
+
 .coins {
   display: flex;
   align-items: center;
@@ -144,12 +197,24 @@ ol {
 
 li {
   display: grid;
-  padding: 14px;
+  padding: 12px;
+  /* Can only be seen on those that the user got right. */
+  border: 2px solid transparent;
+  /* A bit of space above it, also where the whole overlay scrolls. */
+  scroll-margin-top: 6px;
   border-radius: 12px;
   background: var(--color-surface-raised);
   font-size: 0.875rem;
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
+}
+
+.solved {
+  border-color: var(--color-success);
+}
+
+.shown {
+  animation: stand-out 2s;
 }
 
 /* Looks like the quote in the game, so that it can't be taken for the book. */
@@ -240,5 +305,13 @@ blockquote {
 b {
   color: var(--color-text-muted);
   font-weight: 600;
+}
+
+/* Waits until the list has scrolled there. */
+@keyframes stand-out {
+  0%,
+  50% {
+    background: color-mix(in srgb, var(--color-surface-raised), var(--color-accent) 18%);
+  }
 }
 </style>
