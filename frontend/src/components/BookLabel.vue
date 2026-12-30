@@ -32,9 +32,14 @@ defineProps<{
   white-space: nowrap;
 }
 
-/* Puts the middle of the visible letters in the middle, not the one of the line. */
-.label > :last-child {
-  padding-bottom: 0.23em;
+/*
+ * In the font, the middle of the capitals is that of the line, and so level with the icon. On screens with big pixels,
+ * there would be half a pixel above the text, which some places round up and others down.
+ */
+@media (max-resolution: 1.4dppx) {
+  .label > :last-child {
+    padding-top: 1px;
+  }
 }
 
 svg {
