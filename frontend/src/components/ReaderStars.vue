@@ -29,14 +29,21 @@ const readers = computed(() => `${rating.count.toLocaleString('en')} ${rating.co
 .rating {
   position: relative;
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   font-variant-numeric: tabular-nums;
   gap: 4px;
   line-height: 1.3;
 }
 
+/*
+ * The middle of the star, 11.6 of 24 from its top, is at half the height of the digits. It stands on their baseline, and
+ * its margin keeps it from making the line taller.
+ */
 .star {
+  position: relative;
+  top: calc(16px * (24 - 11.6) / 24 - 0.5cap);
   flex: none;
+  margin-top: -4px;
   color: var(--color-badge);
 }
 
