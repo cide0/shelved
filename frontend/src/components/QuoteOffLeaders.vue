@@ -52,7 +52,6 @@ const scoreText = ({ wins, losses, ties }: Score) =>
           </div>
         </li>
       </ol>
-      <p class="note">Ties count as played, but not as won. Rounds against people you don’t know count too.</p>
     </template>
   </div>
 </template>
