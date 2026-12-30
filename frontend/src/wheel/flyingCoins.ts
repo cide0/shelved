@@ -5,7 +5,7 @@ import { isCalm } from '../device.ts'
 import { clinkLandings, clinkTwice, prepareClinks, spill } from './clinks.ts'
 import { drawCoin, drawWiggle, prepareCoin } from './coinPicture.ts'
 import type { Point } from './confetti.ts'
-import { clearCanvas, layerEmpty, raiseLayer, showFor, stayOnTop, track } from './layer.ts'
+import { clearCanvas, layerEmpty, raiseLayer, removeAfter, showFor, stayOnTop, track } from './layer.ts'
 
 const flightTime = 1050
 /** The part of the flight in which a coin bursts out of the place where it starts. */
@@ -205,7 +205,8 @@ function liftBalance(real: HTMLElement): { copy: HTMLElement; letGo: () => void 
   follow()
   return {
     copy,
-    letGo: () => showFor(copy, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 500, easing: 'ease-in' }),
+    // The canvas with the coin has to stay above it, as the coin in the copy is hidden while it wiggles.
+    letGo: () => removeAfter(copy, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 500, easing: 'ease-in' }),
   }
 }
 

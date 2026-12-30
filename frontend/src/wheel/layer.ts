@@ -40,6 +40,11 @@ export function track<Result>(effect: Promise<Result>): Promise<Result> {
 /** Shows an element in the layer until its animation is over. */
 export function showFor(element: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions) {
   layer!.append(element)
+  removeAfter(element, frames, options)
+}
+
+/** The same for one that is already there. It stays below everything that came after it. */
+export function removeAfter(element: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions) {
   void track(element.animate(frames, options).finished.then(() => element.remove()))
 }
 

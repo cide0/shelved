@@ -417,6 +417,26 @@ describe('coins that fly to the balance', () => {
     expect(document.querySelector('.wheel-effects')).toBeNull()
   })
 
+  it('never cover the coin that still wiggles after the last one has landed', async () => {
+    const { button, icon, earn } = await showBalance()
+    await earn(1500)
+    let hidden = 0
+    let hiddenAfterLanding = 0
+    for (let i = 0; i < 300; i++) {
+      await vi.advanceTimersByTimeAsync(16)
+      if (!icon.style.visibility) continue
+      hidden++
+      if (text(button) === '1,500 coins') hiddenAfterLanding++
+      // Only the canvas shows it now, so the copy of the balance has to stay below it.
+      const parts = [...document.querySelector('.wheel-effects')!.children]
+      const canvas = parts.findIndex((part) => part.matches('canvas.coin'))
+      expect(canvas).toBeGreaterThanOrEqual(0)
+      expect(parts.slice(canvas).some((part) => part.matches('.balance'))).toBe(false)
+    }
+    expect(hidden).toBeGreaterThan(hiddenAfterLanding)
+    expect(hiddenAfterLanding).toBeGreaterThan(10)
+  })
+
   it('don’t fly for the first balance or for less', async () => {
     const { button, earn } = await showBalance()
     await earn(700)
