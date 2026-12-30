@@ -53,25 +53,37 @@ button:focus-visible {
   outline-offset: calc(2px / var(--scale, 1));
 }
 
-/* As dark as the books that don't match a search. */
-.missed:not(.held) {
+/* As dark as the books that don't match a search. This and the shadow are not on the element that moves, see ShelfBooks:
+   a browser would work them out again with every step. */
+.missed:not(.held) > * {
   filter: brightness(0.3);
 }
 
 /* Above the picked book and the outline. */
 .held {
   z-index: 5;
-  filter: drop-shadow(0 14px 12px color-mix(in srgb, var(--color-shadow) 60%, transparent));
   scale: 1.06;
 }
 
-.held.blocked {
+.held > * {
+  filter: drop-shadow(0 14px 12px color-mix(in srgb, var(--color-shadow) 60%, transparent));
+}
+
+.held.blocked > * {
   filter: grayscale(0.7) opacity(0.65);
+}
+
+/* The flame of a candle does not need another layer in the one that is carried. */
+.layered :deep(.moving) {
+  will-change: auto;
 }
 
 @media (hover: hover) {
   li:not(.held):has(button:hover) {
     z-index: 1;
+  }
+
+  li:not(.held) button:hover {
     filter: brightness(1.1);
   }
 }
@@ -80,16 +92,17 @@ button:focus-visible {
   li {
     transition:
       translate 0.2s cubic-bezier(0.2, 0.8, 0.3, 1),
-      scale 0.2s cubic-bezier(0.2, 0.8, 0.3, 1),
-      filter 0.16s;
+      scale 0.2s cubic-bezier(0.2, 0.8, 0.3, 1);
   }
 
   .held {
-    transition: filter 0.16s;
+    transition: none;
   }
 
-  button {
-    transition: translate 0.16s;
+  li > * {
+    transition:
+      translate 0.16s,
+      filter 0.16s;
   }
 
   .arrived button {

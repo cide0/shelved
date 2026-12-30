@@ -5,6 +5,7 @@ import type { Book } from '../../../shared/books.ts'
 import { decorationNames, type Decoration } from '../../../shared/decorations.ts'
 import type { Dog } from '../../../shared/dog.ts'
 import { bayAt, bayInRow, bayOnShelf, bayWith, rowOf, shelfWidth, type Pose } from '../../../shared/shelf.ts'
+import { landings } from '../arrange/carry.ts'
 import { bounds, corners } from '../arrange/geometry.ts'
 import { closest, place, turn } from '../arrange/place.ts'
 import { settle } from '../arrange/settle.ts'
@@ -73,7 +74,7 @@ const move = (moves: Moves<Standing>) => emit('move', posesOf(moves))
 const moveDecoration = ({ decoration: { id } }: StandingDecoration, { x, y }: Pose) =>
   emit('place', new Map([[id, { bay: bayAt({ x, y }), x }]]))
 
-const { held, carry, tilt, follow, cancel, poseOf, landing } = useMoving(
+const { held, isClose, carry, tilt, follow, cancel, poseOf, landing } = useMoving(
   () => area,
   () => items.value,
   () => space,
@@ -84,8 +85,10 @@ const { held, carry, tilt, follow, cancel, poseOf, landing } = useMoving(
   () => emit('crowded'),
 )
 /** Where a book ends up that is let go somewhere, together with all others that move. */
-const landBook = (item: Standing) => (pose: Pose) =>
-  settle(items.value, space, place(item, pose, items.value, space) ?? closest(item, pose, items.value, space, 6))
+function landBook(item: Standing) {
+  const land = computed(() => landings(item, items.value, space))
+  return (pose: Pose) => land.value(pose)
+}
 /** A decoration moves nothing else, so it needs a gap. */
 function landDecoration(item: StandingDecoration) {
   const gaps = gapsAround(item.decoration, decorations, items.value, space)
@@ -94,6 +97,12 @@ function landDecoration(item: StandingDecoration) {
     return place && new Map([[item, poseAt(item.decoration.kind, place)]])
   }
 }
+
+/**
+ * What is carried is on a layer of its own, and so is the outline of its place. So a step of the finger only moves them,
+ * and the shelf below is not drawn again. This has to wait for the view, as a layer that gets bigger may be blurry.
+ */
+const isLayered = (item: Thing) => item === held.value?.item && !held.value.turning && isClose.value
 
 const screen = computed(() => area?.view && onScreen(area))
 
@@ -531,10 +540,24 @@ defineExpose({
 <template>
   <ul ref="list" aria-label="Books">
     <!-- Only a click with the keyboard has no detail. The mouse and the fingers arrive as taps.
-         A click with the mouse does not focus a book, as the frame for the keyboard would then appear later. -->
+         A click with the mouse does not focus a book, as the frame for the keyboard would then appear later.
+         While something is carried, only what moves is rendered again. So v-memo needs everything that a book shows. -->
     <ShelfBook
       v-for="item in items"
       :key="item.book.id"
+      v-memo="[
+        item,
+        poseOf(item),
+        item === held?.item,
+        held?.turning,
+        isLayered(item),
+        scaleFor(item)?.['--scale'],
+        found,
+        item.book.id === added,
+        item.book.id === lit,
+        item.book.id === picked,
+        item.book.id === taken?.id,
+      ]"
       :item="item"
       :pose="poseOf(item)"
       :held="item === held?.item"
@@ -546,6 +569,7 @@ defineExpose({
         lit: item.book.id === lit,
         picked: item.book.id === picked,
         carried: item === held?.item && !held.turning,
+        layered: isLayered(item),
         taken: item.book.id === taken?.id,
       }"
       @pointerdown="$event.pointerType === 'mouse' && $event.preventDefault()"
@@ -562,6 +586,17 @@ defineExpose({
     <ShelfDecoration
       v-for="item in placed"
       :key="item.decoration.id"
+      v-memo="[
+        item,
+        poseOf(item),
+        readOnly,
+        item === held?.item,
+        item === held?.item && held.blocked,
+        isLayered(item),
+        item.decoration.id === focusedDecoration && screen?.scale,
+        found,
+        item.decoration.id === arrived,
+      ]"
       :item="item"
       :pose="poseOf(item)"
       :read-only="readOnly"
@@ -569,6 +604,7 @@ defineExpose({
       :class="{
         held: item === held?.item,
         blocked: item === held?.item && held.blocked,
+        layered: isLayered(item),
         missed: found,
         arrived: item.decoration.id === arrived,
       }"
@@ -595,7 +631,7 @@ defineExpose({
   <div
     v-if="landing"
     class="landing"
-    :class="{ round: isDecoration(landing.item) }"
+    :class="{ round: isDecoration(landing.item), layered: isLayered(landing.item) }"
     :style="{
       width: `${landing.item.width}px`,
       height: `${landing.item.height}px`,
@@ -673,5 +709,9 @@ ul {
 
 .round {
   border-radius: 6px;
+}
+
+.layered {
+  will-change: translate;
 }
 </style>

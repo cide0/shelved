@@ -1,5 +1,5 @@
 // Moving a book or a decoration with the mouse or a finger, or tilting a book, until it is let go.
-import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { Pose } from '../../shared/shelf.ts'
 import { normalAngle } from './arrange/geometry.ts'
 import { turn } from './arrange/place.ts'
@@ -31,8 +31,8 @@ export interface Held {
 const edge = 48
 
 /** Moves the view along while the pointer is close to its edge, or only to the sides. */
-export function followEdge(area: Zoom, { clientX, clientY }: PointerEvent, time: number, isFlat = false) {
-  const { left, top, width, height } = area.edges()
+export function followEdge(area: Zoom, { clientX, clientY }: PointerEvent, time: number, isFlat = false, edges = area.edges()) {
+  const { left, top, width, height } = edges
   const speed = (at: number, size: number) =>
     Math.min(1, Math.max(0, edge - at) / edge) - Math.min(1, Math.max(0, at - size + edge) / edge)
   const step = 0.55 * Math.min(40, time)
@@ -41,8 +41,8 @@ export function followEdge(area: Zoom, { clientX, clientY }: PointerEvent, time:
   if (x || y) area.moveBy(x, y)
 }
 
-export function onScreen(area: Zoom): OnScreen {
-  const { left, top } = area.edges()
+export function onScreen(area: Zoom, edges = area.edges()): OnScreen {
+  const { left, top } = edges
   const { x, y, scale } = area.view!
   return { left: left + x, top: top + y, scale }
 }
@@ -64,7 +64,21 @@ export function useMoving(
 ) {
   const held = shallowRef<Held>()
   let pointer: PointerEvent
+  /** Finds out where the held thing is now, and what would move for it. */
   let update: () => void
+  /** The pointer or the view has moved since the last update. There is one per frame, as phones report more moves. */
+  let isBehind = false
+  /** Whether the view has come as close as it will while something is held. */
+  const isClose = ref(false)
+  let scale: number | undefined
+  let frame = 0
+  /** Where the view is on the screen. To ask in every frame, a browser would have to work out all styles once more. */
+  let edges: DOMRect
+  const measure = () => (edges = area()!.edges())
+  function catchUp() {
+    isBehind = false
+    update()
+  }
 
   const hasMoved = () => Boolean(held.value?.moves || held.value?.blocked)
 
@@ -72,17 +86,24 @@ export function useMoving(
     held.value = state
     pointer = event
     update = onMove
+    isBehind = isClose.value = false
+    scale = undefined
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(moveAlong)
   }
 
   /** `land` finds out what moves if it is let go at a pose. It returns nothing if there is no place for it. */
   function carry(item: Thing, event: PointerEvent, land: (pose: Pose) => Moves<Thing> | undefined) {
     const toShelf = (event: PointerEvent) => {
-      const { left, top, scale } = onScreen(area()!)
+      const { left, top, scale } = onScreen(area()!, edges)
       return { x: (event.clientX - left) / scale, y: (event.clientY - top) / scale }
     }
     const { pose } = item
+    measure()
     const from = toShelf(event)
     const isStill = () => Math.hypot(pointer.clientX - event.clientX, pointer.clientY - event.clientY) <= 4
+    // Its flight takes each of its steps before the next update.
+    if (event.pointerType !== 'mouse') area()!.comeCloser(event)
     start(event, { item, turning: false, pose }, () => {
       if (!hasMoved() && isStill()) return
       const to = toShelf(pointer)
@@ -92,8 +113,6 @@ export function useMoving(
       const moves = isBack ? new Map() : land(next)
       held.value = { item, turning: false, pose: next, moves, blocked: !moves }
     })
-    if (event.pointerType !== 'mouse') area()!.comeCloser(event)
-    requestAnimationFrame(moveAlong)
   }
 
   function tilt(item: Standing, event: PointerEvent) {
@@ -114,14 +133,18 @@ export function useMoving(
 
   let last = 0
   function moveAlong(now: number) {
-    if (!held.value || held.value.turning) return
+    if (!held.value) return
     const time = now - last
     last = now
-    if (hasMoved()) followEdge(area()!, pointer, time)
-    requestAnimationFrame(moveAlong)
+    if (hasMoved() && !held.value.turning) followEdge(area()!, pointer, time, false, edges)
+    if (isBehind) catchUp()
+    isClose.value = scale === area()!.view!.scale
+    scale = area()!.view!.scale
+    frame = requestAnimationFrame(moveAlong)
   }
 
   function letGo() {
+    if (isBehind) catchUp()
     const { item, turning, moves, blocked } = held.value!
     held.value = undefined
     if (blocked) return refused()
@@ -141,11 +164,12 @@ export function useMoving(
       (event) => {
         if (!isPointer(event)) return
         pointer = event
-        update()
+        isBehind = true
       },
     ],
     ['pointerup', (event) => isPointer(event) && letGo()],
     ['pointercancel', (event) => isPointer(event) && cancel()],
+    ['resize', () => held.value && measure()],
   ]
   onMounted(() => {
     for (const [name, listener, capture] of listeners) {
@@ -162,19 +186,20 @@ export function useMoving(
   // The view moves below the finger.
   watch(
     () => area()?.view,
-    () => held.value && !held.value.turning && update(),
+    () => held.value && !held.value.turning && (isBehind = true),
     { flush: 'sync' },
   )
 
   return {
     held,
+    isClose,
     /** Lets the pointer carry something, starting where it is now. */
     carry,
     /** Lets the pointer tilt a book with the handle. */
     tilt,
     follow: (event: PointerEvent) => {
       pointer = event
-      update()
+      catchUp()
     },
     cancel,
     /** Where something is drawn: also what is not decided yet. */

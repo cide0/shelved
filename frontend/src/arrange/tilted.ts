@@ -2,7 +2,7 @@
 import type { Bay, Pose } from '../../../shared/shelf.ts'
 import { bounds, corners, isApart, isNear, isStraight, lowestCorner, reach, type Item, type Shape } from './geometry.ts'
 import { push } from './push.ts'
-import { gap, inside, nudge, spaceBelow, type Moves, type Neighbor, type Stretch } from './space.ts'
+import { closeTo, gap, inside, nudge, spaceBelow, type Moves, type Neighbor, type Stretch } from './space.ts'
 
 /** A book that is held this much too low on others is still put on top of them. */
 export const snap = 18
@@ -19,8 +19,10 @@ export function levelsBelow(x: number, y: number, { board }: Bay, others: Neighb
 
 /** Puts a tilted book down close to this pose, or pushes others aside for it. */
 export function placeTilted<T extends Item>(item: T, pose: Pose, bay: Stretch, others: Neighbor<T>[], wantedX: number) {
-  const [x, y] = lowestCorner(corners(item, pose))
-  const levels = levelsBelow(x, y, bay, others, snap)
+  const start = corners(item, pose)
+  const [x, y] = lowestCorner(start)
+  const near = closeTo(others, start)
+  const levels = levelsBelow(x, y, bay, near, snap)
   for (const level of levels) {
     for (let distance = 0; distance <= nudge; distance++) {
       for (const dx of distance ? [-distance, distance] : [0]) {
@@ -28,9 +30,9 @@ export function placeTilted<T extends Item>(item: T, pose: Pose, bay: Stretch, o
         const fitting = inside(item, next, bay)
         if (Math.abs(fitting.x - next.x) + Math.abs(fitting.y - next.y) > 0.1) continue
         const shape = corners(item, next)
-        if (others.some((other) => isNear(shape, other.shape, gap))) continue
+        if (near.some((other) => isNear(shape, other.shape, gap))) continue
         // After the move to the side, the corner may be beside what it was going to stand on.
-        const [highest] = levelsBelow(x + dx, level, bay, others, 0.5)
+        const [highest] = levelsBelow(x + dx, level, bay, near, 0.5)
         if (Math.abs(highest! - level) < 0.6) return new Map([[item, next]]) as Moves<T>
       }
     }

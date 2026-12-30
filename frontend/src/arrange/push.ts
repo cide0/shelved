@@ -14,13 +14,14 @@ export function push<T extends Item>(
   others: Neighbor<T>[],
   wantedX: number,
 ): Moves<T> | undefined {
-  const sideOf = rememberSides<T>()
+  const relations = relationsOf(others)
   let pose = start
   for (let round = 0; round < 10; round++) {
     const shape = corners(item, pose)
-    const shifts = shiftsFor(shape, wantedX, others, sideOf)
+    const shifts = shiftsFor(shape, wantedX, others, relations)
     if (!shifts) return
-    const moved = (other: Neighbor<T>) => shift(other.shape, shifts.get(other) ?? 0)
+    const shapes = new Map(others.map((other) => [other, shift(other.shape, shifts.get(other) ?? 0)]))
+    const moved = (other: Neighbor<T>) => shapes.get(other)!
 
     // How far the pushed books now stick out of the compartment.
     let left = 0
@@ -50,26 +51,38 @@ export function push<T extends Item>(
   }
 }
 
-type SideOf<T> = (from: Neighbor<T>, other: Neighbor<T>) => number
+/** Where two books are to each other before anything moves. Their order stays, so this never has to be worked out again. */
+interface Relation {
+  /** On which side of the first one the other one is: 1 = right, -1 = left, 0 = they are not at the same height. */
+  side: number
+  /** Whether the other one lies on it. */
+  isOnTop: boolean
+}
 
-/** On which side of a book another one is: 1 = right, -1 = left, 0 = they are not at the same height. */
-function rememberSides<T>(): SideOf<T> {
-  const sides = new Map<Neighbor<T>, Map<Neighbor<T>, number>>()
-  return (from, other) => {
-    let known = sides.get(from)
-    if (!known) sides.set(from, (known = new Map()))
-    let side = known.get(other)
-    if (side === undefined) {
-      const distance = reach(from.shape, other.shape)
-      side = distance === -Infinity ? 0 : Math.sign(reach(other.shape, from.shape) - distance)
-      known.set(other, side)
-    }
-    return side
+type Relations = Map<Shape, Map<Shape, Relation>>
+/** Kept as long as the row itself, as the same one is asked about in every moment of a drag. */
+const known = new WeakMap<readonly Neighbor<unknown>[], Relations>()
+
+function relationsOf(others: readonly Neighbor<unknown>[]): Relations {
+  let relations = known.get(others)
+  if (!relations) known.set(others, (relations = new Map(others.map(({ shape }) => [shape, new Map()]))))
+  return relations
+}
+
+function relate(relations: Relations, from: Shape, other: Shape): Relation {
+  const all = relations.get(from)!
+  let relation = all.get(other)
+  if (!relation) {
+    const distance = reach(from, other)
+    const side = distance === -Infinity ? 0 : Math.sign(reach(other, from) - distance)
+    relation = { side, isOnTop: !side && Math.abs(reach(other, from, 1)) < 1.5 }
+    all.set(other, relation)
   }
+  return relation
 }
 
 /** How far each book has to slide when a book with this shape comes in. The pushed books push others too. */
-function shiftsFor<T extends Item>(shape: Shape, x: number, others: Neighbor<T>[], sideOf: SideOf<T>) {
+function shiftsFor<T extends Item>(shape: Shape, x: number, others: Neighbor<T>[], relations: Relations) {
   const shifts = new Map<Neighbor<T>, number>()
   const shiftOf = (other: Neighbor<T>) => shifts.get(other) ?? 0
   const moved = (other: Neighbor<T>) => shift(other.shape, shiftOf(other))
@@ -92,6 +105,7 @@ function shiftsFor<T extends Item>(shape: Shape, x: number, others: Neighbor<T>[
     const direction = other.item.pose.x < x ? -1 : 1
     if (isNear(shape, moved(other), gap) && !slide(other, direction * needed(shape, moved(other), direction))) return
   }
+  const edgesOf = new Map(others.map((other) => [other, bounds(other.shape)]))
   for (let count = 1; queue.length; count++) {
     if (count > 400) return
     const from = queue.shift()!
@@ -100,19 +114,19 @@ function shiftsFor<T extends Item>(shape: Shape, x: number, others: Neighbor<T>[
     const direction = Math.sign(shiftOf(from))
     for (const other of others) {
       if (other === from) continue
-      const otherShape = moved(other)
-      const side = sideOf(from, other)
+      const { side, isOnTop } = relate(relations, from.shape, other.shape)
       let dx: number | undefined
       if (side) {
         // Books keep their order: a pushed book takes along every book on its way, also one it would jump over.
         if (side !== direction) continue
-        const { left, right } = bounds(otherShape)
-        if (direction > 0 ? edges.right + gap <= left : edges.left - gap >= right) continue
-        const distance = needed(fromShape, otherShape, direction)
+        const { left, right } = edgesOf.get(other)!
+        const by = shiftOf(other)
+        if (direction > 0 ? edges.right + gap <= left + by : edges.left - gap >= right + by) continue
+        const distance = needed(fromShape, moved(other), direction)
         if (distance > tolerance) dx = shiftOf(other) + direction * distance
-      } else if (isNear(fromShape, otherShape, gap)) {
-        dx = shiftOf(other) + direction * needed(fromShape, otherShape, direction)
-      } else if (Math.abs(reach(other.shape, from.shape, 1)) < 1.5) {
+      } else if (isNear(fromShape, moved(other), gap)) {
+        dx = shiftOf(other) + direction * needed(fromShape, moved(other), direction)
+      } else if (isOnTop) {
         // It lies on top of the pushed book and moves along.
         dx = direction * Math.max(Math.abs(shiftOf(from)), Math.abs(shiftOf(other)))
       }

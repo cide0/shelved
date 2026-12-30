@@ -36,8 +36,11 @@ export interface Space extends ShelfSize {
 const whole = new Map<number, Stretch>()
 /** Always the same object for a compartment, so that two of them can be compared. */
 function wholeBay(bay: number): Stretch {
-  const known = whole.get(bay) ?? { bay, ...bayWith(bay), isLeftSoft: false, isRightSoft: false, from: -Infinity }
-  whole.set(bay, known)
+  let known = whole.get(bay)
+  if (!known) {
+    known = { bay, ...bayWith(bay), isLeftSoft: false, isRightSoft: false, from: -Infinity }
+    whole.set(bay, known)
+  }
   return known
 }
 
@@ -56,7 +59,9 @@ export function furnish({ sections, tops }: ShelfSize, obstacles: readonly Obsta
 }
 
 const stretchIn = (space: Space, bay: number, x: number): Stretch => {
-  return space.split?.get(bay)?.filter(({ from }) => from <= x).at(-1) ?? wholeBay(bay)
+  let found: Stretch | undefined
+  for (const stretch of space.split?.get(bay) ?? []) if (stretch.from <= x) found = stretch
+  return found ?? wholeBay(bay)
 }
 
 /** Where a book is. */
@@ -82,6 +87,16 @@ export const neighbors = <T extends Item>(items: readonly T[], except: T, stretc
   items
     .filter((item) => item !== except && stretchAt(space, item.pose) === stretch)
     .map((item) => ({ item, shape: corners(item, item.pose) }))
+
+/** Only those that a book can touch without moving more than a nudge to the side. Most of a long row is further away. */
+export function closeTo<T>(others: readonly Neighbor<T>[], shape: Shape): Neighbor<T>[] {
+  const { left, right } = bounds(shape)
+  const most = nudge + 2 * gap
+  return others.filter((other) => {
+    const edges = bounds(other.shape)
+    return edges.right > left - most && edges.left < right + most
+  })
+}
 
 /** Whether a stretch is wide enough for a book at this angle. */
 export function fitsInto(size: Size, pose: Pose, walls: Stretch): boolean {

@@ -100,6 +100,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** What is carried or tilted follows the pointer with the next picture on the screen. */
+async function nextFrame() {
+  await new Promise(requestAnimationFrame)
+  await flushPromises()
+}
+
 /** Without an id, it is the own shelf. */
 async function open(id?: string) {
   const router = createTestRouter()
@@ -526,6 +532,24 @@ describe('moving a book', () => {
     expect(handle()).not.toBeNull()
   })
 
+  it('follows the pointer once per frame, and lands where the pointer was last', async () => {
+    const { page, mouse } = await openForMouse()
+    const translate = () => page.get<HTMLElement>('.carried').element.style.translate
+    const landing = () => page.get<HTMLElement>('.landing').element.style.translate
+    await mouse('pointerdown', last)
+    await mouse('pointermove', [target[0] + 100, target[1]])
+    const before = [translate(), landing()]
+    await mouse('pointermove', [target[0] + 50, target[1]])
+    await mouse('pointermove', [target[0] + 20, target[1]])
+    expect([translate(), landing()]).toEqual(before)
+    await nextFrame()
+    expect(translate()).not.toBe(before[0])
+    expect(landing()).not.toBe(before[1])
+    await mouse('pointermove', target)
+    await mouse('pointerup', target)
+    expect(saved[1]).toEqual([{ id: 21, x: 480, y: 579 - 152 / 2, angle: 0 }])
+  })
+
   it('is taken back with Esc, and a click beside the books puts the handle away', async () => {
     const { page, mouse } = await openForMouse()
     await mouse('pointerdown', last)
@@ -616,7 +640,7 @@ describe('moving a book', () => {
       handle()!.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX: x + dx, clientY: y }))
     send('pointerdown', 0)
     send('pointermove', 50)
-    await flushPromises()
+    await nextFrame()
     const angle = parseFloat(page.get<HTMLElement>('.picked').element.style.rotate)
     expect(angle).toBeGreaterThan(20)
     expect(angle).toBeLessThan(60)

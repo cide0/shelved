@@ -31,15 +31,25 @@ export function corners({ width, height }: Size, { x, y, angle }: Pose): Shape {
 }
 
 export function bounds(shape: Shape) {
-  const xs = shape.map(([x]) => x)
-  const ys = shape.map(([, y]) => y)
-  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }
+  let left = Infinity
+  let right = -Infinity
+  let top = Infinity
+  let bottom = -Infinity
+  for (const corner of shape) {
+    const x = corner[0]
+    const y = corner[1]
+    if (x < left) left = x
+    if (x > right) right = x
+    if (y < top) top = y
+    if (y > bottom) bottom = y
+  }
+  return { left, right, top, bottom }
 }
 
 export const lowestCorner = (shape: Shape): Corner =>
   shape.reduce((lowest, corner) => (corner[1] > lowest[1] ? corner : lowest))
 
-export const shift = (shape: Shape, dx: number): Shape => shape.map(([x, y]) => [x + dx, y])
+export const shift = (shape: Shape, dx: number): Shape => (dx ? shape.map(([x, y]) => [x + dx, y]) : shape)
 
 export const isLying = (angle: number): boolean => Math.abs(Math.abs(angle) - 90) < 0.01
 
@@ -52,46 +62,53 @@ export const normalAngle = (angle: number): number => 180 - ((((180 - angle) % 3
 export const isSamePose = (a: Pose, b: Pose): boolean =>
   Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.angle - b.angle) < 0.01
 
-/** Where a line crosses a shape: from where to where, along the axis. The line is at `at` on the other axis. */
-export function slice(shape: Shape, axis: Axis, at: number): [from: number, to: number] {
+/**
+ * Where a line crosses a shape: the start of that part along the axis, or its end. The line is at `at` on the other axis.
+ */
+function crossing(shape: Shape, axis: Axis, at: number, isEnd: boolean): number {
   const other = axis ? 0 : 1
-  let from = Infinity
-  let to = -Infinity
-  const add = (value: number) => {
-    from = Math.min(from, value)
-    to = Math.max(to, value)
-  }
-  shape.forEach((start, i) => {
-    const end = shape[(i + 1) % shape.length]!
+  let most = isEnd ? -Infinity : Infinity
+  for (let i = 0; i < shape.length; i++) {
+    const start = shape[i]!
+    const end = shape[i + 1 === shape.length ? 0 : i + 1]!
     const a = start[other]
     const b = end[other]
-    if (at < Math.min(a, b) - 1e-6 || at > Math.max(a, b) + 1e-6) return
-    if (Math.abs(b - a) < 1e-6) {
-      add(start[axis])
-      add(end[axis])
-    } else {
-      add(start[axis] + ((end[axis] - start[axis]) * (at - a)) / (b - a))
-    }
-  })
-  return [from, to]
+    if (at < (a < b ? a : b) - 1e-6 || at > (a > b ? a : b) + 1e-6) continue
+    const isAlong = Math.abs(b - a) < 1e-6
+    const one = isAlong ? start[axis] : start[axis] + ((end[axis] - start[axis]) * (at - a)) / (b - a)
+    const two = isAlong ? end[axis] : one
+    if (isEnd) most = Math.max(most, one, two)
+    else most = Math.min(most, one, two)
+  }
+  return most
 }
+
+/** Where a line crosses a shape: from where to where. */
+export const slice = (shape: Shape, axis: Axis, at: number): [from: number, to: number] => [
+  crossing(shape, axis, at, false),
+  crossing(shape, axis, at, true),
+]
 
 /**
  * How far b has to move to the right (axis 0) or down (axis 1) to be just past a. If it is negative,
  * that much space is between them. It is -Infinity if they can't touch in this direction.
  */
 export function reach(a: Shape, b: Shape, axis: Axis = 0): number {
-  const other = axis ? 0 : 1
-  const inA = a.map((corner) => corner[other])
-  const inB = b.map((corner) => corner[other])
-  const from = Math.max(Math.min(...inA), Math.min(...inB))
-  const to = Math.min(Math.max(...inA), Math.max(...inB))
+  const p = bounds(a)
+  const q = bounds(b)
+  const from = axis ? Math.max(p.left, q.left) : Math.max(p.top, q.top)
+  const to = axis ? Math.min(p.right, q.right) : Math.min(p.bottom, q.bottom)
   if (to - from <= tolerance) return -Infinity
   // The sides are straight, so the closest point is always at a corner or at the end of the common part.
+  const other = axis ? 0 : 1
   let most = -Infinity
-  for (const at of [from + 1e-4, to - 1e-4, ...inA, ...inB]) {
-    if (at > from && at < to) most = Math.max(most, slice(a, axis, at)[1] - slice(b, axis, at)[0])
+  const check = (at: number) => {
+    if (at > from && at < to) most = Math.max(most, crossing(a, axis, at, true) - crossing(b, axis, at, false))
   }
+  check(from + 1e-4)
+  check(to - 1e-4)
+  for (const corner of a) check(corner[other])
+  for (const corner of b) check(corner[other])
   return most
 }
 
