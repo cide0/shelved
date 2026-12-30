@@ -1,42 +1,48 @@
 <script setup lang="ts">
-// The part of the recommendations with popular books of a genre.
+// A part of the recommendations with popular books, either of a genre or with a mood.
 import { computed, ref, shallowReactive } from 'vue'
-import { genres, type Genre } from '../../../shared/recommendations.ts'
-import { createGenre } from '../recommendations.ts'
+import { createPopular } from '../recommendations.ts'
 import SuggestedBooks from './SuggestedBooks.vue'
 import SuggestionSection from './SuggestionSection.vue'
 
-// Each genre loads on its own and only once, so quick clicks never mix them up.
-const opened = shallowReactive(new Map<Genre, ReturnType<typeof createGenre>>())
-const chosen = ref<Genre>()
+const { kind } = defineProps<{
+  title: string
+  kind: 'genres' | 'moods'
+  /** What the user can choose from, with the names they see. */
+  choices: Record<string, string>
+}>()
+
+// Each choice loads on its own and only once, so quick clicks never mix them up.
+const opened = shallowReactive(new Map<string, ReturnType<typeof createPopular>>())
+const chosen = ref<string>()
 const current = computed(() => (chosen.value ? opened.get(chosen.value) : undefined))
 const idle = { sending: false, errors: {}, send: () => {} }
 
-function choose(genre: Genre) {
-  chosen.value = genre
-  if (!opened.has(genre)) opened.set(genre, createGenre(genre))
-  const { loading, books } = opened.get(genre)!
+function choose(choice: string) {
+  chosen.value = choice
+  if (!opened.has(choice)) opened.set(choice, createPopular(kind, choice))
+  const { loading, books } = opened.get(choice)!
   if (!books.value) void loading.send()
 }
 </script>
 
 <template>
-  <SuggestionSection title="Genres" :loading="current?.loading ?? idle">
+  <SuggestionSection :title :loading="current?.loading ?? idle">
     <template #top>
-      <div class="genres" role="group" aria-label="Genres">
-        <button v-for="(name, genre) in genres" :key="genre" type="button" :aria-pressed="genre === chosen" @click="choose(genre)">
+      <div class="choices" role="group" :aria-label="title">
+        <button v-for="(name, choice) in choices" :key="choice" type="button" :aria-pressed="choice === chosen" @click="choose(choice)">
           {{ name }}
         </button>
       </div>
     </template>
     <template v-if="current?.books.value">
-      <SuggestedBooks :key="chosen" :books="current.books.value">There are no new books for you in this genre.</SuggestedBooks>
+      <SuggestedBooks :key="chosen" :books="current.books.value"><slot /></SuggestedBooks>
     </template>
   </SuggestionSection>
 </template>
 
 <style scoped>
-.genres {
+.choices {
   display: flex;
   flex-wrap: wrap;
   margin-bottom: 18px;

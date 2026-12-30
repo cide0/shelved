@@ -1,13 +1,14 @@
 // Finds books that a user doesn't have yet.
 import { and, eq } from 'drizzle-orm'
 import type { Book, BookDetails } from '../../shared/books.ts'
-import type { BookLanguage, ForYou, FromFriends, Genre, ReaderRating, Suggestion } from '../../shared/recommendations.ts'
+import type { BookLanguage, ForYou, FromFriends, Genre, Mood, ReaderRating, Suggestion } from '../../shared/recommendations.ts'
 import { listBooks } from './books.ts'
 import { findColors, findGoogleCovers, findOpenLibraryCovers } from './covers.ts'
 import type { Database } from './database.ts'
 import { areSameBook, plainTitle } from './editions.ts'
 import { listFriends } from './friends.ts'
 import {
+  findByMood,
   findIds,
   findPopular,
   findSimilar,
@@ -334,9 +335,22 @@ export async function findForYou(db: Database, user: number, language: BookLangu
 const maxPopular = 100
 
 /** Popular books of a genre. Throws when Hardcover does not answer. */
-export async function findOfGenre(db: Database, user: number, genre: Genre, language: BookLanguage): Promise<Suggestion[]> {
+export const findOfGenre = (db: Database, user: number, genre: Genre, language: BookLanguage) =>
+  findNewOf(db, user, () => findPopular(genre), language)
+
+/** The same for a mood. */
+export const findOfMood = (db: Database, user: number, mood: Mood, language: BookLanguage) =>
+  findNewOf(db, user, () => findByMood(mood), language)
+
+/** Those of the popular books that the user doesn't have yet, in the same order. */
+async function findNewOf(
+  db: Database,
+  user: number,
+  load: () => Promise<number[]>,
+  language: BookLanguage,
+): Promise<Suggestion[]> {
   const books = await listKnown(db, user, await listBooks(db, user, user))
-  const [popular, ids] = await Promise.all([findPopular(genre), findIds(books)])
+  const [popular, ids] = await Promise.all([load(), findIds(books)])
   const known = { books, ids: new Set(ids.flat()) }
   const candidates = popular.filter((id) => !known.ids.has(id)).slice(0, maxPopular)
   const fresh = await findNew(candidates.map((id) => ({ id, sources: [], score: 0 })), known, language, maxChosen)

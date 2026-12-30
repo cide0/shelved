@@ -1,6 +1,6 @@
 // Asks Hardcover which books are alike, and for their covers: https://docs.hardcover.app/api/getting-started
 import { maxPages, maxText, readIsbn, type BookDetails, type CoverSize } from '../../shared/books.ts'
-import type { BookLanguage, Genre, ReaderRating, SuggestionDetails } from '../../shared/recommendations.ts'
+import type { BookLanguage, Genre, Mood, ReaderRating, SuggestionDetails } from '../../shared/recommendations.ts'
 import { areSameBook, withoutKind } from './editions.ts'
 import { cleanText, joinNames, searchWords, withoutSmall, wordsOf } from './library.ts'
 import { createMemory } from './memory.ts'
@@ -242,33 +242,59 @@ export const findSimilar = (books: number[]): Promise<Map<number, number[]>> =>
     return new Map(list(answer.books).map((book) => [book.id, list(book.cached_similar_book_ids).filter(isId)]))
   })
 
+/** Well-rated books with a tag, the one with the most readers first. Each has all its tags of this kind. */
+async function loadTagged(kind: 'Genre' | 'Mood', tag: string): Promise<any[]> {
+  const answer = await ask(
+    1,
+    `query ($tag: String!) {
+      books(
+        where: {
+          canonical_id: { _is_null: true }, compilation: { _eq: false }
+          rating: { _gte: 3.7 }, ratings_count: { _gte: 20 }
+          taggable_counts: { tag: { slug: { _eq: $tag } }, count: { _gte: 3 } }
+        }
+        order_by: { users_count: desc }
+        limit: 300
+      ) { id cached_tags(path: "${kind}") }
+    }`,
+    { tag },
+  )
+  return list(answer.books).filter((book) => isId(book?.id))
+}
+
 const popular = createMemory<number[]>({ ...day, max: 100 })
 
 /** The ids of well-rated books of a genre, the one with the most readers first. */
 export async function findPopular(genre: Genre): Promise<number[]> {
   const found = await lookUp(popular, [genre], [], async () => {
-    const answer = await ask(
-      1,
-      `query ($genre: String!) {
-        books(
-          where: {
-            canonical_id: { _is_null: true }, compilation: { _eq: false }
-            rating: { _gte: 3.7 }, ratings_count: { _gte: 20 }
-            taggable_counts: { tag: { slug: { _eq: $genre } }, count: { _gte: 3 } }
-          }
-          order_by: { users_count: desc }
-          limit: 300
-        ) { id cached_tags(path: "Genre") }
-      }`,
-      { genre },
-    )
     // Every reader can add a genre there, so only the most common ones of a book count.
-    const fitting = list(answer.books).filter((book) =>
+    const fitting = (await loadTagged('Genre', genre)).filter((book) =>
       list(book.cached_tags).slice(0, 3).some((tag) => tag?.tagSlug === genre),
     )
-    return new Map([[genre, fitting.map(({ id }) => id).filter(isId)]])
+    return new Map([[genre, fitting.map(({ id }) => id)]])
   })
   return found.get(genre)!
+}
+
+const byMood = createMemory<number[]>({ ...day, max: 100 })
+/** With fewer readers who say so, a mood means little. */
+const enoughReaders = 5
+
+/**
+ * The ids of popular and well-rated books with a mood. The best known books have nearly every mood, so those come first
+ * where it has the largest part of all moods that readers have chosen.
+ */
+export async function findByMood(mood: Mood): Promise<number[]> {
+  const found = await lookUp(byMood, [mood], [], async () => {
+    const fitting = (await loadTagged('Mood', mood)).flatMap((book) => {
+      const tags = list(book.cached_tags).filter((tag) => Number.isInteger(tag?.count) && tag.count > 0)
+      const count: number = tags.find((tag) => tag.tagSlug === mood)?.count ?? 0
+      const all = tags.reduce((sum: number, tag) => sum + tag.count, 0)
+      return count >= enoughReaders ? [{ id: book.id as number, part: count / all }] : []
+    })
+    return new Map([[mood, fitting.sort((a, b) => b.part - a.part).map(({ id }) => id)]])
+  })
+  return found.get(mood)!
 }
 
 /** Hardcover also has very small pictures. */

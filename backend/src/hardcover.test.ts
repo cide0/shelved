@@ -344,5 +344,23 @@ it('finds popular books of a genre, if it is one of their most common ones', asy
   })
   expect(await hardcover.findPopular('humor')).toEqual([1, 4])
   expect(await hardcover.findPopular('humor')).toEqual([1, 4])
-  expect(asked()).toEqual([{ genre: 'humor' }])
+  expect(asked()).toEqual([{ tag: 'humor' }])
+})
+
+it('finds popular books with a mood, those first that have it more than any other', async () => {
+  const tags = (counts: Record<string, number>) => Object.entries(counts).map(([tagSlug, count]) => ({ tagSlug, count }))
+  answer({
+    books: [
+      { id: 1, cached_tags: tags({ adventurous: 300, funny: 100 }) },
+      { id: 2, cached_tags: tags({ funny: 30, sad: 10 }) },
+      { id: 3, cached_tags: tags({ funny: 4 }) },
+      { id: 4, cached_tags: tags({ sad: 50 }) },
+      { id: 5, cached_tags: null },
+      { id: 6, cached_tags: tags({ dark: 5, sad: 5, tense: 5, funny: 5 }) },
+      { id: 7, cached_tags: tags({ funny: 5, sad: 5 }) },
+    ],
+  })
+  expect(await hardcover.findByMood('funny')).toEqual([2, 7, 1, 6])
+  expect(await hardcover.findByMood('funny')).toEqual([2, 7, 1, 6])
+  expect(asked()).toEqual([{ tag: 'funny' }])
 })

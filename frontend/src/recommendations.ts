@@ -1,6 +1,6 @@
 import { computed, reactive, ref, shallowRef, type InjectionKey, type ShallowRef } from 'vue'
 import type { BookDetails } from '../../shared/books.ts'
-import type { ForYou, FromFriends, Genre, Suggestion, SuggestionDetails } from '../../shared/recommendations.ts'
+import type { ForYou, FromFriends, Suggestion, SuggestionDetails } from '../../shared/recommendations.ts'
 import type { Wish } from '../../shared/wishes.ts'
 import { patient } from './books.ts'
 import { useSending } from './sending.ts'
@@ -31,11 +31,11 @@ export const suggestionOf = ({ title, author, pages, googleId, coverUrl, thalia 
   rating: null,
 })
 
-/** The books of a genre, which are there once they have been loaded. */
-export function createGenre(genre: Genre) {
+/** The books of a genre or with a mood, which are there once they have been loaded. */
+export function createPopular(kind: 'genres' | 'moods', name: string) {
   const books = shallowRef<Suggestion[]>()
   const use = (found: { books: Suggestion[] }) => (books.value = found.books)
-  const loading = reactive(useSending(() => call(`/recommendations/genres/${genre}`, { signal: patient() }, use)))
+  const loading = reactive(useSending(() => call(`/recommendations/${kind}/${name}`, { signal: patient() }, use)))
   return { books, loading }
 }
 

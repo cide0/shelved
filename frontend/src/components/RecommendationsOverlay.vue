@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { provide, reactive, shallowReactive, shallowRef } from 'vue'
-import type { ForYou, FromFriends, Suggestion } from '../../../shared/recommendations.ts'
+import { genres, moods, type ForYou, type FromFriends, type Suggestion } from '../../../shared/recommendations.ts'
 import { askedKey, clickedKey, forgetWishes, loadForYou, loadFromFriends } from '../recommendations.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
-import GenreSection from './GenreSection.vue'
+import PopularSection from './PopularSection.vue'
 import SuggestedBooks from './SuggestedBooks.vue'
 import SuggestionSection from './SuggestionSection.vue'
 
@@ -54,9 +54,10 @@ void loadingFriends.send()
           </template>
         </template>
       </SuggestionSection>
-      <GenreSection />
+      <PopularSection title="Genres" kind="genres" :choices="genres">There are no new books for you in this genre.</PopularSection>
+      <PopularSection title="Moods" kind="moods" :choices="moods">There are no new books for you with this mood.</PopularSection>
       <p class="source">
-        The books under “For you” and “Genres” and all ratings come from <a href="https://hardcover.app" target="_blank" rel="noopener noreferrer">Hardcover</a>.
+        The books under “For you”, “Genres” and “Moods” and all ratings come from <a href="https://hardcover.app" target="_blank" rel="noopener noreferrer">Hardcover</a>.
       </p>
     </div>
   </AppOverlay>

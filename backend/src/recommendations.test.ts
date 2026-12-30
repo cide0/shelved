@@ -9,6 +9,7 @@ import { findColors, findCover, findGoogleCovers, findOpenLibraryCovers } from '
 import type { Database } from './database.ts'
 import { findAtGoogle } from './editions.ts'
 import {
+  findByMood,
   findDescription,
   findIds,
   findPopular,
@@ -605,5 +606,33 @@ describe('the details of a book', () => {
     for (const part of wrong) expect((await details({ ...momo, ...part })).status).toBe(400)
     expect((await load('details?title=Momo&author=Ende&googleId=a&googleId=b')).status).toBe(400)
     expect(findCover).not.toHaveBeenCalled()
+  })
+})
+
+describe('moods', () => {
+  it('have books that are new to the user, in the same order', async () => {
+    await addBook(mira, 'Der Vorleser')
+    titles = { 'Der Vorleser': [11] }
+    vi.mocked(findByMood).mockResolvedValue([13, 11, 12])
+    known(11, 'The Reader')
+    known(12, 'Dune')
+    known(13, 'Emma')
+    const { status, body } = await load('moods/funny')
+    expect(status).toBe(200)
+    expect(findByMood).toHaveBeenCalledWith('funny')
+    expect(reasons(body.books)).toEqual([
+      ['Emma', undefined],
+      ['Dune', undefined],
+    ])
+  })
+
+  it('are only those that exist, and say when Hardcover does not answer', async () => {
+    expect((await load('moods/toString')).status).toBe(404)
+    expect((await load('moods/fantasy')).status).toBe(404)
+    expect(findByMood).not.toHaveBeenCalled()
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(findByMood).mockRejectedValue(new Error('The limit of Hardcover is reached'))
+    expect((await load('moods/funny')).status).toBe(503)
+    log.mockRestore()
   })
 })

@@ -70,3 +70,22 @@ export const genres = {
   psychology: 'Psychology',
 } as const
 export type Genre = keyof typeof genres
+
+/** The same for moods. The readers there use others too, but far less often. */
+export const moods = {
+  adventurous: 'Adventurous',
+  lighthearted: 'Lighthearted',
+  funny: 'Funny',
+  hopeful: 'Hopeful',
+  relaxing: 'Relaxing',
+  inspiring: 'Inspiring',
+  emotional: 'Emotional',
+  reflective: 'Reflective',
+  sad: 'Sad',
+  dark: 'Dark',
+  mysterious: 'Mysterious',
+  tense: 'Tense',
+  challenging: 'Challenging',
+  informative: 'Informative',
+} as const
+export type Mood = keyof typeof moods
