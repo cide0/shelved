@@ -18,8 +18,9 @@ const free = { round: null, missing: null, isPaidToday: false, last: null }
 let rivals: Rival[]
 let leaders: Ranked[]
 let progress: Progress
-let isPaidToday: boolean
 let sent: [method: string, path: string, body: unknown][]
+/** The path of a call that doesn't work. */
+let failing: string | undefined
 /** What the backend says to an answer. */
 let answer: (book: number | null) => Response
 
@@ -31,14 +32,15 @@ beforeEach(() => {
   rivals = [{ person: jonas, ...free }]
   leaders = []
   sent = []
-  isPaidToday = false
+  failing = undefined
   progress = { id: 3, state: 'play', guessed: [], current: { text: 'The first quote.', left: secondsPerQuote * 1000 }, result: null }
   answer = (book) => {
     const guessed = [...progress.guessed, { text: progress.current!.text, right: 1, chosen: book }]
     return Response.json((progress = { ...progress, guessed, current: null }))
   }
   vi.stubGlobal('fetch', async (path: string, options?: RequestInit) => {
-    const round = (): QuoteOff => ({ ...progress, friend: jonas, books: progress.books ?? books, isPaidToday })
+    const round = (): QuoteOff => ({ ...progress, friend: jonas, books: progress.books ?? books })
+    if (path === failing) return Response.json({ errors: { form: 'This did not work.' } }, { status: 500 })
     if (path === '/api/me/coins') return Response.json({ coins: 1000 })
     if (path.startsWith('/api/quote-offs?zone=')) return Response.json(rivals)
     if (path === '/api/quote-offs/leaderboard') return Response.json(leaders)
@@ -59,7 +61,7 @@ afterEach(() => {
 })
 
 async function open(round?: number) {
-  const page = mount(QuoteOffsOverlay, { props: { round }, attachTo: document.body })
+  const page = mount(QuoteOffsOverlay, { props: { round: round === undefined ? undefined : { id: round, friend: jonas } }, attachTo: document.body })
   await flushPromises()
   const button = (name: string) => page.findAll('button').find((one) => one.text().startsWith(name))
   return {
@@ -78,14 +80,13 @@ async function open(round?: number) {
   }
 }
 
-it('begins the time only with a click, and shows if an answer was right or wrong', async () => {
+it('shows the first quote at once after a challenge, and shows if an answer was right or wrong', async () => {
   const { page, click, button } = await open()
   await click('Challenge')
-  expect(page.get('h3').text()).toBe('Which book is it from?')
-  expect(sent).toEqual([])
-  await click('Start')
-  expect(sent[0]).toMatchObject(['POST', '/api/quote-offs', { friend: 8 }])
+  expect(sent).toMatchObject([['POST', '/api/quote-offs', { friend: 8 }]])
+  expect(page.get('h2').text()).toBe('You and Jonas')
   expect(page.get('blockquote').text()).toBe('The first quote.')
+  expect(document.activeElement).toBe(page.get('input[name="quote-off-search"]').element)
   expect(page.findAll('.choice strong').map((title) => title.text())).toEqual(['Dune', 'Emma', 'Momo'])
 
   await click('MomoMomo')
@@ -102,7 +103,7 @@ it('begins the time only with a click, and shows if an answer was right or wrong
   expect(button('Next quote')).toBeDefined()
 })
 
-it('explains the game beside the title, until it starts', async () => {
+it('explains the game beside the title of the list, but not in a round', async () => {
   const { page, click } = await open()
   const icon = () => page.find('button[aria-label="How it works"]')
   const isOpen = () => icon().attributes('aria-expanded') === 'true'
@@ -127,17 +128,12 @@ it('explains the game beside the title, until it starts', async () => {
   expect(isOpen()).toBe(false)
 
   await click('Challenge')
-  expect(icon().exists()).toBe(true)
-  await click('Start')
-  expect(icon().exists()).toBe(false)
-  await click('EmmaEmma')
   expect(icon().exists()).toBe(false)
 })
 
 it('ignores the second click of a double click, which would be meant for what is gone', async () => {
   const { page, click, button } = await open()
   await click('Challenge')
-  await click('Start')
   await page.findAll('.choice')[0]!.trigger('click', { detail: 2 })
   expect(sent).toHaveLength(1)
   await click('EmmaEmma')
@@ -151,8 +147,6 @@ it('has the buttons below what scrolls, and gives them the focus after an answer
   const shown = () => page.findAll('.footer button').map((one) => one.text())
   expect(shown()).toEqual([])
   await click('Challenge')
-  expect(shown()).toEqual(['Start'])
-  await click('Start')
   expect(shown()).toEqual([])
   await click('EmmaEmma')
   expect(shown()).toEqual(['Next quote'])
@@ -170,7 +164,6 @@ it('has the buttons below what scrolls, and gives them the focus after an answer
 it('counts a quote as wrong when the time is over', async () => {
   const { page, click, pass } = await open()
   await click('Challenge')
-  await click('Start')
   await pass((secondsPerQuote - 8) * 1000)
   expect(page.get('.seconds').text()).toBe('8')
   await pass(8_100)
@@ -199,7 +192,6 @@ it('goes on with a running quote, and only closes with a click beside it when no
 it('finds a book, and takes the only one that is left with the enter key', async () => {
   const { page, click } = await open()
   await click('Challenge')
-  await click('Start')
   await page.get('input[name="quote-off-search"]').setValue('emm')
   expect(page.findAll('.choice')).toHaveLength(1)
   await page.get('.game form').trigger('submit')
@@ -210,7 +202,6 @@ it('finds a book, and takes the only one that is left with the enter key', async
 it('can try again when the answer could not be sent', async () => {
   const { page, click, pass } = await open()
   await click('Challenge')
-  await click('Start')
   const works = answer
   answer = () => Response.json({ errors: { form: 'Something went wrong.' } }, { status: 500 })
   await pass(secondsPerQuote * 1000 + 100)
@@ -310,12 +301,85 @@ it('says how long the friend has when only the user has played', async () => {
   expect((await open(3)).page.text()).toContain('Jonas has 5 days to accept, and then 1 day to play.')
 })
 
-it('says before the start when there are no more coins today', async () => {
+/** What the user sees of a round in which their time has not started yet. */
+const isFirstQuote = (page: Awaited<ReturnType<typeof open>>['page']) =>
+  page.get('h3').text() === 'Quote 1 of 6' && page.get('.seconds').text() === String(secondsPerQuote)
+
+it('begins with the first quote after an invitation was accepted, but never with a later one', async () => {
   progress.current = null
-  const note = 'You have already earned your coins with Jonas today.'
-  expect((await open(3)).page.text()).not.toContain(note)
-  isPaidToday = true
-  expect((await open(3)).page.text()).toContain(note)
+  const { page } = await open(3)
+  expect(sent).toEqual([['POST', '/api/quote-offs/3/next', undefined]])
+  expect(isFirstQuote(page)).toBe(true)
+
+  sent = []
+  progress = { ...progress, guessed: [{ text: 'One', right: 0, chosen: 0 }], current: null }
+  const other = await open(3)
+  expect(sent).toEqual([])
+  expect(other.button('Next quote')).toBeDefined()
+})
+
+it('waits without the list until the round from a notification is there, and shows the list if that fails', async () => {
+  failing = '/api/quote-offs/4'
+  const page = mount(QuoteOffsOverlay, { props: { round: { id: 4, friend: jonas } }, attachTo: document.body })
+  expect(page.get('h2').text()).toBe('You and Jonas')
+  expect(page.find('.lists').exists()).toBe(false)
+  await flushPromises()
+  expect(page.get('h2').text()).toBe('Quote Offs')
+  expect(document.activeElement).toBe(page.get('h2').element)
+  expect(page.get('[role="alert"]').text()).toBe('This did not work.')
+  expect(page.findAll('.rivals li')).toHaveLength(1)
+})
+
+it('starts only one round, also with clicks on two friends', async () => {
+  rivals.push({ person: leni, ...free })
+  const { page } = await open()
+  vi.advanceTimersByTime(600)
+  const buttons = page.findAll('.rivals button')
+  await Promise.all(buttons.map((one) => one.trigger('click', { detail: 1 })))
+  await flushPromises()
+  expect(sent).toMatchObject([['POST', '/api/quote-offs', { friend: 8 }]])
+  // The second click of a double click on "Done" or "Back" doesn't start one either.
+  await page.get('[aria-label="Back"]').trigger('click')
+  await flushPromises()
+  await page.get('.rivals button').trigger('click', { detail: 2 })
+  await flushPromises()
+  expect(sent).toHaveLength(1)
+})
+
+it('says beside the friend what is wrong, and can try again', async () => {
+  failing = '/api/quote-offs'
+  const { page, click } = await open()
+  await click('Challenge')
+  expect(page.get('.rivals li [role="alert"]').text()).toBe('This did not work.')
+  failing = undefined
+  await click('Challenge')
+  expect(isFirstQuote(page)).toBe(true)
+})
+
+it('can go on when the invitation is accepted, but the first quote did not arrive', async () => {
+  const until = '2027-01-04T12:00:00Z'
+  rivals = [{ person: jonas, ...free, round: { id: 3, state: 'invited', until } }]
+  progress.current = null
+  failing = '/api/quote-offs/3/next'
+  const { page, click, button } = await open()
+  const clicked = click('Accept')
+  rivals = [{ person: jonas, ...free, round: { id: 3, state: 'play', until } }]
+  await clicked
+  expect(page.get('.rivals li [role="alert"]').text()).toBe('This did not work.')
+  expect(button('Accept')).toBeUndefined()
+  failing = undefined
+  await click('Continue')
+  expect(isFirstQuote(page)).toBe(true)
+})
+
+it('does not start the time when the overlay was closed before the invitation is accepted', async () => {
+  rivals = [{ person: jonas, ...free, round: { id: 3, state: 'invited', until: '2027-01-04T12:00:00Z' } }]
+  progress.current = null
+  const { page, button } = await open()
+  void button('Accept')!.trigger('click')
+  page.unmount()
+  await flushPromises()
+  expect(sent).toEqual([['POST', '/api/quote-offs/3/accept', undefined]])
 })
 
 /** With normal spaces, also in the date. */
@@ -360,9 +424,9 @@ it('offers what is possible with each friend, and has those first who wait for t
   ])
   progress.current = null
   await click('Accept')
-  expect(sent).toEqual([['POST', '/api/quote-offs/3/accept', undefined]])
+  expect(sent.map(([, path]) => path)).toEqual(['/api/quote-offs/3/accept', '/api/quote-offs/3/next'])
   expect(page.get('h2').text()).toBe('You and Jonas')
-  expect(page.text()).toContain('Which book is it from?')
+  expect(isFirstQuote(page)).toBe(true)
 })
 
 it('can search the friends, whose order and search stay when the list is loaded again', async () => {

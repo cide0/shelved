@@ -1,14 +1,20 @@
 <script setup lang="ts">
 // A friend in the list of the quote offs.
 import { computed, reactive, useTemplateRef } from 'vue'
-import type { QuoteOff, Rival } from '../../../shared/quoteOffs.ts'
-import { acceptInvitation, deadlineOf, declineInvitation, outcomeOf } from '../quoteOffs.ts'
+import type { FormErrors } from '../../../shared/accounts.ts'
+import type { Rival } from '../../../shared/quoteOffs.ts'
+import { acceptInvitation, challengeFriend, deadlineOf, declineInvitation, loadRound, outcomeOf, type Opening } from '../quoteOffs.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
 import UserPicture from './UserPicture.vue'
 
-const { rival } = defineProps<{ rival: Rival; disabled?: boolean }>()
-const emit = defineEmits<{ open: [id: number]; accepted: [round: QuoteOff]; challenge: []; changed: [] }>()
+const { rival, open } = defineProps<{
+  rival: Rival
+  disabled?: boolean
+  /** Shows the round as soon as it is there. Returns what is wrong when that did not work. */
+  open: (opening: Opening) => Promise<FormErrors | undefined>
+}>()
+const emit = defineEmits<{ changed: [] }>()
 
 const row = useTemplateRef('row')
 /** There is a result that the user hasn't seen yet. They only get their coins with it. */
@@ -34,23 +40,28 @@ const note = computed(() => {
   return `Your result is ready.${rival.round || rival.missing ? ` ${state.value}` : ''}`
 })
 
-const accepting = reactive(useSending(() => acceptInvitation(rival.round!.id, (round) => emit('accepted', round))))
+let way: Opening
+const opening = reactive(useSending(() => open(way)))
 const declining = reactive(useSending(() => declineInvitation(rival.round!.id)))
 const error = computed(() => {
-  const errors = { ...accepting.errors, ...declining.errors }
+  const errors = { ...opening.errors, ...declining.errors }
   return errors.request ?? errors.form
 })
 async function decline() {
-  accepting.errors = {}
+  opening.errors = {}
   await declining.send()
   // The buttons are gone.
   row.value?.focus()
   emit('changed')
 }
-function accept() {
+function start(next: Opening) {
   declining.errors = {}
-  void accepting.send()
+  way = next
+  void opening.send()
 }
+const accept = () => start((use) => acceptInvitation(rival.round!.id, use))
+const challenge = () => start((use) => challengeFriend(rival.person.id, use))
+const show = (id: number) => start((use) => loadRound(id, use))
 </script>
 
 <template>
@@ -63,24 +74,24 @@ function accept() {
     </div>
     <div class="buttons">
       <template v-if="rival.round?.state === 'invited'">
-        <AppButton :disabled="disabled || accepting.sending || declining.sending" @click="accept">
+        <AppButton :disabled="disabled || declining.sending" @click="accept">
           Accept<span class="hidden"> the challenge of {{ rival.person.username }}</span>
         </AppButton>
-        <AppButton variant="outlined" :disabled="disabled || accepting.sending || declining.sending" @click="decline">
+        <AppButton variant="outlined" :disabled="disabled || declining.sending" @click="decline">
           Decline<span class="hidden"> the challenge of {{ rival.person.username }}</span>
         </AppButton>
       </template>
-      <AppButton v-else-if="rival.round?.state === 'play'" :disabled="disabled" @click="emit('open', rival.round.id)">
+      <AppButton v-else-if="rival.round?.state === 'play'" :disabled="disabled" @click="show(rival.round.id)">
         Continue<span class="hidden"> with {{ rival.person.username }}</span>
       </AppButton>
-      <AppButton v-if="isReady" :variant="isTheirTurn ? 'outlined' : undefined" :disabled="disabled" @click="emit('open', rival.last!.id)">
+      <AppButton v-if="isReady" :variant="isTheirTurn ? 'outlined' : undefined" :disabled="disabled" @click="show(rival.last!.id)">
         See result<span class="hidden"> of the round with {{ rival.person.username }}</span>
       </AppButton>
       <template v-if="!rival.round">
-        <AppButton :variant="isReady ? 'outlined' : undefined" :disabled="disabled || rival.missing !== null" @click="emit('challenge')">
+        <AppButton :variant="isReady ? 'outlined' : undefined" :disabled="disabled || rival.missing !== null" @click="challenge">
           Challenge<span class="hidden"> {{ rival.person.username }}</span>
         </AppButton>
-        <AppButton v-if="rival.last && !isReady" variant="outlined" :disabled="disabled" @click="emit('open', rival.last.id)">
+        <AppButton v-if="rival.last && !isReady" variant="outlined" :disabled="disabled" @click="show(rival.last.id)">
           Last round<span class="hidden"> with {{ rival.person.username }}</span>
         </AppButton>
       </template>

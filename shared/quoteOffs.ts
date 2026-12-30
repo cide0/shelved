@@ -55,8 +55,6 @@ export interface QuoteOff extends Progress {
   friend: Person | null
   /** From A to Z. */
   books: ChoiceBook[]
-  /** Whether the user has already earned their coins of today with this friend. */
-  isPaidToday: boolean
 }
 
 /** A friend in the list of the game. */

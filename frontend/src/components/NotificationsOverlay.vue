@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref } from 'vue'
-import type { AppNotification } from '../../../shared/friends.ts'
+import type { AppNotification, Person } from '../../../shared/friends.ts'
 import { loadNewer, loadNotifications, useLoadingAgain } from '../notifications.ts'
 import { useRemoving } from '../removing.ts'
 import { useSending } from '../sending.ts'
@@ -12,7 +12,7 @@ import NotificationRow from './NotificationRow.vue'
 const emit = defineEmits<{
   close: []
   /** A quote off should be opened. */
-  round: [id: number]
+  round: [round: { id: number; friend: Person | null }]
 }>()
 
 // The "New" labels stay until the overlay is closed, although everything here counts as seen.
@@ -65,7 +65,7 @@ async function update(loaded: AppNotification[]) {
         :key="notification.id"
         :notification="notification"
         @answered="remove(notification)"
-        @round="emit('round', $event)"
+        @round="emit('round', { id: $event, friend: notification.person })"
       />
     </ul>
   </AppOverlay>

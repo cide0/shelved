@@ -367,10 +367,8 @@ async function show(db: Database, round: Round, user: number): Promise<QuoteOff 
   if (!progress) return
   const friendId = round.challengerId === user ? round.opponentId : round.challengerId
   const [friend = null] = friendId ? await db.select(personFields).from(users).where(eq(users.id, friendId)) : []
-  const paidDay = friendId && (await findPaidDay(db, user, friendId))
-  const isPaidToday = Boolean(paidDay && paidDay >= today(round.zone))
   // The books only say something to those who play, or have played.
-  return { ...progress, friend, isPaidToday, books: progress.state === 'invited' ? [] : round.books }
+  return { ...progress, friend, books: progress.state === 'invited' ? [] : round.books }
 }
 
 /** Starts a round with a friend and shows its first quote. Returns what is wrong as a text. */

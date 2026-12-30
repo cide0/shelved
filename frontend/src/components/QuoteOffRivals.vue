@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // The friends of the user, each with what is possible right now: a challenge, an answer, or the next quote.
-import { computed, reactive, ref } from 'vue'
-import { quotesPerRound, rewards, type QuoteOff, type Rival } from '../../../shared/quoteOffs.ts'
+import { computed, reactive, ref, watch } from 'vue'
+import type { FormErrors } from '../../../shared/accounts.ts'
+import { quotesPerRound, rewards, type Rival } from '../../../shared/quoteOffs.ts'
 import { formatCoins } from '../coins.ts'
 import { textMatches, wordsOf } from '../matching.ts'
 import { useLoadingAgain } from '../notifications.ts'
-import { loadRivals } from '../quoteOffs.ts'
+import { loadRivals, type Opening } from '../quoteOffs.ts'
 import { useKeptHeight } from '../searching.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
@@ -13,15 +14,22 @@ import CoinIcon from './CoinIcon.vue'
 import FriendSearch from './FriendSearch.vue'
 import RivalRow from './RivalRow.vue'
 
-defineProps<{ disabled?: boolean }>()
-const emit = defineEmits<{ open: [id: number]; accepted: [round: QuoteOff]; challenge: [rival: Rival]; friends: [] }>()
+const { disabled } = defineProps<{
+  /** While a round is on its way. */
+  disabled?: boolean
+  open: (opening: Opening) => Promise<FormErrors | undefined>
+}>()
+const emit = defineEmits<{ friends: [] }>()
 
 const rivals = ref<Rival[]>([])
-const load = () => loadRivals((loaded) => (rivals.value = loaded))
+// The buttons would change for a moment when a round is already accepted, but not shown yet.
+const load = () => loadRivals((loaded) => disabled || (rivals.value = loaded))
 const loading = reactive(useSending(load))
 void loading.send()
 // Somebody may have answered or started a round.
 useLoadingAgain(load)
+// It did not work, but something may have changed anyway, such as an invitation that is accepted now.
+watch(() => disabled, (is) => is || void load())
 
 /** Those that wait for the user come first. All others stay from A to Z. */
 const sorted = computed(() => {
@@ -71,9 +79,7 @@ const prizes = [
             :key="rival.person.id"
             :rival="rival"
             :disabled="disabled"
-            @open="emit('open', $event)"
-            @accepted="emit('accepted', $event)"
-            @challenge="emit('challenge', rival)"
+            :open="open"
             @changed="load"
           />
         </ul>

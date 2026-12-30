@@ -1,3 +1,4 @@
+import type { FormErrors } from '../../shared/accounts.ts'
 import type { Progress, QuoteOff, Ranked, Rival } from '../../shared/quoteOffs.ts'
 import { earning } from './coins.ts'
 import { timeZone } from './device.ts'
@@ -9,6 +10,9 @@ export const loadRivals = (use: (rivals: Rival[]) => void) =>
 export const loadLeaders = (use: (leaders: Ranked[]) => void) => call('/quote-offs/leaderboard', undefined, use)
 
 export const loadRound = (id: number, use: (round: QuoteOff) => void) => call(`/quote-offs/${id}`, undefined, use)
+
+/** Loads a round that should be opened, or begins it. */
+export type Opening = (use: (round: QuoteOff) => void) => Promise<FormErrors | undefined>
 
 /** The time for the first quote begins at once. */
 export const challengeFriend = (friend: number, use: (round: QuoteOff) => void) =>

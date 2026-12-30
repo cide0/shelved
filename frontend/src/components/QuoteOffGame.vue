@@ -1,11 +1,10 @@
 <script setup lang="ts">
-// One round of a quote off for the user: the start, each quote with its answer, and what came out.
-import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
-import type { Person } from '../../../shared/friends.ts'
+// One round of a quote off for the user: each quote with its answer, and what came out.
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { quotesPerRound, secondsPerQuote, type Progress, type QuoteOff } from '../../../shared/quoteOffs.ts'
 import { isPhone } from '../device.ts'
 import { textMatches, wordsOf } from '../matching.ts'
-import { answerQuote, askNext, challengeFriend, seeResult } from '../quoteOffs.ts'
+import { answerQuote, askNext, seeResult } from '../quoteOffs.ts'
 import { useDoubleClicks } from '../removing.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
@@ -14,32 +13,26 @@ import InputField from './InputField.vue'
 import QuoteOffResult from './QuoteOffResult.vue'
 import SearchIcon from './SearchIcon.vue'
 
-const { friend, round, isPaidToday, footer } = defineProps<{
-  /** Null if the account is gone. */
-  friend: Person | null
-  /** Without one, it is a new challenge. */
-  round?: QuoteOff
-  /** Whether the user has already earned their coins of today with this friend. */
-  isPaidToday?: boolean
+const { round, footer } = defineProps<{
+  /** If it is the user's turn, its first quote is already there. */
+  round: QuoteOff
   /** Where the buttons go, so that they stay visible while the rest scrolls. */
   footer: HTMLElement | null
 }>()
 const emit = defineEmits<{
   /** Whether the time for a quote is running. */
   asking: [is: boolean]
-  /** Whether the round has not started yet. */
-  ready: [is: boolean]
   close: []
 }>()
 
-const name = computed(() => friend?.username ?? 'Your friend')
-const books = shallowRef(round?.books ?? [])
-const progress = shallowRef<Progress | undefined>(round)
+const name = computed(() => round.friend?.username ?? 'Your friend')
+const books = shallowRef(round.books)
+const progress = shallowRef<Progress>(round)
 /** After the last answer, it is still shown until the user goes on. */
-const isOver = ref(round !== undefined && round.state !== 'play')
+const isOver = ref(round.state !== 'play')
 
-const guessed = computed(() => progress.value?.guessed ?? [])
-const current = computed(() => progress.value?.current ?? null)
+const guessed = computed(() => progress.value.guessed)
+const current = computed(() => progress.value.current)
 /** The quote that was just answered. */
 const answered = computed(() => (current.value || isOver.value ? undefined : guessed.value.at(-1)))
 const number = computed(() => guessed.value.length + (current.value ? 1 : 0))
@@ -78,35 +71,35 @@ const actions = useTemplateRef('actions')
 const { justChanged, skipDoubleClick } = useDoubleClicks()
 
 async function use(next: Progress) {
-  const isNew = next.guessed.length !== progress.value?.guessed.length || Boolean(next.current) !== Boolean(current.value)
+  const isNew = next.guessed.length !== guessed.value.length || Boolean(next.current) !== Boolean(current.value)
   progress.value = next
   if (next.books) books.value = next.books
   startTime(next)
   if (!isNew) return
   search.value = ''
-  // Something else is where the last click was.
+  await begin()
+}
+
+/** Something else is where the last click was. */
+async function begin() {
   justChanged()
   await nextTick()
   root.value?.scrollIntoView?.({ block: 'start' })
   // On a phone, the keyboard would cover the books, so it only opens when the user wants it.
-  const target = next.current ? root.value?.querySelector<HTMLElement>(isPhone() ? '.quote' : 'input') : actions.value?.querySelector('button')
+  const target = current.value ? root.value?.querySelector<HTMLElement>(isPhone() ? '.quote' : 'input') : actions.value?.querySelector('button')
   target?.focus({ preventScroll: true })
 }
 
 const going = reactive(
   useSending(() => {
     answering.errors = {}
-    if (progress.value) return askNext(progress.value.id, use)
-    return challengeFriend(friend!.id, (started) => {
-      books.value = started.books
-      void use(started)
-    })
+    return askNext(progress.value.id, use)
   }),
 )
 
 const chosen = ref<number | null>(null)
 const answering = reactive(
-  useSending(() => answerQuote(progress.value!.id, guessed.value.length, chosen.value, use)),
+  useSending(() => answerQuote(progress.value.id, guessed.value.length, chosen.value, use)),
 )
 const problem = computed(() => answering.errors.form ?? going.errors.form)
 function choose(book: number | null) {
@@ -116,16 +109,14 @@ function choose(book: number | null) {
 }
 
 watch(current, (is) => emit('asking', Boolean(is)), { immediate: true })
-watch(
-  () => !isOver.value && !number.value,
-  (is) => emit('ready', is),
-  { immediate: true },
-)
-if (round) startTime(round)
+startTime(round)
+// It appears where the user has just clicked in a list.
+justChanged()
+onMounted(() => current.value && void begin())
 // Not together with the last answer, after which the user still sees the right book.
 watch(
-  () => isOver.value && progress.value?.state === 'finished',
-  (isShown) => isShown && void seeResult(progress.value!.id),
+  () => isOver.value && progress.value.state === 'finished',
+  (isShown) => isShown && void seeResult(progress.value.id),
   { immediate: true },
 )
 
@@ -160,14 +151,7 @@ function submitSearch() {
 
 <template>
   <div ref="root" class="game" tabindex="-1" @click.capture="skipDoubleClick">
-    <QuoteOffResult v-if="isOver && progress" :progress="progress" :books="books" :name="name" />
-
-    <div v-else-if="!current && !answered" class="start">
-      <h3>Which book is it from?</h3>
-      <p v-if="isPaidToday">
-        You have already earned your coins with {{ name }} today. If this round ends today, you only play for the leaderboard.
-      </p>
-    </div>
+    <QuoteOffResult v-if="isOver" :progress="progress" :books="books" :name="name" />
 
     <template v-else>
       <div class="top" :class="{ kept: current }">
@@ -232,10 +216,10 @@ function submitSearch() {
           <AppButton v-if="left === 0" variant="outlined" @click="choose(null)">Try again</AppButton>
         </template>
         <AppButton v-else-if="isOver" @click="emit('close')">Done</AppButton>
-        <AppButton v-else-if="progress && progress.state !== 'play'" @click="finish">
+        <AppButton v-else-if="progress.state !== 'play'" @click="finish">
           {{ progress.state === 'finished' ? 'See result' : 'Finish' }}
         </AppButton>
-        <AppButton v-else :disabled="going.sending" @click="going.send()">{{ answered ? 'Next quote' : 'Start' }}</AppButton>
+        <AppButton v-else :disabled="going.sending" @click="going.send()">Next quote</AppButton>
       </div>
     </Teleport>
   </div>
@@ -269,19 +253,10 @@ ol {
   list-style: none;
 }
 
-.start,
 .answer {
   display: grid;
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
-}
-
-.start {
-  gap: 18px;
-}
-
-.start h3 {
-  font-size: 1.25rem;
 }
 
 .actions {

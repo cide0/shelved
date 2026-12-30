@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import type { Person } from '../../../shared/friends.ts'
 import { newCount, useNewCount } from '../notifications.ts'
 import { logOut, user } from '../session.ts'
 import AdminOverlay from './AdminOverlay.vue'
@@ -23,7 +24,7 @@ const opened = ref<'hover' | 'click'>()
 // The entry of the menu that is open as an overlay.
 const overlay = ref<'settings' | 'friends' | 'notifications' | 'tasks' | 'quoteOffs' | 'admin'>()
 /** The quote off that the user has opened from their notifications. */
-const round = ref<number>()
+const round = ref<{ id: number; friend: Person | null }>()
 
 useNewCount()
 const label = computed(() => {
@@ -46,8 +47,8 @@ function openOverlay(name: typeof overlay.value) {
   overlay.value = name
 }
 
-function openRound(id: number) {
-  round.value = id
+function openRound(opened: typeof round.value) {
+  round.value = opened
   overlay.value = 'quoteOffs'
 }
 
