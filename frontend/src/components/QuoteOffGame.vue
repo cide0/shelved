@@ -25,6 +25,8 @@ const { friend, round, isPaidToday } = defineProps<{
 const emit = defineEmits<{
   /** Whether the time for a quote is running. */
   asking: [is: boolean]
+  /** Whether the round has not started yet. */
+  ready: [is: boolean]
   close: []
 }>()
 
@@ -110,6 +112,11 @@ function choose(book: number | null) {
 }
 
 watch(current, (is) => emit('asking', Boolean(is)), { immediate: true })
+watch(
+  () => !isOver.value && !number.value,
+  (is) => emit('ready', is),
+  { immediate: true },
+)
 if (round) startTime(round)
 
 async function finish() {
@@ -147,11 +154,6 @@ function submitSearch() {
 
     <div v-else-if="!current && !answered" class="start">
       <h3>Which book is it from?</h3>
-      <ul>
-        <li>You see {{ quotesPerRound }} quotes, one after the other. Choose the book of each one from the list.</li>
-        <li>You have {{ secondsPerQuote }} seconds for each quote. The time goes on if you close the game.</li>
-        <li>Between two quotes, you can take a break as long as you like.</li>
-      </ul>
       <p v-if="isPaidToday">
         You two have already earned your coins today. A round that ends today only counts for the leaderboard.
       </p>
@@ -265,15 +267,6 @@ ol {
 
 .start h3 {
   font-size: 1.25rem;
-}
-
-.start ul {
-  display: grid;
-  padding-left: 20px;
-  color: var(--color-text-muted);
-  gap: 8px;
-  line-height: 1.4;
-  list-style: disc;
 }
 
 /* Stays at the top while the books scroll. A little wider than the content, like the rows. */

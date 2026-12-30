@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { secondsPerQuote, type Progress, type QuoteOff, type Ranked, type Rival } from '../../../shared/quoteOffs.ts'
 import { user } from '../session.ts'
 import QuoteOffsOverlay from './QuoteOffsOverlay.vue'
-import { addDialogs } from './testDialog.ts'
+import { addDialogs, addPopovers } from './testDialog.ts'
 
 enableAutoUnmount(afterEach)
 
@@ -24,6 +24,7 @@ let answer: (book: number | null) => Response
 
 beforeEach(() => {
   addDialogs()
+  addPopovers()
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance', 'Date'], now: new Date('2026-12-30T12:00:00Z') })
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
   rivals = [{ person: jonas, ...free }]
@@ -76,10 +77,10 @@ async function open(round?: number) {
   }
 }
 
-it('explains the game before the time begins, and shows if an answer was right or wrong', async () => {
+it('begins the time only with a click, and shows if an answer was right or wrong', async () => {
   const { page, click, button } = await open()
   await click('Challenge')
-  expect(page.text()).toContain(`You have ${secondsPerQuote} seconds for each quote.`)
+  expect(page.get('h3').text()).toBe('Which book is it from?')
   expect(sent).toEqual([])
   await click('Start')
   expect(sent[0]).toMatchObject(['POST', '/api/quote-offs', { friend: 8 }])
@@ -98,6 +99,38 @@ it('explains the game before the time begins, and shows if an answer was right o
   expect(page.get('.verdict').text()).toContain('Right!')
   expect(page.find('.choice.wrong').exists()).toBe(false)
   expect(button('Next quote')).toBeDefined()
+})
+
+it('explains the game beside the title, until it starts', async () => {
+  const { page, click } = await open()
+  const icon = () => page.find('button[aria-label="How it works"]')
+  const isOpen = () => icon().attributes('aria-expanded') === 'true'
+  expect(page.get('[popover]').text()).toContain(`You have ${secondsPerQuote} seconds per quote.`)
+
+  await icon().trigger('click')
+  expect(isOpen()).toBe(true)
+  const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+  icon().element.dispatchEvent(esc)
+  await flushPromises()
+  // Otherwise, the browser would close the overlay too.
+  expect(esc.defaultPrevented).toBe(true)
+  expect(isOpen()).toBe(false)
+
+  // The mouse opens it too, and then a click only keeps it open.
+  icon().element.parentElement!.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+  await flushPromises()
+  expect(isOpen()).toBe(true)
+  await icon().trigger('click')
+  expect(isOpen()).toBe(true)
+  await icon().trigger('click')
+  expect(isOpen()).toBe(false)
+
+  await click('Challenge')
+  expect(icon().exists()).toBe(true)
+  await click('Start')
+  expect(icon().exists()).toBe(false)
+  await click('EmmaEmma')
+  expect(icon().exists()).toBe(false)
 })
 
 it('ignores the second click of a double click, which would be meant for what is gone', async () => {

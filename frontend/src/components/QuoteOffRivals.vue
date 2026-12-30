@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The friends of the user, each with what is possible right now: a challenge, an answer, or the next quote.
 import { computed, reactive, ref } from 'vue'
-import { quotesPerRound, rewards, secondsPerQuote, type QuoteOff, type Rival } from '../../../shared/quoteOffs.ts'
+import { quotesPerRound, rewards, type QuoteOff, type Rival } from '../../../shared/quoteOffs.ts'
 import { formatCoins } from '../coins.ts'
 import { useLoadingAgain } from '../notifications.ts'
 import { loadRivals } from '../quoteOffs.ts'
@@ -36,10 +36,6 @@ const prizes = [
 <template>
   <div class="play">
     <section>
-      <p>
-        Challenge a friend: you both get the same {{ quotesPerRound }} quotes, half of them from each shelf, and
-        {{ secondsPerQuote }} seconds to guess the book of each one.
-      </p>
       <ul class="prizes">
         <li v-for="[name, coins] in prizes" :key="name">
           <span>{{ name }}</span>

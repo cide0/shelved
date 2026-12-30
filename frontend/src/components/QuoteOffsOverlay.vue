@@ -8,6 +8,7 @@ import { useSending } from '../sending.ts'
 import AppOverlay from './AppOverlay.vue'
 import ChoiceSwitch from './ChoiceSwitch.vue'
 import QuoteOffGame from './QuoteOffGame.vue'
+import QuoteOffInfo from './QuoteOffInfo.vue'
 import QuoteOffLeaders from './QuoteOffLeaders.vue'
 import QuoteOffRivals from './QuoteOffRivals.vue'
 
@@ -23,6 +24,8 @@ const tab = ref<keyof typeof tabs>('play')
 /** The game that is open. Without a round, it is a new challenge that hasn't started yet. */
 const game = shallowRef<{ friend: Person | null; round?: QuoteOff; isPaidToday?: boolean }>()
 const isAsking = ref(false)
+/** Whether the open game shows its start page. */
+const isReady = ref(false)
 
 const overlay = useTemplateRef('overlay')
 async function show(next: typeof game.value) {
@@ -62,12 +65,14 @@ const title = computed(() => {
     @close="emit('close')"
     @back="show(undefined)"
   >
+    <template v-if="!game || isReady" #beside-title><QuoteOffInfo /></template>
     <QuoteOffGame
       v-if="game"
       :friend="game.friend"
       :round="game.round"
       :is-paid-today="game.isPaidToday"
       @asking="isAsking = $event"
+      @ready="isReady = $event"
       @close="show(undefined)"
     />
     <div v-else class="lists">
