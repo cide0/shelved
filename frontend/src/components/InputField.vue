@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, useId, useTemplateRef } from 'vue'
+import { computed, ref, useId, useTemplateRef } from 'vue'
 
 defineOptions({ inheritAttrs: false })
 
-const { type = 'text' } = defineProps<{
+const { type = 'text', hint, error, describedBy } = defineProps<{
   label: string
   /** Only for screen readers, when an icon or a placeholder says enough. */
   labelHidden?: boolean
@@ -14,10 +14,13 @@ const { type = 'text' } = defineProps<{
   hint?: string
   /** Shown in red in place of the hint. */
   error?: string
+  /** The id of a further text about the field, which screen readers read after the hint or the error. */
+  describedBy?: string
 }>()
 const value = defineModel<string>({ required: true })
 
 const id = useId()
+const descriptions = computed(() => [(error || hint) && `${id}-text`, describedBy].filter(Boolean).join(' ') || undefined)
 const shown = ref(false)
 
 // A shown password is a text for the browser, which must not correct it or send it to a spell checker.
@@ -43,7 +46,7 @@ function clear(event: MouseEvent) {
         :id="id"
         v-model="value"
         :aria-invalid="error ? true : undefined"
-        :aria-describedby="error || hint ? `${id}-text` : undefined"
+        :aria-describedby="descriptions"
       />
       <input
         v-else
@@ -55,7 +58,7 @@ function clear(event: MouseEvent) {
         :type="shown ? 'text' : type"
         :class="{ short: type === 'password' || clearable }"
         :aria-invalid="error ? true : undefined"
-        :aria-describedby="error || hint ? `${id}-text` : undefined"
+        :aria-describedby="descriptions"
       />
       <!-- Without the mousedown, a click leaves the cursor in the input. -->
       <button

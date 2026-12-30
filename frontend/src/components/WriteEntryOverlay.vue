@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // The small window over the book in which a quote or a note is written or changed.
-import { reactive, ref } from 'vue'
+import { reactive, ref, useId } from 'vue'
 import type { FormErrors } from '../../../shared/accounts.ts'
 import { maxEntryText, readEntry, type Entry, type EntryForm, type EntryKind } from '../../../shared/entries.ts'
+import { textScanner } from '../device.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
@@ -17,6 +18,14 @@ const { kind, entry, save } = defineProps<{
   save: (form: EntryForm) => Promise<FormErrors | undefined>
 }>()
 const emit = defineEmits<{ close: [] }>()
+
+// Only for a new quote, which is what somebody copies from the page.
+const scanner = kind === 'quote' && !entry ? textScanner() : undefined
+const scanTips = {
+  apple: 'Scan it: hold the empty field and choose “Scan Text”, maybe under “AutoFill”.',
+  android: 'Scan it: on the Google keyboard, tap the four squares on top, then “Scan text”.',
+}
+const tipId = useId()
 
 const form = ref<EntryForm>({ text: entry?.text ?? '', page: entry ? String(entry.page) : '' })
 const saving = reactive(
@@ -39,8 +48,20 @@ const saving = reactive(
           rows="5"
           autofocus
           :error="saving.errors.text"
+          :described-by="scanner ? tipId : undefined"
         />
       </div>
+      <p v-if="scanner" :id="tipId" class="tip">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path
+            d="M3 8V4a1 1 0 0 1 1-1h4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M8 21H4a1 1 0 0 1-1-1v-4M8 8.5h8M8 12h8M8 15.5h5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          />
+        </svg>
+        {{ scanTips[scanner] }}
+      </p>
       <div class="page">
         <InputField
           v-model="form.page"
@@ -82,9 +103,30 @@ form {
     grid-column: 1 / -1;
   }
 
+  /* Next to the text, although the tip comes before it. */
+  .text,
+  .page {
+    grid-row: 1;
+  }
+
   .text :deep(textarea) {
     height: 70px;
   }
+}
+
+/* Closer to its field than the rest. */
+.tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -10px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.tip svg {
+  flex: none;
 }
 
 .buttons {
