@@ -3,11 +3,14 @@
 import { computed, reactive, ref } from 'vue'
 import { quotesPerRound, rewards, type QuoteOff, type Rival } from '../../../shared/quoteOffs.ts'
 import { formatCoins } from '../coins.ts'
+import { textMatches, wordsOf } from '../matching.ts'
 import { useLoadingAgain } from '../notifications.ts'
 import { loadRivals } from '../quoteOffs.ts'
+import { useKeptHeight } from '../searching.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
 import CoinIcon from './CoinIcon.vue'
+import FriendSearch from './FriendSearch.vue'
 import RivalRow from './RivalRow.vue'
 
 defineProps<{ disabled?: boolean }>()
@@ -25,6 +28,13 @@ const sorted = computed(() => {
   const isWaiting = ({ round }: Rival) => round?.state === 'play' || round?.state === 'invited'
   return [...rivals.value.filter(isWaiting), ...rivals.value.filter((rival) => !isWaiting(rival))]
 })
+
+const search = ref('')
+const found = computed(() => {
+  const words = wordsOf(search.value)
+  return sorted.value.filter(({ person }) => textMatches(person.username, words))
+})
+const { below, height } = useKeptHeight(search)
 
 const prizes = [
   ['Win', rewards.win],
@@ -49,18 +59,26 @@ const prizes = [
       <p>You need a friend to play against.</p>
       <AppButton @click="emit('friends')">Friends</AppButton>
     </div>
-    <ul v-if="rivals.length" class="rivals">
-      <RivalRow
-        v-for="rival in sorted"
-        :key="rival.person.id"
-        :rival="rival"
-        :disabled="disabled"
-        @open="emit('open', $event)"
-        @accepted="emit('accepted', $event)"
-        @challenge="emit('challenge', rival)"
-        @changed="load"
-      />
-    </ul>
+    <div v-if="rivals.length">
+      <FriendSearch v-model="search" />
+      <div ref="below" class="below" :style="{ minHeight: height }">
+        <p class="none" role="status">{{ found.length ? '' : 'No matching friends' }}</p>
+        <!-- The others are only hidden, as one of them may just be sending an answer. -->
+        <ul v-show="found.length" class="rivals">
+          <RivalRow
+            v-for="rival in sorted"
+            v-show="found.includes(rival)"
+            :key="rival.person.id"
+            :rival="rival"
+            :disabled="disabled"
+            @open="emit('open', $event)"
+            @accepted="emit('accepted', $event)"
+            @challenge="emit('challenge', rival)"
+            @changed="load"
+          />
+        </ul>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -96,6 +114,14 @@ ul {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.below {
+  padding-top: 12px;
+}
+
+.none:not(:empty) {
+  padding-top: 4px;
 }
 
 .prizes {

@@ -2,17 +2,17 @@
 import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
 import type { Asked, Person } from '../../../shared/friends.ts'
 import { copyFrom } from '../copying.ts'
-import { isPhone } from '../device.ts'
 import { askFriend, loadFriends, renewCode } from '../friends.ts'
 import { textMatches, wordsOf } from '../matching.ts'
 import { refresh, useLoadingAgain } from '../notifications.ts'
 import { useRemoving } from '../removing.ts'
+import { useKeptHeight } from '../searching.ts'
 import { useSending } from '../sending.ts'
 import AppOverlay from './AppOverlay.vue'
 import FriendRow from './FriendRow.vue'
+import FriendSearch from './FriendSearch.vue'
 import IconButton from './IconButton.vue'
 import InputField from './InputField.vue'
-import SearchIcon from './SearchIcon.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -89,25 +89,7 @@ const listNote = computed(() => {
   return 'No friends here yet. Send someone your code, or enter theirs.'
 })
 
-/** During a search, the list keeps its height, so that the search field does not move while typing. */
-const below = useTemplateRef('below')
-const height = ref<string>()
-watch(search, (now, before) => {
-  if (!now) height.value = undefined
-  else if (!before) height.value = `${below.value!.offsetHeight}px`
-})
-
-/** Esc first ends the search, and closes the overlay after that. */
-function endSearch(event: KeyboardEvent) {
-  if (!search.value) return
-  event.preventDefault()
-  search.value = ''
-}
-
-/** Enter closes the keyboard of a phone, which covers a part of the list. */
-function submitSearch() {
-  if (isPhone()) (document.activeElement as HTMLElement | null)?.blur()
-}
+const { below, height } = useKeptHeight(search)
 
 const { list, end, remove, skipDoubleClick } = useRemoving(friends, found)
 function showRemoved(friend: Person) {
@@ -167,25 +149,7 @@ function showRemoved(friend: Person) {
       </div>
 
       <p v-if="loading.errors.form" class="error" role="alert">{{ loading.errors.form }}</p>
-      <form v-if="friends.length" class="search" role="search" @submit.prevent="submitSearch">
-        <InputField
-          v-model="search"
-          label="Search your friends"
-          label-hidden
-          clearable
-          placeholder="Search your friends"
-          name="search-friends"
-          autocomplete="off"
-          autocapitalize="none"
-          autocorrect="off"
-          spellcheck="false"
-          enterkeyhint="search"
-          maxlength="200"
-          @keydown.esc="endSearch"
-        >
-          <template #icon><SearchIcon /></template>
-        </InputField>
-      </form>
+      <FriendSearch v-if="friends.length" v-model="search" class="search" />
       <div ref="below" class="below" :style="{ minHeight: height }">
         <p ref="end" class="empty" role="status" tabindex="-1">{{ listNote }}</p>
         <!-- The others are only hidden, as one of them may just be on its way out. -->

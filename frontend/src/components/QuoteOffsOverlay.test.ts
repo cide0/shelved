@@ -1,6 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { secondsPerQuote, type Progress, type QuoteOff, type Ranked, type Rival } from '../../../shared/quoteOffs.ts'
+import { refresh } from '../notifications.ts'
 import { user } from '../session.ts'
 import QuoteOffsOverlay from './QuoteOffsOverlay.vue'
 import { addDialogs, addPopovers } from './testDialog.ts'
@@ -323,6 +324,54 @@ it('offers what is possible with each friend, and has those first who wait for t
   expect(sent).toEqual([['POST', '/api/quote-offs/3/accept', undefined]])
   expect(page.get('h2').text()).toBe('You and Jonas')
   expect(page.text()).toContain('Which book is it from?')
+})
+
+it('can search the friends, whose order and search stay when the list is loaded again', async () => {
+  const jorg = { id: 10, username: 'Jörg', picture: null }
+  const round = { id: 4, state: 'play' as const, until: '2026-10-20T10:00:00Z' }
+  rivals = [{ person: jonas, ...free }, { person: jorg, ...free }, { person: leni, ...free, round }]
+  const { page } = await open()
+  const names = () =>
+    page.findAll<HTMLElement>('.rivals > li').filter((row) => row.element.style.display !== 'none').map((row) => row.get('strong').text())
+  const search = page.get<HTMLInputElement>('[role="search"] input')
+  await search.setValue('N')
+  expect(names()).toEqual(['Leni', 'Jonas'])
+  await search.setValue('jorg')
+  expect(names()).toEqual(['Jörg'])
+
+  // The round of Leni is over now, and somebody new is there.
+  rivals = [{ person: jonas, ...free }, { person: jorg, ...free }, { person: { ...jorg, id: 11, username: 'Jorge' }, ...free }]
+  await refresh()
+  await flushPromises()
+  expect(search.element.value).toBe('jorg')
+  expect(names()).toEqual(['Jörg', 'Jorge'])
+
+  await search.setValue('x')
+  expect(names()).toEqual([])
+  expect(page.get('.rivals').isVisible()).toBe(false)
+  expect(page.get('[role="status"].none').text()).toBe('No matching friends')
+
+  const pressEsc = () => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    search.element.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  expect(pressEsc()).toBe(true)
+  await flushPromises()
+  expect(search.element.value).toBe('')
+  expect(names()).toEqual(['Jonas', 'Jörg', 'Jorge'])
+  // Now it closes the overlay.
+  expect(pressEsc()).toBe(false)
+
+  await page.findAll('input[type="radio"]')[1]!.setValue(true)
+  await flushPromises()
+  expect(page.find('[role="search"]').exists()).toBe(false)
+})
+
+it('has no search without friends to play against', async () => {
+  rivals = []
+  const { page } = await open()
+  expect(page.find('[role="search"]').exists()).toBe(false)
 })
 
 it('shows the leaderboard, and how somebody did against others', async () => {
