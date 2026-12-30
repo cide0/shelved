@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // What the menu of a book in the list has: everything that can be done with it without taking it off the shelf.
-import { computed } from 'vue'
+import { computed, nextTick, reactive, useTemplateRef } from 'vue'
 import { maxTimesRead, shelfFull, type Book, type Reading } from '../../../shared/books.ts'
 import type { BookActions } from '../bookActions.ts'
 import { useDoubleClicks } from '../removing.ts'
+import { useSending } from '../sending.ts'
 import CountField from './CountField.vue'
+import DeleteQuestion from './DeleteQuestion.vue'
 import GivingBack from './GivingBack.vue'
 import MenuEntry from './MenuEntry.vue'
 
@@ -14,6 +16,8 @@ const { book, isVisit, actions } = defineProps<{
   isVisit: boolean
   actions: BookActions
 }>()
+/** Whether the question about deleting the book is there instead of everything else. */
+const asking = defineModel<boolean>('asking', { required: true })
 const emit = defineEmits<{
   close: []
   edit: []
@@ -46,10 +50,25 @@ async function giveBack() {
   // Otherwise, the question is there now.
   if (!actions.returned.value) emit('close')
 }
+
+const menu = useTemplateRef('menu')
+function askToDelete() {
+  asking.value = true
+  justChanged()
+}
+async function cancelDeleting() {
+  actions.forget(book.id)
+  asking.value = false
+  justChanged()
+  await nextTick()
+  menu.value!.querySelector<HTMLElement>('.danger')!.focus()
+}
+// The menu closes by itself as soon as the book is gone.
+const deleting = reactive(useSending(() => actions.remove(book)))
 </script>
 
 <template>
-  <div @click.capture="skipDoubleClick">
+  <div ref="menu" class="menu" @click.capture="skipDoubleClick">
     <div v-if="undecided" class="question">
       <!-- The book stays on the user's own shelf, or leaves it. On the shelf of a friend, nobody sees that. -->
       <GivingBack
@@ -58,6 +77,15 @@ async function giveBack() {
         @removed="isVisit ? emit('close') : emit('removed')"
       />
     </div>
+    <DeleteQuestion
+      v-else-if="asking"
+      class="delete"
+      question="Delete this book?"
+      text="It will be gone from your shelf for good."
+      :deleting="deleting.sending"
+      @delete="deleting.send()"
+      @cancel="cancelDeleting"
+    />
     <template v-else-if="!isVisit">
       <MenuEntry
         v-if="book.loan?.kind !== 'borrowed'"
@@ -95,6 +123,16 @@ async function giveBack() {
       <MenuEntry text="Edit book" @choose="emit('edit')">
         <path d="m4 20 1-4.5L16 4.5a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.5 19zM14 6.5l3.5 3.5" />
       </MenuEntry>
+      <MenuEntry
+        v-if="book.loan?.kind !== 'borrowed'"
+        text="Delete book"
+        :note="book.loan && 'You can delete it after it has been given back.'"
+        danger
+        :disabled="!actions.canDelete(book)"
+        @choose="askToDelete"
+      >
+        <path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.25 11v5M13.75 11v5" />
+      </MenuEntry>
     </template>
     <MenuEntry v-else-if="actions.canGiveBack(book)" text="Given back" @choose="giveBack">
       <path d="M9 14.5l-5-5 5-5M4 9.5h10.5a5.5 5.5 0 0 1 0 11H11" />
@@ -120,6 +158,18 @@ async function giveBack() {
   flex-wrap: wrap;
   padding: 10px 14px 12px;
   gap: 12px;
+}
+
+/* In line with the entries. Next to the dots, the menu is narrow, also in a wide window. */
+.menu > .delete {
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 10px 14px 12px;
+}
+
+.menu > .delete :deep(.text) {
+  flex-basis: 100%;
+  margin: 0 0 4px;
 }
 
 /* Like the entries. */

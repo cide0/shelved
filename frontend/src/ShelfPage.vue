@@ -461,6 +461,7 @@ const actions = useBookActions({
   borrowing,
   find: (id) => books.value.find((book) => book.id === id),
   show: showEdited,
+  remove,
 })
 
 function remove(id: number) {

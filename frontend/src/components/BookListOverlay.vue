@@ -44,8 +44,8 @@ const emit = defineEmits<{
 const { compare } = new Intl.Collator('en', { numeric: true })
 const sorted = computed(() => [...books].sort((a, b) => compare(a.title, b.title) || compare(a.author, b.author)))
 
-/** The book whose menu is open, or a window from it, and its place in the list. */
-const opened = shallowRef<{ id: number; index: number; window: 'menu' | 'edit' | 'rate' }>()
+/** The book whose menu is open, also while that asks about deleting it, or a window from it, and its place in the list. */
+const opened = shallowRef<{ id: number; index: number; window: 'menu' | 'delete' | 'edit' | 'rate' }>()
 /** It has another id after it was given back. */
 const chosen = computed(() => {
   const id = opened.value?.id
@@ -133,7 +133,7 @@ function openMenu({ id }: Book) {
   actions.forget(id)
   opened.value = { id, index: shown.value.findIndex((book) => book.id === id), window: 'menu' }
 }
-const openWindow = (window: 'edit' | 'rate') => (opened.value = { ...opened.value!, window })
+const openWindow = (window: 'menu' | 'delete' | 'edit' | 'rate') => (opened.value = { ...opened.value!, window })
 
 /** The browser gives the focus back to the dots. If their row is gone, it goes on in the one that takes the place. */
 async function closeWindow() {
@@ -249,11 +249,18 @@ defineExpose({
     </div>
   </AppOverlay>
   <template v-if="opened && chosen">
-    <RowMenu v-if="opened.window === 'menu'" :title="chosen.title" :anchor="dotsAt(opened.index)" @close="closeWindow">
+    <RowMenu
+      v-if="opened.window === 'menu' || opened.window === 'delete'"
+      :title="chosen.title"
+      :anchor="dotsAt(opened.index)"
+      @close="closeWindow"
+    >
       <BookMenu
         :book="chosen"
         :is-visit="Boolean(friend)"
         :actions="actions"
+        :asking="opened.window === 'delete'"
+        @update:asking="openWindow($event ? 'delete' : 'menu')"
         @read="read(chosen, $event)"
         @edit="openWindow('edit')"
         @changed="showSaved"

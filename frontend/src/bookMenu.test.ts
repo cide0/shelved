@@ -112,6 +112,8 @@ const entries = () => [...menu().querySelectorAll<HTMLElement>('button:not([aria
 const texts = () => entries().map((entry) => entry.textContent.trim())
 const entry = (text: string) => entries().find((entry) => entry.textContent.trim().startsWith(text))!
 const checked = () => entries().flatMap((entry) => entry.ariaChecked === 'true' ? [entry.textContent.trim()] : [])
+/** What the menu asks before a book is deleted. */
+const question = () => menu().querySelector('[role="group"] strong')?.textContent
 const times = () => menu().querySelector('output')?.textContent
 const errorText = () => menu().querySelector('[role="alert"]')?.textContent.trim()
 const dots = (title: string) => all('dialog li .dots').find((button) => button.ariaLabel === `More for “${title}”`)!
@@ -145,7 +147,7 @@ const waiting = () => {
 describe('on the own shelf', () => {
   it('has the focus, and Esc only closes the menu', async () => {
     await open('Momo')
-    expect(texts()).toEqual(['I own this book', 'Currently reading', 'Want to read', 'Edit book'])
+    expect(texts()).toEqual(['I own this book', 'Currently reading', 'Want to read', 'Edit book', 'Delete book'])
     expect(document.activeElement).toBe(entry('I own'))
     expect(dots('Momo').ariaExpanded).toBe('true')
     press('Escape')
@@ -325,7 +327,96 @@ describe('on the own shelf', () => {
     await click(dots('Zorro'))
     expect(entry('I own this book').ariaDisabled).toBe('true')
     await click(entry('I own this book'))
+    // It can't be deleted either, until it is back.
+    expect(entry('Delete book').ariaDisabled).toBe('true')
+    expect(entry('Delete book').textContent).toContain('You can delete it after it has been given back.')
+    await click(entry('Delete book'))
+    expect(windows()).toEqual(['Your books', 'Zorro'])
+    expect(question()).toBeUndefined()
     expect(sent).toHaveLength(1)
+  })
+
+  it('deletes a book, but only after asking once more', async () => {
+    const { onShelf } = await open('Momo')
+    expect(entry('Delete book').classList.contains('danger')).toBe(true)
+    await click(entry('Delete book'))
+    expect(question()).toBe('Delete this book?')
+    expect(texts()).toEqual(['Delete', 'Cancel'])
+    expect(document.activeElement).toBe(entry('Cancel'))
+    await click(entry('Cancel'))
+    expect(question()).toBeUndefined()
+    expect(document.activeElement).toBe(entry('Delete book'))
+    expect(sent).toEqual([])
+    await click(entry('Delete book'))
+    await click(entry('Delete'))
+    expect(sent).toEqual([['DELETE', '/api/books/1', undefined]])
+    expect(windows()).toEqual(['Your books'])
+    expect(titles()).toEqual(['Zorro'])
+    expect(onShelf().map(({ id }) => id)).toEqual([2])
+    expect(document.activeElement).toBe(dots('Zorro'))
+  })
+
+  it('does not delete with a double click, and asks anew each time the menu opens', async () => {
+    await open('Momo')
+    entry('Delete book').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    await flushPromises()
+    entry('Delete').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }))
+    await flushPromises()
+    expect(sent).toEqual([])
+    expect(question()).toBe('Delete this book?')
+    press('Escape')
+    await flushPromises()
+    expect(titles()).toEqual(['Momo', 'Zorro'])
+    await click(dots('Momo'))
+    expect(question()).toBeUndefined()
+  })
+
+  it('says why a book can’t be deleted, also in the list after the menu is closed', async () => {
+    answer = () => Response.json({ errors: { form: 'It is lent.' } }, { status: 409 })
+    await open('Momo')
+    await click(entry('Delete book'))
+    await click(entry('Delete'))
+    expect(errorText()).toBe('It is lent.')
+    expect(titles()).toEqual(['Momo', 'Zorro'])
+    press('Escape')
+    await flushPromises()
+    expect(row('Momo').querySelector('[role="alert"]')!.textContent.trim()).toBe('It is lent.')
+    // Cancel leaves nothing of it in the menu.
+    await click(dots('Momo'))
+    await click(entry('Delete book'))
+    await click(entry('Delete'))
+    await click(entry('Cancel'))
+    expect(errorText()).toBeUndefined()
+  })
+
+  it('a book is also gone when the menu was closed before the answer', async () => {
+    let done!: () => void
+    answer = () => new Promise((resolve) => (done = () => resolve(new Response(null, { status: 204 }))))
+    const { onShelf } = await open('Momo')
+    await click(entry('Delete book'))
+    await click(entry('Delete'))
+    press('Escape')
+    await flushPromises()
+    expect(titles()).toEqual(['Momo', 'Zorro'])
+    done()
+    await flushPromises()
+    expect(titles()).toEqual(['Zorro'])
+    expect(onShelf().map(({ id }) => id)).toEqual([2])
+  })
+
+  it('first saves what was changed before, and the question about a read book does not replace this one', async () => {
+    const answers = waiting()
+    await open('Momo')
+    await plus()
+    await click(entry('Delete book'))
+    await click(entry('Delete'))
+    expect(sent.map(([method]) => method)).toEqual(['PUT'])
+    answer = () => new Response(null, { status: 204 })
+    answers.shift()!()
+    await flushPromises()
+    expect(sent.map(([method]) => method)).toEqual(['PUT', 'DELETE'])
+    expect(windows()).toEqual(['Your books'])
+    expect(titles()).toEqual(['Zorro'])
   })
 
   it.each(['Keep it', 'Remove it'])('a book that was given back only has the question about it (%s)', async (choice) => {
@@ -341,7 +432,7 @@ describe('on the own shelf', () => {
     expect(titles()).toEqual(choice === 'Keep it' ? ['Momo', 'Zorro'] : ['Zorro'])
     if (choice === 'Remove it') return
     await click(dots('Momo'))
-    expect(texts()).toHaveLength(4)
+    expect(texts()).toHaveLength(5)
   })
 })
 

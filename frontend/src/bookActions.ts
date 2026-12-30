@@ -1,7 +1,7 @@
 import { ref, shallowRef } from 'vue'
 import type { FormErrors } from '../../shared/accounts.ts'
 import type { Book, OwnDetails, Reading } from '../../shared/books.ts'
-import { editBook, saveOpinion } from './books.ts'
+import { deleteBook, editBook, saveOpinion } from './books.ts'
 import { giveBack, loanNews, type BorrowingHere } from './borrowing.ts'
 import { user } from './session.ts'
 
@@ -25,6 +25,8 @@ export function useBookActions(shelf: {
   /** The book as the shelf shows it right now. */
   find: (id: number) => Book | undefined
   show: (book: Book) => void
+  /** A book is gone for good. */
+  remove: (id: number) => void
 }) {
   const { friend, borrowing } = shelf
   /** What went wrong last, by the id of the book. */
@@ -123,6 +125,16 @@ export function useBookActions(shelf: {
     setTimesRead: (book: Book, timesRead: number) =>
       change(book, (own) => ({ timesRead, ...(timesRead > own.timesRead && { reading: null }) })),
     setRating: (book: Book, rating: number | null, comment: string) => change(book, () => ({ rating, comment })),
+    /** Somebody else has a lent book, or it belongs to them. */
+    canDelete: (book: Book) => !book.loan,
+    remove: (book: Book) =>
+      once(book, async () => {
+        // What was changed just before still arrives, and not after the book is gone.
+        await savings.get(book.id)
+        const found = await deleteBook(book.id)
+        if (!found) shelf.remove(book.id)
+        return found
+      }),
 
     // On the shelf of a friend.
 
