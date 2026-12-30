@@ -242,3 +242,134 @@ it('says so when there is no room on the shelf for the book', async () => {
   expect(all('dialog')).toHaveLength(0)
   expect(document.querySelector('.note')!.textContent).toBe('There is no place for “Book 65” on the shelf right now.')
 })
+
+// The places are 100 pixels high, one below the other.
+function press(title: string, y: number, more: PointerEventInit = {}) {
+  const row = inList(title)
+  const places = all('dialog .place')
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    const index = places.indexOf(this.closest<HTMLElement>('.place')!)
+    return index < 0 ? new DOMRect(0, 0, 300, 100 * places.length) : new DOMRect(0, 100 * index, 300, 100)
+  })
+  point('pointerdown', y, more, row)
+}
+function point(name: string, clientY: number, more: PointerEventInit = {}, target: EventTarget = window) {
+  const all = { bubbles: true, cancelable: true, isPrimary: true, pointerId: 1, pointerType: 'mouse', buttons: 1, clientY, ...more }
+  target.dispatchEvent(new PointerEvent(name, all))
+}
+const heldBook = () => document.querySelector('dialog .held strong')?.textContent
+const shiftOf = (title: string) => inList(title).closest<HTMLElement>('.row')!.style.translate
+
+it('sorts the books by dragging them, and saves once', async () => {
+  topBooks = [1, 2, 3]
+  await open()
+  press('Book 1', 50)
+  point('pointermove', 52)
+  await flushPromises()
+  expect(heldBook()).toBeUndefined()
+  point('pointermove', 60)
+  await flushPromises()
+  expect(heldBook()).toBe('Book 1')
+  // Far below the last book, where the free places are.
+  point('pointerup', 480)
+  await flushPromises()
+  expect(titles()).toEqual(['Book 2', 'Book 3', 'Book 1'])
+  expect(sent).toEqual([[2, 3, 1]])
+  expect(heldBook()).toBeUndefined()
+  expect(['Book 1', 'Book 2', 'Book 3'].map(shiftOf)).toEqual(['', '', ''])
+  expect(document.querySelector('dialog [role="status"]')!.textContent).toBe('“Book 1” is number 3 now.')
+  // The click that follows is not meant for the book, but the next one is.
+  now = 1000
+  await choose('Book 1', 1)
+  expect(taken()).toEqual([])
+  press('Book 1', 250)
+  point('pointerup', 250)
+  await choose('Book 1', 1)
+  expect(taken()).toEqual([1])
+})
+
+it('makes room for the dragged book, and saves nothing when it goes back', async () => {
+  topBooks = [1, 2, 3]
+  await open()
+  press('Book 3', 250)
+  point('pointermove', 240)
+  await vi.waitFor(() => expect(heldBook()).toBe('Book 3'))
+  point('pointermove', 130)
+  await vi.waitFor(() => expect(['Book 1', 'Book 2', 'Book 3'].map(shiftOf)).toEqual(['', '0px 100px', '0px -110px']))
+  point('pointerup', 235)
+  await flushPromises()
+  expect(['Book 1', 'Book 2', 'Book 3'].map(shiftOf)).toEqual(['', '', ''])
+  expect(sent).toEqual([])
+})
+
+it('puts the dragged book back with Esc, and the overlay stays open', async () => {
+  await open()
+  press('Book 3', 50)
+  point('pointermove', 150)
+  const pressEsc = (repeat: boolean) => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, repeat })
+    document.body.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  expect(pressEsc(false)).toBe(true)
+  expect(pressEsc(true)).toBe(true)
+  document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape', bubbles: true }))
+  point('pointerup', 150)
+  await flushPromises()
+  expect(titles()).toEqual(['Book 3', 'Book 1'])
+  expect(shiftOf('Book 3')).toBe('')
+  expect(sent).toEqual([])
+  // Without a dragged book, it closes the overlay as always.
+  expect(pressEsc(false)).toBe(false)
+})
+
+it('lifts a book when a finger holds it, and scrolls when the finger moves at once', async () => {
+  await open()
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    const finger = { pointerType: 'touch' }
+    const touchMove = () => {
+      const event = new Event('touchmove', { bubbles: true, cancelable: true })
+      inList('Book 3').dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    press('Book 3', 50, finger)
+    point('pointermove', 70, finger)
+    vi.advanceTimersByTime(1000)
+    expect(touchMove()).toBe(false)
+    point('pointerup', 150, finger)
+    expect(sent).toEqual([])
+    press('Book 3', 50, finger)
+    vi.advanceTimersByTime(1000)
+    expect(touchMove()).toBe(true)
+    point('pointermove', 150, finger)
+    point('pointerup', 150, finger)
+    expect(sent).toEqual([[1, 3]])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('ends the drag when the order changes in the meantime', async () => {
+  topBooks = [1, 2, 3]
+  await open()
+  press('Book 1', 50)
+  point('pointermove', 150)
+  await click('Move “Book 3” up')
+  expect(heldBook()).toBeUndefined()
+  point('pointerup', 250)
+  await flushPromises()
+  expect(titles()).toEqual(['Book 1', 'Book 3', 'Book 2'])
+  expect(['Book 1', 'Book 2', 'Book 3'].map(shiftOf)).toEqual(['', '', ''])
+  expect(sent).toEqual([[1, 3, 2]])
+})
+
+it('drags nothing on the shelf of a friend', async () => {
+  await open('8')
+  press('Book 3', 50)
+  point('pointermove', 150)
+  await flushPromises()
+  expect(heldBook()).toBeUndefined()
+  point('pointerup', 150)
+  expect(sent).toEqual([])
+})

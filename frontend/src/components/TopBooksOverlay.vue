@@ -6,6 +6,7 @@ import type { Person } from '../../../shared/friends.ts'
 import { isPhone } from '../device.ts'
 import { matches, wordsOf } from '../matching.ts'
 import { useDoubleClicks } from '../removing.ts'
+import { useSortingTop } from '../sortingTop.ts'
 import AppOverlay from './AppOverlay.vue'
 import InputField from './InputField.vue'
 import LazyCover from './LazyCover.vue'
@@ -52,15 +53,29 @@ function save(list: Book[], text: string) {
   emit('change', list.map(({ id }) => id))
 }
 
-async function move(book: Book, by: 1 | -1) {
+async function put(book: Book, index: number) {
   const list = top.value.filter((other) => other !== book)
-  const index = top.value.indexOf(book) + by
   save([...list.slice(0, index), book, ...list.slice(index)], `“${book.title}” is number ${index + 1} now.`)
   await nextTick()
+}
+
+async function move(book: Book, by: 1 | -1) {
+  await put(book, top.value.indexOf(book) + by)
   // At the end of the list, only the other direction is left.
   const buttons = ['.up', '.down'].map((button) => `[data-book="${book.id}"] ${button}`)
   focus(...(by < 0 ? buttons : buttons.reverse()))
 }
+
+const { held, events, skipClick } = useSortingTop(
+  useTemplateRef('list'),
+  () => top.value.map(({ id }) => id),
+  async (from, to) => {
+    const book = top.value[from]!
+    await put(book, to)
+    // The user is already looking at it.
+    content.value!.querySelector<HTMLElement>(`[data-book="${book.id}"] .book`)?.focus({ preventScroll: true })
+  },
+)
 
 async function remove(book: Book) {
   const index = top.value.indexOf(book)
@@ -163,49 +178,51 @@ const title = computed(() => {
         </ul>
       </template>
       <p v-else-if="friend && !top.length" class="empty">{{ friend.username }} hasn’t chosen a top 5 yet.</p>
-      <TransitionGroup v-else tag="ol" name="top" class="top" :class="{ own: !friend }">
+      <ol v-else ref="list" class="top" :class="{ own: !friend }" v-on="friend ? {} : events" @click.capture="skipClick">
         <li v-for="(book, index) in top" :key="book.id" :data-book="book.id" class="place">
-          <button type="button" class="book" @click="open(book, $event)">
-            <span class="picture">
-              <LazyCover class="cover" :book="book" />
-              <span class="number">{{ index + 1 }}</span>
-            </span>
-            <span class="text">
-              <strong>{{ book.title }}</strong>
-              <small>{{ book.author }}</small>
-            </span>
-          </button>
-          <div v-if="!friend" class="buttons">
-            <button type="button" class="up" :aria-label="`Move “${book.title}” up`" :disabled="index === 0" @click="move(book, -1)">
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m6 14.500 6-6 6 6" /></svg>
+          <div class="row" :class="{ held: held === book.id }">
+            <button type="button" class="book" @click="open(book, $event)">
+              <span class="hidden">{{ index + 1 }}</span>
+              <span class="picture"><LazyCover class="cover" :book="book" /></span>
+              <span class="text">
+                <strong>{{ book.title }}</strong>
+                <small>{{ book.author }}</small>
+              </span>
             </button>
-            <button
-              type="button"
-              class="down"
-              :aria-label="`Move “${book.title}” down`"
-              :disabled="index === top.length - 1"
-              @click="move(book, 1)"
-            >
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m6 9.500 6 6 6-6" /></svg>
-            </button>
-            <button type="button" class="remove" :aria-label="`Remove “${book.title}” from your top 5`" @click="remove(book)">
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
-            </button>
+            <div v-if="!friend" class="buttons">
+              <button type="button" class="up" :aria-label="`Move “${book.title}” up`" :disabled="index === 0" @click="move(book, -1)">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m6 14.500 6-6 6 6" /></svg>
+              </button>
+              <button
+                type="button"
+                class="down"
+                :aria-label="`Move “${book.title}” down`"
+                :disabled="index === top.length - 1"
+                @click="move(book, 1)"
+              >
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m6 9.500 6 6 6-6" /></svg>
+              </button>
+              <button type="button" class="remove" :aria-label="`Remove “${book.title}” from your top 5`" @click="remove(book)">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+              </button>
+            </div>
           </div>
+          <span class="number" aria-hidden="true">{{ index + 1 }}</span>
         </li>
         <li v-for="(place, index) in freePlaces" :key="`place ${place}`" class="place">
           <component :is="index ? 'div' : 'button'" :type="index ? undefined : 'button'" class="free" :class="{ choose: !index }" @click="index || openChoices()">
+            <span class="hidden">{{ place }}</span>
             <span class="picture">
               <span class="frame">
                 <svg v-if="!index" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
               </span>
-              <span class="number">{{ place }}</span>
             </span>
             <strong v-if="!index">Choose a book</strong>
             <span v-else class="hidden">Still free</span>
           </component>
+          <span class="number" aria-hidden="true">{{ place }}</span>
         </li>
-      </TransitionGroup>
+      </ol>
     </div>
     <template v-if="error && !choosing" #footer>
       <p class="error" role="alert">{{ error }}</p>
@@ -269,15 +286,59 @@ small {
   /* For the numbers, which reach out of the covers. */
   padding-top: 6px;
   gap: 18px;
+  isolation: isolate;
   grid-template-columns: minmax(0, 1fr);
 }
 
 .place {
   --cover: 68px;
+  --picture: 88px;
 
+  position: relative;
+}
+
+/* What moves when the books are sorted. The numbers stay above it. */
+.row {
+  position: relative;
+  z-index: 0;
   display: flex;
   align-items: center;
   gap: 18px;
+  /* There is only room for growing on the left. On the right, the overlay would get a scroll bar. */
+  transform-origin: right;
+}
+
+.row::before {
+  position: absolute;
+  z-index: -1;
+  border-radius: 14px;
+  background: var(--color-surface-raised);
+  box-shadow: 0 12px 28px var(--color-shadow);
+  content: '';
+  inset: -8px -11px -8px -12px;
+  opacity: 0;
+}
+
+.held {
+  z-index: 1;
+  cursor: grabbing;
+  scale: 1.02;
+}
+
+.held::before {
+  opacity: 1;
+}
+
+.row.held .book {
+  background: none;
+  cursor: inherit;
+}
+
+/* Holding a finger on a book lifts it, and selects no text. */
+.own .row {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* The best one is a little bigger. */
@@ -313,9 +374,8 @@ small {
 }
 
 .picture {
-  position: relative;
   /* All titles begin at the same place. */
-  width: 88px;
+  width: var(--picture);
   flex: none;
 }
 
@@ -327,8 +387,10 @@ small {
 
 .number {
   position: absolute;
-  top: -7px;
-  left: calc(50% - var(--cover) / 2 - 10px);
+  z-index: 2;
+  /* At the corner of the cover, which is in the middle of its place. */
+  top: calc(50% - var(--cover) * 0.75 - 7px);
+  left: calc(var(--picture) / 2 - var(--cover) / 2 - 10px);
   display: grid;
   width: 30px;
   height: 30px;
@@ -340,6 +402,8 @@ small {
   font-weight: 800;
   line-height: 1;
   place-items: center;
+  /* A click on it is one on the book. */
+  pointer-events: none;
 }
 
 /* Gold, silver and bronze. */
@@ -517,16 +581,13 @@ form {
 
   .own .place {
     --cover: 64px;
+    --picture: 64px;
   }
 
-  .own .place,
+  .own .row,
   .own .book,
   .own .free {
     gap: 12px;
-  }
-
-  .own .picture {
-    width: 64px;
   }
 
   .own .buttons {
@@ -543,7 +604,7 @@ form {
 }
 
 @media (hover: hover) {
-  .book:hover:not(:active) {
+  .row:not(.held) .book:hover:not(:active) {
     background: var(--color-surface-raised);
   }
 
@@ -564,16 +625,19 @@ form {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .top-move {
-    transition: transform 0.25s;
+  /* It stays above the others until it is in its place. */
+  .row {
+    transition:
+      scale 0.2s,
+      z-index 0s 0.25s;
   }
 
-  .top-enter-active {
-    transition: opacity 0.25s;
+  .held {
+    transition: scale 0.2s;
   }
 
-  .top-enter-from {
-    opacity: 0;
+  .row::before {
+    transition: opacity 0.2s;
   }
 
   .choose .frame {
