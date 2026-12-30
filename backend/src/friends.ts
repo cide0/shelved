@@ -6,7 +6,7 @@ import type { Database } from './database.ts'
 import { tell, telling } from './events.ts'
 import { notify } from './notifications.ts'
 import { endRoundBetween } from './quoteOffs.ts'
-import { books, borrowRequests, friendRequests, friendships, users } from './schema.ts'
+import { books, borrowRequests, friendRequests, friendships, users, wishes } from './schema.ts'
 import { createFriendCode } from './tokens.ts'
 
 /** The code as others see it, like "K7M4-2QXP". */
@@ -35,7 +35,7 @@ export async function findByCode(db: Database, code: string): Promise<Person | u
   return found
 }
 
-const isPair = (a: number, b: number) =>
+export const isPair = (a: number, b: number) =>
   and(eq(friendships.firstId, Math.min(a, b)), eq(friendships.secondId, Math.max(a, b)))
 
 const isRequest = (from: number, to: number) =>
@@ -127,7 +127,10 @@ export async function declineRequest(db: Database, user: number, from: number): 
   if (deleted.length) tell(db, user)
 }
 
-/** There is no notification about this either. The open requests for each other's books and their quote off end with it. */
+/**
+ * There is no notification about this either. The open requests for each other's books, their gifts for each
+ * other and their quote off end with it.
+ */
 export const removeFriend = (db: Database, user: number, friend: number): Promise<void> =>
   telling(db, async (tx) => {
     await lockPair(tx, user, friend)
@@ -140,5 +143,6 @@ export const removeFriend = (db: Database, user: number, friend: number): Promis
       await tx
         .delete(borrowRequests)
         .where(and(eq(borrowRequests.userId, from), inArray(borrowRequests.bookId, theirBooks)))
+      await tx.update(wishes).set({ gifterId: null }).where(and(eq(wishes.gifterId, from), eq(wishes.ownerId, owner)))
     }
   })

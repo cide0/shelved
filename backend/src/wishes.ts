@@ -1,13 +1,14 @@
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNull, or } from 'drizzle-orm'
 import { noOwnDetails, type Book, type BookDetails } from '../../shared/books.ts'
-import { maxWishes, type OwnWish, type Wish } from '../../shared/wishes.ts'
+import { maxWishes, type FriendWish, type OwnWish, type Wish } from '../../shared/wishes.ts'
 import { insertBook, lockUser, lookOf } from './books.ts'
 import type { FoundCover } from './covers.ts'
 import type { Database } from './database.ts'
-import { wishes } from './schema.ts'
+import { isPair, lockPair, mayVisit } from './friends.ts'
+import { friendships, users, wishes } from './schema.ts'
 import { automaticLinks } from './shops.ts'
 
-/** What the owner and their friends get. */
+/** What the owner and their friends get. It leaves out that somebody is getting it, which the owner must never learn. */
 function show(wish: typeof wishes.$inferSelect): Wish {
   const { id, title, author, pages, coverUrl, googleId, amazonLink, thaliaLink } = wish
   const { amazon, thalia } = automaticLinks(wish)
@@ -18,8 +19,22 @@ function show(wish: typeof wishes.$inferSelect): Wish {
 const findWishes = (db: Database, owner: number) =>
   db.select().from(wishes).where(eq(wishes.ownerId, owner)).orderBy(desc(wishes.id))
 
-/** The wishlist of a user, as their friends get it. */
-export const listWishes = async (db: Database, owner: number): Promise<Wish[]> => (await findWishes(db, owner)).map(show)
+/** The wishlist of a user, as the visitor of their shelf gets it. The owner can be the visitor too. */
+export async function listWishes(db: Database, owner: number, visitor: number): Promise<Wish[] | FriendWish[]> {
+  if (owner === visitor) return (await findWishes(db, owner)).map(show)
+  const list = await db
+    .select({ wish: wishes, by: users.username })
+    .from(wishes)
+    // Nobody gets the name of somebody they don't know.
+    .leftJoin(users, and(eq(users.id, wishes.gifterId), mayVisit(db, visitor, users.id)))
+    .where(eq(wishes.ownerId, owner))
+    .orderBy(desc(wishes.id))
+  return list.map(({ wish, by }): FriendWish => {
+    const { gifterId } = wish
+    if (gifterId === null) return { ...show(wish), gift: null }
+    return { ...show(wish), gift: gifterId === visitor ? { mine: true } : { mine: false, by } }
+  })
+}
 
 export const listOwnWishes = async (db: Database, owner: number): Promise<OwnWish[]> =>
   (await findWishes(db, owner)).map((wish) => ({ ...show(wish), isbn: wish.isbn }))
@@ -85,3 +100,29 @@ export const shelveWish = (db: Database, owner: number, id: number): Promise<Boo
     await tx.delete(wishes).where(isOwn(owner, id))
     return book
   })
+
+/** A friend is getting this book for its owner. Can be repeated. Nobody is told about it, least of all the owner. */
+export const reserveGift = (
+  db: Database,
+  user: number,
+  owner: number,
+  id: number,
+): Promise<'reserved' | 'strangers' | 'gone' | 'taken'> =>
+  db.transaction(async (tx) => {
+    // From here on, the friendship can't end, which would leave the gift behind.
+    if (!(await lockPair(tx, user, owner)) || !(await tx.$count(friendships, isPair(user, owner)))) return 'strangers'
+    // All in one, so that only one of two friends gets it at the same time.
+    const isFree = or(isNull(wishes.gifterId), eq(wishes.gifterId, user))
+    const reserved = await tx
+      .update(wishes)
+      .set({ gifterId: user })
+      .where(and(isOwn(owner, id), isFree))
+      .returning({ id: wishes.id })
+    if (reserved.length) return 'reserved'
+    return (await tx.$count(wishes, isOwn(owner, id))) ? 'taken' : 'gone'
+  })
+
+/** Only takes back the user's own gift. It is fine if there is none. */
+export async function takeBackGift(db: Database, user: number, owner: number, id: number): Promise<void> {
+  await db.update(wishes).set({ gifterId: null }).where(and(isOwn(owner, id), eq(wishes.gifterId, user)))
+}

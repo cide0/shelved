@@ -1,6 +1,6 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Wish } from '../../../shared/wishes.ts'
+import type { Gift, Wish } from '../../../shared/wishes.ts'
 import { roomCheck } from '../room.ts'
 import { user } from '../session.ts'
 import { letTimePass } from './testClock.ts'
@@ -26,10 +26,11 @@ const json = (status: number, body: unknown) => () => Response.json(body, { stat
 const fetchMock = vi.fn<typeof fetch>(async (path, options) => answers[`${options?.method ?? 'GET'} ${path}`]!())
 
 beforeEach(() => {
+  letTimePass()
   addDialogs()
   answers = {
     'GET /api/wishlist': json(200, [wish(3, 'Momo'), wish(2, 'Emma'), wish(1, 'Faust')]),
-    'GET /api/shelves/8/wishlist': json(200, [wish(9, 'Dune')]),
+    'GET /api/shelves/8/wishlist': json(200, [{ ...wish(9, 'Dune'), gift: null }]),
     'DELETE /api/wishlist/2': () => new Response(null, { status: 204 }),
     'POST /api/wishlist/2/shelf': json(201, { id: 72 }),
     'POST /api/wishlist/3/shelf': json(201, { id: 73 }),
@@ -37,7 +38,10 @@ beforeEach(() => {
   fetchMock.mockClear()
   vi.stubGlobal('fetch', fetchMock)
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 const anna = { id: 8, username: 'anna', picture: null }
 
@@ -102,11 +106,11 @@ describe('the list', () => {
     ])
   })
 
-  it('of a friend can only be looked at', async () => {
+  it('of a friend only has the dots and what a click on a book does', async () => {
     const { page, title, names } = await open({ friend: anna })
     expect(title()).toBe('anna’s wishlist')
     expect(names()).toEqual(['Dune'])
-    expect(page.findAll('li button').map((button) => button.attributes('aria-label'))).toEqual(['Look at “Dune”'])
+    expect(page.findAll('li button').map((button) => button.attributes('aria-label'))).toEqual(['Look at “Dune”', dots('Dune')])
     expect(page.findAll('li a')).toHaveLength(2)
   })
 
@@ -142,14 +146,12 @@ describe('a book on the wishlist of a friend', () => {
   const details = (isbn = '') => `GET /api/recommendations/details?title=Dune&author=Michael+Ende${isbn}`
 
   beforeEach(() => {
-    letTimePass()
     user.value = { id: 7, username: 'Mira', picture: null, isAdmin: false, bookLanguage: 'en' }
     // Without animations, as if the user had asked for less motion.
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduced-motion') }))
     answers[details()] = json(503, {})
     answers['POST /api/wishlist'] = json(201, { id: 5 })
   })
-  afterEach(() => vi.restoreAllMocks())
 
   it('is taken out of its row, can only be turned, and goes back there', async () => {
     const { page, click, focused, title } = await open({ friend: anna })
@@ -335,6 +337,112 @@ describe('the menu of a book', () => {
   })
 })
 
+describe('getting a book for a friend', () => {
+  const entry = 'I’m getting this'
+  const put = 'PUT /api/shelves/8/wishlist/9/gift'
+  const takeBack = 'DELETE /api/shelves/8/wishlist/9/gift'
+  const listWith = (gift: Gift | null) => json(200, [{ ...wish(9, 'Dune'), gift }, { ...wish(8, 'Emma'), gift: null }])
+
+  /** The own functions of these tests, for the menu of “Dune”. */
+  async function openFriend(gift: Gift | null = null) {
+    answers['GET /api/shelves/8/wishlist'] = listWith(gift)
+    const opened = await open({ friend: anna })
+    const { page, click } = opened
+    const box = () => page.get('[role="checkbox"]')
+    return {
+      ...opened,
+      box,
+      mark: async () => {
+        await click(dots('Dune'))
+        ;(box().element as HTMLElement).focus()
+        ;(box().element as HTMLElement).click()
+        await flushPromises()
+      },
+      labels: () => page.findAll('li .label').map((label) => label.text()),
+      news: () => page.get('p.hidden[role="status"]').text(),
+    }
+  }
+
+  beforeEach(() => {
+    answers[put] = answers[takeBack] = () => new Response(null, { status: 204 })
+  })
+
+  it('is a check box in the menu, which says that the friend can’t see it', async () => {
+    const { page, click, box, mark, labels, news, focused } = await openFriend()
+    expect(labels()).toEqual([])
+    await click(dots('Dune'))
+    const menu = page.findAll('dialog')[1]!
+    expect(menu.findAll('button:not([aria-label])')).toHaveLength(1)
+    expect(box().text()).toBe(`${entry} anna can’t see this`)
+    expect(box().attributes('aria-checked')).toBe('false')
+    await menu.trigger('cancel')
+
+    await mark()
+    expect(labels()).toEqual(['You’re getting this'])
+    expect(news()).toBe('You’re getting “Dune”.')
+    expect(focused()).toBe(dots('Dune'))
+    await click(dots('Dune'))
+    expect(box().attributes('aria-checked')).toBe('true')
+    await page.findAll('dialog')[1]!.trigger('cancel')
+
+    await mark()
+    expect(labels()).toEqual([])
+    expect(news()).toBe('You’re no longer getting “Dune”.')
+    expect(fetchMock.mock.calls.flatMap(([path, options]) => (options?.method ? [`${options.method} ${path}`] : []))).toEqual([put, takeBack])
+  })
+
+  it('is not possible if somebody else does it, whose name is only there if the user knows them', async () => {
+    for (const [by, text] of [['jonas', 'jonas is getting this'], [null, 'Another friend is getting this']] as const) {
+      const { page, box, mark, labels } = await openFriend({ mine: false, by })
+      expect(labels()).toEqual([text])
+      await mark()
+      expect(box().text()).toBe(`${entry} ${text}`)
+      expect(box().attributes()).toMatchObject({ 'aria-disabled': 'true', 'aria-checked': 'false' })
+      page.unmount()
+    }
+    expect(fetchMock.mock.calls.filter(([, options]) => options?.method)).toEqual([])
+  })
+
+  it('shows who was faster', async () => {
+    const error = 'Somebody else is already getting this book.'
+    const { mark, labels, errors, focused } = await openFriend()
+    answers[put] = json(409, { errors: { form: error } })
+    answers['GET /api/shelves/8/wishlist'] = listWith({ mine: false, by: 'jonas' })
+    await mark()
+    expect(errors()).toEqual([error])
+    expect(labels()).toEqual(['jonas is getting this'])
+    expect(focused()).toBe(dots('Dune'))
+  })
+
+  it('takes a book off the list that is no longer there', async () => {
+    const { mark, names, news, focused } = await openFriend()
+    answers[put] = json(404, { errors: { form: 'This book is no longer on the wishlist.' } })
+    answers['GET /api/shelves/8/wishlist'] = json(200, [{ ...wish(8, 'Emma'), gift: null }])
+    await mark()
+    expect(names()).toEqual(['Emma'])
+    expect(news()).toBe('“Dune” is no longer on this wishlist.')
+    expect(focused()).toBe(dots('Emma'))
+  })
+
+  it('says below the row if it did not work, until the menu opens again', async () => {
+    const { page, click, mark, labels, names, errors } = await openFriend()
+    const shelf = 'You can only visit the shelves of your friends.'
+    answers[put] = answers['GET /api/shelves/8/wishlist'] = json(404, { errors: { shelf } })
+    await mark()
+    expect(page.findAll('li')[0]!.get('[role="alert"]').text()).toBe(shelf)
+    expect([labels(), names()]).toEqual([[], ['Dune', 'Emma']])
+    await click(dots('Dune'))
+    expect(errors()).toEqual([])
+  })
+
+  it('is nowhere on the own wishlist', async () => {
+    const { page, click } = await open()
+    await click(dots('Momo'))
+    expect(page.find('[role="checkbox"]').exists()).toBe(false)
+    expect(page.find('li .label').exists()).toBe(false)
+  })
+})
+
 describe('dragging a row on a phone', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
@@ -370,14 +478,32 @@ describe('dragging a row on a phone', () => {
     expect([names(), title()]).toEqual([['Momo'], 'Wishlist'])
   })
 
-  it('does nothing if it is let go too early, or on the wishlist of a friend', async () => {
-    const own = await open()
-    await drag(own.page, 1, 60)
-    expect(own.names()).toHaveLength(3)
-    const { page, names } = await open({ friend: anna })
-    expect((await drag(page, 0, 120)).text).toBeUndefined()
-    expect(names()).toEqual(['Dune'])
+  it('does nothing if it is let go too early', async () => {
+    const { page, names } = await open()
+    await drag(page, 1, 60)
+    expect(names()).toHaveLength(3)
     expect(posts()).toEqual([])
+  })
+
+  it('of a friend to the right marks the book as a gift, and to the left takes that back', async () => {
+    answers['PUT /api/shelves/8/wishlist/9/gift'] = answers['DELETE /api/shelves/8/wishlist/9/gift'] = () =>
+      new Response(null, { status: 204 })
+    const { page, names } = await open({ friend: anna })
+    const label = () => page.find('li .label')
+    expect((await drag(page, 0, -120)).text).toBeUndefined()
+    expect(await drag(page, 0, 120)).toEqual({ text: 'Getting it', isOpened: false })
+    expect(label().text()).toBe('You’re getting this')
+    expect((await drag(page, 0, 120)).text).toBeUndefined()
+    expect(await drag(page, 0, -120)).toEqual({ text: 'Not getting it', isOpened: false })
+    expect(label().exists()).toBe(false)
+    expect(names()).toEqual(['Dune'])
+  })
+
+  it('of a friend does nothing if somebody else is getting the book', async () => {
+    answers['GET /api/shelves/8/wishlist'] = json(200, [{ ...wish(9, 'Dune'), gift: { mine: false, by: null } }])
+    const { page } = await open({ friend: anna })
+    for (const way of [120, -120]) expect((await drag(page, 0, way)).text).toBeUndefined()
+    expect(fetchMock.mock.calls.filter(([, options]) => options?.method)).toEqual([])
   })
 })
 

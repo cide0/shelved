@@ -185,8 +185,10 @@ export const wishes = pgTable(
     // Only links that the owner has set. The automatic ones are worked out from the details.
     amazonLink: text('amazon_link'),
     thaliaLink: text('thalia_link'),
+    // The friend who is getting it as a gift. The owner must never learn that there is one, see wishes.ts.
+    gifterId: integer('gifter_id').references(() => users.id, { onDelete: 'set null' }),
   },
-  (table) => [index('wishes_owner_id_index').on(table.ownerId)],
+  (table) => [index('wishes_owner_id_index').on(table.ownerId), index('wishes_gifter_id_index').on(table.gifterId)],
 )
 
 // The quotes in the books, which everyone who opens a book can read. In a book of somebody else, a quote stays

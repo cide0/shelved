@@ -225,6 +225,13 @@
       "when": 1798673225043,
       "tag": "0031_half_stars",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798673407638,
+      "tag": "0032_gifts",
+      "breakpoints": true
     }
   ]
 }

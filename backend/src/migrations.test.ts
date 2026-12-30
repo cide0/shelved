@@ -372,3 +372,20 @@ it('keeps all ratings when they can have half stars', async () => {
   expect((await db.execute(all)).rows[0]).toMatchObject({ rating: 3.5 })
   expect((await db.execute(onLoan)).rows[0]).toMatchObject({ rating: 0.5 })
 }, 20_000)
+
+it('keeps all wishes when friends can get them as a gift, and nobody is getting one yet', async () => {
+  const all = sql`select * from wishes order by id`
+  let old: unknown[] = []
+  const db = await migrateFrom(32, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code) values ('mira', 'x', 'ABCDEFGH'), ('jonas', 'x', 'ABCDEFGJ')`)
+    await db.execute(sql`insert into friendships (first_id, second_id) values (1, 2)`)
+    await db.execute(sql`
+      insert into wishes (owner_id, title, author, isbn, pages, spine_color, text_color, amazon_link)
+      values (1, 'Momo', 'Michael Ende', '9783522202107', 304, '#7A5BD0', '#FFFFFF', 'https://shop.example/'),
+        (2, 'Emma', 'Jane Austen', null, null, '#A31C0E', '#FFFFFF', null)`)
+    old = (await db.execute(all)).rows
+  })
+  expect(old).toHaveLength(2)
+  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), gifter_id: null })))
+}, 20_000)

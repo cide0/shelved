@@ -5,12 +5,13 @@ import { computed, inject, nextTick, onUnmounted, reactive, ref, shallowRef, use
 import type { FormErrors } from '../../../shared/accounts.ts'
 import type { Book } from '../../../shared/books.ts'
 import type { Person } from '../../../shared/friends.ts'
-import type { LinksForm, Wish } from '../../../shared/wishes.ts'
+import type { Gift, LinksForm, Wish } from '../../../shared/wishes.ts'
+import { gift as giftIcon } from '../foundWishes.ts'
 import { findOwnWishes, forgetWishes } from '../recommendations.ts'
 import { useDoubleClicks } from '../removing.ts'
 import { roomCheck } from '../room.ts'
 import { useSending } from '../sending.ts'
-import { deleteWish, loadWishes, saveLinks, shelveWish } from '../wishes.ts'
+import { deleteWish, giftText, loadWishes, saveLinks, setGift, shelveWish, type ListedWish } from '../wishes.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
 import DeleteQuestion from './DeleteQuestion.vue'
@@ -39,7 +40,7 @@ let isClosed = false
 onUnmounted(() => (isClosed = true))
 
 /** The newest one is at the top. */
-const wishes = shallowRef<Wish[]>([])
+const wishes = shallowRef<ListedWish[]>([])
 const loading = reactive(useSending(() => loadWishes(friend?.id, (list) => (wishes.value = list))))
 void loading.send()
 if (friend) {
@@ -181,11 +182,55 @@ const remove = (wish: Wish) =>
     return found
   })
 
+const giftOf = ({ id }: Wish) => wishes.value.find((wish) => wish.id === id)?.gift
+const showGift = (id: number, gift?: Gift | null) =>
+  (wishes.value = wishes.value.map((wish) => (wish.id === id ? { ...wish, gift } : wish)))
+
+/** The ids of the books of a friend for which something is on its way. */
+const giving = new Set<number>()
+/** The user is getting the book for the friend, or takes that back. */
+async function give(wish: Wish) {
+  const { id, title } = wish
+  if (giving.has(id)) return
+  giving.add(id)
+  delete errors.value[id]
+  news.value = ''
+  const isGetting = !giftOf(wish)
+  const found = await setGift(friend!.id, id, isGetting)
+  if (found) {
+    errors.value[id] = found.form ?? found.shelf
+    // Somebody else may have been faster, or the book is no longer there.
+    await loadWishes(friend!.id, (list) => {
+      const now = list.find((wish) => wish.id === id)
+      if (now) return showGift(id, now.gift)
+      news.value = `“${title}” is no longer on this wishlist.`
+      void takeOut(wish)
+    })
+  } else {
+    showGift(id, isGetting ? { mine: true } : null)
+    news.value = isGetting ? `You’re getting “${title}”.` : `You’re no longer getting “${title}”.`
+  }
+  giving.delete(id)
+}
+
 const books = 'M5.5 4v13M10 4v13M14.2 4.5 18 17M3 20.5h18'
 const trashCan = 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.25 11v5M13.75 11v5'
 const swipes = (wish: Wish): { left: SwipeAction; right: SwipeAction } => ({
   left: { text: 'Remove', icon: trashCan, color: 'danger', leaves: true, run: () => remove(wish) },
   right: { text: 'Add to shelf', icon: books, color: 'accent', leaves: true, run: () => shelve(wish) },
+})
+
+/** Like marking a book as currently reading. Nothing happens if somebody else is getting it. */
+function giftSwipes(wish: ListedWish): { left?: SwipeAction; right?: SwipeAction } {
+  const run = () => give(wish)
+  if (wish.gift === null) return { right: { text: 'Getting it', icon: giftIcon, color: 'accent', run } }
+  if (!wish.gift?.mine) return {}
+  return { left: { text: 'Not getting it', icon: `${giftIcon}M4 21.5 20 2.5`, color: 'plain', run } }
+}
+/** Who else is getting the book whose menu is open. */
+const takenText = computed(() => {
+  const gift = opened.value && giftOf(opened.value)
+  return gift && !gift.mine ? giftText(gift) : undefined
 })
 
 const addedText = computed(() =>
@@ -229,7 +274,7 @@ const emptyText = computed(() => {
             v-for="wish in wishes"
             :key="wish.id"
             :data-id="wish.id"
-            v-bind="friend ? {} : swipes(wish)"
+            v-bind="friend ? giftSwipes(wish) : swipes(wish)"
             :class="leaving.has(wish.id) && `to-${leaving.get(wish.id)}`"
             :wish="wish"
             :is-own="!friend"
@@ -259,6 +304,16 @@ const emptyText = computed(() => {
         @delete="choose(remove)"
         @cancel="cancelRemoving"
       />
+      <MenuEntry
+        v-else-if="friend"
+        text="I’m getting this"
+        :note="takenText ?? `${friend.username} can’t see this`"
+        :checked="Boolean(giftOf(opened)?.mine)"
+        :disabled="Boolean(takenText)"
+        @choose="choose(give)"
+      >
+        <path :d="giftIcon" />
+      </MenuEntry>
       <template v-else>
         <MenuEntry text="Add to shelf" @choose="choose(shelve)">
           <path :d="books" />

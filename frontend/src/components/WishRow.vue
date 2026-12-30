@@ -2,24 +2,26 @@
 // A book on a wishlist. It looks like a row in the list of all books.
 import { nextTick, shallowRef, useTemplateRef } from 'vue'
 import type { Suggestion } from '../../../shared/recommendations.ts'
-import type { Wish } from '../../../shared/wishes.ts'
+import { gift } from '../foundWishes.ts'
 import { suggestionOf } from '../recommendations.ts'
+import { giftText, type ListedWish } from '../wishes.ts'
 import BookCover from './BookCover.vue'
+import BookLabel from './BookLabel.vue'
 import DotsButton from './DotsButton.vue'
 import GoogleLink from './GoogleLink.vue'
 import OpenSuggestion from './OpenSuggestion.vue'
 import SwipeRow, { type SwipeAction } from './SwipeRow.vue'
 
 const { wish, isOwn } = defineProps<{
-  wish: Wish
-  /** Friends can only look at it. A click takes it out like a recommended book. */
+  wish: ListedWish
+  /** For friends, a click takes it out like a recommended book. */
   isOwn: boolean
   /** Its menu is open. */
   chosen?: boolean
   /** What dragging it does on phones. */
   left?: SwipeAction
   right?: SwipeAction
-  /** Why it could not be put on the shelf or removed. */
+  /** Why something with it did not work. */
   error?: string
 }>()
 const emit = defineEmits<{ edit: []; menu: [] }>()
@@ -82,9 +84,10 @@ async function putBack() {
                 </svg>
               </a>
             </div>
+            <BookLabel v-if="wish.gift" class="gift" :text="giftText(wish.gift)" :icon="gift" />
           </div>
           <DotsButton
-            v-if="isOwn"
+            v-if="isOwn || wish.gift !== undefined"
             :label="`More for “${wish.title}”`"
             :aria-expanded="Boolean(chosen)"
             @click="$event.detail < 2 && emit('menu')"
@@ -210,6 +213,17 @@ li:not(:last-child) {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2;
+}
+
+/* It is lower than the dots and can go on below them. A long name still takes a second line on small phones. */
+.text > .gift {
+  height: auto;
+  min-height: 24px;
+  margin: 6px -48px 0 0;
+  padding-block: 3px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .dots {
