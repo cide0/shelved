@@ -3,7 +3,7 @@
 import { computed, reactive, useTemplateRef } from 'vue'
 import type { FormErrors } from '../../../shared/accounts.ts'
 import type { Rival } from '../../../shared/quoteOffs.ts'
-import { acceptInvitation, challengeFriend, deadlineOf, declineInvitation, loadRound, outcomeOf, type Opening } from '../quoteOffs.ts'
+import { acceptInvitation, challengeFriend, deadlineOf, declineInvitation, loadRound, type Opening } from '../quoteOffs.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
 import UserPicture from './UserPicture.vue'
@@ -21,7 +21,7 @@ const row = useTemplateRef('row')
 const isReady = computed(() => rival.last?.isSeen === false)
 const isTheirTurn = computed(() => rival.round?.state === 'play' || rival.round?.state === 'invited')
 const state = computed(() => {
-  const { round, last, missing, person, isPaidToday } = rival
+  const { round, last, missing, person } = rival
   if (round) {
     const until = deadlineOf(round.until)
     if (round.state === 'play') return `It is your turn, until ${until}.`
@@ -30,13 +30,10 @@ const state = computed(() => {
     return `Waiting for ${person.username}, until ${until}.`
   }
   if (missing) return missing
-  const results = { won: 'You won', lost: 'You lost', tied: 'A tie,' }
-  const result = last ? `${results[outcomeOf(last)]} ${last.own} to ${last.theirs}.` : 'No round so far.'
-  return isPaidToday ? `${result} No more coins today.` : result
+  return last ? '' : 'No round so far.'
 })
 const note = computed(() => {
   if (!isReady.value) return state.value
-  // Without the score, which they are about to see.
   return `Your result is ready.${rival.round || rival.missing ? ` ${state.value}` : ''}`
 })
 
@@ -69,7 +66,7 @@ const show = (id: number) => start((use) => loadRound(id, use))
     <UserPicture class="picture" :user="rival.person" :size="44" />
     <div class="text">
       <strong>{{ rival.person.username }}</strong>
-      <p>{{ note }}</p>
+      <p v-if="note">{{ note }}</p>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
     </div>
     <div class="buttons">

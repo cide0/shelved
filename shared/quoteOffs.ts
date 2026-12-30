@@ -64,10 +64,8 @@ export interface Rival {
   round: { id: number; state: 'play' | 'invited' | 'wait' | 'challenging'; until: string } | null
   /** Why there can't be a new round, if there are too few quotes. */
   missing: string | null
-  /** Whether the user has already earned their coins of today with them. */
-  isPaidToday: boolean
   /** The last finished round, or an older one if the user hasn't seen its result yet. They get their coins with it. */
-  last: { id: number; own: number; theirs: number; isSeen: boolean } | null
+  last: { id: number; isSeen: boolean } | null
 }
 
 export interface Score {

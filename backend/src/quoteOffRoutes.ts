@@ -14,8 +14,8 @@ const noInvitation: { errors: FormErrors } = { errors: { request: 'This invitati
 export function quoteOffRoutes(db: Database): Router {
   const router = Router()
 
-  router.get('/', async (request, response) => {
-    response.json(await listRivals(db, response.locals.user!.id, zoneOrUtc(request.query.zone)))
+  router.get('/', async (_request, response) => {
+    response.json(await listRivals(db, response.locals.user!.id))
   })
 
   router.get('/leaderboard', async (_request, response) => {

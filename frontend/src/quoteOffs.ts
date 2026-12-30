@@ -4,8 +4,7 @@ import { earning } from './coins.ts'
 import { timeZone } from './device.ts'
 import { call, json } from './session.ts'
 
-export const loadRivals = (use: (rivals: Rival[]) => void) =>
-  call(`/quote-offs?zone=${encodeURIComponent(timeZone())}`, undefined, use)
+export const loadRivals = (use: (rivals: Rival[]) => void) => call('/quote-offs', undefined, use)
 
 export const loadLeaders = (use: (leaders: Ranked[]) => void) => call('/quote-offs/leaderboard', undefined, use)
 

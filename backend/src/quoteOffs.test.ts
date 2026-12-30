@@ -88,7 +88,7 @@ const view = (who: typeof mira, id: number) => send(who, 'GET', `quote-offs/${id
 const see = (who: typeof mira, id: number) => send(who, 'POST', `quote-offs/${id}/seen`)
 const accept = (who: typeof mira, id: number) => send(who, 'POST', `quote-offs/${id}/accept`)
 const decline = (who: typeof mira, id: number) => send(who, 'DELETE', `quote-offs/${id}/invitation`)
-const rivals = async (who: typeof mira) => (await send(who, 'GET', 'quote-offs?zone=Europe/Berlin')).body
+const rivals = async (who: typeof mira) => (await send(who, 'GET', 'quote-offs')).body
 const rivalOf = async (who: typeof mira, friend: typeof mira) => (await rivals(who)).find(({ person }: any) => person.id === friend.id)
 const leaders = async (who: typeof mira) => (await send(who, 'GET', 'quote-offs/leaderboard')).body
 const newsOf = async (who: typeof mira): Promise<any[]> => (await send(who, 'GET', 'notifications')).body
@@ -202,8 +202,8 @@ describe('a round', () => {
     expect([await coinsOf(mira), await coinsOf(jonas)]).toEqual([2000, 1000])
     expect((await newsOf(mira))[0]).toMatchObject({ kind: 'quote_off_finished', quoteOff: { id, own: 4, theirs: 2 } })
     expect(await newsOf(jonas)).toEqual([])
-    expect(await rivalOf(jonas, mira)).toMatchObject({ round: null, isPaidToday: false, last: { id, own: 2, theirs: 4, isSeen: false } })
-    expect((await rivalOf(mira, jonas)).last).toEqual({ id, own: 4, theirs: 2, isSeen: true })
+    expect(await rivalOf(jonas, mira)).toMatchObject({ round: null, last: { id, isSeen: false } })
+    expect((await rivalOf(mira, jonas)).last).toEqual({ id, isSeen: true })
   })
 
   it.each([
@@ -228,7 +228,6 @@ describe('a round', () => {
     await playRound(jonas, mira, [0, 6])
     expect(await coinsOf(mira)).toBe(2500)
     setTime('2026-12-24T23:01:00Z')
-    expect((await rivalOf(mira, jonas)).isPaidToday).toBe(false)
     await playRound(jonas, mira, [0, 6])
     expect(await coinsOf(mira)).toBe(4000)
   })
@@ -401,21 +400,18 @@ describe('the coins of a day', () => {
     await playRound(challenger, opponent, right)
     return [(await coinsOf(challenger)) - before[0]!, (await coinsOf(opponent)) - before[1]!]
   }
-  const arePaid = async () => [(await rivalOf(mira, jonas)).isPaidToday, (await rivalOf(jonas, mira)).isPaidToday]
 
   it('can still be earned by whoever lost the first round', async () => {
     expect(await coinsFor(mira, jonas, [4, 2])).toEqual([1000, 0])
-    expect(await arePaid()).toEqual([true, false])
     expect(await coinsFor(mira, jonas, [2, 4])).toEqual([0, 1000])
-    expect(await arePaid()).toEqual([true, true])
     const third = await playRound(mira, jonas, [4, 2])
     // Only the winner has missed something.
     expect((await view(mira, third)).body.result).toEqual({ own: 4, theirs: 2, coins: 0, isPaid: false })
     expect((await view(jonas, third)).body.result).toEqual({ own: 2, theirs: 4, coins: 0, isPaid: true })
     expect((await roundOf(third)).paidOn).toBe(null)
     setTime('2026-12-25T12:00:00Z')
-    expect(await arePaid()).toEqual([false, false])
     expect(await coinsFor(mira, jonas, [4, 2])).toEqual([1000, 0])
+    expect(await coinsFor(mira, jonas, [2, 4])).toEqual([0, 1000])
   })
 
   it('count for each player on their own, also when the other one challenges', async () => {
@@ -437,8 +433,8 @@ describe('the coins of a day', () => {
     await play(mira, id, 4)
     await accept(jonas, id)
     await play(jonas, id, 2)
-    expect(await arePaid()).toEqual([true, false])
     expect(await coinsFor(mira, jonas, [5, 0])).toEqual([0, 0])
+    expect(await coinsFor(mira, jonas, [2, 4])).toEqual([0, 1000])
     // Seen on the next day, it is still the same amount, and that day has its own coins.
     setTime('2026-12-25T12:00:00Z')
     await see(mira, id)
@@ -449,7 +445,6 @@ describe('the coins of a day', () => {
   it('are other ones with another friend', async () => {
     await createBook(leni, 'Persuasion', ['leni one', 'leni two', 'leni three'])
     expect(await coinsFor(mira, jonas, [4, 2])).toEqual([1000, 0])
-    expect((await rivalOf(mira, leni)).isPaidToday).toBe(false)
     expect(await coinsFor(leni, mira, [2, 4])).toEqual([0, 1000])
   })
 
@@ -517,10 +512,10 @@ describe('the coins', () => {
     const id = await playUnseen()
     await see(mira, id)
     const newer = await playRound(mira, jonas, [3, 1])
-    expect((await rivalOf(jonas, mira)).last).toEqual({ id, own: 6, theirs: 6, isSeen: false })
-    expect((await rivalOf(mira, jonas)).last).toEqual({ id: newer, own: 3, theirs: 1, isSeen: true })
+    expect((await rivalOf(jonas, mira)).last).toEqual({ id, isSeen: false })
+    expect((await rivalOf(mira, jonas)).last).toEqual({ id: newer, isSeen: true })
     await see(jonas, id)
-    expect((await rivalOf(jonas, mira)).last).toEqual({ id: newer, own: 1, theirs: 3, isSeen: true })
+    expect((await rivalOf(jonas, mira)).last).toEqual({ id: newer, isSeen: true })
   })
 
   it('that are still waiting are paid when the friendship ends, and never again', async () => {

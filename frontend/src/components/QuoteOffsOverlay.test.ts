@@ -13,7 +13,7 @@ const leni = { id: 9, username: 'Leni', picture: null }
 const self = { id: 7, username: 'mira', picture: null }
 const bookOf = (title: string) => ({ title, author: `Author of ${title}`, coverUrl: null, spineColor: '#000000', textColor: '#FFFFFF' })
 const books = ['Dune', 'Emma', 'Momo'].map(bookOf)
-const free = { round: null, missing: null, isPaidToday: false, last: null }
+const free = { round: null, missing: null, last: null }
 
 let rivals: Rival[]
 let leaders: Ranked[]
@@ -42,7 +42,7 @@ beforeEach(() => {
     const round = (): QuoteOff => ({ ...progress, friend: jonas, books: progress.books ?? books })
     if (path === failing) return Response.json({ errors: { form: 'This did not work.' } }, { status: 500 })
     if (path === '/api/me/coins') return Response.json({ coins: 1000 })
-    if (path.startsWith('/api/quote-offs?zone=')) return Response.json(rivals)
+    if (path === '/api/quote-offs' && !options?.method) return Response.json(rivals)
     if (path === '/api/quote-offs/leaderboard') return Response.json(leaders)
     if (path === '/api/quote-offs/3' && !options?.method) return Response.json(round())
     const body = options?.body ? JSON.parse(options.body as string) : undefined
@@ -347,8 +347,8 @@ it('starts only one round, also with clicks on two friends', async () => {
 })
 
 it('says beside the friend what is wrong, and can try again', async () => {
-  failing = '/api/quote-offs'
   const { page, click } = await open()
+  failing = '/api/quote-offs'
   await click('Challenge')
   expect(page.get('.rivals li [role="alert"]').text()).toBe('This did not work.')
   failing = undefined
@@ -400,18 +400,19 @@ it('offers what is possible with each friend, and has those first who wait for t
   const until = '2027-01-04T12:00:00Z'
   rivals = [
     { person: { ...jonas, id: 1, username: 'Anna' }, ...free, missing: 'Your books need 1 more quote.' },
-    { person: { ...jonas, id: 2, username: 'Ben' }, ...free, last: { id: 5, own: 2, theirs: 4, isSeen: true }, isPaidToday: true },
+    { person: { ...jonas, id: 2, username: 'Ben' }, ...free, last: { id: 5, isSeen: true } },
     { person: { ...jonas, id: 4, username: 'Cleo' }, ...free, round: { id: 6, state: 'wait', until } },
     { person: jonas, ...free, round: { id: 3, state: 'invited', until } },
   ]
   const { page, click } = await open()
   const rows = page.findAll('.rivals li')
   expect(rows.map((row) => row.get('strong').text())).toEqual(['Jonas', 'Anna', 'Ben', 'Cleo'])
-  expect(rows.map((row) => noteOf(row.get('p')))).toEqual([
-    'Jonas challenges you. Answer until Jan 4.',
-    'Your books need 1 more quote.',
-    'You lost 2 to 4. No more coins today.',
-    'Waiting for Cleo, until Jan 4.',
+  // Nothing has to be said about a round that is over, and no empty line stays for it.
+  expect(rows.map((row) => row.findAll('p').map(noteOf))).toEqual([
+    ['Jonas challenges you. Answer until Jan 4.'],
+    ['Your books need 1 more quote.'],
+    [],
+    ['Waiting for Cleo, until Jan 4.'],
   ])
   /** Without what is only for screen readers. */
   const shownText = (button: Element) => button.textContent!.replace(button.querySelector('.hidden')?.textContent ?? '', '').trim()
@@ -479,11 +480,11 @@ it('has no search without friends to play against', async () => {
 
 it('offers a result that the user has not seen yet first, whatever else is going on', async () => {
   const until = '2027-01-04T12:00:00Z'
-  const last = { id: 3, own: 4, theirs: 2, isSeen: false }
+  const last = { id: 3, isSeen: false }
   const person = (id: number, username: string) => ({ ...jonas, id, username })
   rivals = [
     { person: person(1, 'Anna'), ...free },
-    { person: person(2, 'Ben'), ...free, last, isPaidToday: true },
+    { person: person(2, 'Ben'), ...free, last },
     { person: person(4, 'Cleo'), ...free, last, missing: 'Your books need 1 more quote.' },
     { person: person(5, 'Dora'), ...free, last, round: { id: 6, state: 'wait', until } },
     { person: person(6, 'Emil'), ...free, last, round: { id: 7, state: 'invited', until } },

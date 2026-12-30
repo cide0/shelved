@@ -538,25 +538,23 @@ export async function settleRounds(db: Database): Promise<void> {
 // ---- The lists ----
 
 /** All friends, with the open round and the last result of each. One that the user hasn't seen yet comes first. */
-export async function listRivals(db: Database, user: number, zone: string): Promise<Rival[]> {
+export async function listRivals(db: Database, user: number): Promise<Rival[]> {
   const friends = await listFriends(db, user)
   if (!friends.length) return []
-  const { id, state, challengerId, opponentId, challengerScore, opponentScore, challengerCoins, opponentCoins, challengerSeen, opponentSeen, expiresAt, paidOn } = quoteOffs
+  const { id, state, challengerId, opponentId, challengerSeen, opponentSeen, expiresAt } = quoteOffs
   const [rounds, shelves] = await Promise.all([
     db
-      .select({ id, state, challengerId, opponentId, challengerScore, opponentScore, challengerCoins, opponentCoins, challengerSeen, opponentSeen, expiresAt, paidOn })
+      .select({ id, state, challengerId, opponentId, challengerSeen, opponentSeen, expiresAt })
       .from(quoteOffs)
       .where(and(isWith(user), ne(state, 'ended')))
       .orderBy(desc(id)),
     loadShelves(db, [user, ...friends.map(({ id }) => id)]),
   ])
-  const day = today(zone)
   return friends.map((person) => {
     const isOwn = (round: (typeof rounds)[number]) => round.challengerId === user
     const shared = rounds.filter((round) => (isOwn(round) ? round.opponentId : round.challengerId) === person.id)
     const open = shared.find((round) => openStates.includes(round.state))
     const hasSeen = (round: (typeof rounds)[number]) => (isOwn(round) ? round.challengerSeen : round.opponentSeen)
-    const coinsOf = (round: (typeof rounds)[number]) => (isOwn(round) ? round.challengerCoins : round.opponentCoins) ?? 0
     const finished = shared.filter((round) => round.state === 'finished')
     const last = finished.find((round) => !hasSeen(round)) ?? finished[0]
     const stateOf = (round: (typeof rounds)[number]) => {
@@ -567,15 +565,7 @@ export async function listRivals(db: Database, user: number, zone: string): Prom
       person,
       round: open ? { id: open.id, state: stateOf(open), until: open.expiresAt.toISOString() } : null,
       missing: findMissing(mergeShelves([shelves.get(user)!, shelves.get(person.id)!]).pools, person.username),
-      isPaidToday: shared.some((round) => coinsOf(round) > 0 && round.paidOn !== null && round.paidOn >= day),
-      last: last
-        ? {
-            id: last.id,
-            own: (isOwn(last) ? last.challengerScore : last.opponentScore)!,
-            theirs: (isOwn(last) ? last.opponentScore : last.challengerScore)!,
-            isSeen: hasSeen(last),
-          }
-        : null,
+      last: last ? { id: last.id, isSeen: hasSeen(last) } : null,
     }
   })
 }
