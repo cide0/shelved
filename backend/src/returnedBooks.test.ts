@@ -277,7 +277,7 @@ describe('until the borrower has decided', () => {
 describe('the answer of the borrower', () => {
   it('“Keep it” makes it a book like any other that isn’t owned, and read at least once', async () => {
     const { id } = (await giveBack(jonas)).body
-    const kept = { status: 200, body: { ...copy, id, timesRead: 1 } }
+    const kept = { status: 200, body: { ...copy, id, reading: null, timesRead: 1 } }
     expect(await keep(jonas, id)).toEqual(kept)
     expect(await keep(jonas, id)).toEqual(kept)
     expect(await shelfOf(jonas)).toEqual([kept.body])
@@ -287,10 +287,10 @@ describe('the answer of the borrower', () => {
     expect(await shelfOf(mira)).toHaveLength(1)
   })
 
-  it('“Keep it” leaves a higher number of times read as it is', async () => {
+  it('“Keep it” leaves a higher number of times read as it is, and that they are reading it again', async () => {
     await db.update(loans).set({ timesRead: 4 })
     const { id } = (await giveBack(jonas)).body
-    expect((await keep(jonas, id)).body.timesRead).toBe(4)
+    expect((await keep(jonas, id)).body).toMatchObject({ reading: 'now', timesRead: 4 })
   })
 
   it('“Keep it” takes away that they want to read it, as it counts as read then', async () => {
@@ -346,7 +346,7 @@ describe('a deleted account', () => {
     await deleteUser(db, mira.id)
     expect(await newsOf(jonas)).toEqual([])
     const [left] = await shelfOf(jonas)
-    expect((await keep(jonas, left.id)).body).toEqual({ ...copy, timesRead: 1 })
+    expect((await keep(jonas, left.id)).body).toEqual({ ...copy, reading: null, timesRead: 1 })
   })
 
   it('is told to nobody without a loan, and the admin can’t be deleted', async () => {

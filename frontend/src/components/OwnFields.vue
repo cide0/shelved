@@ -21,12 +21,12 @@ const isMarked = (reading: Reading) =>
   })
 const isReading = isMarked('now')
 const isWanted = isMarked('wanted')
-/** Nobody wants to read a book that they have already read. */
+/** Whoever has read it once more is done reading it, and nobody wants to read a book that they have already read. */
 const timesRead = computed({
   get: () => book.value.timesRead,
   set: (times) => {
+    if (times > book.value.timesRead) book.value.reading = null
     book.value.timesRead = times
-    if (times > 0) isWanted.value &&= false
   },
 })
 </script>

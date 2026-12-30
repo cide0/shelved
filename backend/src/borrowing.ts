@@ -77,8 +77,8 @@ export async function takeBackRequest(db: Database, user: number, book: number):
 
 /**
  * Answers a request for a book of this owner. If they lend it, all other requests for the book end too, and
- * everybody who asked gets to know. The owner is paid for it right away. Returns false if there is no such request any
- * longer.
+ * everybody who asked gets to know. The owner is paid for it right away, and is no longer reading the book. Returns
+ * false if there is no such request any longer.
  */
 export const answerRequest = (db: Database, owner: number, id: number, isLent: boolean): Promise<boolean> =>
   telling(db, async (tx) => {
@@ -102,10 +102,10 @@ export const answerRequest = (db: Database, owner: number, id: number, isLent: b
       .orderBy(users.id)
       .for('no key update')
     const [book] = await tx
-      .select({ id: books.id, title: books.title, author: books.author, isbn: books.isbn })
+      .select({ id: books.id, title: books.title, author: books.author, isbn: books.isbn, reading: books.reading })
       .from(books)
       .where(eq(books.id, asked.book))
-      .for('share')
+      .for('no key update')
     if (!book) return false
 
     const [request] = await tx.delete(borrowRequests).where(eq(borrowRequests.id, id)).returning()
@@ -118,6 +118,7 @@ export const answerRequest = (db: Database, owner: number, id: number, isLent: b
       return true
     }
     await tx.insert(loans).values({ bookId: asked.book, borrowerId: request.userId })
+    if (book.reading === 'now') await tx.update(books).set({ reading: null }).where(eq(books.id, asked.book))
     await earn(tx, owner, 'lent', book, request.userId)
     await notify(tx, { ...about, userId: request.userId, kind: 'borrow_accepted' })
     const others = await tx.delete(borrowRequests).where(eq(borrowRequests.bookId, asked.book)).returning()
@@ -182,9 +183,9 @@ export const keepReturned = (db: Database, user: number, id: number, zone: strin
     await lockUser(tx, user)
     const [copy] = await tx.select().from(books).where(isReturned(user, id)).for('update')
     if (copy) {
-      // It stays as "read, but not owned", so they no longer want to read it.
+      // It stays as "read, but not owned". If that is new, they are done reading it and no longer want to.
       const timesRead = Math.max(copy.timesRead, 1)
-      const reading = copy.reading === 'wanted' ? null : copy.reading
+      const reading = copy.timesRead === 0 ? null : copy.reading
       await tx.update(books).set({ returnedFrom: null, reading, timesRead }).where(eq(books.id, id))
       if (copy.timesRead === 0) await earn(tx, user, 'read', copy)
       await countRead(tx, user, zone, copy.timesRead, { ...copy, timesRead })

@@ -179,8 +179,8 @@ describe('opened', () => {
     await click(button('Edit')!)
     expect(labels()).toEqual(['I’m currently reading this book', 'I want to read this book', 'Times read', 'Your rating', '', '', '', '', '', 'Your comment'])
     expect(button('Delete book')).toBeUndefined()
-    await click(document.querySelector<HTMLElement>('[name="reading"]')!)
     await click(named('One more time')!)
+    await click(document.querySelector<HTMLElement>('[name="reading"]')!)
     const saved = { ...books[1], reading: 'now', timesRead: 1 }
     answer = () => Response.json(saved)
     document.querySelector('dialog form')!.dispatchEvent(new Event('submit'))

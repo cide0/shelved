@@ -33,7 +33,7 @@ const befriend = (a: typeof mira, b: typeof mira) =>
 
 const details = { title: 'Momo', author: 'Michael Ende', owned: true, timesRead: 0, comment: '' }
 const look = { spineColor: '#A31C0E', textColor: '#FFFFFF', height: 140 }
-const createBook = async (owner: typeof mira, more: { title?: string; owned?: boolean } = {}) =>
+const createBook = async (owner: typeof mira, more: Partial<typeof books.$inferInsert> = {}) =>
   (await db.insert(books).values({ ownerId: owner.id, ...details, ...look, ...more }).returning())[0]!.id
 const fillShelf = (who: typeof mira) =>
   db.insert(books).values(Array.from({ length: maxBooks(plainShelf) }, () => ({ ownerId: who.id, ...details, ...look })))
@@ -177,6 +177,21 @@ describe('answering a request', () => {
     // The request for the other book is still open.
     expect(await listOf(mira)).toEqual([{ ...asked(leni), bookTitle: 'Emma' }])
     expect(await borrowingOf(leni)).toMatchObject({ available: [other], asked: [other] })
+  })
+
+  it('ends that the owner is reading the book, but only if they lend it', async () => {
+    const readingOf = async (id = book) => (await db.select().from(books).where(eq(books.id, id)))[0]!.reading
+    const wanted = await createBook(mira, { reading: 'wanted' })
+    const other = await createBook(mira, { reading: 'now' })
+    await db.update(books).set({ reading: 'now' }).where(eq(books.id, book))
+    await ask(jonas)
+    await decline(mira, await requestOf(jonas))
+    expect(await readingOf()).toBe('now')
+    for (const id of [book, wanted]) {
+      await ask(jonas, id)
+      await lend(mira, await requestOf(jonas))
+    }
+    expect([await readingOf(), await readingOf(wanted), await readingOf(other)]).toEqual([null, 'wanted', 'now'])
   })
 
   it('can decline it, and the user can ask again', async () => {
