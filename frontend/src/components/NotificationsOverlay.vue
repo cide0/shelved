@@ -9,7 +9,11 @@ import BesideTitle from './BesideTitle.vue'
 import CountBadge from './CountBadge.vue'
 import NotificationRow from './NotificationRow.vue'
 
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{
+  close: []
+  /** A quote off should be opened. */
+  round: [id: number]
+}>()
 
 // The "New" labels stay until the overlay is closed, although everything here counts as seen.
 const notifications = ref<AppNotification[]>([])
@@ -53,7 +57,7 @@ async function update(loaded: AppNotification[]) {
     <template #beside-title><BesideTitle v-if="count"><CountBadge :count="count" /></BesideTitle></template>
     <p v-if="loading.errors.form" class="error" role="alert">{{ loading.errors.form }}</p>
     <p ref="end" role="status" tabindex="-1">
-      {{ loading.done && notifications.length === 0 ? 'All quiet here. Friend requests and requests for your books will show up in this list.' : '' }}
+      {{ loading.done && notifications.length === 0 ? 'All quiet here. Friend requests, requests for your books and quote offs will show up in this list.' : '' }}
     </p>
     <ul v-if="notifications.length" ref="list" @click.capture="skipDoubleClick">
       <NotificationRow
@@ -61,6 +65,7 @@ async function update(loaded: AppNotification[]) {
         :key="notification.id"
         :notification="notification"
         @answered="remove(notification)"
+        @round="emit('round', $event)"
       />
     </ul>
   </AppOverlay>

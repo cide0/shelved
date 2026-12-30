@@ -73,7 +73,7 @@ it('keeps all notifications and open friend requests when borrowing is added', a
     old = (await db.execute<Record<string, unknown>>(all)).rows
   })
   expect(old).toHaveLength(2)
-  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...row, borrow_request_id: null, book_title: null })))
+  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...row, borrow_request_id: null, quote_off_id: null, book_title: null })))
   expect((await db.execute(sql`select * from friend_requests`)).rows).toHaveLength(1)
 }, 20_000)
 

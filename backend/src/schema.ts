@@ -19,6 +19,7 @@ import type { DecorationKind, DecorationPlace } from '../../shared/decorations.t
 import type { Design } from '../../shared/designs.ts'
 import type { Dog } from '../../shared/dog.ts'
 import type { NotificationKind } from '../../shared/friends.ts'
+import type { ChoiceBook } from '../../shared/quoteOffs.ts'
 import type { BookLanguage } from '../../shared/recommendations.ts'
 import { firstColor, type Pose, type ShelfType, type SoldType } from '../../shared/shelf.ts'
 import type { TaskKind } from '../../shared/tasks.ts'
@@ -388,6 +389,45 @@ export const topBooks = pgTable(
   ],
 )
 
+// The quote offs: two friends guess from which books the same quotes are. The finished ones stay for the leaderboard,
+// and those that were declined or that ran out only so that their quotes don't come again soon.
+export const quoteOffs = pgTable(
+  'quote_offs',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    // Only empty in finished rounds, as deleteUser.ts deletes all others together with the account.
+    challengerId: integer('challenger_id').references(() => users.id, { onDelete: 'set null' }),
+    opponentId: integer('opponent_id').references(() => users.id, { onDelete: 'set null' }),
+    // The challenger plays first. After that, the opponent is invited, and plays once they have accepted.
+    state: text('state').$type<'challenging' | 'invited' | 'accepted' | 'finished' | 'ended'>().notNull(),
+    // Copies, so that nothing that happens on the shelves changes the round. The book is its place in the list.
+    quotes: jsonb('quotes').$type<{ text: string; book: number }[]>().notNull(),
+    books: jsonb('books').$type<ChoiceBook[]>().notNull(),
+    // The chosen books, or null for a quote whose time was over.
+    challengerAnswers: jsonb('challenger_answers').$type<(number | null)[]>().notNull().default([]),
+    opponentAnswers: jsonb('opponent_answers').$type<(number | null)[]>().notNull().default([]),
+    // Since when the next quote can be seen by the one who plays. Empty between two quotes.
+    askedAt: timestamp('asked_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    // The one of the challenger. It says when the day of the round begins.
+    zone: text('zone').notNull(),
+    // From here on, only for finished rounds.
+    challengerScore: integer('challenger_score'),
+    opponentScore: integer('opponent_score'),
+    challengerCoins: integer('challenger_coins'),
+    opponentCoins: integer('opponent_coins'),
+    // The day it was paid for. Only the first round of a day is.
+    paidOn: date('paid_on'),
+  },
+  (table) => [
+    uniqueIndex('quote_offs_one_open')
+      .on(sql`least(${table.challengerId}, ${table.opponentId})`, sql`greatest(${table.challengerId}, ${table.opponentId})`)
+      .where(sql`${table.state} in ('challenging', 'invited', 'accepted')`),
+    index('quote_offs_challenger_id_index').on(table.challengerId),
+    index('quote_offs_opponent_id_index').on(table.opponentId),
+  ],
+)
+
 export const notifications = pgTable(
   'notifications',
   {
@@ -407,6 +447,8 @@ export const notifications = pgTable(
     borrowRequestId: integer('borrow_request_id')
       .unique()
       .references(() => borrowRequests.id, { onDelete: 'cascade' }),
+    // The quote off it is about. An invitation is deleted as soon as it is answered.
+    quoteOffId: integer('quote_off_id').references(() => quoteOffs.id, { onDelete: 'cascade' }),
     // The book it is about, if any. Only its title, as the book itself may be gone later.
     bookTitle: text('book_title'),
     seen: boolean('seen').notNull().default(false),
@@ -415,6 +457,7 @@ export const notifications = pgTable(
   (table) => [
     index('notifications_user_id_index').on(table.userId),
     index('notifications_person_id_index').on(table.personId),
+    index('notifications_quote_off_id_index').on(table.quoteOffId),
   ],
 )
 

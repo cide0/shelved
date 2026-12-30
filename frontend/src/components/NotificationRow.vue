@@ -3,24 +3,31 @@ import { reactive, ref, useTemplateRef } from 'vue'
 import type { AppNotification, NotificationKind } from '../../../shared/friends.ts'
 import { answerBorrowRequest } from '../borrowing.ts'
 import { answerRequest } from '../friends.ts'
+import { acceptInvitation, declineInvitation, outcomeOf } from '../quoteOffs.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
 import UserPicture from './UserPicture.vue'
 
 const { notification } = defineProps<{ notification: AppNotification }>()
-const emit = defineEmits<{ answered: [] }>()
+const emit = defineEmits<{
+  answered: []
+  /** A quote off should be opened. */
+  round: [id: number]
+}>()
 
 const row = useTemplateRef('row')
 const answer = ref<'accept' | 'decline'>('accept')
 const answering = reactive(
   useSending(() => {
-    const { person, borrowRequest } = notification
+    const { person, borrowRequest, quoteOff } = notification
+    if (isInvitation) return answer.value === 'accept' ? acceptInvitation(quoteOff!.id) : declineInvitation(quoteOff!.id)
     return borrowRequest
       ? answerBorrowRequest(borrowRequest, answer.value === 'accept')
       : answerRequest(person!.id, answer.value)
   }),
 )
-const isOpen = notification.kind === 'friend_request' || notification.borrowRequest !== null
+const isInvitation = notification.kind === 'quote_off_invite'
+const isOpen = isInvitation || notification.kind === 'friend_request' || notification.borrowRequest !== null
 
 /** What comes after the username, and after the title of the book if it is about one. */
 const texts: Partial<Record<NotificationKind, [before: string, after?: string]>> = {
@@ -30,6 +37,9 @@ const texts: Partial<Record<NotificationKind, [before: string, after?: string]>>
   borrow_declined: ['declined your request for', '.'],
   book_returned: ['gave back', '. It is on your shelf again.'],
   book_marked_returned: ['marked', ' as given back. Open it on your shelf to keep or remove it.'],
+  quote_off_invite: ['challenges you to a quote off.'],
+  quote_off_declined: ['declined your quote off.'],
+  quote_off_expired: ['did not answer your quote off in time.'],
 }
 /** What comes after the title of the book when it is about nobody, or nobody in particular. */
 const bookTexts: Partial<Record<NotificationKind, string>> = {
@@ -38,10 +48,20 @@ const bookTexts: Partial<Record<NotificationKind, string>> = {
   owner_deleted: 'is gone from your shelf, as the account of its owner was deleted.',
 }
 
+/** Who has won a finished quote off, and how. */
+function resultOf({ own, theirs }: NonNullable<AppNotification['quoteOff']>) {
+  const score = { own: own ?? 0, theirs: theirs ?? 0 }
+  const outcome = outcomeOf(score)
+  return outcome === 'tied' ? `It is a tie, ${score.own} to ${score.theirs}.` : `You ${outcome} ${score.own} to ${score.theirs}.`
+}
+
 async function send(chosen: typeof answer.value) {
   answer.value = chosen
   await answering.send()
-  if (answering.done) emit('answered')
+  if (answering.done) {
+    if (isInvitation && chosen === 'accept') emit('round', notification.quoteOff!.id)
+    else emit('answered')
+  }
   // The buttons are gone.
   else if (document.activeElement === document.body) row.value!.focus()
 }
@@ -60,6 +80,9 @@ async function send(chosen: typeof answer.value) {
             You received <strong>{{ notification.bookTitle }}</strong> from
             <strong>{{ notification.person?.username }}</strong>. It is on your shelf now.
           </template>
+          <template v-else-if="notification.kind === 'quote_off_finished' && notification.quoteOff">
+            Your quote off with <strong>{{ notification.person?.username }}</strong> is over. {{ resultOf(notification.quoteOff) }}
+          </template>
           <template v-else-if="bookTexts[notification.kind]">
             <strong>{{ notification.bookTitle }}</strong> {{ bookTexts[notification.kind] }}
           </template>
@@ -76,6 +99,9 @@ async function send(chosen: typeof answer.value) {
           {{ notification.borrowRequest ? 'Lend it' : 'Accept' }}
         </AppButton>
         <AppButton variant="outlined" :disabled="answering.sending" @click="send('decline')">Decline</AppButton>
+      </div>
+      <div v-if="notification.kind === 'quote_off_finished' && notification.quoteOff" class="buttons">
+        <AppButton variant="outlined" @click="emit('round', notification.quoteOff.id)">See result</AppButton>
       </div>
       <p v-if="answering.errors.request ?? answering.errors.form" class="error" role="alert">
         {{ answering.errors.request ?? answering.errors.form }}

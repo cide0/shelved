@@ -8,6 +8,7 @@ import FriendsOverlay from './FriendsOverlay.vue'
 import GiftIcon from './GiftIcon.vue'
 import IconButton from './IconButton.vue'
 import NotificationsOverlay from './NotificationsOverlay.vue'
+import QuoteOffsOverlay from './QuoteOffsOverlay.vue'
 import SettingsOverlay from './SettingsOverlay.vue'
 import TasksOverlay from './TasksOverlay.vue'
 import UserPicture from './UserPicture.vue'
@@ -20,7 +21,9 @@ const menu = useTemplateRef('menu')
 const opened = ref<'hover' | 'click'>()
 
 // The entry of the menu that is open as an overlay.
-const overlay = ref<'settings' | 'friends' | 'notifications' | 'tasks' | 'admin'>()
+const overlay = ref<'settings' | 'friends' | 'notifications' | 'tasks' | 'quoteOffs' | 'admin'>()
+/** The quote off that the user has opened from their notifications. */
+const round = ref<number>()
 
 useNewCount()
 const label = computed(() => {
@@ -39,7 +42,13 @@ function close() {
 function openOverlay(name: typeof overlay.value) {
   // First, as the overlay later gives the focus back to where it is now.
   close()
+  round.value = undefined
   overlay.value = name
+}
+
+function openRound(id: number) {
+  round.value = id
+  overlay.value = 'quoteOffs'
 }
 
 function openWishlist() {
@@ -113,6 +122,16 @@ onUnmounted(() => {
           </button>
         </li>
         <li>
+          <button type="button" @click="openOverlay('quoteOffs')">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path
+                d="M4 4.5h16A1.5 1.5 0 0 1 21.5 6v10a1.5 1.5 0 0 1-1.5 1.5h-7.5L8 21v-3.5H4A1.5 1.5 0 0 1 2.5 16V6A1.5 1.5 0 0 1 4 4.5ZM10.5 8.5c-1.9.6-2.7 1.7-2.7 3.7h2.7v-2M16.2 8.5c-1.9.6-2.7 1.7-2.7 3.7h2.7v-2"
+              />
+            </svg>
+            Quote Offs
+          </button>
+        </li>
+        <li>
           <button type="button" @click="openWishlist"><GiftIcon />Wishlist</button>
         </li>
         <li>
@@ -168,8 +187,9 @@ onUnmounted(() => {
   <!-- Outside of the menu, which would open again with the mouse over the overlay. -->
   <SettingsOverlay v-if="user && overlay === 'settings'" @close="overlay = undefined" />
   <FriendsOverlay v-if="user && overlay === 'friends'" @close="overlay = undefined" />
-  <NotificationsOverlay v-if="user && overlay === 'notifications'" @close="overlay = undefined" />
+  <NotificationsOverlay v-if="user && overlay === 'notifications'" @close="overlay = undefined" @round="openRound" />
   <TasksOverlay v-if="user && overlay === 'tasks'" @close="overlay = undefined" />
+  <QuoteOffsOverlay v-if="user && overlay === 'quoteOffs'" :round="round" @close="overlay = undefined" @friends="openOverlay('friends')" />
   <AdminOverlay v-if="user && overlay === 'admin'" @close="overlay = undefined" />
 </template>
 

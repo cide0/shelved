@@ -1,9 +1,9 @@
-import { and, desc, eq, inArray, isNull, max, notInArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, max, ne, notInArray, sql } from 'drizzle-orm'
 import { loanKinds, type AppNotification, type NewCount } from '../../shared/friends.ts'
 import { personFields } from './accounts.ts'
 import type { Database } from './database.ts'
 import { tell } from './events.ts'
-import { notifications, users } from './schema.ts'
+import { notifications, quoteOffs, users } from './schema.ts'
 
 const maxNotifications = 100
 
@@ -21,7 +21,7 @@ export async function notify(db: Database, notification: typeof notifications.$i
     .where(isTheirs)
     .orderBy(desc(notifications.id))
     .limit(maxNotifications)
-  const isAnswered = and(isNull(notifications.requestId), isNull(notifications.borrowRequestId))
+  const isAnswered = and(isNull(notifications.requestId), isNull(notifications.borrowRequestId), ne(notifications.kind, 'quote_off_invite'))
   await db.delete(notifications).where(and(isTheirs, isAnswered, notInArray(notifications.id, latest)))
 }
 
@@ -34,11 +34,17 @@ export async function listNotifications(db: Database, user: number): Promise<App
       person: personFields,
       bookTitle: notifications.bookTitle,
       borrowRequest: notifications.borrowRequestId,
+      quoteOff: {
+        id: quoteOffs.id,
+        own: sql<number | null>`case when ${quoteOffs.challengerId} = ${user} then ${quoteOffs.challengerScore} else ${quoteOffs.opponentScore} end`,
+        theirs: sql<number | null>`case when ${quoteOffs.challengerId} = ${user} then ${quoteOffs.opponentScore} else ${quoteOffs.challengerScore} end`,
+      },
       seen: notifications.seen,
     })
     .from(notifications)
     // Null for those about nobody who still has an account.
     .leftJoin(users, eq(users.id, notifications.personId))
+    .leftJoin(quoteOffs, eq(quoteOffs.id, notifications.quoteOffId))
     .where(eq(notifications.userId, user))
     .orderBy(desc(notifications.id))
   return list.map(({ seen, ...notification }) => ({ ...notification, isNew: !seen }))

@@ -86,7 +86,7 @@ const full = { status: 409, body: { errors: { form: 'Your shelf is full.' } } }
 const noRequest = { status: 404, body: { errors: { request: 'This request no longer exists.' } } }
 
 const news = (kind: string, person: typeof mira, bookTitle = 'Momo') =>
-  ({ id: expect.any(Number), kind, person: person.person, bookTitle, borrowRequest: null, isNew: true })
+  ({ id: expect.any(Number), kind, person: person.person, bookTitle, borrowRequest: null, quoteOff: null, isNew: true })
 const asked = (by: typeof mira) => ({ ...news('borrow_request', by), borrowRequest: expect.any(Number) })
 
 describe('requesting a book', () => {

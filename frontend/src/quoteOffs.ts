@@ -1,0 +1,33 @@
+import type { Progress, QuoteOff, Ranked, Rival } from '../../shared/quoteOffs.ts'
+import { earning } from './coins.ts'
+import { timeZone } from './device.ts'
+import { call, json } from './session.ts'
+
+export const loadRivals = (use: (rivals: Rival[]) => void) =>
+  call(`/quote-offs?zone=${encodeURIComponent(timeZone())}`, undefined, use)
+
+export const loadLeaders = (use: (leaders: Ranked[]) => void) => call('/quote-offs/leaderboard', undefined, use)
+
+export const loadRound = (id: number, use: (round: QuoteOff) => void) => call(`/quote-offs/${id}`, undefined, use)
+
+/** The time for the first quote begins at once. */
+export const challengeFriend = (friend: number, use: (round: QuoteOff) => void) =>
+  call('/quote-offs', json('POST', { friend, zone: timeZone() }), use)
+
+export const askNext = (id: number, use: (progress: Progress) => void) =>
+  call(`/quote-offs/${id}/next`, { method: 'POST' }, use)
+
+/** Without a book, the time was over. The last answer of a round may pay coins. */
+export const answerQuote = (id: number, quote: number, book: number | null, use: (progress: Progress) => void) =>
+  earning(call(`/quote-offs/${id}/answer`, json('POST', { quote, book }), use))
+
+export const acceptInvitation = (id: number, use?: (round: QuoteOff) => void) =>
+  call(`/quote-offs/${id}/accept`, { method: 'POST' }, use)
+
+export const declineInvitation = (id: number) => call(`/quote-offs/${id}/invitation`, { method: 'DELETE' })
+
+export const outcomeOf = ({ own, theirs }: { own: number; theirs: number }): 'won' | 'lost' | 'tied' =>
+  own > theirs ? 'won' : own < theirs ? 'lost' : 'tied'
+
+/** Such as "Jan 4". */
+export const dayOf = (time: string): string => new Date(time).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })

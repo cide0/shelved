@@ -10,6 +10,7 @@ import { entryRoutes } from './entryRoutes.ts'
 import { openStream } from './events.ts'
 import { furnishingRoutes } from './furnishingRoutes.ts'
 import { friendRoutes, notificationRoutes } from './friendRoutes.ts'
+import { quoteOffRoutes } from './quoteOffRoutes.ts'
 import { recommendationRoutes } from './recommendationRoutes.ts'
 import { shelfRoutes } from './shelfRoutes.ts'
 import { taskRoutes } from './taskRoutes.ts'
@@ -56,6 +57,7 @@ export function createApp({
   app.use('/api/recommendations', recommendationRoutes(db))
   app.use('/api/wheel', wheelRoutes(db))
   app.use('/api/tasks', taskRoutes(db))
+  app.use('/api/quote-offs', quoteOffRoutes(db))
   app.use('/api/shelf', furnishingRoutes(db))
   app.use('/api/shelves', shelfRoutes(db))
   app.use('/api/borrowing', borrowRoutes(db))

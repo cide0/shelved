@@ -2,6 +2,7 @@ import { and, eq, inArray, ne, or } from 'drizzle-orm'
 import type { Database } from './database.ts'
 import { endStreams, tell, telling } from './events.ts'
 import { notify } from './notifications.ts'
+import { forgetRounds } from './quoteOffs.ts'
 import { books, friendships, loans, notifications, users } from './schema.ts'
 
 const loansOf = (db: Database, user: number) =>
@@ -43,6 +44,9 @@ export async function deleteUser(db: Database, id: number): Promise<boolean> {
       // While this was waiting, a book was lent to or by somebody who is not locked yet.
       if (list.some(({ owner, borrower }) => !everyone.has(owner) || !everyone.has(borrower))) return
       const others = await knownTo(tx, id)
+      const [account] = await tx.select({ isAdmin: users.isAdmin }).from(users).where(eq(users.id, id))
+      if (!account || account.isAdmin) return false
+      others.push(...(await forgetRounds(tx, id)))
       const deleted = await tx
         .delete(users)
         .where(and(eq(users.id, id), eq(users.isAdmin, false)))

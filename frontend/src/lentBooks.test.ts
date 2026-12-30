@@ -106,6 +106,7 @@ const arrival: AppNotification = {
   person: jonas,
   bookTitle: 'Book 5',
   borrowRequest: null,
+  quoteOff: null,
   isNew: false,
 }
 

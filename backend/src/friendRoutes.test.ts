@@ -68,6 +68,7 @@ const request = (from: typeof mira) => ({
   person: from.person,
   bookTitle: null,
   borrowRequest: null,
+  quoteOff: null,
   isNew: true,
 })
 const accepted = (by: typeof mira) => ({ ...request(by), kind: 'friend_accepted' })

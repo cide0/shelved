@@ -4,7 +4,7 @@
 
 **Please note:** This repo and all of its content have been created 100% by AI (Claude Opus 5.6).
 
-**shelved** is a web app for the books you own and have read, made for you and your friends. You put your books on a shelf that looks real, arrange them the way you like, open them, and keep your ratings, favorite quotes and notes in them. You visit the shelves and wishlists of your friends, borrow books from them and lend them yours. With what you do and the reading goals you reach, you earn coins, win more on a daily wheel of fortune, and spend them on random covers, covers you make yourself, more shelf space, other kinds of shelves, plants and a dog.
+**shelved** is a web app for the books you own and have read, made for you and your friends. You put your books on a shelf that looks real, arrange them the way you like, open them, and keep your ratings, favorite quotes and notes in them. You visit the shelves and wishlists of your friends, borrow books from them and lend them yours, and challenge them to guess from which books your quotes are. With what you do and the reading goals you reach, you earn coins, win more on a daily wheel of fortune, and spend them on random covers, covers you make yourself, more shelf space, other kinds of shelves, plants and a dog.
 
 It uses Google Books (https://books.google.com) and the German National Library (https://www.dnb.de) to find books, Hardcover (https://hardcover.app), Open Library (https://openlibrary.org) and Google Books to find their covers, and Hardcover to recommend books. What is sent to them is described under "Data".
 
@@ -195,7 +195,7 @@ Notes: You can't move, edit or delete books on a friend's shelf, or write in the
 
 ### Wishlist
 
-The wishlist is for books you want to have. "Wishlist" is in the menu of the profile button, right below "Tasks".
+The wishlist is for books you want to have. "Wishlist" is in the menu of the profile button, right below "Quote Offs".
 
 - **Add a book:** Click the button with the plus, choose a book and set the switch to "Wishlist". This also works while your shelf is full. A book that is already there isn't added a second time.
 - **Your books:** You see the cover, title, author and number of pages of each book, with the newest one at the top. If something about a book comes from Google Books, there is also a link to it.
@@ -369,6 +369,8 @@ You earn coins for what you do with your books. Every new account starts with 1,
 | Lend a book to a friend | 500 |
 | Reach your goal for pages per day | 100, once a day |
 | Reach your goal for books per year | 100, once a year |
+| Win a quote off | 1,000, or 500 for a tie, once a day with each friend |
+| Guess all 6 quotes of a quote off | 500 more |
 | Spin the wheel of fortune | up to 7,500 |
 
 - **Your balance:** The coin in the menu bar, to the left of the round buttons, shows how many coins you have, on every shelf you visit. On phones, it is a round button without the number, which is at the top of the shop instead. When you earn some, they fly from where you clicked to this coin, which glows and wiggles while they land, and on computers, the number counts them. If the button you clicked is gone or has moved by then, they start in the middle of the screen. If your device is set to reduce motion, the new number is there right away and the coin only glows.
@@ -380,6 +382,7 @@ You earn coins for what you do with your books. Every new account starts with 1,
 - **Borrowed books:** You earn coins for reading and rating them and for quotes in them, but not for getting them on your shelf. If you haven't filled in how many times you have read the book, **Keep it** also counts as reading it.
 - **Only once per book:** Each book earns the coins for adding, reading and rating it only once. The app remembers this, so you get nothing more if you delete a book and add it again, change its title or add another edition with the same title and author.
 - **Reach a goal:** You set your goals yourself, see "Tasks".
+- **Play a quote off:** You get the coins as soon as both of you have played, see "Quote Offs".
 
 Notes: What you can spend your coins on is described under "Shop". You keep your coins when you delete a book or a quote or take a rating back. Books that were on your shelf before there were coins count as added, and what you had already read or rated counts too, so you earn nothing for that any more. Nobody else sees how many coins you have.
 
@@ -484,6 +487,25 @@ Notes: The prize is saved as soon as you spin. If you leave the page while the w
 
 Notes: Each task pays only once a day or once a year, also if you change the goal or remove it and set it again. A goal for the year that you have reached stays reached until the end of the year. If you travel to another time zone, there are still only 100 coins for each day of the calendar. Nobody else sees your tasks.
 
+### Quote Offs
+
+In a quote off, you and a friend guess from which books the same 6 quotes are. "Quote Offs" is in the menu of the profile button, right below "Tasks". It has two tabs, "Play" and "Leaderboard".
+
+- **Challenge a friend:** "Play" shows all of your friends. Click **Challenge** and then **Start**, and you play first. You can play against any number of friends at the same time, but there is only one open round with each of them.
+  - The app picks 3 quotes from your shelf and 3 from the one of your friend, also from borrowed books and no matter who wrote them down. Quotes that you two haven't played yet come first, then those from different books. Quotes with the title of their book in them and those with more than 250 characters are only used when there are not enough others.
+  - The button is gray if there are too few quotes, and a short text says how many are missing. Each shelf needs 3, and together they need 6 different ones.
+- **Guess the book:** You only see the quote, and below it all books from both shelves from A to Z. Scroll to the right one or search for its title or author, and click it. If only one book is left in the search, the Enter key chooses it too.
+  - You see at once if you were right, and which book it is. An answer can't be changed. **Next quote** goes on.
+  - You have 20 seconds for each quote. After that, it counts as wrong. The time goes on when you close the game or load the page again, so a click beside the window doesn't close it while a quote is open. Between two quotes, you can take a break as long as you like, and **Continue** leads back to the round.
+- **Get an invitation:** When your friend has finished all 6 quotes of a challenge, you get a notification. **Accept** opens the round with the same quotes and books, and **Decline** deletes the answers of your friend, who gets a notification. Both buttons are also in "Play". You only learn how well your friend did when you have played too.
+- **5 days:** A challenge that isn't finished and an invitation without an answer disappear after 5 days. After you have accepted, you have 5 days to play. Then missing answers count as wrong.
+- **Win coins:** Whoever has more right answers gets 1,000 coins, and the other one nothing. With a tie, both get 500. For 6 of 6, there are 500 more. Only the first round that you finish with the same friend on a day pays coins.
+- **See the result:** It shows both scores, your coins, and what both of you answered to each quote. The challenger gets a notification with it. **Last round** shows it again later.
+- **Leaderboard:** It shows you and your friends with their wins and their win rate. Most wins come first, and with the same number the higher win rate. A tie counts as played, but not as won.
+  - Click somebody to see their wins, losses and ties, in all and against each person you know. Rounds against people who are not your friends count too, but the app doesn't say who they are.
+
+Notes: A round has copies of its quotes and books, so nothing changes in it when somebody edits or deletes them. A challenge can't be taken back. An open round ends without coins when you are no longer friends or one of the accounts is deleted. Finished rounds stay in the leaderboard. The day for the coins begins at midnight where the challenger is.
+
 ### Friends and notifications
 
 "Friends" and "Notifications" are in the menu of the profile button.
@@ -498,8 +520,8 @@ Notes: Each task pays only once a day or once a year, also if you change the goa
 - **Answer a friend request:** It is in your notifications, with the buttons **Accept** and **Decline**. If you accept it, the other person gets a notification. If you decline it, nobody is told, and the other person can ask you again.
 - **List of friends:** "Friends" shows the profile picture and username of all your friends, sorted from A to Z. A click anywhere on the card of a friend opens their shelf.
 - **Search your friends:** Type a part of a name into the search field above the list. Upper and lower case and accents don't matter. The X in the field or the Esc key ends the search.
-- **Remove a friend:** Click the small X next to the name. The app asks you once more. Your friend is not told, and you disappear from their list too. From then on, you can't open each other's shelves and wishlists, and open requests for each other's books end.
-- **Notifications:** You get one when somebody would like to be your friend or accepted your friend request, when a friend would like to borrow one of your books, when your own request for a book was accepted or declined or the book was lent to someone else, when the other one marked a lent book as given back, and when a lent book is back or gone because an account was deleted. The newest ones are at the top.
+- **Remove a friend:** Click the small X next to the name. The app asks you once more. Your friend is not told, and you disappear from their list too. From then on, you can't open each other's shelves and wishlists, and open requests for each other's books and an open quote off end.
+- **Notifications:** You get one when somebody would like to be your friend or accepted your friend request, when a friend would like to borrow one of your books, when your own request for a book was accepted or declined or the book was lent to someone else, when the other one marked a lent book as given back, when a lent book is back or gone because an account was deleted, when a friend challenges you to a quote off, and when your own challenge was declined, not answered in time or is over. The newest ones are at the top.
   - The yellow number of new ones is at the profile button, next to "Notifications" in the menu and in the title of the list. While the app is open, new ones appear within a second or two without reloading the page, also in the open list.
   - When you open the list, the number at the profile button disappears. In the list, new notifications have a yellow "New" label until you close it.
 
@@ -523,6 +545,7 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 - **Coins:** The database contains how many coins you have, but not what you have spent them on. It also remembers the title, author and ISBN of each book that you have added, read, rated or lent, and to which friend you lent it, so that a book earns its coins only once. This stays when you delete the book. Nobody else can see any of it. What belongs to a friend is deleted together with their account, and all of it together with yours.
 - **Wheel of fortune:** The database contains the day of your last free spin and how many respins you have left. Your prizes are only saved as coins and respins, not one by one. Your browser sends the name of its time zone, such as "Europe/Berlin", so that the app knows when it is midnight for you. The time zone itself is not saved. Nobody else can see any of this, and it is deleted together with your account.
 - **Tasks:** The database contains your goals and the day you last reached each of them. For the goal of the year, it also remembers the title, author and ISBN of each book you have read, in which year, and how many times you had read it before. This stays when you delete the book. Your browser sends the name of its time zone with your tasks and when you change a book, so that the app knows which day and year it is for you. The time zone itself is not saved. Nobody else can see any of this, and it is deleted together with your account.
+- **Quote offs:** The database contains each round with its two players, copies of its quotes, the books to choose from, the answers, the scores, the coins, and the name of the time zone of the challenger. After a round, only the books of its result are kept. Of a declined or expired round, only its quotes stay, so that they don't come again soon. Only the two players see a round. Your friends see your wins, losses and ties, in all and against people they know too. When you delete your account, your open rounds are deleted. Finished ones stay in the leaderboard of the other player, but only with the scores and without your name, the quotes and the books.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, also of the books it has found and of those for the wishlist, it sends the ISBN to Hardcover. If there is no good cover, it sends the ISBN to Open Library, and then the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
 - **Summary and preview:** When you take a book off the shelf, the app sends its number at Google or its ISBN to Google Books, and also its title and the last name of its author if something is missing. Your username and your internet address are not sent along. The app remembers the answers for six hours, but only in its memory and not in the database.
   - Only when you click "Google Preview", your browser connects to Google itself and loads Google's viewer. Google then sees your internet address and which book you look at, as with any website you visit. The viewer runs in a separate frame, where it can't reach your shelf or your login.

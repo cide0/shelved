@@ -66,6 +66,11 @@ export type NotificationKind =
   /** These two are about nobody, as the account of the other one is gone. */
   | 'borrower_deleted'
   | 'owner_deleted'
+  | 'quote_off_invite'
+  | 'quote_off_declined'
+  /** Nobody answered the invitation in time. */
+  | 'quote_off_expired'
+  | 'quote_off_finished'
 
 /** After these, the user's own shelf has other books, or others can be requested on the one of a friend. */
 export const loanKinds: NotificationKind[] = [
@@ -97,5 +102,7 @@ export interface AppNotification {
   bookTitle: string | null
   /** The id of a request to borrow a book, as long as it is open. */
   borrowRequest: number | null
+  /** Only when it is about a quote off. The scores are only there when it is finished. */
+  quoteOff: { id: number; own: number | null; theirs: number | null } | null
   isNew: boolean
 }

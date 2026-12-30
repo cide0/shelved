@@ -5,6 +5,7 @@ import { personFields } from './accounts.ts'
 import type { Database } from './database.ts'
 import { tell, telling } from './events.ts'
 import { notify } from './notifications.ts'
+import { endRoundBetween } from './quoteOffs.ts'
 import { books, borrowRequests, friendRequests, friendships, users } from './schema.ts'
 import { createFriendCode } from './tokens.ts'
 
@@ -126,13 +127,14 @@ export async function declineRequest(db: Database, user: number, from: number): 
   if (deleted.length) tell(db, user)
 }
 
-/** There is no notification about this either. The open requests for each other's books end with it. */
+/** There is no notification about this either. The open requests for each other's books and their quote off end with it. */
 export const removeFriend = (db: Database, user: number, friend: number): Promise<void> =>
   telling(db, async (tx) => {
     await lockPair(tx, user, friend)
     const deleted = await tx.delete(friendships).where(isPair(user, friend)).returning({ id: friendships.firstId })
     // The list of friends is another one now, and the notifications about the requests are gone.
     if (deleted.length) for (const id of [user, friend]) tell(tx, id)
+    await endRoundBetween(tx, user, friend)
     for (const [from, owner] of [[user, friend], [friend, user]] as const) {
       const theirBooks = tx.select({ id: books.id }).from(books).where(eq(books.ownerId, owner))
       await tx

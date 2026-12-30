@@ -125,7 +125,7 @@ it('says when a request is gone, and leaves nothing to answer', async () => {
 it('says when there are none', async () => {
   answers['GET /api/notifications'] = json(200, [])
   const { page, count } = await open()
-  expect(page.get('[role="status"]').text()).toBe('All quiet here. Friend requests and requests for your books will show up in this list.')
+  expect(page.get('[role="status"]').text()).toBe('All quiet here. Friend requests, requests for your books and quote offs will show up in this list.')
   expect(count().exists()).toBe(false)
   expect(fetchMock).toHaveBeenCalledTimes(1)
 })

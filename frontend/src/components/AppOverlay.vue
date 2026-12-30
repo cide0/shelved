@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, shallowRef, useId, useTemplateRef } from 'v
 import { useDialog } from '../dialog.ts'
 import IconButton from './IconButton.vue'
 
-defineProps<{
+const { kept } = defineProps<{
   title: string
   /** Keeps its height, whatever is shown inside. */
   steady?: boolean
@@ -11,6 +11,8 @@ defineProps<{
   size?: 'small' | 'wide'
   /** Shows a button that leads to what was open before. */
   canGoBack?: boolean
+  /** A click beside the overlay doesn't close it. */
+  kept?: boolean
 }>()
 const emit = defineEmits<{ close: []; back: [] }>()
 
@@ -19,7 +21,7 @@ const heading = useTemplateRef('heading')
 const content = useTemplateRef('content')
 const titleId = useId()
 
-const events = useDialog(dialog, () => emit('close'))
+const events = useDialog(dialog, () => emit('close'), () => kept)
 
 /** The part of the screen that the keyboard of a phone leaves free, if it covers the page. */
 const free = shallowRef<{ top: string; bottom: string; height: string }>()

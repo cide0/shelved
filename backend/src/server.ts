@@ -11,6 +11,7 @@ import {
   withoutValues,
 } from './database.ts'
 import { endAllStreams } from './events.ts'
+import { settleRounds } from './quoteOffs.ts'
 import { deleteExpiredResetLinks } from './resetLinks.ts'
 import { deleteExpiredSessions } from './sessions.ts'
 
@@ -55,6 +56,11 @@ async function cleanUp(): Promise<void> {
     await deleteOldSignUps(db)
   } catch (error) {
     console.error('Old sessions, reset links and addresses could not be deleted.', withoutValues(error))
+  }
+  try {
+    await settleRounds(db)
+  } catch (error) {
+    console.error('Old quote offs could not be finished.', withoutValues(error))
   }
 }
 await cleanUp()

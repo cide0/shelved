@@ -9,6 +9,8 @@ const { url, searching = undefined } = defineProps<{
   url: string | null
   /** Whether a cover is still being looked for. If this is given, a circle turns until the picture is there. */
   searching?: boolean
+  /** Only loads the picture when it is about to be seen. */
+  lazy?: boolean
 }>()
 
 const loaded = ref<string>()
@@ -35,6 +37,7 @@ const isWaiting = computed(() => {
       :src="picture"
       :class="{ waiting: picture !== loaded }"
       alt=""
+      :loading="lazy ? 'lazy' : undefined"
       @load="picture === url && (loaded = picture)"
       @error="broken = true"
     />

@@ -9,8 +9,10 @@ export const openWindows = ref(0)
  *
  * The browser keeps the focus out of the page behind a modal dialog, sends Esc only to the topmost one, and gives the
  * focus back to the button that opened it as soon as close() is called.
+ *
+ * With `isKept`, a click beside the dialog does nothing.
  */
-export function useDialog(dialog: Readonly<ShallowRef<HTMLDialogElement | null>>, close: () => void) {
+export function useDialog(dialog: Readonly<ShallowRef<HTMLDialogElement | null>>, close: () => void, isKept = () => false) {
   onMounted(() => {
     // style.css uses the width of the scroll bar, which the first open overlay hides.
     const page = document.documentElement
@@ -43,7 +45,7 @@ export function useDialog(dialog: Readonly<ShallowRef<HTMLDialogElement | null>>
     click(event: MouseEvent) {
       if (!isOwn(event)) return
       // The second click of a double click may be meant for the button that opened the overlay.
-      if (pressedBeside && event.detail < 2) close()
+      if (pressedBeside && event.detail < 2 && !isKept()) close()
       pressedBeside = false
     },
   }
