@@ -1,4 +1,4 @@
-// The menu with the three dots in the list of all books. Without animations, as if the user had asked for less motion.
+// The menu with the three dots in the list of all books, and dragging its rows on phones. Without animations, as if the user had asked for less motion.
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book, Loan } from '../../shared/books.ts'
@@ -46,17 +46,20 @@ let sent: [method: string, path: string, body: any][]
 /** Answers what is sent. Without it, a book is saved as it is in the form. */
 let answer: ((body: any) => Response | Promise<Response>) | undefined
 let isNarrow: boolean
+let isPhone: boolean
 
 beforeEach(() => {
   addDialogs()
   letTimePass()
   Element.prototype.scrollIntoView = vi.fn()
+  Element.prototype.setPointerCapture = vi.fn()
   user.value = { ...mira, isAdmin: false, bookLanguage: 'en' }
   books = [book(1, 'Momo'), book(2, 'Zorro')]
   borrowing = { available: [], asked: [], isShelfFull: false }
   sent = []
   answer = undefined
   isNarrow = false
+  isPhone = false
   vi.stubGlobal('fetch', async (path: string, { method = 'GET', body }: RequestInit = {}) => {
     if (path === '/api/shelves/8') {
       return Response.json({ owner: anna, books, shelf: plainShelf, topBooks: [], borrowing })
@@ -75,7 +78,8 @@ beforeEach(() => {
     return Response.json({ ...old, owned, reading, timesRead, rating, comment })
   })
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query.includes('reduced-motion') || (query.includes('max-width: 759px') && isNarrow),
+    matches: query.includes('reduced-motion') || (query.includes('max-width: 759px') && isNarrow) ||
+      (query.startsWith('(hover: none)') && isPhone),
   }))
   vi.stubGlobal(
     'ResizeObserver',
@@ -96,6 +100,7 @@ beforeEach(() => {
 afterEach(() => {
   user.value = null
   Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  Reflect.deleteProperty(Element.prototype, 'setPointerCapture')
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -347,8 +352,11 @@ describe('on the shelf of a friend', () => {
     expect(texts()).toEqual(['Request to borrow'])
     await click(entry('Request to borrow'))
     expect(texts()).toEqual(['Take back request'])
+    const label = () => document.querySelector('li .labels')?.textContent
+    expect(label()).toBe('Requested')
     await click(entry('Take back request'))
     expect(texts()).toEqual(['Request to borrow'])
+    expect(label()).toBeUndefined()
     expect(sent.map(([method, path]) => [method, path])).toEqual([
       ['PUT', '/api/borrowing/books/1'],
       ['DELETE', '/api/borrowing/books/1'],
@@ -412,5 +420,109 @@ describe('on the shelf of a friend', () => {
     expect(sent).toEqual([['POST', '/api/borrowing/books/1/return', { borrower: 8 }]])
     expect(windows()).toEqual(['Anna’s books'])
     expect(titles()).toEqual(['Momo', 'Zorro'])
+  })
+})
+
+describe('dragging a row on a phone', () => {
+  /** Opens the list without a menu. */
+  async function openList(id?: string) {
+    isPhone = true
+    const opened = await open('Momo', id)
+    press('Escape')
+    await flushPromises()
+    return opened
+  }
+  /** Returns what the row has said. */
+  async function drag(direction: 'left' | 'right') {
+    const way = direction === 'right' ? 1 : -1
+    const point = (name: string, clientX: number) =>
+      row('Momo')
+        .querySelector('.open')!
+        .dispatchEvent(new PointerEvent(name, { bubbles: true, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX }))
+    point('pointerdown', 0)
+    point('pointermove', 10 * way)
+    point('pointermove', 130 * way)
+    await flushPromises()
+    const said = row('Momo').querySelector('.field')?.textContent.trim()
+    point('pointerup', 130 * way)
+    await flushPromises()
+    return said
+  }
+  const rowError = () => row('Momo').querySelector('[role="alert"]')?.textContent.trim()
+
+  it('marks a book as currently being read, and takes that back', async () => {
+    const { onShelf } = await openList()
+    expect(await drag('left')).toBeUndefined()
+    expect(sent).toEqual([])
+    expect(await drag('right')).toBe('Reading')
+    expect(row('Momo').textContent).toContain('Currently reading')
+    expect(await drag('right')).toBeUndefined()
+    expect(await drag('left')).toBe('Not reading')
+    expect(sent.map(([, path, { reading }]) => [path, reading])).toEqual([
+      ['/api/books/1', 'now'],
+      ['/api/books/1', null],
+    ])
+    expect(onShelf()[0]!.reading).toBeNull()
+  })
+
+  it('shows what went wrong in the row, and the old state again', async () => {
+    await openList()
+    answer = () => Response.json({ errors: { form: 'This book is no longer there.' } }, { status: 404 })
+    await drag('right')
+    expect(rowError()).toBe('This book is no longer there.')
+    expect(row('Momo').textContent).not.toContain('Currently reading')
+  })
+
+  it('does nothing with a returned book that waits for its decision', async () => {
+    books[0] = book(1, 'Momo', { owned: false, returnedFrom: 90, reading: 'now' })
+    await openList()
+    expect([await drag('right'), await drag('left')]).toEqual([undefined, undefined])
+    expect(sent).toEqual([])
+  })
+
+  it('asks a friend for a book, and takes that back', async () => {
+    borrowing.available = [1]
+    await openList('8')
+    expect(await drag('left')).toBeUndefined()
+    expect(await drag('right')).toBe('Request')
+    expect(await drag('right')).toBeUndefined()
+    expect(await drag('left')).toBe('Take back')
+    expect(sent.map(([method, path]) => [method, path])).toEqual([
+      ['PUT', '/api/borrowing/books/1'],
+      ['DELETE', '/api/borrowing/books/1'],
+    ])
+  })
+
+  it('says when the own shelf has become full, and asks for nothing more then', async () => {
+    borrowing.available = [1]
+    await openList('8')
+    answer = () => Response.json({ errors: { form: 'Your shelf is full.' } }, { status: 409 })
+    await drag('right')
+    expect(rowError()).toBe('Your shelf is full.')
+    expect(await drag('right')).toBeUndefined()
+    expect(sent).toHaveLength(1)
+  })
+
+  it.each<Partial<Book>>([{ loan: lent }, { loan: { kind: 'borrowed', person: mira } }, { owned: false }])(
+    'does nothing when a book can’t be borrowed (%o)',
+    async (more) => {
+      books[0] = book(1, 'Momo', more)
+      await openList('8')
+      expect([await drag('right'), await drag('left')]).toEqual([undefined, undefined])
+      expect(sent).toEqual([])
+    },
+  )
+
+  it('gives a book back, and then asks whether the user keeps it', async () => {
+    books[0] = book(1, 'Momo', { loan: { kind: 'lent', person: mira } })
+    await openList('8')
+    expect(await drag('right')).toBeUndefined()
+    answer = () => {
+      books[0] = book(1, 'Momo')
+      return Response.json(book(50, 'Momo', { owned: false, returnedFrom: 1 }))
+    }
+    expect(await drag('left')).toBe('Given back')
+    expect(sent).toEqual([['POST', '/api/borrowing/books/1/return', { borrower: 7 }]])
+    expect(texts()).toEqual(['Keep it', 'Remove it'])
   })
 })

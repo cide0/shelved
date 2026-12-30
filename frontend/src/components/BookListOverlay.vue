@@ -1,14 +1,16 @@
 <script setup lang="ts">
 // All books on a shelf as a list, in which one can be found by its title or author and opened. The dots in each
-// row open a menu for everything else.
+// row open a menu for everything else. On phones, dragging a row does the most common things of it.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import type { Person } from '../../../shared/friends.ts'
 import type { BookActions } from '../bookActions.ts'
+import { bookSwipes, sent } from '../bookSwipes.ts'
 import { isPhone } from '../device.ts'
 import { matches, wordsOf } from '../matching.ts'
 import AppOverlay from './AppOverlay.vue'
 import BesideTitle from './BesideTitle.vue'
+import BookLabel from './BookLabel.vue'
 import BookFilters, { type BookFilter } from './BookFilters.vue'
 import BookMenu from './BookMenu.vue'
 import DotsButton from './DotsButton.vue'
@@ -20,6 +22,7 @@ import RateOverlay from './RateOverlay.vue'
 import ReadingNote from './ReadingNote.vue'
 import RowMenu from './RowMenu.vue'
 import SearchIcon from './SearchIcon.vue'
+import SwipeRow from './SwipeRow.vue'
 
 const { friend, books, actions } = defineProps<{
   /** Whose shelf it is. Without a friend, it is the user's own one. */
@@ -215,22 +218,27 @@ defineExpose({
       <p role="status">{{ emptyText }}</p>
       <ul v-if="shown.length" ref="list">
         <li v-for="book in shown" :key="book.id" :class="{ muted: book.loan || !book.owned }">
-          <div class="row" :class="{ chosen: book === chosen }">
-            <button type="button" class="open" @click="open(book, $event)">
-              <LazyCover class="cover" :book="book" :glowing="book.reading === 'now'" />
-              <span class="text">
-                <strong>{{ book.title }}</strong>
-                <small>{{ book.author }}</small>
-                <span v-if="book.reading === 'now'" class="reading"><ReadingNote /></span>
-                <LoanNote v-if="book.loan" class="loan" :loan="book.loan" :size="20" />
-              </span>
-            </button>
-            <DotsButton
-              :label="`More for “${book.title}”`"
-              :aria-expanded="book === chosen"
-              @click="$event.detail < 2 && openMenu(book)"
-            />
-          </div>
+          <SwipeRow v-bind="bookSwipes(book, actions, Boolean(friend))">
+            <div class="row" :class="{ chosen: book === chosen }">
+              <button type="button" class="open" @click="open(book, $event)">
+                <LazyCover class="cover" :book="book" :glowing="book.reading === 'now'" />
+                <span class="text">
+                  <strong>{{ book.title }}</strong>
+                  <small>{{ book.author }}</small>
+                  <span v-if="book.reading === 'now' || (friend && actions.isAsked(book))" class="labels">
+                    <ReadingNote v-if="book.reading === 'now'" />
+                    <BookLabel v-if="friend && actions.isAsked(book)" text="Requested" :icon="sent" />
+                  </span>
+                  <LoanNote v-if="book.loan" class="loan" :loan="book.loan" :size="20" />
+                </span>
+              </button>
+              <DotsButton
+                :label="`More for “${book.title}”`"
+                :aria-expanded="book === chosen"
+                @click="$event.detail < 2 && openMenu(book)"
+              />
+            </div>
+          </SwipeRow>
           <!-- As long as the menu is open, it is there. -->
           <p v-if="actions.errors.value[book.id] && book !== chosen" class="error" role="alert">
             {{ actions.errors.value[book.id] }}
@@ -424,9 +432,11 @@ small {
 }
 
 /* In a line of its own, also next to a short note about the loan. */
-.reading {
+.labels {
   display: flex;
+  flex-wrap: wrap;
   margin-top: 6px;
+  gap: 6px;
 }
 
 .loan {
@@ -450,7 +460,7 @@ small {
 }
 
 /* Darker than its row, so that it stays easy to read. */
-.muted .reading > * {
+.muted .labels > * {
   background: var(--color-surface);
 }
 
