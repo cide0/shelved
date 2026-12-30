@@ -154,21 +154,36 @@ blockquote {
   line-height: 1.1;
 }
 
-/* On a phone, six dots only just fit beside each other. The size is that of the overlay. */
-@container (max-width: 400px) {
-  .scores {
-    gap: 0;
-  }
-}
-
-@container (max-width: 350px) {
-  .scores {
-    margin: 0 -12px;
-  }
-}
-
 .scores p {
   padding: 0 8px;
+}
+
+/* On a phone, twelve dots in one line would look like one group. So each side is a card, with two rows of bigger dots.
+   The size is that of the overlay. */
+@container (max-width: 440px) {
+  .scores {
+    align-items: stretch;
+    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scores > div {
+    padding: 10px 6px 12px;
+    border-radius: 12px;
+    background: var(--color-surface-raised);
+  }
+
+  .scores > span {
+    display: none;
+  }
+
+  .scores .dots {
+    --dot-size: 20px;
+
+    max-width: 126px;
+    margin-block: 4px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .coins {

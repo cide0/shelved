@@ -20,7 +20,7 @@ const emit = defineEmits<{ choose: [quote: number] }>()
       @click="emit('choose', i)"
     >
       <!-- Not only the color tells them apart. -->
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
         <path :d="isRight ? 'm6.5 12.5 4 4 7-8' : 'm8 8 8 8M16 8l-8 8'" />
       </svg>
     </button>
@@ -36,14 +36,6 @@ const emit = defineEmits<{ choose: [quote: number] }>()
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
-/* On very narrow phones, there are two rows. The size is that of the overlay. */
-@container (max-width: 326px) {
-  .dots {
-    max-width: 108px;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
 /* The space around a dot belongs to it, so that a finger can hit it. */
 button {
   display: grid;
@@ -57,6 +49,8 @@ button {
 }
 
 svg {
+  width: var(--dot-size, 16px);
+  height: var(--dot-size, 16px);
   border-radius: 50%;
   fill: none;
   stroke: var(--color-surface);
