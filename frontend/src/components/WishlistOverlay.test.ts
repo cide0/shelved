@@ -191,9 +191,28 @@ describe('the menu of a book', () => {
     expect(focused()).toBe(edit('Emma'))
   })
 
-  it('removes the book, and the focus goes on in the next row', async () => {
-    const { choose, focused, names } = await open()
+  it('asks before it removes a book, and leads back to its entries', async () => {
+    const { page, choose, click, focused, names } = await open()
     await choose('Emma', 'Remove from wishlist')
+    const menu = page.findAll('dialog')[1]!
+    expect(menu.text()).toContain('Remove this book?')
+    expect(focused()).toBe('Cancel')
+    await click('Cancel')
+    expect(menu.text()).not.toContain('Remove this book?')
+    expect(focused()).toBe('Remove from wishlist')
+    // The next menu starts with its entries again.
+    await click('Remove from wishlist')
+    await menu.trigger('cancel')
+    await click(dots('Emma'))
+    expect(page.text()).not.toContain('Remove this book?')
+    expect(names()).toHaveLength(3)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('removes the book, and the focus goes on in the next row', async () => {
+    const { choose, click, focused, names } = await open()
+    await choose('Emma', 'Remove from wishlist')
+    await click('Remove')
     expect(names()).toEqual(['Momo', 'Faust'])
     expect(focused()).toBe(dots('Faust'))
   })
@@ -202,18 +221,25 @@ describe('the menu of a book', () => {
     answers['DELETE /api/wishlist/2'] = json(404, { errors: { form: 'This book is no longer on your wishlist.' } })
     const { page, choose, click, errors, focused } = await open()
     await choose('Emma', 'Remove from wishlist')
+    await click('Remove')
     expect(page.findAll('li')[1]!.get('[role="alert"]').text()).toBe('This book is no longer on your wishlist.')
     expect(focused()).toBe(dots('Emma'))
     await click(dots('Emma'))
     expect(errors()).toEqual([])
   })
 
-  it('does not let its double click reach the row behind it', async () => {
-    const { page, choose, title } = await open()
+  it('does not let its double click reach the question, or the row behind it', async () => {
+    const { page, button, choose, click, names, title } = await open()
+    const clickAgain = async (element: Element) => {
+      element.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+      await flushPromises()
+    }
     await choose('Emma', 'Remove from wishlist')
-    page.get('li .open').element.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
-    await flushPromises()
-    expect(title()).toBe('Wishlist')
+    await clickAgain(button('Remove').element)
+    expect(names()).toHaveLength(3)
+    await click('Remove')
+    await clickAgain(page.get('li .open').element)
+    expect([names(), title()]).toEqual([['Momo', 'Faust'], 'Wishlist'])
   })
 })
 

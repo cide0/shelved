@@ -12,6 +12,7 @@ import { useSending } from '../sending.ts'
 import { deleteWish, loadWishes, saveLinks, shelveWish } from '../wishes.ts'
 import AppButton from './AppButton.vue'
 import AppOverlay from './AppOverlay.vue'
+import DeleteQuestion from './DeleteQuestion.vue'
 import EditLinks from './EditLinks.vue'
 import GoogleNote from './GoogleNote.vue'
 import MenuEntry from './MenuEntry.vue'
@@ -82,18 +83,33 @@ function showList() {
 
 /** The book whose menu is open. */
 const opened = shallowRef<Wish>()
+/** The menu asks whether the book should really be removed. */
+const asking = ref(false)
 function openMenu(wish: Wish) {
   delete errors.value[wish.id]
+  asking.value = false
   opened.value = wish
 }
 
-// The second click of a double click in the menu would hit the row behind it.
+// The second click of a double click in the menu would hit the question, or the row behind the menu.
 const { justChanged, skipDoubleClick } = useDoubleClicks()
 function choose(action: (wish: Wish) => unknown) {
   const wish = opened.value!
   opened.value = undefined
   justChanged()
   action(wish)
+}
+
+const menu = useTemplateRef('menu')
+function askToRemove() {
+  asking.value = true
+  justChanged()
+}
+async function cancelRemoving() {
+  asking.value = false
+  justChanged()
+  await nextTick()
+  menu.value!.querySelector<HTMLElement>('.danger')!.focus()
 }
 
 /** The book leaves the list. The focus goes on in the row that takes its place, or in the last one. */
@@ -228,15 +244,28 @@ const emptyText = computed(() => {
     </template>
   </AppOverlay>
   <RowMenu v-if="opened" :title="opened.title" :anchor="rowOf(opened)?.querySelector<HTMLElement>('.dots')" @close="opened = undefined">
-    <MenuEntry text="Add to shelf" @choose="choose(shelve)">
-      <path :d="books" />
-    </MenuEntry>
-    <MenuEntry text="Edit" @choose="choose(edit)">
-      <path d="m4 20 1-4.5L16 4.5a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.5 19zM14 6.5l3.5 3.5" />
-    </MenuEntry>
-    <MenuEntry text="Remove from wishlist" @choose="choose(remove)">
-      <path :d="trashCan" />
-    </MenuEntry>
+    <div ref="menu" class="menu" @click.capture="skipDoubleClick">
+      <DeleteQuestion
+        v-if="asking"
+        class="question"
+        question="Remove this book?"
+        action="Remove"
+        :deleting="false"
+        @delete="choose(remove)"
+        @cancel="cancelRemoving"
+      />
+      <template v-else>
+        <MenuEntry text="Add to shelf" @choose="choose(shelve)">
+          <path :d="books" />
+        </MenuEntry>
+        <MenuEntry text="Edit" @choose="choose(edit)">
+          <path d="m4 20 1-4.5L16 4.5a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.5 19zM14 6.5l3.5 3.5" />
+        </MenuEntry>
+        <MenuEntry text="Remove from wishlist" danger @choose="askToRemove">
+          <path :d="trashCan" />
+        </MenuEntry>
+      </template>
+    </div>
   </RowMenu>
 </template>
 
@@ -269,6 +298,24 @@ ul {
 
 ul:not(:has(li)) {
   display: none;
+}
+
+/* A double click on an entry would select the text of the question. */
+.menu {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* In line with the entries. Next to the dots, the menu is narrow, also in a wide window. */
+.menu > .question {
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 10px 14px 12px;
+}
+
+.menu > .question :deep(.text) {
+  flex-basis: 100%;
+  margin: 0 0 4px;
 }
 
 .footer {

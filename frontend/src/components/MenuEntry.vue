@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // A line in the menu of a row: something that it does, or that can be switched on and off. The icon is in the slot.
-const { checked = undefined, disabled } = defineProps<{
+const { checked = undefined, disabled, danger } = defineProps<{
   text: string
   /** A short explanation below the text. */
   note?: string
   /** Only for something that can be switched on and off. */
   checked?: boolean
   disabled?: boolean
+  /** It takes something away, so it is red. */
+  danger?: boolean
 }>()
 const emit = defineEmits<{ choose: [] }>()
 </script>
@@ -15,6 +17,7 @@ const emit = defineEmits<{ choose: [] }>()
   <!-- Not really disabled, as a disabled button loses the focus. -->
   <button
     type="button"
+    :class="{ danger }"
     :role="checked === undefined ? undefined : 'checkbox'"
     :aria-checked="checked"
     :aria-disabled="disabled || undefined"
@@ -56,7 +59,14 @@ button:focus-visible {
 }
 
 button:not([aria-disabled]):active {
-  background: var(--color-surface-hover);
+  background: var(--pressed, var(--color-surface-hover));
+}
+
+/* Like the red buttons. */
+.danger {
+  --pressed: color-mix(in srgb, var(--color-danger) 12%, transparent);
+
+  color: var(--color-danger);
 }
 
 [aria-disabled] {
@@ -114,7 +124,7 @@ svg {
 
 @media (hover: hover) {
   button:not([aria-disabled]):hover {
-    background: var(--color-surface-hover);
+    background: var(--pressed, var(--color-surface-hover));
   }
 }
 

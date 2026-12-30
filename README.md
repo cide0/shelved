@@ -207,7 +207,7 @@ The wishlist is for books you want to have. "Wishlist" is in the menu of the pro
 - **Put a book on your shelf:** "Add to shelf" in the menu moves a book from your wishlist to your shelf. It is saved as owned and not read yet, and you can change that with **Edit** as for every other book. It keeps the cover it has on your wishlist.
   - The wishlist stays open, so you can add several books. After you close it, all of them have a purple frame on your shelf until your next click or tap. If you are on the shelf of a friend, you see the frames when you get back to your own shelf.
   - If your shelf is full, "Your shelf is full." appears in red below the book, and it stays on your wishlist. The same happens with "Put away a decoration to make room."
-- **Remove a book:** "Remove from wishlist" in the menu removes a book at once. The same button is below the fields of "Edit links", where the app asks you once more.
+- **Remove a book:** "Remove from wishlist" in the menu removes a book, and the app asks you once more before. The same button is below the fields of "Edit links".
 - **Drag a book:** On phones, drag a book to the right to put it on your shelf, and to the left to remove it, like in the list of your books.
 - **Wishlists of friends:** On the shelf of a friend, the round button with the gift next to the name opens their wishlist. You see the same books and links as they do, but can't change anything.
 
