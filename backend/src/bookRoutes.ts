@@ -64,7 +64,7 @@ export function bookRoutes(db: Database): Router {
     const unboxed: unknown = request.body.cover ?? null
     if (!isIdOrNull(unboxed)) return void response.status(400).json({ errors: { form: notValid } })
     const cover = await findCover(book.isbn, book.googleId)
-    const added = await addBook(db, response.locals.user!.id, book, cover, unboxed)
+    const added = await addBook(db, response.locals.user!.id, book, zoneOrUtc(request.body.zone), cover, unboxed)
     if (added) return void response.status(201).json(added)
     response.status(409).json({ errors: { form: shelfFull } satisfies FormErrors })
   })

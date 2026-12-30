@@ -407,6 +407,7 @@ describe('a found book', () => {
       timesRead: 0,
       rating: null,
       comment: '',
+      zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     })
     expect(overlay.page.emitted('added')).toEqual([[{ id: 1 }]])
   })

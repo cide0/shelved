@@ -370,6 +370,34 @@ export const readBooks = pgTable(
   (table) => [primaryKey({ columns: [table.userId, table.year, table.bookId] })],
 )
 
+// When the users started and finished their books, one row for each time they read one. Nothing shows it yet. Like the
+// books of the year, it stays when the book is deleted, and so it is not a reference to it.
+export const reads = pgTable(
+  'reads',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    bookId: integer('book_id').notNull(),
+    title: text('title').notNull(),
+    author: text('author').notNull(),
+    isbn: text('isbn'),
+    // Days in the user's own time zone. The start is empty if they never said that they were reading it, and the end
+    // as long as they are not done.
+    startedOn: date('started_on'),
+    finishedOn: date('finished_on'),
+    // How many times the user had read it before, only together with the end. If they go back to this number, it is
+    // no longer finished.
+    timesBefore: integer('times_before'),
+  },
+  (table) => [
+    index('reads_user_id_index').on(table.userId),
+    uniqueIndex('reads_one_open').on(table.userId, table.bookId).where(sql`${table.finishedOn} is null`),
+    check('reads_has_a_day', sql`num_nonnulls(${table.startedOn}, ${table.finishedOn}) > 0`),
+  ],
+)
+
 // The favorite books of the users, at most five for each. They come from their own shelf, where borrowed books are too.
 export const topBooks = pgTable(
   'top_books',

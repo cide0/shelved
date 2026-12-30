@@ -22,6 +22,7 @@ import type { Database } from './database.ts'
 import { tell, telling } from './events.ts'
 import { mayVisit } from './friends.ts'
 import { countRead } from './readBooks.ts'
+import { saveRead, startRead } from './reads.ts'
 import { books, borrowRequests, covers, loans, users } from './schema.ts'
 
 const { ownerId, addedAt, returnedFrom, ...bookFields } = getTableColumns(books)
@@ -95,17 +96,22 @@ export const lookOf = ({ googleId }: BookDetails, cover: FoundCover | null | und
 export const lockUser = (tx: Database, id: number) =>
   tx.select({ id: users.id }).from(users).where(eq(users.id, id)).for('no key update')
 
-/** Expects details without problems. The user may have a cover for it that is `unboxed` or their own. Returns nothing if the shelf is full. */
+/**
+ * Expects details without problems. The user may have a cover for it that is `unboxed` or their own. Returns nothing if
+ * the shelf is full. The time zone says on which day they have started to read it.
+ */
 export const addBook = (
   db: Database,
   owner: number,
   details: BookDetails & OwnDetails,
+  zone: string,
   cover: FoundCover | undefined,
   unboxed?: number | null,
 ): Promise<Book | undefined> =>
   db.transaction(async (tx) => {
     await lockUser(tx, owner)
     const book = await insertBook(tx, owner, { ...details, ...lookOf(details, cover) })
+    if (book) await startRead(tx, owner, zone, book)
     const worn = book && unboxed && (await putOn(tx, owner, book.id, unboxed))
     return worn ? { ...book, cover: worn } : book
   })
@@ -247,7 +253,7 @@ export interface LentTo {
 /**
  * Expects details without problems. Without a `cover`, the book keeps its original one and its colors, null takes
  * it away. The open requests for a book end when it is no longer owned, which is refused while it is lent.
- * Returns nothing if the user has no such book. The time zone says in which year they have read it.
+ * Returns nothing if the user has no such book. The time zone says on which day they have read it.
  */
 export async function changeBook(
   db: Database,
@@ -276,6 +282,7 @@ export async function changeBook(
     if (isRenamed) await keepEarnings(tx, owner, old, book!)
     await earnOpinion(tx, owner, old, book!)
     await countRead(tx, owner, zone, old.timesRead, book!)
+    await saveRead(tx, owner, zone, old, book!)
     if (!details.owned) {
       const ended = await tx.delete(borrowRequests).where(eq(borrowRequests.bookId, id)).returning({ id: borrowRequests.id })
       // Their notifications are gone.
@@ -309,6 +316,7 @@ export const changeOpinion = (
     const [book] = await listBorrowed(tx, borrower, borrower, id)
     await earnOpinion(tx, borrower, old, book!)
     await countRead(tx, borrower, zone, old.timesRead, book!)
+    await saveRead(tx, borrower, zone, old, book!)
     return book
   })
 

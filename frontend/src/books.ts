@@ -34,8 +34,9 @@ export const loadCover = (isbn: string | null, googleId: string | null, use: (co
 export const loadAtGoogle = (id: number, use: (found: AtGoogle) => void) =>
   call(`/books/${id}/google`, { signal: patient() }, use)
 
+// This also says where the user is, as the day on which they start to read a book is saved.
 export const addBook = (form: BookForm, use: (book: Book) => void) =>
-  earning(call('/books', { ...json('POST', form), signal: patient() }, use))
+  earning(call('/books', { ...json('POST', { ...form, zone: timeZone() }), signal: patient() }, use))
 
 /** Saves all of them or none. It also arrives if the page is closed or reloaded right after a move. */
 export const saveMoves = (poses: Map<number, Pose>) => {
@@ -43,7 +44,8 @@ export const saveMoves = (poses: Map<number, Pose>) => {
   return call('/books/poses', { ...json('PUT', moved), keepalive: true })
 }
 
-// Both also say where the user is, as a book that they have read counts for the year there.
+// Both also say where the user is, for the days on which they start and finish a book, and as a book that they have read
+// counts for the year there.
 export const editBook = (id: number, form: BookForm, use: (book: Book) => void) =>
   earning(call(`/books/${id}`, { ...json('PUT', { ...form, zone: timeZone() }), signal: patient() }, use))
 

@@ -317,3 +317,35 @@ it('pays nothing again for quote offs that were finished before the result had t
     }),
   )
 }, 20_000)
+
+it('keeps all books, loans and books of the year when the days of reading are added, and invents no days', async () => {
+  const all = [sql`select * from books order by id`, sql`select * from loans`, sql`select * from read_books`]
+  const old: unknown[][] = []
+  const db = await migrateFrom(30, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code) values ('mira', 'x', 'ABCDEFGH'), ('jonas', 'x', 'ABCDEFGJ')`)
+    await db.execute(sql`
+      insert into books (owner_id, title, author, spine_color, text_color, height, owned, comment, reading, times_read)
+      select 1, 'Momo', 'Michael Ende', '#7A5BD0', '#FFFFFF', 140, true, '', reading, times
+      from (values (1, 'now', 0), (2, null, 2)) as v (n, reading, times) order by n`)
+    await db.execute(sql`insert into loans (book_id, borrower_id, reading, times_read) values (2, 2, 'now', 1)`)
+    await db.execute(sql`
+      insert into read_books (user_id, year, book_id, title, author, times_before) values (1, 2026, 2, 'Momo', 'Michael Ende', 1)`)
+    for (const table of all) old.push((await db.execute(table)).rows)
+  })
+  expect(old.map(({ length }) => length)).toEqual([2, 1, 1])
+  for (const [i, rows] of old.entries()) expect((await db.execute(all[i]!)).rows).toEqual(rows)
+  expect((await db.execute(sql`select * from reads`)).rows).toEqual([])
+
+  // Each read has at least one of the two days, and only one read of each book is open.
+  const add = (user: number, start: string | null, end: string | null) =>
+    db.execute(sql`
+      insert into reads (user_id, book_id, title, author, started_on, finished_on)
+      values (${user}, 1, 'Momo', 'Michael Ende', ${start}, ${end})`)
+  await add(1, '2026-12-01', null)
+  await add(2, '2026-12-01', null)
+  await add(1, null, '2026-12-02')
+  await add(1, '2026-12-01', '2026-12-02')
+  await expect(add(1, '2026-12-03', null)).rejects.toThrow()
+  await expect(add(1, null, null)).rejects.toThrow()
+}, 20_000)

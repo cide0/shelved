@@ -8,6 +8,7 @@ import { tell, telling } from './events.ts'
 import { lockPair } from './friends.ts'
 import { notify } from './notifications.ts'
 import { countRead, moveRead } from './readBooks.ts'
+import { moveReads, saveRead } from './reads.ts'
 import { books, borrowRequests, loans, notes, quotes, topBooks, users } from './schema.ts'
 
 const isRequest = (book: number, user: number) =>
@@ -162,6 +163,7 @@ async function endLoan(tx: Database, user: number, id: number, borrower: number)
   await earn(tx, book.ownerId, 'lent', book, borrower)
   await keepEarnings(tx, borrower, book, { ...book, id: copy!.id })
   await moveRead(tx, borrower, id, copy!.id)
+  await moveReads(tx, borrower, id, copy!.id)
   for (const table of [quotes, notes]) {
     await tx.execute(sql`
       insert into ${table} (book_id, writer_id, page, text)
@@ -189,6 +191,7 @@ export const keepReturned = (db: Database, user: number, id: number, zone: strin
       await tx.update(books).set({ returnedFrom: null, reading, timesRead }).where(eq(books.id, id))
       if (copy.timesRead === 0) await earn(tx, user, 'read', copy)
       await countRead(tx, user, zone, copy.timesRead, { ...copy, timesRead })
+      await saveRead(tx, user, zone, copy, { ...copy, reading, timesRead })
     }
     return (await listBooks(tx, user, user)).find((book) => book.id === id)
   })
