@@ -95,7 +95,7 @@ afterEach(() => {
 })
 
 const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)]
-const rows = () => all('dialog li button')
+const rows = () => all('dialog li .open')
 const titles = () => all('dialog li .text strong').map((title) => title.textContent)
 const status = () => document.querySelector('dialog p[role="status"]')!.textContent
 /** The number next to the title, and what a screen reader says instead. */

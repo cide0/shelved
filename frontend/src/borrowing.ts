@@ -41,9 +41,12 @@ export const answerBorrowRequest = (request: number, isLent: boolean) =>
     ? earning(call(`/borrowing/requests/${request}/accept`, { method: 'POST' }, () => loanNews.value++))
     : call(`/borrowing/requests/${request}`, { method: 'DELETE' })
 
-/** Hands over the book as it is from then on. That of the borrower has another id. */
-export const giveBack = ({ id, loan }: Book, use: (book: Book) => void) => {
-  const borrower = loan?.kind === 'lent' ? loan.person?.id : user.value?.id
+/**
+ * Hands over the book as it is on the user's own shelf from then on. That of the borrower has another id. When this
+ * happens on the shelf of a friend, it needs their id.
+ */
+export const giveBack = ({ id, loan }: Book, use: (book: Book) => void, friend?: number) => {
+  const borrower = loan?.kind === 'lent' ? loan.person?.id : (friend ?? user.value?.id)
   return earning(call(`/borrowing/books/${id}/return`, json('POST', { borrower }), use))
 }
 

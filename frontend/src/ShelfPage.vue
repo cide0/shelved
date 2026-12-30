@@ -6,6 +6,7 @@ import { maxBooks, type Book } from '../../shared/books.ts'
 import type { Person } from '../../shared/friends.ts'
 import { plainShelf, type Pose, type ShelfLook } from '../../shared/shelf.ts'
 import type { Wish } from '../../shared/wishes.ts'
+import { useBookActions } from './bookActions.ts'
 import { addedOnVisit, loadBooks, saveMoves } from './books.ts'
 import { distantLoanNews, loanNews, useBorrowing } from './borrowing.ts'
 import AddBookOverlay from './components/AddBookOverlay.vue'
@@ -63,6 +64,7 @@ const router = useRouter()
 const area = useTemplateRef('area')
 const shelfBooks = useTemplateRef('shelfBooks')
 const frame = useTemplateRef('frame')
+const bookList = useTemplateRef('bookList')
 
 const books = shallowRef<Book[]>([])
 const loaded = ref(false)
@@ -108,7 +110,8 @@ const { ids: topIds, saving: savingTop, show: showTop, change: changeTop } = use
 const poses = () => books.value.flatMap(({ pose }) => pose ?? [])
 
 /** The user has something in their hands, which has to stay as it is. */
-const isBusy = () => Boolean(shelfBooks.value?.held || shelfBooks.value?.isOpen || isTopOpen.value)
+const isBusy = () =>
+  Boolean(shelfBooks.value?.held || shelfBooks.value?.isOpen || isTopOpen.value || bookList.value?.isBusy)
 /** Something has happened somewhere else, and the shelf doesn't show it yet. */
 const isBehind = ref(false)
 
@@ -451,6 +454,14 @@ function showEdited(edited: Book) {
   move(poses)
 }
 
+/** They are not in the list, so that what is still being saved when it is closed also arrives on the shelf. */
+const actions = useBookActions({
+  friend: isVisit ? Number(id) : undefined,
+  borrowing,
+  find: (id) => books.value.find((book) => book.id === id),
+  show: showEdited,
+})
+
 function remove(id: number) {
   changes++
   books.value = books.value.filter((book) => book.id !== id)
@@ -625,10 +636,14 @@ onUnmounted(() => {
     />
     <BookListOverlay
       v-if="isListOpen"
+      ref="bookList"
       :friend="owner"
       :books="books"
+      :actions="actions"
       @close="isListOpen = false"
       @open="openFromOverlay"
+      @edited="showEdited"
+      @deleted="remove"
     />
     <WishlistOverlay
       v-if="wishlist"

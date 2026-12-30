@@ -1,34 +1,54 @@
 <script setup lang="ts">
-// All books on a shelf as a list, in which one can be found by its title or author and opened.
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+// All books on a shelf as a list, in which one can be found by its title or author and opened. The dots in each
+// row open a menu for everything else.
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import type { Person } from '../../../shared/friends.ts'
+import type { BookActions } from '../bookActions.ts'
 import { isPhone } from '../device.ts'
 import { matches, wordsOf } from '../matching.ts'
 import AppOverlay from './AppOverlay.vue'
 import BesideTitle from './BesideTitle.vue'
 import BookFilters, { type BookFilter } from './BookFilters.vue'
+import BookMenu from './BookMenu.vue'
+import DotsButton from './DotsButton.vue'
+import EditBookOverlay from './EditBookOverlay.vue'
 import InputField from './InputField.vue'
 import LazyCover from './LazyCover.vue'
 import LoanNote from './LoanNote.vue'
+import RateOverlay from './RateOverlay.vue'
 import ReadingNote from './ReadingNote.vue'
+import RowMenu from './RowMenu.vue'
 import SearchIcon from './SearchIcon.vue'
 
-const { friend, books } = defineProps<{
+const { friend, books, actions } = defineProps<{
   /** Whose shelf it is. Without a friend, it is the user's own one. */
   friend?: Person
   /** All on the shelf. */
   books: Book[]
+  /** What the menu of a book does. */
+  actions: BookActions
 }>()
 const emit = defineEmits<{
   close: []
   /** A book should be taken off the shelf. */
   open: [book: Book, byKeyboard: boolean]
+  edited: [book: Book]
+  deleted: [id: number]
 }>()
 
 /** Upper and lower case only matter between titles that are the same otherwise, and "Part 2" is before "Part 10". */
 const { compare } = new Intl.Collator('en', { numeric: true })
 const sorted = computed(() => [...books].sort((a, b) => compare(a.title, b.title) || compare(a.author, b.author)))
+
+/** The book whose menu is open, or a window from it, and its place in the list. */
+const opened = shallowRef<{ id: number; index: number; window: 'menu' | 'edit' | 'rate' }>()
+/** It has another id after it was given back. */
+const chosen = computed(() => {
+  const id = opened.value?.id
+  if (id === undefined) return
+  return books.find((book) => book.id === id) ?? books.find(({ returnedFrom }) => returnedFrom === id)
+})
 
 const search = ref('')
 const filter = ref<BookFilter>('all')
@@ -40,7 +60,8 @@ function passes({ reading, timesRead, owned, loan }: Book) {
 }
 const found = computed(() => {
   const words = wordsOf(search.value)
-  return sorted.value.filter((book) => passes(book) && matches(book, words))
+  // A book that no longer passes only leaves the list when its menu is closed.
+  return sorted.value.filter((book) => (passes(book) || book === chosen.value) && matches(book, words))
 })
 const emptyText = computed(() => {
   if (found.value.length) return ''
@@ -96,10 +117,72 @@ function submitSearch() {
 
 /** The second click of a double click was meant for the button that opened the overlay. */
 const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', book, !detail)
+
+const overlay = useTemplateRef('overlay')
+const list = useTemplateRef('list')
+const dotsAt = (index: number) => list.value?.children[index]?.querySelector<HTMLElement>('.dots')
+
+// Nothing is left from the last time.
+actions.errors.value = {}
+actions.returned.value = undefined
+
+function openMenu({ id }: Book) {
+  actions.forget(id)
+  opened.value = { id, index: shown.value.findIndex((book) => book.id === id), window: 'menu' }
+}
+const openWindow = (window: 'edit' | 'rate') => (opened.value = { ...opened.value!, window })
+
+/** The browser gives the focus back to the dots. If their row is gone, it goes on in the one that takes the place. */
+async function closeWindow() {
+  if (!opened.value) return
+  const { index } = opened.value
+  opened.value = undefined
+  actions.returned.value = undefined
+  await nextTick()
+  if (document.activeElement !== document.body) return
+  const next = dotsAt(Math.min(index, shown.value.length - 1))
+  if (next) next.focus()
+  else overlay.value?.startAgain()
+}
+// It is no longer on this shelf.
+watch(chosen, (book) => !book && closeWindow())
+
+/** After a book was given back on the shelf of a friend, the menu asks whether it stays on the user's own shelf. */
+watch(actions.returned, (copy) => {
+  const book = copy && books.find(({ id }) => id === copy.returnedFrom)
+  if (book && !opened.value) openMenu(book)
+})
+
+/** After the first time, the user can say how the book was. */
+async function read(book: Book, times: number) {
+  const isFirst = book.timesRead === 0
+  const errors = await actions.setTimesRead(book, times)
+  await nextTick()
+  // They may have taken it back, or gone on to something else.
+  const isRead = !errors && books.some(({ id, timesRead }) => id === book.id && timesRead > 0)
+  const isElsewhere = opened.value && (opened.value.id !== book.id || opened.value.window !== 'menu')
+  if (!isFirst || !isRead || isElsewhere) return
+  openMenu(book)
+  openWindow('rate')
+}
+
+function showSaved(book: Book) {
+  emit('edited', book)
+  void closeWindow()
+}
+function showDeleted(id: number) {
+  emit('deleted', id)
+  void closeWindow()
+}
+
+defineExpose({
+  /** Something is open that belongs to a book as it is now. */
+  isBusy: computed(() => Boolean(opened.value)),
+})
 </script>
 
 <template>
-  <AppOverlay :title="friend ? `${friend.username}’s books` : 'Your books'" :steady="books.length > 0" @close="emit('close')">
+  <AppOverlay ref="overlay" :title="friend ? `${friend.username}’s books` : 'Your books'" :steady="books.length > 0" @close="emit('close')">
     <!-- How many books the list has, also those whose rows are not there yet. -->
     <template v-if="books.length" #beside-title>
       <BesideTitle>
@@ -130,22 +213,55 @@ const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', 
         <BookFilters v-model="filter" class="filters" />
       </form>
       <p role="status">{{ emptyText }}</p>
-      <ul v-if="shown.length">
+      <ul v-if="shown.length" ref="list">
         <li v-for="book in shown" :key="book.id" :class="{ muted: book.loan || !book.owned }">
-          <button type="button" @click="open(book, $event)">
-            <LazyCover class="cover" :book="book" :glowing="book.reading === 'now'" />
-            <span class="text">
-              <strong>{{ book.title }}</strong>
-              <small>{{ book.author }}</small>
-              <span v-if="book.reading === 'now'" class="reading"><ReadingNote /></span>
-              <LoanNote v-if="book.loan" class="loan" :loan="book.loan" :size="20" />
-            </span>
-          </button>
+          <div class="row" :class="{ chosen: book === chosen }">
+            <button type="button" class="open" @click="open(book, $event)">
+              <LazyCover class="cover" :book="book" :glowing="book.reading === 'now'" />
+              <span class="text">
+                <strong>{{ book.title }}</strong>
+                <small>{{ book.author }}</small>
+                <span v-if="book.reading === 'now'" class="reading"><ReadingNote /></span>
+                <LoanNote v-if="book.loan" class="loan" :loan="book.loan" :size="20" />
+              </span>
+            </button>
+            <DotsButton
+              :label="`More for “${book.title}”`"
+              :aria-expanded="book === chosen"
+              @click="$event.detail < 2 && openMenu(book)"
+            />
+          </div>
+          <!-- As long as the menu is open, it is there. -->
+          <p v-if="actions.errors.value[book.id] && book !== chosen" class="error" role="alert">
+            {{ actions.errors.value[book.id] }}
+          </p>
         </li>
       </ul>
       <div v-if="shown.length < found.length" ref="more" class="more" />
     </div>
   </AppOverlay>
+  <template v-if="opened && chosen">
+    <RowMenu v-if="opened.window === 'menu'" :title="chosen.title" :anchor="dotsAt(opened.index)" @close="closeWindow">
+      <BookMenu
+        :book="chosen"
+        :is-visit="Boolean(friend)"
+        :actions="actions"
+        @read="read(chosen, $event)"
+        @edit="openWindow('edit')"
+        @changed="showSaved"
+        @removed="showDeleted(chosen.id)"
+        @close="closeWindow"
+      />
+    </RowMenu>
+    <EditBookOverlay
+      v-else-if="opened.window === 'edit'"
+      :book="chosen"
+      @close="closeWindow"
+      @saved="showSaved"
+      @deleted="showDeleted(chosen.id)"
+    />
+    <RateOverlay v-else :book="chosen" :actions="actions" @close="closeWindow" />
+  </template>
 </template>
 
 <style scoped>
@@ -230,11 +346,20 @@ li {
   content-visibility: auto;
 }
 
-button {
+/* Two buttons that look like one row. */
+.row {
   display: flex;
-  width: 100%;
   align-items: center;
-  padding: 8px;
+  border-radius: 12px;
+  transition: background-color 0.15s;
+}
+
+.open {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  padding: 8px 0 8px 8px;
   border: 0;
   /* With the keyboard, a row does not end up behind the search and the filters. */
   scroll-margin-top: 84px;
@@ -244,16 +369,31 @@ button {
   cursor: pointer;
   gap: 16px;
   text-align: left;
-  transition: background-color 0.15s;
 }
 
 /* Inside of the row, which cuts off everything around it. */
-button:focus-visible {
+.open:focus-visible {
   outline-offset: -2px;
 }
 
-button:active {
+.chosen {
+  background: var(--color-surface-raised);
+}
+
+.row:has(.open:active) {
   background: var(--color-surface-hover);
+}
+
+.dots {
+  margin: 0 4px;
+  scroll-margin-top: 104px;
+}
+
+li .error {
+  padding: 0 8px 8px 72px;
+  color: var(--color-danger);
+  font-size: 0.875rem;
+  line-height: 1.2;
 }
 
 .cover {
@@ -314,22 +454,26 @@ small {
   background: var(--color-surface);
 }
 
-.muted button:active {
+.muted .chosen {
+  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+}
+
+.muted .row:has(.open:active) {
   background: color-mix(in srgb, var(--color-text) 9%, transparent);
 }
 
 @media (hover: hover) {
-  button:hover:not(:active) {
+  .row:hover:not(:has(.open:active)) {
     background: var(--color-surface-raised);
   }
 
-  .muted button:hover:not(:active) {
+  .muted .row:hover:not(:has(.open:active)) {
     background: color-mix(in srgb, var(--color-text) 5%, transparent);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  button {
+  .row {
     transition: none;
   }
 }
