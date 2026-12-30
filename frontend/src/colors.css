@@ -4,6 +4,8 @@
   --color-surface: #17181B;
   --color-surface-raised: #24262A;
   --color-surface-hover: #32353B;
+  /* The flat gray of a grayed out row in the list of books. */
+  --color-surface-muted: #2B2C2E;
   --color-border: #7C818A;
   --color-text: #FFFFFF;
   --color-text-muted: #B4B8BF;

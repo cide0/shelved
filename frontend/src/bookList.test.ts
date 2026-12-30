@@ -152,6 +152,14 @@ it.each([undefined, '8'])('puts light on the covers of the books that its user i
   ])
 })
 
+it.each([undefined, '8'])('grays out the books that are lent, borrowed or not owned (shelf %s)', async (id) => {
+  books[1]!.owned = false
+  await open(id)
+
+  const muted = all('dialog li.muted .text strong').map((title) => title.textContent)
+  expect(muted).toEqual(['Emil', 'momo', 'Part 10'])
+})
+
 it('finds the same books as the search of the shelf, and starts empty each time', async () => {
   await open()
   await search(field()!, 'KASTNER em')

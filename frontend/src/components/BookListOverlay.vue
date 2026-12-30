@@ -131,7 +131,7 @@ const open = (book: Book, { detail }: MouseEvent) => detail < 2 && emit('open', 
       </form>
       <p role="status">{{ emptyText }}</p>
       <ul v-if="shown.length">
-        <li v-for="book in shown" :key="book.id">
+        <li v-for="book in shown" :key="book.id" :class="{ muted: book.loan || !book.owned }">
           <button type="button" @click="open(book, $event)">
             <LazyCover class="cover" :book="book" :glowing="book.reading === 'now'" />
             <span class="text">
@@ -218,6 +218,8 @@ ul {
   display: grid;
   margin: 0 -8px -12px;
   padding: 0;
+  /* Keeps the backgrounds of two grayed out rows apart. */
+  gap: 2px;
   grid-template-columns: minmax(0, 1fr);
   list-style: none;
 }
@@ -293,9 +295,36 @@ small {
   gap: 6px;
 }
 
+/* A book that is lent, borrowed or not owned is grayed out. */
+.muted {
+  border-radius: 12px;
+  background: var(--color-surface-muted);
+}
+
+.muted .cover {
+  filter: grayscale(0.8) brightness(0.7);
+}
+
+.muted strong {
+  color: var(--color-text-muted);
+}
+
+/* Darker than its row, so that it stays easy to read. */
+.muted .reading > * {
+  background: var(--color-surface);
+}
+
+.muted button:active {
+  background: color-mix(in srgb, var(--color-text) 9%, transparent);
+}
+
 @media (hover: hover) {
   button:hover:not(:active) {
     background: var(--color-surface-raised);
+  }
+
+  .muted button:hover:not(:active) {
+    background: color-mix(in srgb, var(--color-text) 5%, transparent);
   }
 }
 
