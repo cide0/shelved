@@ -185,45 +185,47 @@ const types = computed(() => {
   <AppOverlay title="Shop" size="wide" @close="emit('close')">
     <template #beside-title><CoinBalance class="balance" /></template>
     <div class="shop">
-      <section class="spin">
-        <WheelPicture class="wheel" />
-        <div>
-          <h3>Wheel of Fortune</h3>
-          <!-- Empty until the spins are known. The countdown is not read out every second. -->
-          <p>
-            <template v-if="spinsLeft > 1">{{ spinsLeft }} spins are waiting</template>
-            <template v-else-if="spinsLeft">{{ isFree ? 'Your free spin is ready' : 'A spin is waiting' }}</template>
-            <template v-else-if="countdown">Next free spin in <span class="time">{{ countdown }}</span></template>
-          </p>
-        </div>
-        <PriceButton v-if="!spinsLeft && countdown" :price="prices.spin" :disabled="spin.sending" @click="spin.send()">
-          <span class="hidden">Wheel spin, </span>
-        </PriceButton>
-        <AppButton v-else :disabled="!spinsLeft" @click="emit('spin')">
-          Spin<span class="hidden">, Wheel of Fortune</span>
-        </AppButton>
-        <p v-if="spin.errors.form" class="error" role="alert">{{ spin.errors.form }}</p>
-      </section>
-      <section class="covers">
-        <div class="fan" aria-hidden="true">
-          <i v-for="example in examples" :key="example.cover.id" :style="{ '--drawing': drawingOf(example, 'front') }" />
-        </div>
-        <div class="text">
-          <h3>Random cover</h3>
-          <p>
-            <template v-if="unboxedCount !== undefined && patternCount">
-              {{ formatCoins(unboxedCount) }} of {{ formatCoins(patternCount) }} unboxed
-            </template>
-          </p>
-          <PriceButton
-            :price="prices.cover"
-            :disabled="isAllUnboxed"
-            @click="emit('unbox')"
-          >
-            <span class="hidden">Random cover, </span>
+      <div class="top">
+        <section class="spin">
+          <WheelPicture class="wheel" />
+          <div>
+            <h3>Wheel of Fortune</h3>
+            <!-- Empty until the spins are known. The countdown is not read out every second. -->
+            <p>
+              <template v-if="spinsLeft > 1">{{ spinsLeft }} spins are waiting</template>
+              <template v-else-if="spinsLeft">{{ isFree ? 'Your free spin is ready' : 'A spin is waiting' }}</template>
+              <template v-else-if="countdown">Next free spin in <span class="time">{{ countdown }}</span></template>
+            </p>
+          </div>
+          <PriceButton v-if="!spinsLeft && countdown" :price="prices.spin" :disabled="spin.sending" @click="spin.send()">
+            <span class="hidden">Wheel spin, </span>
           </PriceButton>
-        </div>
-      </section>
+          <AppButton v-else :disabled="!spinsLeft" @click="emit('spin')">
+            Spin<span class="hidden">, Wheel of Fortune</span>
+          </AppButton>
+          <p v-if="spin.errors.form" class="error" role="alert">{{ spin.errors.form }}</p>
+        </section>
+        <section class="covers">
+          <div class="fan" aria-hidden="true">
+            <i v-for="example in examples" :key="example.cover.id" :style="{ '--drawing': drawingOf(example, 'front') }" />
+          </div>
+          <div class="text">
+            <h3>Random cover</h3>
+            <p>
+              <template v-if="unboxedCount !== undefined && patternCount">
+                {{ formatCoins(unboxedCount) }} of {{ formatCoins(patternCount) }} unboxed
+              </template>
+            </p>
+            <PriceButton
+              :price="prices.cover"
+              :disabled="isAllUnboxed"
+              @click="emit('unbox')"
+            >
+              <span class="hidden">Random cover, </span>
+            </PriceButton>
+          </div>
+        </section>
+      </div>
       <section class="category" :aria-labelledby="`${headingId}-extras`">
         <h3 :id="`${headingId}-extras`">Extras</h3>
         <div class="items">
@@ -369,6 +371,13 @@ const types = computed(() => {
 .shop {
   display: grid;
   gap: 32px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The wheel and the random cover are as close to each other as the cards of a category. */
+.top {
+  display: grid;
+  gap: 16px;
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -609,8 +618,12 @@ p {
     gap: 12px;
   }
 
+  .top,
   .items {
     gap: 10px;
+  }
+
+  .items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
