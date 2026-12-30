@@ -297,6 +297,7 @@ Notes: There is no message with a request and no date for giving a book back. An
   - Each quote shows who added it and its page number. They are sorted by page number, and quotes from the same page are in the order they were added.
   - The pencil changes a quote, and the trash can deletes it after the app has asked you once more. In your own books, you can also delete the quotes of somebody who has borrowed them. If the account of a writer is deleted, their quotes in the books of others stay without a name, and their likes disappear.
 - **Like a quote:** Click the heart below a quote, on your own shelf or on the one of a friend. A second click takes your like back. The number next to the heart shows how many like it, and a click on it shows who.
+  - On phones, you can also tap the quote twice quickly. This never takes a like back.
   - You see the likes on your own quotes, but can't like them yourself.
 - **My notes:** They follow the quotes and work the same way, with **Add a note**. Only you can see your notes, so the books of your friends don't have this part. What happens to your notes in a borrowed book is described under "Borrowing books".
 - **New pages:** Each page holds as many quotes or notes as fit. If you add more, the book gets new pages by itself, and the notes move back.

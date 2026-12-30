@@ -675,6 +675,96 @@ describe('likes', () => {
     await click(inQuote(2, '.number'))
     expect(document.querySelectorAll('dialog')[1]!.querySelector('h2')!.textContent).toBe('No likes yet')
   })
+
+  describe('with two quick taps', () => {
+    let isCalm: boolean
+    beforeEach(() => {
+      isCalm = false
+      vi.stubGlobal('innerWidth', 390)
+      vi.stubGlobal('innerHeight', 844)
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduced-motion') ? isCalm : query.includes('hover: none') }))
+    })
+
+    /** Opens it without animations, which only the popping heart does not need. */
+    async function openOnPhone(quotes: Quote[], id?: string) {
+      isCalm = true
+      await openQuotes(quotes, id)
+      isCalm = false
+    }
+
+    type Tap = { time: number; x?: number; moved?: number; more?: PointerEventInit }
+    async function tap(element: Element, ...taps: Tap[]) {
+      for (const { time, x = 100, moved = 0, more } of taps) {
+        for (const [type, at, clientX] of [['pointerdown', time, x], ['pointerup', time + 60, x + moved]] as const) {
+          const event = new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 1, pointerType: 'touch', clientX, clientY: 400, ...more })
+          Object.defineProperty(event, 'timeStamp', { value: at })
+          element.dispatchEvent(event)
+        }
+        await flushPromises()
+      }
+    }
+    const heart = (id: number) => inQuote(id, '.popped')
+    const twice = [{ time: 1000 }, { time: 1200, x: 110 }]
+
+    it('are set, but never taken back', async () => {
+      await openOnPhone([quote(1, 1, jonas)], '8')
+      await tap(inQuote(1, 'p'), twice[0]!)
+      expect([number(1), heart(1)]).toEqual(['0', null])
+      await tap(inQuote(1, 'p'), twice[1]!)
+      expect([number(1), isLiked(1)]).toEqual(['1', 'true'])
+      expect(heart(1)).not.toBeNull()
+      heart(1).dispatchEvent(new Event('animationend'))
+      await flushPromises()
+      expect(heart(1)).toBeNull()
+      await tap(inQuote(1, 'p'), { time: 3000 }, { time: 3200 })
+      expect([number(1), isLiked(1)]).toEqual(['1', 'true'])
+      expect(heart(1)).not.toBeNull()
+      expect(sent).toEqual([['PUT', '/api/books/1/quotes/1/like', undefined]])
+    })
+
+    it('are set without the big heart if the user wants less motion', async () => {
+      await openOnPhone([quote(1, 1, jonas)], '8')
+      isCalm = true
+      await tap(inQuote(1, 'p'), ...twice)
+      expect([isLiked(1), heart(1)]).toEqual(['true', null])
+    })
+
+    it('do nothing on own quotes', async () => {
+      await openOnPhone([quote(1, 1)])
+      await tap(inQuote(1, 'p'), ...twice)
+      expect([heart(1), sent]).toEqual([null, []])
+    })
+
+    it('do nothing on notes', async () => {
+      isCalm = true
+      entries!.notes = [{ id: 3, page: 1, text: 'Note' }]
+      await takeOut()
+      for (const key of ['Enter', 'ArrowRight', 'ArrowRight']) await press(key)
+      isCalm = false
+      await tap(document.querySelector('.half [data-entry="note-3"] p')!, ...twice)
+      expect([document.querySelector('.popped'), sent]).toEqual([null, []])
+    })
+
+    it.each<[string, Tap[]]>([
+      ['too slow', [{ time: 1000 }, { time: 1400 }]],
+      ['too far apart', [{ time: 1000 }, { time: 1200, x: 140 }]],
+      ['a tap and a swipe', [{ time: 1000 }, { time: 1200, moved: 30 }]],
+      ['of the mouse', twice.map((tap) => ({ ...tap, more: { pointerType: 'mouse' } }))],
+      ['of a second finger', twice.map((tap) => ({ ...tap, more: { isPrimary: false } }))],
+    ])('are not set if they are %s', async (_, taps) => {
+      await openOnPhone([quote(1, 1, jonas)], '8')
+      await tap(inQuote(1, 'p'), ...taps)
+      expect([isLiked(1), heart(1), sent]).toEqual(['false', null, []])
+    })
+
+    it('are not set if they are on two quotes or on a button', async () => {
+      await openOnPhone([quote(1, 1, jonas), quote(2, 2, jonas)], '8')
+      await tap(inQuote(1, 'p'), twice[0]!)
+      await tap(inQuote(2, 'p'), twice[1]!)
+      await tap(inQuote(1, '.number'), ...twice)
+      expect(sent).toEqual([])
+    })
+  })
 })
 
 describe('the ratings of friends', () => {
