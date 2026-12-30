@@ -218,6 +218,9 @@ export const spotOf = ({ x, y, angle }: Pose, height: number, { left, top, scale
   angle,
 })
 
+/** From how many pixels away the book is seen. */
+export const viewDistance = 2400
+
 /** Slow at both ends. */
 export const ease = (part: number): number => (part < 0.5 ? 4 * part ** 3 : 1 - (2 - 2 * part) ** 3 / 2)
 
@@ -282,5 +285,9 @@ export function flightFrom(
   }
 }
 
-export const placingToCss = ({ x, y, size, depth, rotation, stretch = { x: 1, y: 1 } }: Placing): string =>
-  `translate3d(${x}px, ${y}px, 0) scale3d(${size * stretch.x}, ${size * stretch.y}, ${size}) translateZ(${depth}px) ${toCss(rotation)}`
+/** With a `distance`, it is seen from there, straight on. Otherwise, the element around it has to say so. */
+export const placingToCss = (
+  { x, y, size, depth, rotation, stretch = { x: 1, y: 1 } }: Placing,
+  distance?: number,
+): string =>
+  `translate3d(${x}px, ${y}px, 0) ${distance ? `perspective(${distance}px) ` : ''}scale3d(${size * stretch.x}, ${size * stretch.y}, ${size}) translateZ(${depth}px) ${toCss(rotation)}`

@@ -18,6 +18,7 @@ import { useEntries } from '../opening/entries.ts'
 import type { Fit } from '../opening/firstPage.ts'
 import { provideFoil } from '../opening/foil.ts'
 import { useGestures } from '../opening/gestures.ts'
+import { stepsOf, useGlide } from '../opening/glide.ts'
 import {
   backRotation,
   closedPlacing,
@@ -30,6 +31,7 @@ import {
   placingBetween,
   restRotation,
   spotOf,
+  viewDistance,
   widened,
   type Placing,
 } from '../opening/layout.ts'
@@ -225,6 +227,7 @@ watch([loadedRatings, () => isSpread.value && position.value < 1], ([loaded, isF
 })
 
 const dialog = useTemplateRef('dialog')
+const dark = useTemplateRef('dark')
 const closedBook = useTemplateRef('closedBook')
 /** On the edge of the page, if there is another one. */
 const nextButton = () => dialog.value?.querySelector<HTMLElement>('.half .next')
@@ -237,15 +240,31 @@ const focusOn = async (element: () => HTMLElement | null | undefined) => {
 }
 const front = (): HTMLElement | undefined => (isSealed ? undefined : (closedBook.value?.front ?? undefined))
 
+/** The way from the picture in the list. A shelf has its own. */
+const fromTile = () => {
+  const picture = tile!.getBoundingClientRect()
+  return (part: number) => flightFrom(part, picture, layout.value, thickness.value)
+}
+
 function fly(part: number) {
   const flight = tile
-    ? flightFrom(part, tile.getBoundingClientRect(), layout.value, thickness.value)
+    ? fromTile()(part)
     : flightAt(part, spotOf(item.pose, item.height, screen!), layout.value, thickness.value)
   placing.value = flight
   out.value = flight.out
   arrived.value = flight.arrived
 }
 fly(0)
+
+const { isGliding, glide, stop: stopGliding, aim, land } = useGlide(900, () => {
+  const way = stepsOf(fromTile())
+  return [
+    { element: dark.value!, frames: way.map(({ arrived }) => ({ opacity: arrived })) },
+    ...closedBook.value!.moving(way),
+  ]
+})
+// The cover may only be found or loaded on the way.
+watch([layout, picture], aim, { flush: 'post' })
 
 /** One thing at a time. What the user wants in the meantime is ignored, except for closing the book. */
 async function act(action: () => Promise<void>) {
@@ -258,16 +277,16 @@ async function act(action: () => Promise<void>) {
   if (wantsToLeave) await leave()
 }
 
-/** Twice, as the first one comes before the browser paints. */
-const painted = () =>
-  new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-
 async function takeOut() {
   let part = 0
-  // Painting a whole book for the first time takes a moment. It still looks like its picture in the list then, so
-  // nobody sees that, and it doesn't miss the start of its way.
-  if (tile && !isCalm()) await painted()
-  await animate(tile ? 900 : 1150, (now) => fly((part = now)), () => wantsToLeave)
+  // Until the browser has drawn all of the book, it still looks like its picture in the list, so nobody sees that.
+  if (tile && !isCalm()) {
+    part = await glide(0, 1)
+    if (!wantsToLeave) {
+      fly(1)
+      void land()
+    }
+  } else await animate(1150, (now) => fly((part = now)), () => wantsToLeave)
   if (wantsToLeave) return putBack(part)
   busy = false
   measure()
@@ -279,7 +298,11 @@ async function takeOut() {
 async function putBack(from = 1) {
   shelfBrightness.value = brightness
   shelfOpacity.value = opacity
-  await animate(900 * from, (part) => fly(from * (1 - part)))
+  if (tile && !isCalm()) {
+    // The start is the end now, for the time after the animations.
+    fly(0)
+    await glide(from, -1)
+  } else await animate(900 * from, (part) => fly(from * (1 - part)))
   emit('close')
 }
 
@@ -342,6 +365,8 @@ async function shut() {
 }
 
 async function leave() {
+  // On the way back, it is already going where it should.
+  if (!wantsToLeave) stopGliding()
   wantsToLeave = true
   if (busy) return
   busy = true
@@ -780,7 +805,8 @@ const origin = computed(() => {
       '--below': `${layout.below}px`,
       // Seen straight on, wherever it is, so that no side of it appears too early.
       perspectiveOrigin: origin,
-      perspective: `${2400 * closeUp.scale}px`,
+      // While it glides, it has its own, as the browser can't move this one without drawing everything anew.
+      perspective: isGliding ? 'none' : `${viewDistance * closeUp.scale}px`,
       opacity: visible,
     }"
     @cancel.self.prevent="leave"
@@ -791,7 +817,7 @@ const origin = computed(() => {
     @dragstart.prevent
   >
     <EntriesFiller v-if="entries && hasLanded" :entries="entries" :layout="openLayout" :rights="rights" @filled="sections = $event" />
-    <div class="dark" :class="{ darker: suggestion }" :style="{ opacity: arrived }" @click="clickBeside" />
+    <div ref="dark" class="dark" :class="{ darker: suggestion }" :style="{ opacity: arrived }" @click="clickBeside" />
     <BookSpread
       v-if="isSpread"
       v-model:text-size="textSize"

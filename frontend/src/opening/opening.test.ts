@@ -322,6 +322,8 @@ describe('the way to the middle', () => {
     expect(start.size * start.stretch!.x * layout.width).toBeCloseTo(100)
     expect(start.size * start.stretch!.y * layout.height).toBeCloseTo(150)
     expect(placingToCss(start)).toContain(`scale3d(${start.size * start.stretch!.x}, ${start.size * start.stretch!.y}, ${start.size})`)
+    // While it glides, it brings its own perspective along, at the place where it is.
+    expect(placingToCss(start, 2400)).toBe(placingToCss(start).replace(' scale3d', ' perspective(2400px) scale3d'))
     expectClose(start.rotation, turnSideways(0))
     const end = flightFrom(1, picture, layout, thickness)
     expect(end).toMatchObject({ x: 0, y: layout.lift, arrived: 1 })

@@ -322,6 +322,82 @@ describe('a single book', () => {
     expect(rotation()).toBe(turned)
   })
 
+  describe('on its way', () => {
+    interface Running {
+      element: Element
+      frames: Keyframe[]
+      currentTime: number
+      finish: () => void
+    }
+    let running: Running[] = []
+    /** It only goes on when a test says so. */
+    function animation(element: Element, frames: Keyframe[]) {
+      let [finish, cancel] = [() => {}, () => {}]
+      const finished = new Promise<void>((resolve, reject) => ([finish, cancel] = [resolve, reject]))
+      finished.catch(() => {})
+      const own = { element, frames, finished, finish, currentTime: 0, startTime: null, playbackRate: 1, cancel: () => {
+        running = running.filter((other) => other !== own)
+        cancel()
+      } }
+      running.push(own)
+      return own
+    }
+    const arrive = async () => {
+      running.forEach(({ finish }) => finish())
+      await flushPromises()
+    }
+    const wayOf = (name: string) => running.find(({ element }) => element.matches(name))!
+
+    beforeEach(() => {
+      running = []
+      vi.stubGlobal('matchMedia', () => ({ matches: false }))
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 100, 90, 135))
+      Element.prototype.animate = function (frames) {
+        return animation(this, frames as Keyframe[]) as unknown as Animation
+      }
+    })
+    afterEach(() => Reflect.deleteProperty(Element.prototype, 'animate'))
+
+    it('is moved by the browser alone, and then stands there without any animation', async () => {
+      const { take } = await open()
+      await take('Dune')
+      const { frames } = wayOf('.book')
+      expect(frames.at(0)!.transform).not.toBe(frames.at(-1)!.transform)
+      expect(wayOf('.dark').frames.map(({ opacity }) => opacity)).toEqual(expect.arrayContaining([0, 1]))
+      expect(stage()!.style.perspective).toBe('none')
+      expect(stage()!.querySelector('.below')).toBeNull()
+      await arrive()
+      expect(running).toEqual([])
+      const end = 'scale3d(0.86, 0.86, 0.86)'
+      expect(frames.at(-1)!.transform).toContain(`translate3d(0px, -28px, 0) perspective(2400px) ${end}`)
+      expect(transform()).toContain(`translate3d(0px, -28px, 0px) ${end}`)
+      expect(stage()!.style.perspective).toBe('2400px')
+      expect(stage()!.querySelector('.below')).not.toBeNull()
+    })
+
+    it('goes back the same way, from wherever it is', async () => {
+      const { take } = await open()
+      await take('Dune')
+      const there = wayOf('.book').frames
+      running.forEach((animation) => (animation.currentTime = 300))
+      await press('Escape')
+      expect(wayOf('.book')).toMatchObject({ frames: there, currentTime: 300, playbackRate: -1 })
+      // Another try doesn't end it early.
+      await press('Escape')
+      expect(stage()).not.toBeNull()
+      await arrive()
+      expect(stage()).toBeNull()
+
+      await take('Dune')
+      await arrive()
+      await press('Escape')
+      expect(wayOf('.book')).toMatchObject({ frames: there, currentTime: 900, playbackRate: -1 })
+      await arrive()
+      expect(stage()).toBeNull()
+      expect(running).toEqual([])
+    })
+  })
+
   it('has the rating with the number of readers', async () => {
     const books = [book('Dune', { rating: { average: 4.3, count: 7601 } })]
     answers['GET /api/recommendations/for-you'] = json(200, { books, hasRead: true })

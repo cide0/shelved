@@ -6,7 +6,8 @@ import type { AtGoogle, Book } from '../../../shared/books.ts'
 import type { SuggestionDetails } from '../../../shared/recommendations.ts'
 import { colorsOf, drawingOf, fontOf } from '../covers.ts'
 import { placingAt, type CloseUp } from '../opening/closeUp.ts'
-import { placingToCss, type Layout, type Placing } from '../opening/layout.ts'
+import type { Moving } from '../opening/glide.ts'
+import { placingToCss, viewDistance, type Flight, type Layout, type Placing } from '../opening/layout.ts'
 import { bulgeOf, pagesOutline } from '../opening/spineArc.ts'
 import BookBack from './BookBack.vue'
 import BookFront from './BookFront.vue'
@@ -50,7 +51,6 @@ const emit = defineEmits<{
 
 // The whole book reacts to clicks, but only the front is a button, as the back has a link of its own.
 const front = useTemplateRef('front')
-defineExpose({ front })
 const button = computed(() => (sealed ? {} : { role: 'button', tabindex: 0, 'aria-label': `Open ${book.title}` }))
 
 const summary = computed(() => {
@@ -81,7 +81,8 @@ const onShelf = computed(() => ({
 // At first, the front looks exactly like the picture in the list, which then fades. So nothing changes at once when the
 // book sets off, neither the light on the cover nor its shadow or a plain cover's title.
 const copy = useTemplateRef('copy')
-const fading = computed(() => (tile ? Math.max(0, 1 - arrived / 0.4) : 0))
+const fadingAt = (arrived: number) => Math.max(0, 1 - arrived / 0.4)
+const fading = computed(() => (tile ? fadingAt(arrived) : 0))
 /** Again for the way back, as the picture may only have been loaded after the book was taken out. */
 function copyTile() {
   if (!tile || !fading.value) return
@@ -91,36 +92,68 @@ function copyTile() {
 }
 onMounted(copyTile)
 watch(() => fading.value > 0, copyTile, { flush: 'post' })
+const tileSize = () => ({ width: tile?.offsetWidth ?? 0, height: tile?.offsetHeight ?? 0 })
+/** Both show the same picture. The copy shows more of it on the way too, so that they always lie on each other. */
+function isSamePicture() {
+  const { naturalWidth = 0, naturalHeight = 0 } = tile?.querySelector('img') ?? {}
+  return picture && Math.abs((naturalWidth * layout.height) / (naturalHeight * layout.width) - 1) < 0.02
+}
+/** The shape of the copy at the start. */
+function firstStretch() {
+  const { width, height } = tileSize()
+  const [across, along] = [width / layout.width, height / layout.height]
+  const size = Math.max(across, along)
+  return { x: across / size, y: along / size }
+}
+type Stretch = NonNullable<Placing['stretch']>
+const copyScaleAt = (start: Stretch, { x, y }: Stretch) => `${start.x / x} ${start.y / y}`
 const copyStyle = computed(() => {
-  const { offsetWidth: width, offsetHeight: height } = tile ?? {}
+  const { width, height } = tileSize()
   if (!width || !height) return
   const transform = `scale(${layout.width / width}, ${layout.height / height})`
   const style = { width: `${width}px`, height: `${height}px`, opacity: fading.value, transform }
-  // Both show the same picture. The copy shows more of it on the way too, so that they always lie on each other.
-  const { naturalWidth = 0, naturalHeight = 0 } = tile?.querySelector('img') ?? {}
-  const isSame = picture && Math.abs((naturalWidth * layout.height) / (naturalHeight * layout.width) - 1) < 0.02
-  if (!isSame || !placing.stretch) return style
-  const [across, along] = [width / layout.width, height / layout.height]
-  const start = { x: across / Math.max(across, along), y: along / Math.max(across, along) }
-  const { x, y } = placing.stretch
+  if (!isSamePicture() || !placing.stretch) return style
+  const start = firstStretch()
   return {
     ...style,
     '--whole-width': `${100 / start.x}%`,
     '--whole-height': `${100 / start.y}%`,
-    '--copy-scale': `${start.x / x} ${start.y / y}`,
+    '--copy-scale': copyScaleAt(start, placing.stretch),
   }
 })
 /** While the front has another shape than the picture on it, the picture fills it and is not distorted. */
+const fillingAt = ({ x, y }: Stretch) => `${1 / x} ${1 / y}`
 const filling = computed(() => {
   const { x, y } = placing.stretch ?? { x: 1, y: 1 }
-  return x === y ? undefined : { '--filling': `${1 / x} ${1 / y}` }
+  return x === y ? undefined : { '--filling': fillingAt({ x, y }) }
 })
 /** The spine is round and would stand out beside the front from the start. So it only gets round on the way. */
-const spineTransform = computed(() =>
-  arrived < 1 && tile
-    ? { transform: `rotateY(-90deg) translateZ(${layout.width / 2}px) scaleZ(${Math.max(0.001, arrived)})` }
-    : undefined,
-)
+const spineAt = (arrived: number) => ({
+  transform: `rotateY(-90deg) translateZ(${layout.width / 2}px) scaleZ(${Math.max(0.001, arrived)})`,
+})
+const spineTransform = computed(() => (arrived < 1 && tile ? spineAt(arrived) : undefined))
+/** The strips of the spine lie on each other by the same width on all of its way, as they would be drawn anew otherwise. */
+const lap = computed(() => 1.5 / (tile && arrived < 1 ? layout.closedSize : placing.size) / detail)
+
+const whole = useTemplateRef('whole')
+const spine = useTemplateRef('spine')
+/** Everything that changes on the way from a list. */
+function moving(way: Flight[]): Moving[] {
+  const start = firstStretch()
+  const part = (elements: Iterable<Element>, look: (flight: Flight & { stretch: Stretch }) => Keyframe) =>
+    [...elements].map((element) => ({
+      element,
+      frames: way.map((flight) => look({ ...flight, stretch: flight.stretch ?? { x: 1, y: 1 } })),
+    }))
+  return [
+    ...part([whole.value!], (flight) => ({ transform: placingToCss(flight, viewDistance) })),
+    ...part([spine.value!.$el], ({ arrived }) => spineAt(arrived)),
+    ...part([copy.value!], ({ arrived }) => ({ opacity: fadingAt(arrived) })),
+    ...part(isSamePicture() ? copy.value!.querySelectorAll('img') : [], ({ stretch }) => ({ scale: copyScaleAt(start, stretch) })),
+    ...part(front.value!.querySelectorAll(':scope > .drawn > img'), ({ stretch }) => ({ scale: fillingAt(stretch) })),
+  ]
+}
+defineExpose({ front, moving })
 
 // "zoom" enlarges every length, also these. A transform alone would not do, as browsers draw what is turned in 3D
 // with few details and then stretch it.
@@ -136,8 +169,9 @@ const place = computed(() => {
 
 <template>
   <div
+    ref="whole"
     class="book"
-    :class="{ glowing, sealed, pulling: out < 1, 'with-front': out > 0.2, 'with-back': out > 0.4, 'with-edges': out > 0.6 }"
+    :class="{ glowing, sealed, pulling: out < 1, gliding: tile && arrived < 1, 'with-front': out > 0.2, 'with-back': out > 0.4, 'with-edges': out > 0.6 }"
     :style="{
       '--thickness': `${thickness}px`,
       '--bulge': `${bulgeOf(thickness)}px`,
@@ -160,13 +194,14 @@ const place = computed(() => {
       <div v-if="tile" v-show="fading" ref="copy" class="copy" :style="copyStyle" />
     </div>
     <RoundSpine
+      ref="spine"
       class="spine"
       :style="spineTransform"
       v-bind="{ book, width, scale, glowing }"
       :flat="out < 1"
       :look="onShelf"
       :ready="out > 0.8"
-      :lap="1.5 / placing.size / detail"
+      :lap="lap"
     />
     <div class="side back" :style="{ '--drawing': drawing, '--book': colors.ground, '--on-book': colors.ink }">
       <ReadingTint v-if="glowing" :title="book.title" side="back" :shape="shape" :before="-shape" />
@@ -253,6 +288,12 @@ const place = computed(() => {
 .spine {
   left: calc((var(--width) - var(--thickness)) / 2);
   transform: rotateY(-90deg) translateZ(calc(var(--width) / 2));
+}
+
+/* Browsers only draw what faces the user. The strips would be drawn one after another as they come into view, and the
+   book would stop for a moment each time. Their back is always behind the front, so nobody sees it. */
+.gliding .spine :deep(.strip:not(.inside)) {
+  backface-visibility: visible;
 }
 
 .spine :deep(.whole) {

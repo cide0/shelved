@@ -93,8 +93,7 @@ dialog[open] {
 
 /* Darkens the page to about a third of its brightness, whatever its colors are. */
 dialog::backdrop {
-  backdrop-filter: brightness(32%);
-  background: none;
+  background: color-mix(in srgb, var(--color-shadow) 68%, transparent);
 }
 
 .panel {
