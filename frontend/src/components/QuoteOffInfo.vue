@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The "i" beside the title of the quote offs. It explains the game, on a computer as soon as the mouse is on it.
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, useTemplateRef } from 'vue'
-import { quotesPerRound, quotesPerShelf, secondsPerQuote } from '../../../shared/quoteOffs.ts'
+import { daysToPlay, quotesPerRound, quotesPerShelf, secondsPerQuote } from '../../../shared/quoteOffs.ts'
 import BesideTitle from './BesideTitle.vue'
 
 const panelId = useId()
@@ -127,6 +127,7 @@ onBeforeUnmount(() => {
           <li>You have <b>{{ secondsPerQuote }} seconds</b> per quote. The time goes on if you close the game.</li>
           <li>You can <b>take a break</b> between two quotes.</li>
           <li>Whoever challenges <b>plays first</b>. The friend is invited after that.</li>
+          <li>Whoever accepts has <b>{{ daysToPlay }} day{{ daysToPlay === 1 ? '' : 's' }} to play</b>.</li>
           <li><b>More right answers</b> win.</li>
         </ul>
       </div>
