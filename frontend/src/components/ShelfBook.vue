@@ -264,6 +264,16 @@ button:focus-visible .spine {
     transition: display 0.16s allow-discrete;
   }
 
+  /* It changes at once then, as the whole shelf would be drawn again for this in the middle of a zoom, see ZoomArea. */
+  :global(.flying li:not(.held, .tipping)) {
+    transition-property: translate, rotate, scale;
+  }
+
+  :global(.flying .spine::before),
+  :global(.flying .spine::after) {
+    transition: none;
+  }
+
   .new button {
     animation: arrive 0.4s ease-out;
   }

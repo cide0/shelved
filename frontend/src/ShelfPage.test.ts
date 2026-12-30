@@ -374,6 +374,57 @@ describe('two quick taps', () => {
     expect(transform()).toBe(before)
   })
 
+  describe('without reduced motion', () => {
+    beforeEach(() => {
+      // Those of jsdom count the time from another start.
+      vi.stubGlobal('requestAnimationFrame', (step: FrameRequestCallback) => setTimeout(() => step(performance.now()), 16))
+      vi.stubGlobal('cancelAnimationFrame', clearTimeout)
+    })
+
+    async function openMoving() {
+      const opened = await openOnPhone()
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('coarse') }))
+      const mover = opened.page.get<HTMLElement>('.mover').element
+      const drawings: string[] = []
+      const observer = new MutationObserver(() => drawings.push(opened.transform()))
+      observer.observe(opened.page.get('.content').element, { attributeFilter: ['style'] })
+      return { ...opened, mover, drawings }
+    }
+
+    it('draw the shelf only once, before it gets bigger or after it has got smaller', async () => {
+      const { tapTwice, transform, mover, drawings } = await openMoving()
+      const before = transform()
+      await tapTwice(...empty)
+      expect(drawings).toEqual([expect.stringContaining('scale(1)')])
+      expect(mover.style.transform).toContain('scale(0.')
+      expect(mover.classList).toContain('flying')
+      await wait(400)
+      expect(mover.style.transform).toBe('')
+      expect(mover.classList).not.toContain('flying')
+      expect(drawings).toHaveLength(1)
+      await tapTwice(...empty)
+      expect(mover.style.transform).toContain('scale(0.')
+      expect(drawings).toHaveLength(1)
+      await wait(400)
+      expect(mover.style.transform).toBe('')
+      expect(drawings).toEqual([drawings[0], before])
+    })
+
+    it('stop where they are when a finger comes', async () => {
+      const { tapTwice, finger, transform, mover } = await openMoving()
+      await tapTwice(...empty)
+      await finger('pointerdown', ...first)
+      const { transform: there } = mover.style
+      expect(there).toContain('scale(0.')
+      await wait(50)
+      expect(mover.style.transform).toBe(there)
+      await finger('pointerup', ...first)
+      await wait(200)
+      expect(mover.style.transform).toBe('')
+      expect(transform()).toContain('scale(0.')
+    })
+  })
+
   it('are two single ones if they are slow or far apart', async () => {
     const { tap, lit, transform } = await openOnPhone()
     const before = transform()

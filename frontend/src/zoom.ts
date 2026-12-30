@@ -91,6 +91,27 @@ export function viewBetween(from: View, to: View, part: number): View {
   return { scale: between('scale'), x: between('x'), y: between('y') }
 }
 
+/** What turns a drawing of one view into another view. */
+export function shiftOf(view: View, drawing: View): View {
+  const scale = view.scale / drawing.scale
+  return { scale, x: view.x - drawing.x * scale, y: view.y - drawing.y * scale }
+}
+
+/** So many pixels of the screen can be drawn at once without getting too big for a phone: about 48 MB. */
+const maxPixels = 12_000_000
+
+/**
+ * The drawing for a flight on phones, which is only moved, enlarged and made smaller until the end. All of the shelf may
+ * be visible on the way. It is the one of the bigger view, so that nothing gets blurry, or a smaller one if that would be
+ * too big. The one that is there already stays if it is good enough.
+ */
+export function drawingFor(from: View, to: View, now: View, { content }: Sizes, pixelRatio: number): View {
+  const biggest = Math.sqrt(maxPixels / (content.width * content.height)) / pixelRatio
+  const scale = Math.min(biggest, Math.max(from.scale, to.scale))
+  if (now.scale >= scale && now.scale <= biggest) return now
+  return { ...(to.scale >= from.scale ? to : from), scale }
+}
+
 /** By how much a turn of the wheel zooms. */
 export function wheelFactor({ deltaY, ctrlKey }: WheelEvent): number {
   // Two fingers that pinch on a trackpad arrive as a wheel with Ctrl, in much smaller steps.

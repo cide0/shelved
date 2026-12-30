@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // Shows its content as a whole at the start, and lets the user zoom and move it with the mouse or the fingers.
-import { computed, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { isCalm, isPhone } from '../device.ts'
 import {
   changeView,
+  drawingFor,
   followY,
   pinch,
   resizeView,
+  shiftOf,
   viewBetween,
   wheelFactor,
   wholeView,
@@ -51,16 +53,16 @@ const keepsDrawing = isPhone()
 let resting: ReturnType<typeof setTimeout> | undefined
 const css = ({ x, y, scale }: View) => `translate(${x}px, ${y}px) scale(${scale})`
 /** What turns the drawing into the view. */
-const shift = computed(() => {
-  if (!drawn.value || !view.value) return
-  const scale = view.value.scale / drawn.value.scale
-  return { scale, x: view.value.x - drawn.value.x * scale, y: view.value.y - drawn.value.y * scale }
-})
+const shift = computed(() => drawn.value && view.value && shiftOf(view.value, drawn.value))
 
 /** Called with every step of a movement. */
 function keepDrawing() {
   if (!keepsDrawing) return
   if (!shift.value || shift.value.scale > 1.5 || shift.value.scale < 0.67) drawn.value = view.value
+  drawSoon()
+}
+
+function drawSoon() {
   clearTimeout(resting)
   resting = setTimeout(drawAgain, 150)
 }
@@ -117,25 +119,43 @@ function changeByHand(from: Point, to: Point, factor?: number) {
 let flight: number | undefined
 /** Where the flight ends. */
 let target: View | undefined
+/** Books change without a transition then, see ShelfBook. */
+const isFlying = ref(false)
 
 function stop() {
-  cancelAnimationFrame(flight ?? 0)
+  if (!flight) return
+  cancelAnimationFrame(flight)
   flight = target = undefined
+  isFlying.value = false
+  drawSoon()
 }
 
-/** Moves to another view within a moment. */
-function fly(to: View, then?: () => void, time = 260) {
+/** If a browser needs longer for a picture, for example for a new drawing, a flight goes on from there without a jump. */
+const longestStep = 34
+
+/** Moves to another view within a moment. While something is `carried`, it changes as always. */
+function fly(to: View, { then, time = 260, carried }: { then?: () => void; time?: number; carried?: boolean } = {}) {
   stop()
   target = to
   const from = view.value!
-  const start = performance.now()
+  if (keepsDrawing && !isCalm()) {
+    clearTimeout(resting)
+    // Only once and before anything moves, as this takes a moment.
+    drawn.value = drawingFor(from, to, drawn.value ?? from, sizes, window.devicePixelRatio)
+    isFlying.value = !carried
+  }
+  let last = performance.now()
+  let passed = 0
   const step = (now: number) => {
-    const part = isCalm() ? 1 : Math.min(1, Math.max(0, (now - start) / time))
+    passed += Math.min(longestStep, Math.max(0, now - last))
+    last = now
+    const part = isCalm() ? 1 : Math.min(1, passed / time)
     // Exactly there at the end, as the whole view is known by its scale.
     view.value = part < 1 ? viewBetween(from, to, 1 - (1 - part) ** 3) : to
-    keepDrawing()
     if (part < 1) return void (flight = requestAnimationFrame(step))
     flight = target = undefined
+    isFlying.value = false
+    drawAgain()
     then?.()
   }
   flight = requestAnimationFrame(step)
@@ -253,7 +273,7 @@ defineExpose({
     measure()
     before = undefined
     view.value = from
-    fly(wholeView(sizes), undefined, 600)
+    fly(wholeView(sizes), { time: 600 })
   },
   /** Does nothing while the view is flying. */
   moveBy: (x: number, y: number) => {
@@ -267,7 +287,7 @@ defineExpose({
     const near = changeView(view.value, sizes, point, point, closeScale / view.value.scale)
     // Close to the upper edge, the handle of a picked book would be outside.
     const down = sizes.atTop ? followY(near, sizes, Math.max(0, handleRoom - point.y)) : 0
-    fly({ ...near, y: near.y + down })
+    fly({ ...near, y: near.y + down }, { carried: true })
   },
   /**
    * On phones, two quick taps on the same place make the shelf bigger there, or show all of it again. Asked with the
@@ -290,7 +310,7 @@ defineExpose({
   },
   /** Back to where the view was before it came closer. */
   goBack: () => {
-    if (before) fly(before, () => (before = undefined))
+    if (before) fly(before, { then: () => (before = undefined) })
   },
   /**
    * Moves the first of these points of the content into the middle if none of them is visible. With a `width`, all of
@@ -325,7 +345,7 @@ defineExpose({
     @dragstart.prevent
   >
     <!-- With will-change, browsers enlarge a finished picture, which gets blurry. So it is not on the content itself. -->
-    <div class="mover" :class="{ kept: keepsDrawing }" :style="shift && { transform: css(shift) }">
+    <div class="mover" :class="{ kept: keepsDrawing, flying: isFlying }" :style="shift && { transform: css(shift) }">
       <div ref="content" class="content" :style="view && { transform: css(drawn ?? view) }">
         <slot />
       </div>
@@ -347,8 +367,11 @@ defineExpose({
   -webkit-tap-highlight-color: transparent;
 }
 
-.area:active {
-  cursor: grabbing;
+/* Not for a finger, which has none: browsers would update the styles of all books with every tap, and again in a zoom. */
+@media (hover: hover) {
+  .area:active {
+    cursor: grabbing;
+  }
 }
 
 .mover {

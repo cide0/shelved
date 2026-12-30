@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeView, followY, resizeView, viewBetween, wholeView, type Point, type Sizes, type View } from './zoom.ts'
+import { changeView, drawingFor, followY, resizeView, shiftOf, viewBetween, wholeView, type Point, type Sizes, type View } from './zoom.ts'
 
 const content = { width: 1100, height: 664 }
 const desktop: Sizes = { room: { width: 1424, height: 732 }, content }
@@ -285,5 +285,35 @@ describe('a shelf that starts at the top', () => {
     expect(top({ ...near, y: near.y + followY(near, upright, 1e6) })).toBeCloseTo(8)
     expect(bottom({ ...near, y: near.y + followY(near, upright, -1e6) })).toBeCloseTo(612)
     expect(followY(drag(near, 1e6), upright, 5)).toBe(0)
+  })
+})
+
+describe('the drawing for a flight', () => {
+  const whole = wholeView(phone)
+  const near = zoom(whole, phone, { x: 187, y: 300 }, 0.8 / whole.scale)
+
+  it('becomes each view on the way with its shift', () => {
+    const view = viewBetween(whole, near, 0.3)
+    const { scale, x, y } = shiftOf(view, near)
+    expect(scale * near.scale).toBeCloseTo(view.scale)
+    expect(near.x * scale + x).toBeCloseTo(view.x)
+    expect(near.y * scale + y).toBeCloseTo(view.y)
+  })
+
+  it('is the one of the bigger view in both directions', () => {
+    expect(drawingFor(whole, near, whole, phone, 3)).toEqual(near)
+    expect(drawingFor(near, whole, near, phone, 3)).toBe(near)
+  })
+
+  it('stays if it is good enough', () => {
+    const middle = viewBetween(whole, near, 0.5)
+    expect(drawingFor(middle, whole, near, phone, 3)).toBe(near)
+  })
+
+  it('never gets too big for a phone', () => {
+    const closest = zoom(whole, phone, { x: 187, y: 300 }, 100)
+    const { scale } = drawingFor(closest, whole, closest, phone, 3)
+    expect(scale).toBeLessThan(closest.scale)
+    expect(content.width * content.height * (3 * scale) ** 2).toBeCloseTo(12_000_000)
   })
 })
