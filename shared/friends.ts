@@ -13,7 +13,7 @@ export const byName = (a: Person, b: Person): number => compare(a.username, b.us
 /** What somebody thinks of a book. */
 export interface Rating {
   person: Person
-  /** 1 to 5. */
+  /** 0.5 to 5, in halves. */
   stars: number
 }
 

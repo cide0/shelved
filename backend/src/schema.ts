@@ -10,6 +10,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -122,8 +123,8 @@ export const books = pgTable(
     // Only while the user is reading it or wants to. Nobody wants to read a book that they have already read.
     reading: text('reading').$type<Reading>(),
     timesRead: integer('times_read').notNull(),
-    // 1 to 5 stars.
-    rating: integer('rating'),
+    // 0.5 to 5 stars in halves, which are exact in this type.
+    rating: real('rating'),
     comment: text('comment').notNull(),
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
     // The id of the book of somebody else that this user has given back. It is only here until they have said whether
@@ -308,7 +309,7 @@ export const loans = pgTable(
     pose: jsonb('pose').$type<Pose>(),
     reading: text('reading').$type<Reading>(),
     timesRead: integer('times_read').notNull().default(0),
-    rating: integer('rating'),
+    rating: real('rating'),
     comment: text('comment').notNull().default(''),
   },
   (table) => [index('loans_borrower_id_index').on(table.borrowerId)],

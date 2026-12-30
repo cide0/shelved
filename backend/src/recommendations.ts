@@ -197,7 +197,7 @@ const withColors = (books: Suggestion[]): Promise<Suggestion[]> =>
   )
 
 /** How much a book that the user has read counts. Those that they didn't like don't count at all. */
-const weightOf = (rating: number | null) => (rating === null || rating === 3 ? 1 : rating < 3 ? 0 : rating - 2)
+const weightOf = (rating: number | null) => (rating === null ? 1 : rating < 3 ? 0 : rating - 2)
 
 type Spreadable = Pick<Candidate, 'sources' | 'score'>
 
@@ -410,8 +410,8 @@ async function askAbout(books: Named[], known: Named[]) {
 }
 
 /**
- * The favorite books of the friends, and if these are only a few, also those they gave 4 or 5 stars. One that the user has
- * already asked for is left out, no matter whose it is.
+ * The favorite books of the friends, and if these are only a few, also those they gave at least 4 stars. One that the
+ * user has already asked for is left out, no matter whose it is.
  */
 export async function findFromFriends(db: Database, user: number): Promise<FromFriends> {
   const friends = await listFriends(db, user)

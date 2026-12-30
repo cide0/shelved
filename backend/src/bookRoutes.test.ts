@@ -189,12 +189,23 @@ describe('adding a book', () => {
     { rating: 0 },
     { reading: 'later' },
     { reading: true },
+    { rating: 5.5 },
     { rating: 6 },
-    { rating: 2.5 },
+    { rating: 2.25 },
+    { rating: '2.5' },
+    { rating: -0.5 },
     { owned: 'yes' },
   ])('refuses %o, which the form never sends', async (fields) => {
     expect((await add(fields)).status).toBe(400)
     expect(await db.$count(books)).toBe(0)
+  })
+
+  it.each([0.5, 1, 3.5, 5])('takes a rating of %d', async (rating) => {
+    const { status, body } = await add({ rating })
+    expect([status, body.rating]).toEqual([201, rating])
+    expect((await get('')).body.books[0].rating).toBe(rating)
+    const changed = await send('PUT', body.id, { rating: 4.5 })
+    expect([changed.status, changed.body.rating]).toEqual([200, 4.5])
   })
 
   it('names all problems at once', async () => {

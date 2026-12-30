@@ -856,10 +856,10 @@ describe('the own details', () => {
     await overlay.click('One more time')
     await overlay.click('One time less')
     await overlay.page.get('input[name="reading"]').setValue(true)
-    await overlay.page.get('input[type="radio"][value="4"]').setValue(true)
+    await overlay.page.get('input[type="radio"][value="3.5"]').setValue(true)
     await overlay.input('Your comment').setValue('Good.')
     await overlay.submit()
-    expect(overlay.sent()).toMatchObject({ owned: false, reading: 'now', timesRead: 1, rating: 4, comment: 'Good.' })
+    expect(overlay.sent()).toMatchObject({ owned: false, reading: 'now', timesRead: 1, rating: 3.5, comment: 'Good.' })
   })
 
   it('can say that the user is reading the book or wants to read it, but not both', async () => {
@@ -946,17 +946,19 @@ describe('the own details', () => {
     const overlay = await details()
     const stars = overlay.page.findAll<HTMLInputElement>('input[type="radio"][aria-label]')
     const names = stars.map((star) => star.attributes('aria-label'))
-    expect(names).toEqual(['No rating', '1 star', '2 stars', '3 stars', '4 stars', '5 stars'])
+    expect(names).toEqual([
+      'No rating', 'Half a star', '1 star', '1.5 stars', '2 stars', '2.5 stars', '3 stars', '3.5 stars', '4 stars', '4.5 stars', '5 stars',
+    ])
     const checked = () => stars.findIndex((star) => star.element.checked)
     expect(checked()).toBe(0)
     stars[3]!.element.click()
     await flushPromises()
     expect(checked()).toBe(3)
-    stars[5]!.element.click()
+    stars[10]!.element.click()
     await flushPromises()
-    expect(checked()).toBe(5)
-    // Another click on the same star.
-    stars[5]!.element.click()
+    expect(checked()).toBe(10)
+    // Another click on the same half.
+    stars[10]!.element.click()
     await flushPromises()
     expect(checked()).toBe(0)
     await overlay.submit()

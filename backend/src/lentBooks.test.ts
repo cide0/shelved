@@ -291,6 +291,8 @@ describe('the ratings', () => {
     expect(await ratings(mira)).toEqual([['Mira', 5], ['Jonas', 3]])
     expect(await ratings(anna)).toEqual([['Mira', 5]])
     expect(await ratings(leni)).toEqual([['Jonas', 3]])
+    await giveOpinion(jonas, { ...opinion, rating: 2.5 })
+    expect(await ratings(leni)).toEqual([['Jonas', 2.5]])
     await removeFriend(db, mira.id, jonas.id)
     expect(await ratings(mira)).toEqual([['Mira', 5]])
   })

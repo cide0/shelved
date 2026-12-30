@@ -218,6 +218,13 @@
       "when": 1798672788030,
       "tag": "0030_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798673225043,
+      "tag": "0031_half_stars",
+      "breakpoints": true
     }
   ]
 }

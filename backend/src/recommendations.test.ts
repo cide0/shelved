@@ -145,21 +145,23 @@ describe('from friends', () => {
     })
   })
 
-  it('adds books with 4 or 5 stars when there are only a few favorites, but says nothing about the stars', async () => {
+  it('adds books with at least 4 stars when there are only a few favorites, but says nothing about the stars', async () => {
     const top = await addBook(jonas, 'Momo', { rating: 5 })
     await setTop(jonas, [top])
     await addBook(jonas, 'Emma', { rating: 4 })
     await addBook(jonas, 'Faust', { rating: 5, comment: 'Secret' })
-    await addBook(jonas, 'Dune', { rating: 3 })
+    await addBook(jonas, 'Persuasion', { rating: 4.5 })
+    await addBook(jonas, 'Dune', { rating: 3.5 })
     await addBook(jonas, 'It')
     const { books } = await fromFriends()
     expect(reasons(books)).toEqual([
       ['Momo', 'In Jonas’s top 5'],
       ['Faust', 'Loved by Jonas'],
+      ['Persuasion', 'Loved by Jonas'],
       ['Emma', 'Loved by Jonas'],
     ])
     // That is only for the readers at Hardcover.
-    expect(books.map(({ rating }: Suggestion) => rating)).toEqual([null, null, null])
+    expect(books.map(({ rating }: Suggestion) => rating)).toEqual([null, null, null, null])
     expect(JSON.stringify(books)).not.toMatch(/Secret/)
   })
 
@@ -407,6 +409,17 @@ describe('for you', () => {
     )
     const order = ['Loved', 'Good', 'Fine']
     expect(await sources()).toEqual(range(0, 20).map((i) => order[i % 3]))
+  })
+
+  it('counts half stars in between, and nothing below 3 stars', async () => {
+    const stars = { Fine: null, Bad: 2.5, Better: 3.5, Good: 4, Great: 4.5 }
+    Object.entries(stars).forEach(([title], i) => {
+      titles[title] = [i + 1]
+      similar[i + 1] = [i + 11]
+      known(i + 11, `Like ${title}`)
+    })
+    for (const [title, rating] of Object.entries(stars)) await addBook(mira, title, { timesRead: 1, rating })
+    expect(await sources()).toEqual(['Great', 'Good', 'Better', 'Fine'])
   })
 
   it('gives a book that is similar to several to the one that has no other', async () => {

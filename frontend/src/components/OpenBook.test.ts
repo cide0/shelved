@@ -776,6 +776,8 @@ describe('the ratings of friends', () => {
   it.each([
     [[5], '5.0 from 1 rating'],
     [[5, 5, 4, 4, 4, 3], '4.2 from 6 ratings'],
+    [[4.5, 4], '4.3 from 2 ratings'],
+    [[0.5], '0.5 from 1 rating'],
     // Exactly 4.35, which a computer can't store exactly.
     [[...Array(13).fill(4), ...Array(7).fill(5)], '4.4 from 20 ratings'],
     [[], undefined],
@@ -790,6 +792,7 @@ describe('the ratings of friends', () => {
 
   it.each([
     ['only the own one', 3, [3], '3 of 5 stars', undefined],
+    ['only half a star', 0.5, [0.5], '0.5 of 5 stars', undefined],
     ['the own one and others', 3, [3, 5], undefined, '4.0 from 2 ratings'],
     ['only one of somebody else', null, [5], undefined, '5.0 from 1 rating'],
     ['none', null, [], undefined, undefined],

@@ -349,3 +349,26 @@ it('keeps all books, loans and books of the year when the days of reading are ad
   await expect(add(1, '2026-12-03', null)).rejects.toThrow()
   await expect(add(1, null, null)).rejects.toThrow()
 }, 20_000)
+
+it('keeps all ratings when they can have half stars', async () => {
+  const all = sql`select id, title, rating from books order by id`
+  const onLoan = sql`select book_id, comment, rating from loans order by book_id`
+  let old: unknown[][] = []
+  const db = await migrateFrom(31, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code) values ('mira', 'x', 'ABCDEFGH'), ('jonas', 'x', 'ABCDEFGJ')`)
+    await db.execute(sql`
+      insert into books (owner_id, title, author, spine_color, text_color, height, owned, comment, times_read, rating)
+      select 1, 'Book ' || n, 'Michael Ende', '#7A5BD0', '#FFFFFF', 140, true, '', 1, nullif(n, 6) from generate_series(1, 6) n`)
+    await db.execute(sql`
+      insert into loans (book_id, borrower_id, rating, comment) values (1, 2, 4, 'Good.'), (2, 2, null, '')`)
+    old = [(await db.execute(all)).rows, (await db.execute(onLoan)).rows]
+  })
+  expect(old[0]!.map((row) => (row as { rating: unknown }).rating)).toEqual([1, 2, 3, 4, 5, null])
+  expect([(await db.execute(all)).rows, (await db.execute(onLoan)).rows]).toEqual(old)
+
+  await db.execute(sql`update books set rating = 3.5 where id = 1`)
+  await db.execute(sql`update loans set rating = 0.5 where book_id = 1`)
+  expect((await db.execute(all)).rows[0]).toMatchObject({ rating: 3.5 })
+  expect((await db.execute(onLoan)).rows[0]).toMatchObject({ rating: 0.5 })
+}, 20_000)

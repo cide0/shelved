@@ -34,8 +34,8 @@ void loadingFriends.send()
       <SuggestionSection title="For you" :loading="loadingForYou">
         <template v-if="forYou">
           <SuggestedBooks v-if="forYou.hasRead" :books="forYou.books">
-            There are no new books for you here yet. They will be similar to those you have read, apart from those you gave 1
-            or 2 stars.
+            There are no new books for you here yet. They will be similar to those you have read, apart from those you gave
+            less than 3 stars.
           </SuggestedBooks>
           <p v-else>
             Books that are similar to those you have read will be here. For each book on your shelf, you can save how many
@@ -46,7 +46,7 @@ void loadingFriends.send()
       <SuggestionSection title="From friends" :loading="loadingFriends">
         <template v-if="fromFriends">
           <SuggestedBooks v-if="fromFriends.hasFriends" :books="fromFriends.books">
-            Your friends have no new books for you yet. Books from their top 5 and those they give 4 or 5 stars will be here.
+            Your friends have no new books for you yet. Books from their top 5 and those they give at least 4 stars will be here.
           </SuggestedBooks>
           <template v-else>
             <p>Add friends to get recommendations from them.</p>

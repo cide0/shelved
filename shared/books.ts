@@ -74,7 +74,7 @@ export interface Opinion {
   /** Any number of books can be read or wanted at the same time. A book that was already read can't be wanted. */
   reading: Reading | null
   timesRead: number
-  /** 1 to 5 stars. */
+  /** 0.5 to 5 stars, in halves. */
   rating: number | null
   comment: string
 }
