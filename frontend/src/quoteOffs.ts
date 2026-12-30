@@ -29,5 +29,14 @@ export const declineInvitation = (id: number) => call(`/quote-offs/${id}/invitat
 export const outcomeOf = ({ own, theirs }: { own: number; theirs: number }): 'won' | 'lost' | 'tied' =>
   own > theirs ? 'won' : own < theirs ? 'lost' : 'tied'
 
-/** Such as "Jan 4". */
-export const dayOf = (time: string): string => new Date(time).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+/** Such as "Jan 4", or "Jan 4, 3:14 PM" when less than two days are left, as the time matters then. */
+export const deadlineOf = (time: string): string => {
+  const isSoon = Date.parse(time) - Date.now() < 2 * 24 * 60 * 60_000
+  const text = new Date(time).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    ...(isSoon && { hour: 'numeric', minute: '2-digit' }),
+  })
+  // Stays in one line on phones.
+  return text.replace(/\s/g, '\u00a0')
+}

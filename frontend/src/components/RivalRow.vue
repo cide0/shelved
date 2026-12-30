@@ -2,7 +2,7 @@
 // A friend in the list of the quote offs.
 import { computed, reactive, useTemplateRef } from 'vue'
 import type { QuoteOff, Rival } from '../../../shared/quoteOffs.ts'
-import { acceptInvitation, dayOf, declineInvitation, outcomeOf } from '../quoteOffs.ts'
+import { acceptInvitation, deadlineOf, declineInvitation, outcomeOf } from '../quoteOffs.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
 import UserPicture from './UserPicture.vue'
@@ -14,7 +14,7 @@ const row = useTemplateRef('row')
 const note = computed(() => {
   const { round, last, missing, person, isPaidToday } = rival
   if (round) {
-    const until = dayOf(round.until)
+    const until = deadlineOf(round.until)
     if (round.state === 'play') return `It is your turn, until ${until}.`
     if (round.state === 'invited') return `${person.username} challenges you. Answer until ${until}.`
     if (round.state === 'challenging') return `${person.username} is playing first. You are invited after that.`

@@ -24,7 +24,7 @@ let answer: (book: number | null) => Response
 
 beforeEach(() => {
   addDialogs()
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] })
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance', 'Date'], now: new Date('2026-12-30T12:00:00Z') })
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
   rivals = [{ person: jonas, ...free }]
   leaders = []
@@ -202,12 +202,31 @@ it('names the right books after the last answer, when the list is another one', 
   expect(page.get('.result li').text()).toMatch(/Momo.*You: right.*Jonas: Dune/)
 })
 
+it('says how long the friend has when only the user has played', async () => {
+  progress = { ...progress, state: 'wait', current: null }
+  expect((await open(3)).page.text()).toContain('Jonas has 5 days to accept, and then 1 day to play.')
+})
+
 it('says before the start when there are no more coins today', async () => {
   progress.current = null
   const note = 'You two have already earned your coins today.'
   expect((await open(3)).page.text()).not.toContain(note)
   isPaidToday = true
   expect((await open(3)).page.text()).toContain(note)
+})
+
+/** With normal spaces, also in the date. */
+const noteOf = (note: { text: () => string }) => note.text().replace(/\s/g, ' ')
+
+it('also says the time of the day when less than two days are left', async () => {
+  const rivalUntil = (person: Rival['person'], until: string): Rival => ({ person, ...free, round: { id: 3, state: 'play', until } })
+  // Without a zone, it is the time of the user.
+  rivals = [rivalUntil(jonas, '2026-12-31T15:14:00'), rivalUntil(leni, '2027-01-04T15:14:00')]
+  const { page } = await open()
+  expect(page.findAll('.rivals p').map(noteOf)).toEqual([
+    'It is your turn, until Dec 31, 3:14 PM.',
+    'It is your turn, until Jan 4.',
+  ])
 })
 
 it('offers what is possible with each friend, and has those first who wait for the user', async () => {
@@ -221,7 +240,7 @@ it('offers what is possible with each friend, and has those first who wait for t
   const { page, click } = await open()
   const rows = page.findAll('.rivals li')
   expect(rows.map((row) => row.get('strong').text())).toEqual(['Jonas', 'Anna', 'Ben', 'Cleo'])
-  expect(rows.map((row) => row.get('p').text())).toEqual([
+  expect(rows.map((row) => noteOf(row.get('p')))).toEqual([
     'Jonas challenges you. Answer until Jan 4.',
     'Your books need 1 more quote.',
     'You lost 2 to 4. No more coins today.',

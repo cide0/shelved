@@ -7,8 +7,10 @@ export const quotesPerShelf = 3
 export const quotesPerRound = 2 * quotesPerShelf
 /** How many seconds there are for each quote. */
 export const secondsPerQuote = 30
-/** How long a challenge, an invitation and an accepted round stay open. */
-export const daysPerStep = 5
+/** How long an invitation stays open, and a challenge that isn't finished. */
+export const daysToAccept = 5
+/** How long the friend can play after they have accepted. */
+export const daysToPlay = 1
 
 export const rewards = { win: 1000, tie: 500, perfect: 500 }
 

@@ -4,7 +4,8 @@ import { randomInt } from 'node:crypto'
 import { and, desc, eq, inArray, isNull, lt, lte, max, ne, or, sql, type SQL } from 'drizzle-orm'
 import type { Person } from '../../shared/friends.ts'
 import {
-  daysPerStep,
+  daysToAccept,
+  daysToPlay,
   playedRounds,
   quotesPerRound,
   quotesPerShelf,
@@ -38,7 +39,7 @@ const openStates: Round['state'][] = ['challenging', 'invited', 'accepted']
 /** Longer ones can hardly be read in time. */
 const shortQuote = 250
 
-const inSomeDays = () => new Date(Date.now() + daysPerStep * 24 * 60 * 60_000)
+const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60_000)
 
 const isBetween = (a: number, b: number) =>
   or(
@@ -268,7 +269,7 @@ async function addAnswer(tx: Database, round: Round, book: number | null): Promi
   const answered = await save(tx, round, { [`${role}Answers`]: answers, askedAt: null })
   if (answers.length < quotesPerRound) return answered
   if (role === 'opponent') return finish(tx, answered, false)
-  const invited = await save(tx, answered, { state: 'invited', expiresAt: inSomeDays() })
+  const invited = await save(tx, answered, { state: 'invited', expiresAt: inDays(daysToAccept) })
   await notify(tx, {
     userId: round.opponentId!,
     kind: 'quote_off_invite',
@@ -391,7 +392,7 @@ export const challenge = (db: Database, user: number, friend: number, zone: stri
         quotes: pickQuotes(pools, playedIn),
         books: list,
         askedAt: new Date(),
-        expiresAt: inSomeDays(),
+        expiresAt: inDays(daysToAccept),
         zone,
       })
       .returning()
@@ -439,7 +440,7 @@ export const acceptInvitation = (db: Database, user: number, id: number): Promis
     let round = await openRound(tx, user, id)
     if (!round || roleOf(round, user) !== 'opponent') return
     if (round.state === 'invited') {
-      round = await save(tx, round, { state: 'accepted', expiresAt: inSomeDays() })
+      round = await save(tx, round, { state: 'accepted', expiresAt: inDays(daysToPlay) })
       await tx.delete(notifications).where(eq(notifications.quoteOffId, id))
       for (const player of [user, round.challengerId!]) tell(tx, player)
     }

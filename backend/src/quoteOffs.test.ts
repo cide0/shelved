@@ -370,16 +370,16 @@ describe('an invitation', () => {
     expect((await rivalOf(mira, jonas)).round).toBe(null)
   })
 
-  it('leaves 5 more days to play, and then missing answers are wrong', async () => {
+  it('leaves 1 more day to play, and then missing answers are wrong', async () => {
     wait(days(4))
     await accept(jonas, id)
     const { quotes } = await roundOf(id)
     await next(jonas, id)
     await reply(jonas, id, 0, quotes[0]!.book)
-    wait(days(4))
+    wait(days(1) - 60)
     await settleRounds(db)
     expect((await roundOf(id)).state).toBe('accepted')
-    wait(days(1) + 1)
+    wait(61)
     // Two at the same time only pay once.
     await Promise.all([settleRounds(db), settleRounds(db)])
     expect(await roundOf(id)).toMatchObject({ state: 'finished', challengerScore: 6, opponentScore: 1 })

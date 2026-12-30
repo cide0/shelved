@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What came out of a quote off: the scores as soon as both have played, and every quote with its answers.
 import { computed } from 'vue'
-import { daysPerStep, quotesPerRound, type ChoiceBook, type Progress } from '../../../shared/quoteOffs.ts'
+import { daysToAccept, daysToPlay, quotesPerRound, type ChoiceBook, type Progress } from '../../../shared/quoteOffs.ts'
 import { formatCoins } from '../coins.ts'
 import { outcomeOf } from '../quoteOffs.ts'
 import AppButton from './AppButton.vue'
@@ -36,7 +36,7 @@ const heading = computed(() => {
       <p v-else-if="!result.isPaid" class="note">You two had already earned your coins that day. This round counts for the leaderboard.</p>
     </template>
     <p v-else class="note">
-      {{ name }} has {{ daysPerStep }} days to accept, and then {{ daysPerStep }} days to play. You get a notification with the result.
+      {{ name }} has {{ daysToAccept }} days to accept, and then {{ daysToPlay }} {{ daysToPlay === 1 ? 'day' : 'days' }} to play. You get a notification with the result.
     </p>
     <ol v-if="progress.guessed.length">
       <li v-for="(quote, i) in progress.guessed" :key="i">
