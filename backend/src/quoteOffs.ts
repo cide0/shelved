@@ -32,7 +32,7 @@ import { books, loans, notifications, quoteOffs, quotes, users } from './schema.
 type Round = typeof quoteOffs.$inferSelect
 type Role = 'challenger' | 'opponent'
 
-/** An answer needs a moment to arrive. The browser itself stops after the 20 seconds. */
+/** An answer needs a moment to arrive. The browser itself stops when the time is over. */
 const patience = 3_000
 const openStates: Round['state'][] = ['challenging', 'invited', 'accepted']
 /** Longer ones can hardly be read in time. */

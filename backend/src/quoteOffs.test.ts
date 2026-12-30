@@ -2,6 +2,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { secondsPerQuote } from '../../shared/quoteOffs.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
 import type { Database } from './database.ts'
@@ -166,7 +167,7 @@ describe('a round', () => {
     const { id } = started.body
     expect(started.body).toMatchObject({ state: 'play', guessed: [], result: null, friend: { username: 'Jonas' } })
     expect(started.body.books.map(({ title }: any) => title)).toEqual(['Dune', 'Emma', 'Momo', 'Tschick', 'Ulysses'])
-    expect(started.body.current.left).toBe(20_000)
+    expect(started.body.current.left).toBe(secondsPerQuote * 1000)
     expect((await rivalOf(jonas, mira)).round).toMatchObject({ id, state: 'challenging' })
     expect(await newsOf(jonas)).toEqual([])
 
@@ -298,10 +299,10 @@ describe('a round', () => {
   })
 })
 
-describe('the 20 seconds', () => {
-  it('go on when the game is closed, and count as a wrong answer', async () => {
+describe('the time for a quote', () => {
+  it('goes on when the game is closed, and counts as a wrong answer', async () => {
     const { id } = (await start(mira, jonas)).body
-    wait(12)
+    wait(secondsPerQuote - 8)
     expect((await view(mira, id)).body.current.left).toBe(8000)
     // Asking again doesn't give more time.
     expect((await next(mira, id)).body.current.left).toBe(8000)
@@ -310,17 +311,17 @@ describe('the 20 seconds', () => {
     expect((await reply(mira, id, 0, quotes[0]!.book)).body).toMatchObject({ guessed: [{ chosen: null }], current: null })
     // Between two quotes, there is all the time in the world.
     wait(3600)
-    expect((await next(mira, id)).body.current.left).toBe(20_000)
+    expect((await next(mira, id)).body.current.left).toBe(secondsPerQuote * 1000)
   })
 
-  it('give an answer a moment to arrive', async () => {
+  it('gives an answer a moment to arrive', async () => {
     const { id } = (await start(mira, jonas)).body
     const { quotes } = await roundOf(id)
-    wait(21)
+    wait(secondsPerQuote + 1)
     expect((await reply(mira, id, 0, quotes[0]!.book)).body.guessed[0].chosen).toBe(quotes[0]!.book)
   })
 
-  it('end the last quote although nobody is there', async () => {
+  it('ends the last quote although nobody is there', async () => {
     const { id } = (await start(mira, jonas)).body
     const { quotes } = await roundOf(id)
     for (let i = 0; i < 5; i++) {
@@ -330,7 +331,7 @@ describe('the 20 seconds', () => {
     await next(mira, id)
     await settleRounds(db)
     expect(await kindsOf(jonas)).toEqual([])
-    wait(30)
+    wait(secondsPerQuote + 10)
     await settleRounds(db)
     expect(await kindsOf(jonas)).toEqual(['quote_off_invite'])
   })

@@ -1,6 +1,6 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { Progress, QuoteOff, Ranked, Rival } from '../../../shared/quoteOffs.ts'
+import { secondsPerQuote, type Progress, type QuoteOff, type Ranked, type Rival } from '../../../shared/quoteOffs.ts'
 import { user } from '../session.ts'
 import QuoteOffsOverlay from './QuoteOffsOverlay.vue'
 import { addDialogs } from './testDialog.ts'
@@ -30,7 +30,7 @@ beforeEach(() => {
   leaders = []
   sent = []
   isPaidToday = false
-  progress = { id: 3, state: 'play', guessed: [], current: { text: 'The first quote.', left: 20_000 }, result: null }
+  progress = { id: 3, state: 'play', guessed: [], current: { text: 'The first quote.', left: secondsPerQuote * 1000 }, result: null }
   answer = (book) => {
     const guessed = [...progress.guessed, { text: progress.current!.text, right: 1, chosen: book }]
     return Response.json((progress = { ...progress, guessed, current: null }))
@@ -44,7 +44,7 @@ beforeEach(() => {
     const body = options?.body ? JSON.parse(options.body as string) : undefined
     sent.push([options!.method!, path, body])
     if (path.endsWith('/answer')) return answer(body.book)
-    if (path.endsWith('/next')) return Response.json((progress = { ...progress, current: { text: 'Another quote.', left: 20_000 } }))
+    if (path.endsWith('/next')) return Response.json((progress = { ...progress, current: { text: 'Another quote.', left: secondsPerQuote * 1000 } }))
     if (path.endsWith('/invitation')) return new Response(null, { status: 204 })
     return Response.json(round())
   })
@@ -79,7 +79,7 @@ async function open(round?: number) {
 it('explains the game before the time begins, and shows if an answer was right or wrong', async () => {
   const { page, click, button } = await open()
   await click('Challenge')
-  expect(page.text()).toContain('You have 20 seconds for each quote.')
+  expect(page.text()).toContain(`You have ${secondsPerQuote} seconds for each quote.`)
   expect(sent).toEqual([])
   await click('Start')
   expect(sent[0]).toMatchObject(['POST', '/api/quote-offs', { friend: 8 }])
@@ -115,7 +115,7 @@ it('counts a quote as wrong when the time is over', async () => {
   const { page, click, pass } = await open()
   await click('Challenge')
   await click('Start')
-  await pass(12_000)
+  await pass((secondsPerQuote - 8) * 1000)
   expect(page.get('.seconds').text()).toBe('8')
   await pass(8_100)
   expect(sent.at(-1)).toEqual(['POST', '/api/quote-offs/3/answer', { quote: 0, book: null }])
@@ -157,7 +157,7 @@ it('can try again when the answer could not be sent', async () => {
   await click('Start')
   const works = answer
   answer = () => Response.json({ errors: { form: 'Something went wrong.' } }, { status: 500 })
-  await pass(20_100)
+  await pass(secondsPerQuote * 1000 + 100)
   expect(page.get('[role="alert"]').text()).toBe('Something went wrong.')
   answer = works
   await click('Try again')

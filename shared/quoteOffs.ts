@@ -6,7 +6,7 @@ import type { Person } from './friends.ts'
 export const quotesPerShelf = 3
 export const quotesPerRound = 2 * quotesPerShelf
 /** How many seconds there are for each quote. */
-export const secondsPerQuote = 20
+export const secondsPerQuote = 30
 /** How long a challenge, an invitation and an accepted round stay open. */
 export const daysPerStep = 5
 
