@@ -6,6 +6,7 @@ import type { FormErrors } from '../../../shared/accounts.ts'
 import type { Book } from '../../../shared/books.ts'
 import type { Person } from '../../../shared/friends.ts'
 import type { LinksForm, Wish } from '../../../shared/wishes.ts'
+import { findOwnWishes, forgetWishes } from '../recommendations.ts'
 import { useDoubleClicks } from '../removing.ts'
 import { roomCheck } from '../room.ts'
 import { useSending } from '../sending.ts'
@@ -41,6 +42,10 @@ onUnmounted(() => (isClosed = true))
 const wishes = shallowRef<Wish[]>([])
 const loading = reactive(useSending(() => loadWishes(friend?.id, (list) => (wishes.value = list))))
 void loading.send()
+if (friend) {
+  forgetWishes()
+  void findOwnWishes()
+}
 
 /** The book whose links are open. */
 const edited = shallowRef<Wish>()

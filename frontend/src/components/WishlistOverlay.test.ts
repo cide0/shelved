@@ -2,6 +2,8 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Wish } from '../../../shared/wishes.ts'
 import { roomCheck } from '../room.ts'
+import { user } from '../session.ts'
+import { letTimePass } from './testClock.ts'
 import { addDialogs } from './testDialog.ts'
 import WishlistOverlay from './WishlistOverlay.vue'
 
@@ -104,7 +106,7 @@ describe('the list', () => {
     const { page, title, names } = await open({ friend: anna })
     expect(title()).toBe('anna’s wishlist')
     expect(names()).toEqual(['Dune'])
-    expect(page.findAll('li button')).toHaveLength(0)
+    expect(page.findAll('li button').map((button) => button.attributes('aria-label'))).toEqual(['Look at “Dune”'])
     expect(page.findAll('li a')).toHaveLength(2)
   })
 
@@ -125,6 +127,96 @@ describe('the list', () => {
   it('reads out which book is new', async () => {
     const { page } = await open({ added: wish(3, 'Momo') })
     expect(page.text()).toContain('“Momo” is on your wishlist now.')
+  })
+})
+
+describe('a book on the wishlist of a friend', () => {
+  const look = 'Look at “Dune”'
+  const stage = () => document.querySelector<HTMLDialogElement>('dialog.stage')
+  const wishButton = () => stage()!.querySelector<HTMLElement>('.wish button')!
+  const press = async (key: string) => {
+    ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    await flushPromises()
+  }
+  const sent = (method: string) => fetchMock.mock.calls.filter(([, options]) => (options?.method ?? 'GET') === method)
+  const details = (isbn = '') => `GET /api/recommendations/details?title=Dune&author=Michael+Ende${isbn}`
+
+  beforeEach(() => {
+    letTimePass()
+    user.value = { id: 7, username: 'Mira', picture: null, isAdmin: false, bookLanguage: 'en' }
+    // Without animations, as if the user had asked for less motion.
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduced-motion') }))
+    answers[details()] = json(503, {})
+    answers['POST /api/wishlist'] = json(201, { id: 5 })
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('is taken out of its row, can only be turned, and goes back there', async () => {
+    const { page, click, focused, title } = await open({ friend: anna })
+    await click(look)
+    expect(stage()!.getAttribute('aria-label')).toBe('Dune by Michael Ende')
+    expect(page.get('li .cover').classes()).toContain('taken')
+    expect(stage()!.querySelector('[role="button"]')).toBeNull()
+    const transform = () => stage()!.querySelector<HTMLElement>('.book')!.style.transform
+    const before = transform()
+    await press('Enter')
+    expect(stage()!.querySelector('.half')).toBeNull()
+    await press('ArrowRight')
+    expect(transform()).not.toBe(before)
+    await press('Escape')
+    expect(stage()).toBeNull()
+    expect(page.get('li .cover').classes()).not.toContain('taken')
+    expect(title()).toBe('anna’s wishlist')
+    expect(page.emitted('close')).toBeUndefined()
+    expect(focused()).toBe(look)
+  })
+
+  it('can be put on the own wishlist, also with the ISBN if its link has one', async () => {
+    const thalia = 'https://www.thalia.de/shop/home/suchartikel/EAN9783453317178'
+    answers['GET /api/shelves/8/wishlist'] = json(200, [wish(9, 'Dune', { thalia })])
+    answers[details('&isbn=9783453317178')] = json(503, {})
+    const { click } = await open({ friend: anna })
+    await click(look)
+    expect(wishButton().textContent!.trim()).toBe('Add to wishlist')
+    wishButton().click()
+    await flushPromises()
+    expect(JSON.parse(sent('POST')[0]![1]!.body as string)).toEqual({
+      title: 'Dune',
+      author: 'Michael Ende',
+      isbn: '9783453317178',
+      pages: '304',
+      googleId: null,
+    })
+    expect(wishButton().textContent!.trim()).toBe('Remove from wishlist')
+  })
+
+  it('can be taken off the own wishlist if it was already there', async () => {
+    answers['GET /api/wishlist'] = json(200, [wish(2, 'Dune')])
+    answers['DELETE /api/wishlist/2'] = () => new Response(null, { status: 204 })
+    const { click } = await open({ friend: anna })
+    await click(look)
+    expect(wishButton().textContent!.trim()).toBe('Remove from wishlist')
+    wishButton().click()
+    await flushPromises()
+    expect(sent('DELETE').map(([path]) => path)).toEqual(['/api/wishlist/2'])
+    expect(wishButton().textContent!.trim()).toBe('Add to wishlist')
+  })
+
+  it('keeps what the user has clicked while the own wishlist is still loading', async () => {
+    let finish = (_response: Response) => {}
+    answers['GET /api/wishlist'] = () => new Promise((resolve) => (finish = resolve))
+    const { click } = await open({ friend: anna })
+    await click(look)
+    wishButton().click()
+    await flushPromises()
+    finish(Response.json([wish(2, 'Dune')]))
+    await flushPromises()
+    let now = performance.now()
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 1000))
+    answers['DELETE /api/wishlist/5'] = () => new Response(null, { status: 204 })
+    wishButton().click()
+    await flushPromises()
+    expect(sent('DELETE').map(([path]) => path)).toEqual(['/api/wishlist/5'])
   })
 })
 

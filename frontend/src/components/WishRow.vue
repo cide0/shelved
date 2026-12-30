@@ -1,14 +1,18 @@
 <script setup lang="ts">
 // A book on a wishlist. It looks like a row in the list of all books.
+import { nextTick, shallowRef, useTemplateRef } from 'vue'
+import type { Suggestion } from '../../../shared/recommendations.ts'
 import type { Wish } from '../../../shared/wishes.ts'
+import { suggestionOf } from '../recommendations.ts'
 import BookCover from './BookCover.vue'
 import DotsButton from './DotsButton.vue'
 import GoogleLink from './GoogleLink.vue'
+import OpenSuggestion from './OpenSuggestion.vue'
 import SwipeRow, { type SwipeAction } from './SwipeRow.vue'
 
-defineProps<{
+const { wish, isOwn } = defineProps<{
   wish: Wish
-  /** Friends can only look at it. */
+  /** Friends can only look at it. A click takes it out like a recommended book. */
   isOwn: boolean
   /** Its menu is open. */
   chosen?: boolean
@@ -19,6 +23,23 @@ defineProps<{
   error?: string
 }>()
 const emit = defineEmits<{ edit: []; menu: [] }>()
+
+const button = useTemplateRef('button')
+const cover = useTemplateRef('cover')
+const opened = shallowRef<{ byKeyboard: boolean; suggestion: Suggestion }>()
+
+function click({ detail }: MouseEvent) {
+  if (detail > 1) return
+  if (isOwn) emit('edit')
+  // Only a click with the keyboard has no detail.
+  else opened.value ??= { byKeyboard: !detail, suggestion: suggestionOf(wish) }
+}
+
+async function putBack() {
+  opened.value = undefined
+  await nextTick()
+  button.value?.focus({ preventScroll: true })
+}
 </script>
 
 <template>
@@ -27,19 +48,19 @@ const emit = defineEmits<{ edit: []; menu: [] }>()
     <div class="whole">
       <SwipeRow :left="left" :right="right">
         <div class="row" :class="{ chosen }">
-          <BookCover class="cover" :title="wish.title" :url="wish.coverUrl" :searching="false" />
+          <BookCover ref="cover" class="cover" :class="{ taken: opened }" :title="wish.title" :url="wish.coverUrl" :searching="false" />
           <div class="text">
             <!-- Can be clicked anywhere in the row. The links can't be inside of it. -->
             <button
-              v-if="isOwn"
+              ref="button"
               type="button"
               class="open"
-              :aria-label="`Edit the links of “${wish.title}”`"
-              @click="$event.detail < 2 && emit('edit')"
+              :aria-label="isOwn ? `Edit the links of “${wish.title}”` : `Look at “${wish.title}”`"
+              :aria-haspopup="isOwn ? undefined : 'dialog'"
+              @click="click"
             >
               <strong>{{ wish.title }}</strong>
             </button>
-            <strong v-else>{{ wish.title }}</strong>
             <small>{{ wish.author }}</small>
             <div class="facts">
               <small v-if="wish.pages">{{ wish.pages }} {{ wish.pages === 1 ? 'page' : 'pages' }}</small>
@@ -72,6 +93,7 @@ const emit = defineEmits<{ edit: []; menu: [] }>()
       </SwipeRow>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
     </div>
+    <OpenSuggestion v-if="opened" :tile="cover!.$el" v-bind="opened" :gone="false" @close="putBack" />
   </li>
 </template>
 
@@ -96,6 +118,11 @@ li:not(:last-child) {
   position: relative;
   padding: 8px 0 8px 8px;
   gap: 16px;
+}
+
+/* It is the book in the middle of the screen now. */
+.taken {
+  visibility: hidden;
 }
 
 .open {
