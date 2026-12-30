@@ -308,15 +308,17 @@ small {
   transform-origin: right;
 }
 
+/* One background for the book and its buttons. */
 .row::before {
   position: absolute;
   z-index: -1;
   border-radius: 14px;
-  background: var(--color-surface-raised);
-  box-shadow: 0 12px 28px var(--color-shadow);
   content: '';
   inset: -8px -11px -8px -12px;
-  opacity: 0;
+}
+
+.row:not(.held):has(.book:active)::before {
+  background: var(--color-surface-hover);
 }
 
 .held {
@@ -326,11 +328,11 @@ small {
 }
 
 .held::before {
-  opacity: 1;
+  background: var(--color-surface-raised);
+  box-shadow: 0 12px 28px var(--color-shadow);
 }
 
-.row.held .book {
-  background: none;
+.held .book {
   cursor: inherit;
 }
 
@@ -346,31 +348,26 @@ small {
   --cover: 88px;
 }
 
-/* A little bigger than what is in it, so that the number is inside too. */
+/* Reaches to the edges of the background of its row, so that the number is inside too. */
 .book {
   display: flex;
   min-width: 0;
   flex: 1;
   align-items: center;
-  padding: 8px;
+  padding: 8px 11px 8px 12px;
   border: 0;
-  border-radius: 12px;
-  margin: -8px;
+  border-radius: 14px;
+  margin: -8px -11px -8px -12px;
   background: none;
   color: inherit;
   cursor: pointer;
   gap: 18px;
   text-align: left;
-  transition: background-color 0.15s;
 }
 
 /* Closer than usual, as there is no more room above the first one. */
 .book:focus-visible {
   outline-offset: 0;
-}
-
-.book:active {
-  background: var(--color-surface-hover);
 }
 
 .picture {
@@ -459,10 +456,11 @@ small {
   display: grid;
   width: 44px;
   height: 44px;
-  padding: 0;
+  /* Keeps the circle away from the edge of the background of the row. */
+  padding: 3px;
   border: 0;
   border-radius: 50%;
-  background: none;
+  background: none content-box;
   color: var(--color-text-muted);
   cursor: pointer;
   place-items: center;
@@ -476,8 +474,9 @@ small {
   opacity: 0.3;
 }
 
+/* Also shows on the background of the row. */
 .buttons button:active:not(:disabled) {
-  background: var(--color-surface-hover);
+  background-color: color-mix(in srgb, var(--color-text) 14%, transparent);
   color: var(--color-text);
 }
 
@@ -596,6 +595,7 @@ form {
 
   .own .buttons button {
     width: 40px;
+    padding: 5px 3px;
   }
 
   .own .place .text strong {
@@ -604,12 +604,12 @@ form {
 }
 
 @media (hover: hover) {
-  .row:not(.held) .book:hover:not(:active) {
+  .row:hover:not(:has(.book:active))::before {
     background: var(--color-surface-raised);
   }
 
-  .buttons button:hover:not(:disabled) {
-    background: var(--color-surface-raised);
+  .buttons button:hover:not(:disabled, :active) {
+    background-color: color-mix(in srgb, var(--color-text) 9%, transparent);
     color: var(--color-text);
   }
 
@@ -637,7 +637,9 @@ form {
   }
 
   .row::before {
-    transition: opacity 0.2s;
+    transition:
+      background-color 0.15s,
+      box-shadow 0.2s;
   }
 
   .choose .frame {
@@ -646,7 +648,6 @@ form {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .book,
   .buttons button {
     transition: none;
   }
