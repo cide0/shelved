@@ -170,7 +170,7 @@ it('shows the result with both answers and the coins', async () => {
     state: 'finished',
     current: null,
     guessed: [
-      { text: 'One', right: 0, chosen: 0, theirs: 2 },
+      { text: 'One\n\n \nmore', right: 0, chosen: 0, theirs: 2 },
       { text: 'Two', right: 1, chosen: null, theirs: 1 },
     ],
     result: { own: 4, theirs: 2, coins: 1000, isPaid: true },
@@ -178,11 +178,19 @@ it('shows the result with both answers and the coins', async () => {
   const { page, click } = await open(3)
   expect(page.get('h3').text()).toBe('You won!')
   expect(page.get('.coins').text()).toContain('+1,000')
+  expect(page.get('.result blockquote').element.textContent).toBe('One\nmore')
+  expect(page.findAll('.result .book strong').map((title) => title.text())).toEqual(['Dune', 'Emma'])
   const [one, two] = page.findAll('.result li').map((row) => row.text())
   expect(one).toMatch(/You: right.*Jonas: Momo/)
   expect(two).toMatch(/You: no answer.*Jonas: right/)
   await click('Done')
   expect(page.get('h2').text()).toBe('Quote Offs')
+})
+
+it('leaves out the answers of the friend as long as the round is not finished', async () => {
+  progress = { id: 3, state: 'wait', current: null, guessed: [{ text: 'One', right: 0, chosen: 2 }], result: null }
+  const { page } = await open(3)
+  expect(page.findAll('.result .answers p').map((row) => row.text())).toEqual(['You: Momo'])
 })
 
 it('names the right books after the last answer, when the list is another one', async () => {

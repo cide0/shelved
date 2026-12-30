@@ -1,10 +1,18 @@
 <script setup lang="ts">
 // What came out of a quote off: the scores as soon as both have played, and every quote with its answers.
 import { computed } from 'vue'
-import { daysToAccept, daysToPlay, quotesPerRound, type ChoiceBook, type Progress } from '../../../shared/quoteOffs.ts'
+import {
+  daysToAccept,
+  daysToPlay,
+  quotesPerRound,
+  type ChoiceBook,
+  type GuessedQuote,
+  type Progress,
+} from '../../../shared/quoteOffs.ts'
 import { formatCoins } from '../coins.ts'
 import { outcomeOf } from '../quoteOffs.ts'
 import AppButton from './AppButton.vue'
+import BookCover from './BookCover.vue'
 import CoinIcon from './CoinIcon.vue'
 
 const { progress, name } = defineProps<{
@@ -21,6 +29,12 @@ const heading = computed(() => {
   if (!result.value) return `You got ${own.value} of ${quotesPerRound} right`
   return { won: 'You won!', lost: `${name} won`, tied: 'It’s a tie' }[outcomeOf(result.value)]
 })
+
+/** The one of the friend is only there when the round is finished. */
+const answersTo = ({ chosen, theirs }: GuessedQuote) => [
+  { who: 'You', book: chosen },
+  ...(theirs === undefined ? [] : [{ who: name, book: theirs }]),
+]
 </script>
 
 <template>
@@ -40,14 +54,23 @@ const heading = computed(() => {
     </p>
     <ol v-if="progress.guessed.length">
       <li v-for="(quote, i) in progress.guessed" :key="i">
-        <blockquote>{{ quote.text }}</blockquote>
-        <p class="book"><strong>{{ books[quote.right]?.title }}</strong> {{ books[quote.right]?.author }}</p>
-        <p :class="quote.chosen === quote.right ? 'right' : 'wrong'">
-          <b>You:</b> {{ quote.chosen === null ? 'no answer' : quote.chosen === quote.right ? 'right' : books[quote.chosen]?.title }}
-        </p>
-        <p v-if="quote.theirs !== undefined" :class="quote.theirs === quote.right ? 'right' : 'wrong'">
-          <b>{{ name }}:</b> {{ quote.theirs === null ? 'no answer' : quote.theirs === quote.right ? 'right' : books[quote.theirs]?.title }}
-        </p>
+        <!-- Empty lines would leave no room for the text. -->
+        <blockquote>{{ quote.text.replace(/\s*\n\s*/g, '\n') }}</blockquote>
+        <div class="book">
+          <BookCover class="cover" :title="books[quote.right]?.title ?? ''" :url="books[quote.right]?.coverUrl ?? null" lazy />
+          <p>
+            <strong>{{ books[quote.right]?.title }}</strong>
+            <small>{{ books[quote.right]?.author }}</small>
+          </p>
+        </div>
+        <div class="answers">
+          <p v-for="({ who, book }, j) in answersTo(quote)" :key="j" :class="book === quote.right ? 'right' : 'wrong'">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path :d="book === quote.right ? 'm5 12.5 4.5 4.5L19 7.5' : 'm7 7 10 10M17 7 7 17'" />
+            </svg>
+            <span><b>{{ who }}:</b> {{ book === null ? 'no answer' : book === quote.right ? 'right' : books[book]?.title }}</span>
+          </p>
+        </div>
       </li>
     </ol>
     <AppButton @click="emit('close')">Done</AppButton>
@@ -128,25 +151,85 @@ li {
   border-radius: 12px;
   background: var(--color-surface-raised);
   font-size: 0.875rem;
-  gap: 6px;
+  gap: 12px;
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Looks like the quote in the game, so that it can't be taken for the book. */
 blockquote {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
+  padding-left: 12px;
+  border-left: 3px solid var(--color-accent);
   font-size: 1rem;
+  font-style: italic;
   white-space: pre-line;
 }
 
 .book {
-  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.book p {
+  flex: 1;
+  min-width: 0;
+}
+
+.cover {
+  width: 36px;
+  flex: none;
+}
+
+.book strong,
+.book small,
+.answers span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A long name may need a line of its own. */
+.answers span {
+  -webkit-line-clamp: 3;
 }
 
 .book strong {
-  color: var(--color-text);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.book small {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  -webkit-line-clamp: 1;
+}
+
+.answers {
+  display: grid;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-surface-hover);
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.answers p {
+  display: flex;
+  gap: 8px;
+}
+
+.answers svg {
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
 }
 
 .right {
