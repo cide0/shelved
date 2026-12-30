@@ -419,7 +419,7 @@ export const quoteOffs = pgTable(
     // Whether they have seen the result. Only then they get their coins.
     challengerSeen: boolean('challenger_seen').notNull().default(false),
     opponentSeen: boolean('opponent_seen').notNull().default(false),
-    // The day it was paid for. Only the first round of a day is.
+    // The day that the coins are for, if anybody gets some. Each player only gets them once a day with the same friend.
     paidOn: date('paid_on'),
   },
   (table) => [

@@ -74,7 +74,7 @@ async function show(quote: number) {
         </div>
       </div>
       <p v-if="result.coins" class="coins"><CoinIcon />+{{ formatCoins(result.coins) }}<span class="hidden"> coins</span></p>
-      <p v-else-if="!result.isPaid" class="note">You two had already earned your coins that day. This round counts for the leaderboard.</p>
+      <p v-else-if="!result.isPaid" class="note">This round only counts for the leaderboard, as you can earn coins once a day with {{ name }}.</p>
     </template>
     <p v-else class="note">
       {{ name }} has {{ daysToAccept }} days to accept, and then {{ daysToPlay }} {{ daysToPlay === 1 ? 'day' : 'days' }} to play. You get a notification with the result.

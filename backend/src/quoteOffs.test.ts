@@ -202,7 +202,7 @@ describe('a round', () => {
     expect([await coinsOf(mira), await coinsOf(jonas)]).toEqual([2000, 1000])
     expect((await newsOf(mira))[0]).toMatchObject({ kind: 'quote_off_finished', quoteOff: { id, own: 4, theirs: 2 } })
     expect(await newsOf(jonas)).toEqual([])
-    expect(await rivalOf(jonas, mira)).toMatchObject({ round: null, isPaidToday: true, last: { id, own: 2, theirs: 4, isSeen: false } })
+    expect(await rivalOf(jonas, mira)).toMatchObject({ round: null, isPaidToday: false, last: { id, own: 2, theirs: 4, isSeen: false } })
     expect((await rivalOf(mira, jonas)).last).toEqual({ id, own: 4, theirs: 2, isSeen: true })
   })
 
@@ -218,21 +218,22 @@ describe('a round', () => {
     expect([(await coinsOf(mira)) - 1000, (await coinsOf(jonas)) - 1000]).toEqual(coins)
   })
 
-  it('only pays the first one of a day, whoever starts it', async () => {
+  it('only pays a player once a day, whoever starts it', async () => {
     await playRound(mira, jonas, [6, 0])
-    const second = await playRound(jonas, mira, [6, 0])
-    expect((await view(jonas, second)).body.result).toEqual({ own: 6, theirs: 0, coins: 0, isPaid: false })
-    expect(await coinsOf(jonas)).toBe(1000)
+    const second = await playRound(jonas, mira, [0, 6])
+    expect((await view(mira, second)).body.result).toEqual({ own: 6, theirs: 0, coins: 0, isPaid: false })
+    expect(await coinsOf(mira)).toBe(2500)
     expect((await view(mira, second)).body.isPaidToday).toBe(true)
+    expect((await view(jonas, second)).body.isPaidToday).toBe(false)
     // Still the same day in Berlin, and then the next one.
     setTime('2026-12-24T22:59:00Z')
-    await playRound(jonas, mira, [6, 0])
-    expect(await coinsOf(jonas)).toBe(1000)
+    await playRound(jonas, mira, [0, 6])
+    expect(await coinsOf(mira)).toBe(2500)
     setTime('2026-12-24T23:01:00Z')
     expect((await rivalOf(mira, jonas)).isPaidToday).toBe(false)
     expect((await view(mira, second)).body.isPaidToday).toBe(false)
-    await playRound(jonas, mira, [6, 0])
-    expect(await coinsOf(jonas)).toBe(2500)
+    await playRound(jonas, mira, [0, 6])
+    expect(await coinsOf(mira)).toBe(4000)
   })
 
   it('never says which book is right before the answer', async () => {
@@ -393,6 +394,87 @@ describe('an invitation', () => {
     expect(await coinsOf(mira)).toBe(1000)
     await see(mira, id)
     expect(await coinsOf(mira)).toBe(2500)
+  })
+})
+
+describe('the coins of a day', () => {
+  /** What both get for a round, first the challenger. */
+  async function coinsFor(challenger: typeof mira, opponent: typeof mira, right: [number, number]) {
+    const before = [await coinsOf(challenger), await coinsOf(opponent)]
+    await playRound(challenger, opponent, right)
+    return [(await coinsOf(challenger)) - before[0]!, (await coinsOf(opponent)) - before[1]!]
+  }
+  const arePaid = async () => [(await rivalOf(mira, jonas)).isPaidToday, (await rivalOf(jonas, mira)).isPaidToday]
+
+  it('can still be earned by whoever lost the first round', async () => {
+    expect(await coinsFor(mira, jonas, [4, 2])).toEqual([1000, 0])
+    expect(await arePaid()).toEqual([true, false])
+    expect(await coinsFor(mira, jonas, [2, 4])).toEqual([0, 1000])
+    expect(await arePaid()).toEqual([true, true])
+    const third = await playRound(mira, jonas, [4, 2])
+    // Only the winner has missed something.
+    expect((await view(mira, third)).body.result).toEqual({ own: 4, theirs: 2, coins: 0, isPaid: false })
+    expect((await view(jonas, third)).body.result).toEqual({ own: 2, theirs: 4, coins: 0, isPaid: true })
+    expect((await roundOf(third)).paidOn).toBe(null)
+    setTime('2026-12-25T12:00:00Z')
+    expect(await arePaid()).toEqual([false, false])
+    expect(await coinsFor(mira, jonas, [4, 2])).toEqual([1000, 0])
+  })
+
+  it('count for each player on their own, also when the other one challenges', async () => {
+    expect(await coinsFor(mira, jonas, [2, 4])).toEqual([0, 1000])
+    expect(await coinsFor(jonas, mira, [2, 4])).toEqual([0, 1000])
+    expect(await coinsFor(jonas, mira, [6, 6])).toEqual([0, 0])
+    expect(await coinsFor(mira, jonas, [6, 6])).toEqual([0, 0])
+  })
+
+  it('go to only one of two in a tie if the other one already has theirs', async () => {
+    expect(await coinsFor(mira, jonas, [4, 2])).toEqual([1000, 0])
+    expect(await coinsFor(jonas, mira, [3, 3])).toEqual([500, 0])
+    // Less than for a win, but these were the coins of the day.
+    expect(await coinsFor(jonas, mira, [6, 0])).toEqual([0, 0])
+  })
+
+  it('are earned when the round ends, also if nobody has seen the result', async () => {
+    const { id } = (await start(mira, jonas)).body
+    await play(mira, id, 4)
+    await accept(jonas, id)
+    await play(jonas, id, 2)
+    expect(await arePaid()).toEqual([true, false])
+    expect(await coinsFor(mira, jonas, [5, 0])).toEqual([0, 0])
+    // Seen on the next day, it is still the same amount, and that day has its own coins.
+    setTime('2026-12-25T12:00:00Z')
+    await see(mira, id)
+    expect(await coinsOf(mira)).toBe(2000)
+    expect(await coinsFor(mira, jonas, [5, 0])).toEqual([1000, 0])
+  })
+
+  it('are other ones with another friend', async () => {
+    await createBook(leni, 'Persuasion', ['leni one', 'leni two', 'leni three'])
+    expect(await coinsFor(mira, jonas, [4, 2])).toEqual([1000, 0])
+    expect((await rivalOf(mira, leni)).isPaidToday).toBe(false)
+    expect(await coinsFor(leni, mira, [2, 4])).toEqual([0, 1000])
+  })
+
+  it('never come twice for a day of the calendar, whatever the time zone is', async () => {
+    const playIn = async (zone: string, right: [number, number]) => {
+      const { id } = (await send(mira, 'POST', 'quote-offs', { friend: jonas.id, zone })).body
+      await play(mira, id, right[0])
+      await accept(jonas, id)
+      await play(jonas, id, right[1])
+      const { challengerCoins, opponentCoins, paidOn } = await roundOf(id)
+      return [challengerCoins, opponentCoins, paidOn]
+    }
+    // It already is the next day there.
+    expect(await playIn('Pacific/Kiritimati', [4, 2])).toEqual([1000, 0, '2026-12-25'])
+    // An earlier day pays nothing more to Mira, but Jonas has not earned anything yet.
+    expect(await playIn('Europe/Berlin', [4, 2])).toEqual([0, 0, null])
+    expect(await playIn('Europe/Berlin', [2, 4])).toEqual([0, 1000, '2026-12-24'])
+    expect(await playIn('Pacific/Kiritimati', [2, 4])).toEqual([0, 1000, '2026-12-25'])
+    setTime('2026-12-25T12:00:00Z')
+    expect(await playIn('Europe/Berlin', [3, 3])).toEqual([0, 0, null])
+    setTime('2026-12-26T12:00:00Z')
+    expect(await playIn('Europe/Berlin', [3, 3])).toEqual([500, 500, '2026-12-26'])
   })
 })
 

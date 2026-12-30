@@ -19,7 +19,7 @@ const { friend, round, isPaidToday, footer } = defineProps<{
   friend: Person | null
   /** Without one, it is a new challenge. */
   round?: QuoteOff
-  /** Whether a round with this friend has already paid coins today. */
+  /** Whether the user has already earned their coins of today with this friend. */
   isPaidToday?: boolean
   /** Where the buttons go, so that they stay visible while the rest scrolls. */
   footer: HTMLElement | null
@@ -165,7 +165,7 @@ function submitSearch() {
     <div v-else-if="!current && !answered" class="start">
       <h3>Which book is it from?</h3>
       <p v-if="isPaidToday">
-        You two have already earned your coins today. A round that ends today only counts for the leaderboard.
+        You have already earned your coins with {{ name }} today. If this round ends today, you only play for the leaderboard.
       </p>
     </div>
 

@@ -1,7 +1,7 @@
 // The quote offs. Whatever changes a round first locks both players and then the round, so that every answer counts only
 // once and nothing is paid twice.
 import { randomInt } from 'node:crypto'
-import { and, desc, eq, inArray, isNull, lt, lte, max, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNull, lt, lte, max, ne, or, sql, type SQL } from 'drizzle-orm'
 import type { Person } from '../../shared/friends.ts'
 import {
   daysToAccept,
@@ -231,12 +231,13 @@ async function finish(tx: Database, round: Round, tellBoth: boolean): Promise<Ro
   const [challenger, opponent] = [round.challengerId!, round.opponentId!]
   const scores = [countRight(round, round.challengerAnswers), countRight(round, round.opponentAnswers)] as const
   const day = today(round.zone)
-  const paidDay = await findPaidDay(tx, challenger, opponent)
-  // Later, and not just another one, so that a different time zone never gives more than the calendar.
-  const isPaid = !paidDay || paidDay < day
-  const coinsFor = (own: number, theirs: number) =>
-    !isPaid ? 0 : (own > theirs ? rewards.win : own === theirs ? rewards.tie : 0) + (own === quotesPerRound ? rewards.perfect : 0)
-  const coins = [coinsFor(scores[0], scores[1]), coinsFor(scores[1], scores[0])] as const
+  const paidDays = [await findPaidDay(tx, challenger, opponent), await findPaidDay(tx, opponent, challenger)] as const
+  const coinsFor = (own: number, theirs: number, paidDay: string | null) => {
+    // Later, and not just another one, so that a different time zone never gives more than the calendar.
+    if (paidDay && paidDay >= day) return 0
+    return (own > theirs ? rewards.win : own === theirs ? rewards.tie : 0) + (own === quotesPerRound ? rewards.perfect : 0)
+  }
+  const coins = [coinsFor(scores[0], scores[1], paidDays[0]), coinsFor(scores[1], scores[0], paidDays[1])] as const
 
   // Only the books that the result shows.
   const used = [...new Set([...round.quotes.map(({ book }) => book), ...round.challengerAnswers, ...round.opponentAnswers])]
@@ -254,7 +255,7 @@ async function finish(tx: Database, round: Round, tellBoth: boolean): Promise<Ro
     opponentScore: scores[1],
     challengerCoins: coins[0],
     opponentCoins: coins[1],
-    paidOn: isPaid ? day : null,
+    paidOn: coins[0] || coins[1] ? day : null,
   })
   const about = { kind: 'quote_off_finished', quoteOffId: round.id } as const
   await notify(tx, { ...about, userId: challenger, personId: opponent })
@@ -327,6 +328,7 @@ function showProgress(round: Round, user: number): Progress | undefined {
   const isTheirTurn = playerOf(round) === role
   const answers = round[`${role}Answers`]
   const { askedAt } = round
+  const [own, theirs, coins] = [round[`${role}Score`]!, round[`${other}Score`]!, round[`${role}Coins`]!]
   return {
     id: round.id,
     state: isFinished ? 'finished' : isTheirTurn ? 'play' : role === 'opponent' && round.state === 'invited' ? 'invited' : 'wait',
@@ -343,20 +345,22 @@ function showProgress(round: Round, user: number): Progress | undefined {
           }
         : null,
     result: isFinished
-      ? {
-          own: round[`${role}Score`]!,
-          theirs: round[`${other}Score`]!,
-          coins: round[`${role}Coins`]!,
-          isPaid: round.paidOn !== null,
-        }
+      ? // Every win and every tie pays, unless they already had their coins of the day.
+        { own, theirs, coins, isPaid: coins > 0 || own < theirs }
       : null,
     ...(isFinished && { books: round.books }),
   }
 }
 
-/** The last day on which these two were paid, if there is any. */
-const findPaidDay = async (db: Database, a: number, b: number) =>
-  (await db.select({ day: max(quoteOffs.paidOn) }).from(quoteOffs).where(isBetween(a, b)))[0]?.day
+/** The last day on which this user got coins for a round with this friend, if there is any. */
+async function findPaidDay(db: Database, user: number, friend: number): Promise<string | null> {
+  const { challengerId, opponentId, challengerCoins, opponentCoins, paidOn } = quoteOffs
+  const hasCoins = or(
+    and(eq(challengerId, user), eq(opponentId, friend), gt(challengerCoins, 0)),
+    and(eq(opponentId, user), eq(challengerId, friend), gt(opponentCoins, 0)),
+  )
+  return (await db.select({ day: max(paidOn) }).from(quoteOffs).where(hasCoins))[0]?.day ?? null
+}
 
 async function show(db: Database, round: Round, user: number): Promise<QuoteOff | undefined> {
   const progress = showProgress(round, user)
@@ -539,10 +543,10 @@ export async function settleRounds(db: Database): Promise<void> {
 export async function listRivals(db: Database, user: number, zone: string): Promise<Rival[]> {
   const friends = await listFriends(db, user)
   if (!friends.length) return []
-  const { id, state, challengerId, opponentId, challengerScore, opponentScore, challengerSeen, opponentSeen, expiresAt, paidOn } = quoteOffs
+  const { id, state, challengerId, opponentId, challengerScore, opponentScore, challengerCoins, opponentCoins, challengerSeen, opponentSeen, expiresAt, paidOn } = quoteOffs
   const [rounds, shelves] = await Promise.all([
     db
-      .select({ id, state, challengerId, opponentId, challengerScore, opponentScore, challengerSeen, opponentSeen, expiresAt, paidOn })
+      .select({ id, state, challengerId, opponentId, challengerScore, opponentScore, challengerCoins, opponentCoins, challengerSeen, opponentSeen, expiresAt, paidOn })
       .from(quoteOffs)
       .where(and(isWith(user), ne(state, 'ended')))
       .orderBy(desc(id)),
@@ -554,6 +558,7 @@ export async function listRivals(db: Database, user: number, zone: string): Prom
     const shared = rounds.filter((round) => (isOwn(round) ? round.opponentId : round.challengerId) === person.id)
     const open = shared.find((round) => openStates.includes(round.state))
     const hasSeen = (round: (typeof rounds)[number]) => (isOwn(round) ? round.challengerSeen : round.opponentSeen)
+    const coinsOf = (round: (typeof rounds)[number]) => (isOwn(round) ? round.challengerCoins : round.opponentCoins) ?? 0
     const finished = shared.filter((round) => round.state === 'finished')
     const last = finished.find((round) => !hasSeen(round)) ?? finished[0]
     const stateOf = (round: (typeof rounds)[number]) => {
@@ -564,7 +569,7 @@ export async function listRivals(db: Database, user: number, zone: string): Prom
       person,
       round: open ? { id: open.id, state: stateOf(open), until: open.expiresAt.toISOString() } : null,
       missing: findMissing(mergeShelves([shelves.get(user)!, shelves.get(person.id)!]).pools, person.username),
-      isPaidToday: shared.some((round) => round.paidOn !== null && round.paidOn >= day),
+      isPaidToday: shared.some((round) => coinsOf(round) > 0 && round.paidOn !== null && round.paidOn >= day),
       last: last
         ? {
             id: last.id,

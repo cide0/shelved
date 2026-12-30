@@ -33,7 +33,7 @@ export interface QuoteOffResult {
   theirs: number
   /** What the user gets for it, as soon as they see the result. */
   coins: number
-  /** Whether it was the first round of these two on its day. All others pay nothing. */
+  /** False if the user would have got coins, but had already earned those of the day with this friend. */
   isPaid: boolean
 }
 
@@ -55,7 +55,7 @@ export interface QuoteOff extends Progress {
   friend: Person | null
   /** From A to Z. */
   books: ChoiceBook[]
-  /** Whether a round of these two has already paid coins today. */
+  /** Whether the user has already earned their coins of today with this friend. */
   isPaidToday: boolean
 }
 
@@ -66,7 +66,7 @@ export interface Rival {
   round: { id: number; state: 'play' | 'invited' | 'wait' | 'challenging'; until: string } | null
   /** Why there can't be a new round, if there are too few quotes. */
   missing: string | null
-  /** Whether a round has already paid coins today. */
+  /** Whether the user has already earned their coins of today with them. */
   isPaidToday: boolean
   /** The last finished round, or an older one if the user hasn't seen its result yet. They get their coins with it. */
   last: { id: number; own: number; theirs: number; isSeen: boolean } | null

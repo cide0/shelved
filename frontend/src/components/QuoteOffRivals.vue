@@ -52,7 +52,7 @@ const prizes = [
           <b><CoinIcon class="coin" />{{ name.includes('of') ? '+' : '' }}{{ formatCoins(coins) }}<span class="hidden"> coins</span></b>
         </li>
       </ul>
-      <p class="small">Your first finished round of the day with each friend pays coins.</p>
+      <p class="small">You can earn coins once a day with each friend.</p>
     </section>
     <p v-if="loading.errors.form" class="error" role="alert">{{ loading.errors.form }}</p>
     <div v-if="loading.done && !rivals.length" class="empty">

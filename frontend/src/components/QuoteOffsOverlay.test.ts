@@ -312,7 +312,7 @@ it('says how long the friend has when only the user has played', async () => {
 
 it('says before the start when there are no more coins today', async () => {
   progress.current = null
-  const note = 'You two have already earned your coins today.'
+  const note = 'You have already earned your coins with Jonas today.'
   expect((await open(3)).page.text()).not.toContain(note)
   isPaidToday = true
   expect((await open(3)).page.text()).toContain(note)
