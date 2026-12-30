@@ -12,6 +12,7 @@ import {
 import { isVisible } from '../../../shared/text.ts'
 import type { Wish } from '../../../shared/wishes.ts'
 import { addBook, isbnText, loadCover } from '../books.ts'
+import { useFoundWishes } from '../foundWishes.ts'
 import { roomCheck } from '../room.ts'
 import { useSending } from '../sending.ts'
 import { addWish } from '../wishes.ts'
@@ -46,6 +47,7 @@ const title = computed(() => {
 })
 const isForm = computed(() => step.value !== 'search' && step.value !== 'scan')
 
+const wishes = useFoundWishes()
 const searchText = ref('')
 const noDetails = { title: '', author: '', isbn: '', pages: '' }
 /** The result that the user has clicked, and its details as the user has changed them. */
@@ -151,7 +153,8 @@ const adding = reactive(
     const errors =
       list.value === 'shelf'
         ? await addBook({ ...book, ...own.value }, (added) => (isClosed ? addLate?.(added) : emit('added', added)))
-        : await addWish(book, (wish) => emit('wished', wish))
+        : // The same book may still be on its way there or away from there.
+          await wishes.settled().then(() => addWish(book, (wish) => emit('wished', wish)))
     const isInFields = errors && (errors.title || errors.author || errors.isbn || errors.pages)
     if (isInFields && step.value === 'details') step.value = 'edit'
     return errors
@@ -176,7 +179,14 @@ const pagesText = computed(() => {
     @back="goBack"
   >
     <!-- Stays in the page, so that the results are still there on the way back. -->
-    <BookSearch v-show="step === 'search'" ref="search" v-model="searchText" @choose="choose" @scan="show('scan')" />
+    <BookSearch
+      v-show="step === 'search'"
+      ref="search"
+      v-model="searchText"
+      :wishes="wishes"
+      @choose="choose"
+      @scan="show('scan')"
+    />
     <BarcodeScanner v-if="step === 'scan'" @found="searchScanned" @type="typeIsbn" />
 
     <form v-if="isForm" :id="formId" ref="form" class="book" novalidate @submit.prevent="adding.send">

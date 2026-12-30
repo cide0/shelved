@@ -3,14 +3,18 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { readIsbn, type FoundBook } from '../../../shared/books.ts'
 import { loadCovers, searchBooks } from '../books.ts'
 import { canScan } from '../device.ts'
+import { gift, type FoundWishes } from '../foundWishes.ts'
 import BookCover from './BookCover.vue'
+import BookLabel from './BookLabel.vue'
 import GoogleLink from './GoogleLink.vue'
 import GoogleNote from './GoogleNote.vue'
 import IconButton from './IconButton.vue'
 import InputField from './InputField.vue'
 import SearchIcon from './SearchIcon.vue'
 import SearchingIcon from './SearchingIcon.vue'
+import SwipeRow from './SwipeRow.vue'
 
+const { wishes } = defineProps<{ wishes: FoundWishes }>()
 const emit = defineEmits<{ choose: [book: FoundBook]; scan: [] }>()
 const text = defineModel<string>({ required: true })
 
@@ -57,6 +61,7 @@ function reset() {
   opened.value = []
   status.value = ''
   error.value = undefined
+  wishes.forgetErrors()
 }
 onUnmounted(reset)
 
@@ -103,6 +108,7 @@ async function search(openSingle = false) {
     searched = ''
     return
   }
+  if (books.value.length) void wishes.load()
   if (openSingle && books.value.length === 1) emit('choose', books.value[0]!)
   // The results do not wait for their covers.
   const isbns = books.value.flatMap(({ isbn, coverUrl }) => (isbn && !coverUrl ? [isbn] : []))
@@ -163,18 +169,23 @@ const facts = ({ year, pages }: FoundBook) =>
       <h3 v-if="books !== fromGoogle" class="library">{{ name }}</h3>
       <ul :aria-label="name">
         <li v-for="(book, index) in opened.includes(service) ? books : books.slice(0, firstBooks)" :key="index">
-          <button type="button" @click="emit('choose', book)">
-            <span class="picture">
-              <!-- With its own key, as it would keep the cover of the book that was here before. -->
-              <BookCover :key="book.googleId ?? book.isbn ?? index" :title="book.title" :url="book.coverUrl" />
-            </span>
-            <span class="text">
-              <strong>{{ book.title }}</strong>
-              <span v-if="book.author" class="author">{{ book.author }}</span>
-              <small v-if="facts(book) || book.googleId">{{ facts(book) }}</small>
-            </span>
-          </button>
-          <GoogleLink v-if="book.googleId" :id="book.googleId" :title="book.title" />
+          <!-- On phones, dragging a book puts it on the wishlist or takes it off. -->
+          <SwipeRow v-bind="wishes.swipes(book)">
+            <button type="button" @click="emit('choose', book)">
+              <span class="picture">
+                <!-- With its own key, as it would keep the cover of the book that was here before. -->
+                <BookCover :key="book.googleId ?? book.isbn ?? index" :title="book.title" :url="book.coverUrl" />
+              </span>
+              <span class="text">
+                <strong>{{ book.title }}</strong>
+                <span v-if="book.author" class="author">{{ book.author }}</span>
+                <BookLabel v-if="wishes.has(book)" class="wished" text="On your wishlist" :icon="gift" />
+                <small v-if="facts(book) || book.googleId">{{ facts(book) }}</small>
+              </span>
+            </button>
+            <GoogleLink v-if="book.googleId" :id="book.googleId" :title="book.title" />
+          </SwipeRow>
+          <p v-if="wishes.errorOf(book)" class="error" role="alert">{{ wishes.errorOf(book) }}</p>
         </li>
       </ul>
       <button
@@ -327,11 +338,7 @@ ul {
   list-style: none;
 }
 
-li {
-  position: relative;
-}
-
-li > button,
+li button,
 .more {
   padding: 8px;
   border: 0;
@@ -345,7 +352,7 @@ li > button,
   transition: background-color 0.15s;
 }
 
-li > button {
+li button {
   display: flex;
   width: 100%;
   gap: 16px;
@@ -360,19 +367,19 @@ li > button {
   font-weight: 600;
 }
 
-li > button:active,
+li button:active,
 .more:active {
   background: var(--color-surface-hover);
 }
 
 @media (hover: hover) {
-  li > button:hover,
+  li button:hover,
   .more:hover {
     background: var(--color-surface-raised);
   }
 }
 
-li > button:focus-visible,
+li button:focus-visible,
 .more:focus-visible {
   outline-offset: -2px;
 }
@@ -403,18 +410,31 @@ small {
   font-size: 0.875rem;
 }
 
+.wished {
+  margin: 6px 0 4px;
+  justify-self: start;
+}
+
+/* Below the text of the book. */
+li .error {
+  margin: 0;
+  padding: 0 8px 8px 72px;
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+
 /* The link to Google is at the end of the line with the year and the pages, which is always the last one. */
-li > a {
+li a {
   position: absolute;
   right: 8px;
   bottom: 1px;
 }
 
-li:has(> a) .text {
+li:has(a) .text {
   align-content: end;
 }
 
-li:has(> a) small {
+li:has(a) small {
   height: 28px;
   padding-right: 100px;
   line-height: 28px;
@@ -423,7 +443,7 @@ li:has(> a) small {
 /* Without enough space, the year and the pages are below each other. The link is as high as both lines, so
    that it covers no other text. */
 @container (max-width: 310px) {
-  li:has(> a) small {
+  li:has(a) small {
     display: grid;
     height: auto;
     min-height: 38px;

@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { maxBooks } from '../../shared/books.ts'
 import { plainShelf } from '../../shared/shelf.ts'
-import { maxWishes, type Wish } from '../../shared/wishes.ts'
+import { maxWishes, type OwnWish } from '../../shared/wishes.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
 import { findCover } from './covers.ts'
@@ -76,7 +76,7 @@ const automatic = {
 }
 const add = (fields: object = {}, who = mira) => send('POST', 'wishlist', { ...form, ...fields }, who)
 const addId = async (fields?: object, who?: typeof mira): Promise<number> => (await add(fields, who)).body.id
-const list = async (who = mira): Promise<Wish[]> => (await send('GET', 'wishlist', undefined, who)).body
+const list = async (who = mira): Promise<OwnWish[]> => (await send('GET', 'wishlist', undefined, who)).body
 const gone = { status: 404, body: { errors: { form: 'This book is no longer on your wishlist.' } } }
 
 describe('adding a wish', () => {
@@ -94,7 +94,7 @@ describe('adding a wish', () => {
       ...automatic,
     })
     expect(findCover).toHaveBeenCalledWith('9783522202107', null)
-    expect(await list()).toEqual([body])
+    expect(await list()).toEqual([{ ...body, isbn: '9783522202107' }])
     const [saved] = await db.select().from(wishes)
     expect(saved).toMatchObject({ ownerId: mira.id, isbn: '9783522202107', spineColor: '#A31C0E', amazonLink: null, thaliaLink: null })
     expect(await db.$count(books)).toBe(0)
@@ -161,12 +161,14 @@ describe('a wishlist', () => {
   const missing = { status: 404, body: { errors: { shelf: 'You can only visit the shelves of your friends.' } } }
   const visit = (id: unknown, who: typeof mira) => send('GET', `shelves/${id}/wishlist`, undefined, who)
 
-  it('can be read by its owner and by friends, who see the same', async () => {
+  it('can be read by its owner and by friends, who see the same without the ISBN', async () => {
     await addId()
     const own = await list()
-    expect(await visit(mira.id, jonas)).toEqual({ status: 200, body: own })
-    expect(await visit(mira.id, mira)).toEqual({ status: 200, body: own })
-    expect(Object.keys(own[0]!).sort()).toEqual(['amazon', 'author', 'coverUrl', 'googleId', 'id', 'pages', 'thalia', 'title'])
+    const [{ isbn, ...wish }] = own as [OwnWish]
+    expect(isbn).toBe('9783522202107')
+    expect(await visit(mira.id, jonas)).toEqual({ status: 200, body: [wish] })
+    expect(await visit(mira.id, mira)).toEqual({ status: 200, body: [wish] })
+    expect(Object.keys(wish).sort()).toEqual(['amazon', 'author', 'coverUrl', 'googleId', 'id', 'pages', 'thalia', 'title'])
     expect(await list(jonas)).toEqual([])
   })
 

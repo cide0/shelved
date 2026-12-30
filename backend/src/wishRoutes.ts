@@ -6,7 +6,7 @@ import { readDetails, readId, textOf, type Unknown } from './bookRoutes.ts'
 import { findCover } from './covers.ts'
 import type { Database } from './database.ts'
 import { automaticLinks, readLink } from './shops.ts'
-import { addWish, deleteWish, findWish, listWishes, saveLinks, shelveWish } from './wishes.ts'
+import { addWish, deleteWish, findWish, listOwnWishes, saveLinks, shelveWish } from './wishes.ts'
 
 const notFound: { errors: FormErrors } = { errors: { form: 'This book is no longer on your wishlist.' } }
 
@@ -15,7 +15,7 @@ export function wishRoutes(db: Database): Router {
   const router = Router()
 
   router.get('/', async (_request, response) => {
-    response.json(await listWishes(db, response.locals.user!.id))
+    response.json(await listOwnWishes(db, response.locals.user!.id))
   })
 
   router.post('/', async (request, response) => {

@@ -10,6 +10,11 @@ export interface Wish extends Omit<BookDetails, 'isbn'> {
   thalia: string
 }
 
+/** On the user's own wishlist, where the ISBN tells editions apart that are the same otherwise. */
+export interface OwnWish extends Wish {
+  isbn: string | null
+}
+
 /** The form for both links, as it was typed in. An empty text brings the automatic link back. */
 export type LinksForm = Pick<Wish, 'amazon' | 'thalia'>
 

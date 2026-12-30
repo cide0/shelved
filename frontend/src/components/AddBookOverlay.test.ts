@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FoundBook } from '../../../shared/books.ts'
 import AddBookOverlay from './AddBookOverlay.vue'
 import BarcodeScanner from './BarcodeScanner.vue'
+import SwipeRow from './SwipeRow.vue'
 import { addDialogs } from './testDialog.ts'
 
 enableAutoUnmount(afterEach)
@@ -34,7 +35,7 @@ const results = (books: FoundBook[], incomplete = false) => () => Response.json(
 
 const fetchMock = vi.fn<typeof fetch>(async (path, options) => {
   const address = new URL(path as string, 'http://localhost')
-  const call = options?.method === 'POST' ? 'add' : (address.pathname.split('/').at(-1) as keyof typeof answers)
+  const call = options?.method ? 'add' : (address.pathname.split('/').at(-1) as keyof typeof answers)
   return answers[call](address, options)
 })
 const calls = (path: string) =>
@@ -83,7 +84,7 @@ function open(props = {}) {
     input,
     search,
     title: () => page.get('h2').text(),
-    list: () => visible('li > button'),
+    list: () => visible('li button'),
     status: () => visible('[role="status"]').map((found) => found.text()).filter(Boolean).join(' '),
     errors: () => visible('[role="alert"]').map((found) => found.text()),
     click: async (name: string) => {
@@ -98,7 +99,7 @@ function open(props = {}) {
       await flushPromises()
     },
     choose: async (index = 0) => {
-      const chosen = visible('li > button')[index]!
+      const chosen = visible('li button')[index]!
       chosen.element.focus()
       await chosen.trigger('click')
       await flushPromises()
@@ -1024,5 +1025,61 @@ describe('the switch between shelf and wishlist', () => {
     await choose(overlay, 'wishlist')
     expect(overlay.errors()).toEqual([])
     expect(overlay.button('Add to wishlist').element.disabled).toBe(false)
+  })
+})
+
+describe('dragging a found book', () => {
+  const rows = ({ page }: ReturnType<typeof open>) => page.findAllComponents(SwipeRow)
+  const label = 'On your wishlist'
+
+  it('puts it on the wishlist and takes it off, and the search stays as it is', async () => {
+    answers.search = results([hailMary, momo])
+    answers.add = () => Response.json({ id: 7 }, { status: 201 })
+    const overlay = open()
+    await overlay.type('momo')
+    expect(rows(overlay).map((row) => row.text().includes(label))).toEqual([false, false])
+    rows(overlay)[1]!.props('right')!.run()
+    await flushPromises()
+    expect(fetchMock.mock.lastCall![0]).toBe('/api/wishlist')
+    expect(overlay.sent()).toEqual({ title: 'Momo', author: 'Michael Ende', isbn: '9783522202107', pages: '304', googleId: null })
+    expect(rows(overlay).map((row) => row.text().includes(label))).toEqual([false, true])
+    expect([overlay.title(), overlay.search.element.value, overlay.list().length]).toEqual(['Add a book', 'momo', 2])
+    expect(overlay.page.emitted()).not.toHaveProperty('wished')
+    // The link moves with the row.
+    expect(rows(overlay)[0]!.find('a').exists()).toBe(true)
+
+    rows(overlay)[1]!.props('left')!.run()
+    await flushPromises()
+    expect(fetchMock.mock.lastCall![0]).toBe('/api/wishlist/7')
+    expect(overlay.page.text()).not.toContain(label)
+  })
+
+  it('shows what is wrong in the row until the next search', async () => {
+    answers.add = () => Response.json({ errors: { form: 'Your wishlist is full.' } }, { status: 409 })
+    const overlay = open()
+    await overlay.type('momo')
+    rows(overlay)[0]!.props('right')!.run()
+    await flushPromises()
+    expect(overlay.page.get('li [role="alert"]').text()).toBe('Your wishlist is full.')
+    expect(overlay.page.text()).not.toContain(label)
+    await overlay.type('momo ende')
+    expect(overlay.errors()).toEqual([])
+  })
+
+  it('is over before the same book is added in the normal way', async () => {
+    let finish = (_response: Response) => {}
+    answers.add = () => new Promise((resolve) => (finish = resolve))
+    const overlay = open()
+    await overlay.type('momo')
+    rows(overlay)[0]!.props('right')!.run()
+    await overlay.choose()
+    await overlay.page.get('input[value="wishlist"]').setValue()
+    await overlay.page.get('form.book').trigger('submit')
+    await flushPromises()
+    const added = () => fetchMock.mock.calls.filter(([, options]) => options?.method === 'POST')
+    expect(added()).toHaveLength(1)
+    finish(Response.json({ id: 7 }, { status: 201 }))
+    await flushPromises()
+    expect(added()).toHaveLength(2)
   })
 })

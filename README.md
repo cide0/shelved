@@ -73,6 +73,7 @@ The round button with the plus in the menu bar adds a book to your shelf or to y
   - If both have the same edition, you see it once. Only if Google Books doesn't know the number of pages, but the library does, it is in both parts.
   - A part in which nothing fits is left out. If one of the two is slow or can't be reached, you only see the books of the other one. Press Enter to ask both again.
   - An ISBN works with 10 or 13 digits, with or without hyphens. If a digit is wrong, a short red text tells you so.
+  - Books that are already on your wishlist have the label "On your wishlist".
 - **Scan the barcode:** On phones, the round button next to the search field opens your camera. Hold the barcode on the back of the book inside the purple frame. As soon as the app has read the ISBN, the camera stops and the search starts.
   - If there is exactly one result, you see its details right away, and the arrow at the top left leads to the search. Otherwise you see the list. If nothing is found, "Type it in" opens the fields with the ISBN already filled in.
   - Only the barcode with the ISBN counts, which starts with 978 or 979. If the camera only sees others for a while, such as the one with the price, a short text tells you so.
@@ -82,6 +83,7 @@ The round button with the plus in the menu bar adds a book to your shelf or to y
 - **Add this book:** Click a result to see its details, and "Add to shelf" or "Add to wishlist" to add it. With "Edit" you can change the title, the author, the ISBN and the number of pages first.
   - If you enter the ISBN of another book, the cover changes with it, and the link to the old book at Google Books disappears.
   - The arrow at the top left leads back to your results.
+- **Drag a result:** On phones, drag a book to the right to put it on your wishlist, and to the left to take it off again. The search stays open, so you can add several books. If something can't be saved, for example because your wishlist is full, a red text below the book says so.
 - **Type in a book:** "Type it in" lets you enter a book yourself. Title and author are required, the ISBN and the pages are not. If you searched for an ISBN, it is already filled in. It goes away when you search for something else, unless you changed it.
 - **Shelf or wishlist:** The switch below the details decides where the book goes. It starts with "Shelf". For the wishlist, there are no own details to fill in, and your wishlist opens afterwards with the new book at the top.
 - **Your own details:** For each book on your shelf, you can save if you own it, if you are currently reading it or want to read it, how many times you have read it (up to 99), a rating with 1 to 5 stars and a comment with up to 500 characters. All of them are optional.

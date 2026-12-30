@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { noOwnDetails, type Book, type BookDetails } from '../../shared/books.ts'
-import { maxWishes, type Wish } from '../../shared/wishes.ts'
+import { maxWishes, type OwnWish, type Wish } from '../../shared/wishes.ts'
 import { insertBook, lockUser, lookOf } from './books.ts'
 import type { FoundCover } from './covers.ts'
 import type { Database } from './database.ts'
@@ -14,11 +14,15 @@ function show(wish: typeof wishes.$inferSelect): Wish {
   return { id, title, author, pages, coverUrl, googleId, amazon: amazonLink ?? amazon, thalia: thaliaLink ?? thalia }
 }
 
-/** The wishlist of a user, with the newest books at the top. */
-export async function listWishes(db: Database, owner: number): Promise<Wish[]> {
-  const list = await db.select().from(wishes).where(eq(wishes.ownerId, owner)).orderBy(desc(wishes.id))
-  return list.map(show)
-}
+/** With the newest books at the top. */
+const findWishes = (db: Database, owner: number) =>
+  db.select().from(wishes).where(eq(wishes.ownerId, owner)).orderBy(desc(wishes.id))
+
+/** The wishlist of a user, as their friends get it. */
+export const listWishes = async (db: Database, owner: number): Promise<Wish[]> => (await findWishes(db, owner)).map(show)
+
+export const listOwnWishes = async (db: Database, owner: number): Promise<OwnWish[]> =>
+  (await findWishes(db, owner)).map((wish) => ({ ...show(wish), isbn: wish.isbn }))
 
 /**
  * Expects details without problems. A book that is already there isn't added again, as somebody may click twice while its
