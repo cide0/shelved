@@ -1223,7 +1223,6 @@ path {
   top: calc(20px - var(--below));
   left: 24px;
   max-width: 160px;
-  align-items: start;
   text-align: left;
 }
 

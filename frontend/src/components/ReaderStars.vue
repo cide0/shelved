@@ -36,12 +36,13 @@ const readers = computed(() => `${rating.count.toLocaleString('en')} ${rating.co
 }
 
 /*
- * The middle of the star, 11.6 of 24 from its top, is at half the height of the digits. It stands on their baseline, and
- * its margin keeps it from making the line taller.
+ * The star looks level when most of its yellow is, and that is below the middle of its box, as it gets wider towards its
+ * legs: 12.5 of 24 from the top is at half the height of the digits. The star stands on their baseline, and whole pixels
+ * keep it from being rounded in another direction than the text. Its margin keeps it from making the line taller.
  */
 .star {
   position: relative;
-  top: calc(16px * (24 - 11.6) / 24 - 0.5cap);
+  top: round(16px * (24 - 12.5) / 24 - 0.5cap, 1px);
   flex: none;
   margin-top: -4px;
   color: var(--color-badge);
