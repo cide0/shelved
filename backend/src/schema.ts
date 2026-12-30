@@ -416,6 +416,9 @@ export const quoteOffs = pgTable(
     opponentScore: integer('opponent_score'),
     challengerCoins: integer('challenger_coins'),
     opponentCoins: integer('opponent_coins'),
+    // Whether they have seen the result. Only then they get their coins.
+    challengerSeen: boolean('challenger_seen').notNull().default(false),
+    opponentSeen: boolean('opponent_seen').notNull().default(false),
     // The day it was paid for. Only the first round of a day is.
     paidOn: date('paid_on'),
   },

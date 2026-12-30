@@ -31,7 +31,7 @@ export interface GuessedQuote {
 export interface QuoteOffResult {
   own: number
   theirs: number
-  /** What the user got for it. */
+  /** What the user gets for it, as soon as they see the result. */
   coins: number
   /** Whether it was the first round of these two on its day. All others pay nothing. */
   isPaid: boolean
@@ -68,8 +68,8 @@ export interface Rival {
   missing: string | null
   /** Whether a round has already paid coins today. */
   isPaidToday: boolean
-  /** The last finished round. */
-  last: { id: number; own: number; theirs: number } | null
+  /** The last finished round, or an older one if the user hasn't seen its result yet. They get their coins with it. */
+  last: { id: number; own: number; theirs: number; isSeen: boolean } | null
 }
 
 export interface Score {

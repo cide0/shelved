@@ -85,6 +85,7 @@ const next = (who: typeof mira, id: number) => send(who, 'POST', `quote-offs/${i
 const reply = (who: typeof mira, id: number, quote: number, book: number | null) =>
   send(who, 'POST', `quote-offs/${id}/answer`, { quote, book })
 const view = (who: typeof mira, id: number) => send(who, 'GET', `quote-offs/${id}`)
+const see = (who: typeof mira, id: number) => send(who, 'POST', `quote-offs/${id}/seen`)
 const accept = (who: typeof mira, id: number) => send(who, 'POST', `quote-offs/${id}/accept`)
 const decline = (who: typeof mira, id: number) => send(who, 'DELETE', `quote-offs/${id}/invitation`)
 const rivals = async (who: typeof mira) => (await send(who, 'GET', 'quote-offs?zone=Europe/Berlin')).body
@@ -110,6 +111,7 @@ async function playRound(challenger: typeof mira, opponent: typeof mira, right: 
   await play(challenger, id, right[0])
   await accept(opponent, id)
   await play(opponent, id, right[1])
+  for (const player of [challenger, opponent]) await see(player, id)
   return id
 }
 
@@ -194,10 +196,14 @@ describe('a round', () => {
       expect([chosen === right, theirs === right]).toEqual([i < 4, i < 2])
       expect(result.books[right]).toBeDefined()
     }
+    // Only the one who sees the result is paid.
+    expect([await coinsOf(mira), await coinsOf(jonas)]).toEqual([1000, 1000])
+    await see(mira, id)
     expect([await coinsOf(mira), await coinsOf(jonas)]).toEqual([2000, 1000])
     expect((await newsOf(mira))[0]).toMatchObject({ kind: 'quote_off_finished', quoteOff: { id, own: 4, theirs: 2 } })
     expect(await newsOf(jonas)).toEqual([])
-    expect(await rivalOf(jonas, mira)).toMatchObject({ round: null, isPaidToday: true, last: { id, own: 2, theirs: 4 } })
+    expect(await rivalOf(jonas, mira)).toMatchObject({ round: null, isPaidToday: true, last: { id, own: 2, theirs: 4, isSeen: false } })
+    expect((await rivalOf(mira, jonas)).last).toEqual({ id, own: 4, theirs: 2, isSeen: true })
   })
 
   it.each([
@@ -383,8 +389,77 @@ describe('an invitation', () => {
     // Two at the same time only pay once.
     await Promise.all([settleRounds(db), settleRounds(db)])
     expect(await roundOf(id)).toMatchObject({ state: 'finished', challengerScore: 6, opponentScore: 1 })
-    expect(await coinsOf(mira)).toBe(2500)
     expect([await kindsOf(mira), await kindsOf(jonas)]).toEqual([['quote_off_finished'], ['quote_off_finished']])
+    expect(await coinsOf(mira)).toBe(1000)
+    await see(mira, id)
+    expect(await coinsOf(mira)).toBe(2500)
+  })
+})
+
+describe('the coins', () => {
+  /** A tie with 6 of 6 for both, so that everybody has 1,000 coins waiting. */
+  async function playUnseen(): Promise<number> {
+    const { id } = (await start(mira, jonas)).body
+    await play(mira, id, 6)
+    await accept(jonas, id)
+    await play(jonas, id, 6)
+    return id
+  }
+  const bothCoins = async () => [await coinsOf(mira), await coinsOf(jonas)]
+
+  it('are paid once to each player, when they see the result', async () => {
+    const id = await playUnseen()
+    // The result is loaded before it is shown.
+    await view(mira, id)
+    expect(await bothCoins()).toEqual([1000, 1000])
+    const answers = await Promise.all([see(jonas, id), see(jonas, id), see(jonas, id)])
+    expect(answers.map(({ status }) => status)).toEqual([204, 204, 204])
+    expect(await bothCoins()).toEqual([1000, 2000])
+    await see(mira, id)
+    await see(mira, id)
+    expect(await bothCoins()).toEqual([2000, 2000])
+    // The number stays in the result.
+    expect((await view(mira, id)).body.result.coins).toBe(1000)
+  })
+
+  it('are not paid before the end, or to somebody else', async () => {
+    const { id } = (await start(mira, jonas)).body
+    expect(await see(mira, id)).toEqual(gone)
+    await play(mira, id, 6)
+    expect([await see(mira, id), await see(jonas, id)]).toEqual([gone, gone])
+    await accept(jonas, id)
+    await play(jonas, id, 6)
+    expect(await see(leni, id)).toEqual(gone)
+    expect(await see(mira, 99_999)).toEqual(gone)
+    expect([await coinsOf(leni), ...(await bothCoins())]).toEqual([1000, 1000, 1000])
+  })
+
+  it('stay in the list until the result was seen, also when there are newer rounds', async () => {
+    const id = await playUnseen()
+    await see(mira, id)
+    const newer = await playRound(mira, jonas, [3, 1])
+    expect((await rivalOf(jonas, mira)).last).toEqual({ id, own: 6, theirs: 6, isSeen: false })
+    expect((await rivalOf(mira, jonas)).last).toEqual({ id: newer, own: 3, theirs: 1, isSeen: true })
+    await see(jonas, id)
+    expect((await rivalOf(jonas, mira)).last).toEqual({ id: newer, own: 1, theirs: 3, isSeen: true })
+  })
+
+  it('that are still waiting are paid when the friendship ends, and never again', async () => {
+    const id = await playUnseen()
+    await see(mira, id)
+    await removeFriend(db, jonas.id, mira.id)
+    expect(await bothCoins()).toEqual([2000, 2000])
+    for (const who of [mira, jonas]) expect((await see(who, id)).status).toBe(204)
+    expect(await bothCoins()).toEqual([2000, 2000])
+  })
+
+  it('that are still waiting are paid to those who remain when an account is deleted', async () => {
+    const id = await playUnseen()
+    await deleteUser(db, mira.id)
+    expect(await coinsOf(jonas)).toBe(2000)
+    // The friend is gone, but not the round.
+    expect((await see(jonas, id)).status).toBe(204)
+    expect(await coinsOf(jonas)).toBe(2000)
   })
 })
 

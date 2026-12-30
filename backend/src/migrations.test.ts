@@ -299,3 +299,21 @@ it('no longer says that somebody wants to read a book they have already read', a
     { reading: 'now', times_read: 1 },
   ])
 }, 20_000)
+
+it('pays nothing again for quote offs that were finished before the result had to be seen', async () => {
+  const db = await migrateFrom(29, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code) values ('mira', 'x', 'ABCDEFGH'), ('jonas', 'x', 'ABCDEFGJ')`)
+    await db.execute(sql`
+      insert into quote_offs (challenger_id, opponent_id, state, quotes, books, expires_at, zone)
+      select 1, 2, state, '[]', '[]', now(), 'UTC'
+      from (values (1, 'finished'), (2, 'ended'), (3, 'accepted'), (4, 'finished')) as v (n, state) order by n`)
+  })
+  const { rows } = await db.execute(sql`select state, challenger_seen, opponent_seen from quote_offs order by id`)
+  expect(rows).toEqual(
+    ['finished', 'ended', 'accepted', 'finished'].map((state) => {
+      const isSeen = state === 'finished'
+      return { state, challenger_seen: isSeen, opponent_seen: isSeen }
+    }),
+  )
+}, 20_000)

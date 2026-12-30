@@ -4,7 +4,7 @@ import { quotesPerRound } from '../../shared/quoteOffs.ts'
 import { isId, readId } from './bookRoutes.ts'
 import type { Database } from './database.ts'
 import { zoneOrUtc } from './days.ts'
-import { acceptInvitation, answer, askNext, challenge, declineInvitation, findRound, listLeaders, listRivals } from './quoteOffs.ts'
+import { acceptInvitation, answer, askNext, challenge, declineInvitation, findRound, listLeaders, listRivals, seeResult } from './quoteOffs.ts'
 
 const notValid: { errors: FormErrors } = { errors: { form: 'This request is not valid.' } }
 const gone: { errors: FormErrors } = { errors: { form: 'This round is no longer there.' } }
@@ -53,6 +53,12 @@ export function quoteOffRoutes(db: Database): Router {
     }
     const progress = await answer(db, response.locals.user!.id, Number(request.params.id), quote, book)
     response.status(progress ? 200 : 404).json(progress ?? gone)
+  })
+
+  // Only the browser knows when the result is really on the screen, as it is loaded earlier.
+  router.post('/:id/seen', async (request, response) => {
+    if (await seeResult(db, response.locals.user!.id, Number(request.params.id))) return void response.sendStatus(204)
+    response.status(404).json(gone)
   })
 
   router.post('/:id/accept', async (request, response) => {

@@ -25,7 +25,7 @@ useLoadingAgain(load)
 
 /** Those that wait for the user come first. All others stay from A to Z. */
 const sorted = computed(() => {
-  const isWaiting = ({ round }: Rival) => round?.state === 'play' || round?.state === 'invited'
+  const isWaiting = ({ round, last }: Rival) => round?.state === 'play' || round?.state === 'invited' || last?.isSeen === false
   return [...rivals.value.filter(isWaiting), ...rivals.value.filter((rival) => !isWaiting(rival))]
 })
 

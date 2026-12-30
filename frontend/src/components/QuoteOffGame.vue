@@ -5,7 +5,7 @@ import type { Person } from '../../../shared/friends.ts'
 import { quotesPerRound, secondsPerQuote, type Progress, type QuoteOff } from '../../../shared/quoteOffs.ts'
 import { isPhone } from '../device.ts'
 import { textMatches, wordsOf } from '../matching.ts'
-import { answerQuote, askNext, challengeFriend } from '../quoteOffs.ts'
+import { answerQuote, askNext, challengeFriend, seeResult } from '../quoteOffs.ts'
 import { useDoubleClicks } from '../removing.ts'
 import { useSending } from '../sending.ts'
 import AppButton from './AppButton.vue'
@@ -122,6 +122,12 @@ watch(
   { immediate: true },
 )
 if (round) startTime(round)
+// Not together with the last answer, after which the user still sees the right book.
+watch(
+  () => isOver.value && progress.value?.state === 'finished',
+  (isShown) => isShown && void seeResult(progress.value!.id),
+  { immediate: true },
+)
 
 async function finish() {
   isOver.value = true

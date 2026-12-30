@@ -17,9 +17,12 @@ export const challengeFriend = (friend: number, use: (round: QuoteOff) => void) 
 export const askNext = (id: number, use: (progress: Progress) => void) =>
   call(`/quote-offs/${id}/next`, { method: 'POST' }, use)
 
-/** Without a book, the time was over. The last answer of a round may pay coins. */
+/** Without a book, the time was over. */
 export const answerQuote = (id: number, quote: number, book: number | null, use: (progress: Progress) => void) =>
-  earning(call(`/quote-offs/${id}/answer`, json('POST', { quote, book }), use))
+  call(`/quote-offs/${id}/answer`, json('POST', { quote, book }), use)
+
+/** For the moment in which the result appears. The first time, it pays the coins. */
+export const seeResult = (id: number) => earning(call(`/quote-offs/${id}/seen`, { method: 'POST' }))
 
 export const acceptInvitation = (id: number, use?: (round: QuoteOff) => void) =>
   call(`/quote-offs/${id}/accept`, { method: 'POST' }, use)

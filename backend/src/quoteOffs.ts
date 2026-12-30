@@ -47,6 +47,8 @@ const isBetween = (a: number, b: number) =>
     and(eq(quoteOffs.challengerId, b), eq(quoteOffs.opponentId, a)),
   )
 const isWith = (user: number) => or(eq(quoteOffs.challengerId, user), eq(quoteOffs.opponentId, user))
+/** Finished rounds that somebody hasn't seen the result of, and so hasn't got their coins for. */
+const isUnseen = and(eq(quoteOffs.state, 'finished'), or(eq(quoteOffs.challengerSeen, false), eq(quoteOffs.opponentSeen, false)))
 
 // ---- Picking the quotes ----
 
@@ -224,7 +226,7 @@ async function end(tx: Database, round: Round): Promise<Round> {
   return save(tx, round, { state: 'ended', askedAt: null, books: [], challengerAnswers: [], opponentAnswers: [] })
 }
 
-/** Both have played, or the time for it is over. */
+/** Both have played, or the time for it is over. It says what they get, but they are only paid with `payOut`. */
 async function finish(tx: Database, round: Round, tellBoth: boolean): Promise<Round> {
   const [challenger, opponent] = [round.challengerId!, round.opponentId!]
   const scores = [countRight(round, round.challengerAnswers), countRight(round, round.opponentAnswers)] as const
@@ -235,8 +237,6 @@ async function finish(tx: Database, round: Round, tellBoth: boolean): Promise<Ro
   const coinsFor = (own: number, theirs: number) =>
     !isPaid ? 0 : (own > theirs ? rewards.win : own === theirs ? rewards.tie : 0) + (own === quotesPerRound ? rewards.perfect : 0)
   const coins = [coinsFor(scores[0], scores[1]), coinsFor(scores[1], scores[0])] as const
-  if (coins[0]) await pay(tx, challenger, coins[0])
-  if (coins[1]) await pay(tx, opponent, coins[1])
 
   // Only the books that the result shows.
   const used = [...new Set([...round.quotes.map(({ book }) => book), ...round.challengerAnswers, ...round.opponentAnswers])]
@@ -261,6 +261,17 @@ async function finish(tx: Database, round: Round, tellBoth: boolean): Promise<Ro
   if (tellBoth) await notify(tx, { ...about, userId: opponent, personId: challenger })
   else tell(tx, opponent)
   return finished
+}
+
+/** Pays what a player gets for a finished round, but only once. Expects that the player and then the round are locked. */
+async function payOut(tx: Database, round: Round, role: Role): Promise<void> {
+  const player = round[`${role}Id`]
+  if (round.state !== 'finished' || !player || round[`${role}Seen`]) return
+  const coins = round[`${role}Coins`]
+  if (coins) await pay(tx, player, coins)
+  await save(tx, round, { [`${role}Seen`]: true })
+  // The balance and the list of friends are other ones now.
+  tell(tx, player)
 }
 
 async function addAnswer(tx: Database, round: Round, book: number | null): Promise<Round> {
@@ -301,8 +312,9 @@ async function settle(tx: Database, round: Round): Promise<Round> {
 async function openRound(tx: Database, user: number, id: number): Promise<Round | undefined> {
   const [found] = await tx.select().from(quoteOffs).where(and(eq(quoteOffs.id, id), isWith(user)))
   if (!found) return
-  // Somebody whose account is gone can't be locked, but then nothing changes any more.
-  if (openStates.includes(found.state) && !(await lockPair(tx, found.challengerId!, found.opponentId!))) return
+  const areLocked = await lockPair(tx, found.challengerId ?? user, found.opponentId ?? user)
+  // Somebody whose account is gone can't be locked. Then only a finished round is still there.
+  if (openStates.includes(found.state) && !areLocked) return
   const [round] = await tx.select().from(quoteOffs).where(eq(quoteOffs.id, id)).for('update')
   return round && settle(tx, round)
 }
@@ -434,6 +446,15 @@ export const answer = (db: Database, user: number, id: number, quote: number, bo
     return showProgress(round, user)
   })
 
+/** The result is shown to the user, who gets their coins now. Can be repeated. Returns false if there is no result. */
+export const seeResult = (db: Database, user: number, id: number): Promise<boolean> =>
+  telling(db, async (tx) => {
+    const round = await openRound(tx, user, id)
+    if (round?.state !== 'finished') return false
+    await payOut(tx, round, roleOf(round, user)!)
+    return true
+  })
+
 /** Accepts an invitation. Can be repeated. Returns nothing if there is none any longer. */
 export const acceptInvitation = (db: Database, user: number, id: number): Promise<QuoteOff | undefined> =>
   telling(db, async (tx) => {
@@ -459,21 +480,36 @@ export const declineInvitation = (db: Database, user: number, id: number): Promi
 
 // ---- What others do ----
 
-/** For the end of a friendship. Expects that both are locked. */
+/**
+ * For the end of a friendship. Nothing may lead to a result any longer that they haven't seen yet, so they get their coins
+ * now. Expects that both are locked.
+ */
 export async function endRoundBetween(tx: Database, a: number, b: number): Promise<void> {
   const open = await tx.select().from(quoteOffs).where(and(isBetween(a, b), inArray(quoteOffs.state, openStates))).for('update')
   for (const round of open) await end(tx, round)
+  const unseen = await tx.select().from(quoteOffs).where(and(isBetween(a, b), isUnseen)).for('update')
+  for (const round of unseen) for (const role of ['challenger', 'opponent'] as const) await payOut(tx, round, role)
+}
+
+/** All others who may get coins from `forgetRounds`, and have to be locked for it. */
+export async function findUnpaid(tx: Database, user: number): Promise<number[]> {
+  const { challengerId, opponentId } = quoteOffs
+  const unseen = await tx.select({ challengerId, opponentId }).from(quoteOffs).where(and(isWith(user), isUnseen))
+  return unseen.flatMap((round) => [round.challengerId, round.opponentId]).filter((id) => id !== null && id !== user) as number[]
 }
 
 /**
  * Before an account is deleted. The finished rounds stay for the leaderboard of the others, but only with their scores.
- * Expects that the user is locked. Returns those whose open rounds end with it.
+ * Whoever hasn't seen a result gets their coins now. Expects that the user and those of `findUnpaid` are locked. Returns
+ * those whose open rounds end with it.
  */
 export async function forgetRounds(tx: Database, user: number): Promise<number[]> {
   const open = await tx
     .delete(quoteOffs)
     .where(and(isWith(user), ne(quoteOffs.state, 'finished')))
     .returning({ challenger: quoteOffs.challengerId, opponent: quoteOffs.opponentId })
+  const unseen = await tx.select().from(quoteOffs).where(and(isWith(user), isUnseen)).for('update')
+  for (const round of unseen) await payOut(tx, round, roleOf(round, user) === 'challenger' ? 'opponent' : 'challenger')
   // Nobody is left who could count them.
   await tx.delete(quoteOffs).where(and(isWith(user), or(isNull(quoteOffs.challengerId), isNull(quoteOffs.opponentId))))
   await tx
@@ -499,14 +535,14 @@ export async function settleRounds(db: Database): Promise<void> {
 
 // ---- The lists ----
 
-/** All friends, with the open round and the last result of each. */
+/** All friends, with the open round and the last result of each. One that the user hasn't seen yet comes first. */
 export async function listRivals(db: Database, user: number, zone: string): Promise<Rival[]> {
   const friends = await listFriends(db, user)
   if (!friends.length) return []
-  const { id, state, challengerId, opponentId, challengerScore, opponentScore, expiresAt, paidOn } = quoteOffs
+  const { id, state, challengerId, opponentId, challengerScore, opponentScore, challengerSeen, opponentSeen, expiresAt, paidOn } = quoteOffs
   const [rounds, shelves] = await Promise.all([
     db
-      .select({ id, state, challengerId, opponentId, challengerScore, opponentScore, expiresAt, paidOn })
+      .select({ id, state, challengerId, opponentId, challengerScore, opponentScore, challengerSeen, opponentSeen, expiresAt, paidOn })
       .from(quoteOffs)
       .where(and(isWith(user), ne(state, 'ended')))
       .orderBy(desc(id)),
@@ -517,7 +553,9 @@ export async function listRivals(db: Database, user: number, zone: string): Prom
     const isOwn = (round: (typeof rounds)[number]) => round.challengerId === user
     const shared = rounds.filter((round) => (isOwn(round) ? round.opponentId : round.challengerId) === person.id)
     const open = shared.find((round) => openStates.includes(round.state))
-    const last = shared.find((round) => round.state === 'finished')
+    const hasSeen = (round: (typeof rounds)[number]) => (isOwn(round) ? round.challengerSeen : round.opponentSeen)
+    const finished = shared.filter((round) => round.state === 'finished')
+    const last = finished.find((round) => !hasSeen(round)) ?? finished[0]
     const stateOf = (round: (typeof rounds)[number]) => {
       if (isOwn(round)) return round.state === 'challenging' ? 'play' : 'wait'
       return round.state === 'challenging' ? 'challenging' : round.state === 'invited' ? 'invited' : 'play'
@@ -532,6 +570,7 @@ export async function listRivals(db: Database, user: number, zone: string): Prom
             id: last.id,
             own: (isOwn(last) ? last.challengerScore : last.opponentScore)!,
             theirs: (isOwn(last) ? last.opponentScore : last.challengerScore)!,
+            isSeen: hasSeen(last),
           }
         : null,
     }

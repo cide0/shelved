@@ -47,7 +47,7 @@ beforeEach(() => {
     sent.push([options!.method!, path, body])
     if (path.endsWith('/answer')) return answer(body.book)
     if (path.endsWith('/next')) return Response.json((progress = { ...progress, current: { text: 'Another quote.', left: secondsPerQuote * 1000 } }))
-    if (path.endsWith('/invitation')) return new Response(null, { status: 204 })
+    if (path.endsWith('/invitation') || path.endsWith('/seen')) return new Response(null, { status: 204 })
     return Response.json(round())
   })
   user.value = { ...self, isAdmin: false, bookLanguage: 'en' }
@@ -239,8 +239,11 @@ it('shows the result with both answers and the coins', async () => {
   const [one, two] = page.findAll('.result li').map((row) => row.text())
   expect(one).toMatch(/You: right.*Jonas: Momo/)
   expect(two).toMatch(/You: no answer.*Jonas: right/)
+  // The coins are paid now.
+  expect(sent).toEqual([['POST', '/api/quote-offs/3/seen', undefined]])
   await click('Done')
   expect(page.get('h2').text()).toBe('Quote Offs')
+  expect(sent).toHaveLength(1)
 })
 
 it('leaves out the answers of the friend as long as the round is not finished', async () => {
@@ -262,7 +265,11 @@ it('names the right books after the last answer, when the list is another one', 
   const { page, click } = await open(3)
   await click('MomoMomo')
   expect(page.get('.choice.right').text()).toContain('Momo')
+  // The right book is not the result yet.
+  const seen = () => sent.filter(([, path]) => path === '/api/quote-offs/3/seen')
+  expect(seen()).toEqual([])
   await click('See result')
+  expect(seen()).toHaveLength(1)
   expect(page.get('.result li').text()).toMatch(/Momo.*You: right.*Jonas: Dune/)
 })
 
@@ -297,7 +304,7 @@ it('offers what is possible with each friend, and has those first who wait for t
   const until = '2027-01-04T12:00:00Z'
   rivals = [
     { person: { ...jonas, id: 1, username: 'Anna' }, ...free, missing: 'Your books need 1 more quote.' },
-    { person: { ...jonas, id: 2, username: 'Ben' }, ...free, last: { id: 5, own: 2, theirs: 4 }, isPaidToday: true },
+    { person: { ...jonas, id: 2, username: 'Ben' }, ...free, last: { id: 5, own: 2, theirs: 4, isSeen: true }, isPaidToday: true },
     { person: { ...jonas, id: 4, username: 'Cleo' }, ...free, round: { id: 6, state: 'wait', until } },
     { person: jonas, ...free, round: { id: 3, state: 'invited', until } },
   ]
@@ -372,6 +379,45 @@ it('has no search without friends to play against', async () => {
   rivals = []
   const { page } = await open()
   expect(page.find('[role="search"]').exists()).toBe(false)
+})
+
+it('offers a result that the user has not seen yet first, whatever else is going on', async () => {
+  const until = '2027-01-04T12:00:00Z'
+  const last = { id: 3, own: 4, theirs: 2, isSeen: false }
+  const person = (id: number, username: string) => ({ ...jonas, id, username })
+  rivals = [
+    { person: person(1, 'Anna'), ...free },
+    { person: person(2, 'Ben'), ...free, last, isPaidToday: true },
+    { person: person(4, 'Cleo'), ...free, last, missing: 'Your books need 1 more quote.' },
+    { person: person(5, 'Dora'), ...free, last, round: { id: 6, state: 'wait', until } },
+    { person: person(6, 'Emil'), ...free, last, round: { id: 7, state: 'invited', until } },
+  ]
+  progress = { id: 3, state: 'finished', current: null, guessed: [], result: { own: 4, theirs: 2, coins: 1000, isPaid: true } }
+  const { page, click } = await open()
+  const rows = page.findAll('.rivals li').map((row) => [
+    row.get('strong').text(),
+    row.get('p').text(),
+    ...row.findAll('button').map((button) => `${button.text().slice(0, 6)} ${button.classes().join()}`),
+  ])
+  expect(rows).toEqual([
+    ['Ben', 'Your result is ready.', 'See re accent', 'Challe outlined'],
+    ['Cleo', 'Your result is ready. Your books need 1 more quote.', 'See re accent', 'Challe outlined'],
+    ['Dora', 'Your result is ready. Waiting for Dora, until Jan\u00a04.', 'See re accent'],
+    ['Emil', 'Your result is ready. Emil challenges you. Answer until Jan\u00a04.', 'Accept accent', 'Declin outlined', 'See re outlined'],
+    ['Anna', 'No round so far.', 'Challe accent'],
+  ])
+  await click('See result')
+  expect(page.get('h3').text()).toBe('You won!')
+  expect(sent).toEqual([['POST', '/api/quote-offs/3/seen', undefined]])
+})
+
+it('pays nothing while the friend still has to play', async () => {
+  answer = () => Response.json({ ...progress, state: 'wait', current: null, guessed: [{ text: 'The first quote.', right: 0, chosen: 0 }] })
+  const { page, click } = await open(3)
+  await click('DuneDune')
+  await click('Finish')
+  expect(page.get('h3').text()).toBe('You got 1 of 6 right')
+  expect(sent.map(([, path]) => path)).toEqual(['/api/quote-offs/3/answer'])
 })
 
 it('shows the leaderboard, and how somebody did against others', async () => {
