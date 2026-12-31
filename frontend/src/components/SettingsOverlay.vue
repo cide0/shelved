@@ -134,7 +134,6 @@ async function cancel() {
       <section>
         <h3>Your usual bookmark</h3>
         <StandardBookmark />
-        <p>It sticks out of every book you’re reading, unless you choose another one in the book itself. Win more on the Wheel of Fortune.</p>
       </section>
 
       <form novalidate @submit.prevent="password.send" @input="password.done = false">
