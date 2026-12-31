@@ -23,12 +23,11 @@ const emit = defineEmits<{ close: [] }>()
     </template>
     <div class="content">
       <p>
-        You never win the same one twice,
-        and once you have all {{ exclusiveBookmarks.length }}, the “Exclusive” field gives you {{ formatCoins(allBookmarksCoins) }} coins instead.
+        You never win the same one twice, and once you have all {{ exclusiveBookmarks.length }}, the “Exclusive” field gives
+        you {{ formatCoins(allBookmarksCoins) }} coins instead.
       </p>
       <h3>Choose your usual bookmark</h3>
       <StandardBookmark all />
-      <p>It sticks out of every book you’re reading. Pull it out of an open book to choose another one just for that book.</p>
     </div>
   </AppOverlay>
 </template>
