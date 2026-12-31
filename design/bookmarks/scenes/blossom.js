@@ -1,10 +1,11 @@
 // Pale porcelain with a gold rim, and the branch of a cherry tree on it, whose blossoms are laid on petal by petal.
+// In the middle, its twigs grow around a clear place, for the number of the page.
 import { Sheet, blend, clamp, color, cover, dice, fbm, field, mix, noise, range, step, times } from '../kit.js'
 
 const gold = color('#e6b45c'), pink = color('#f7a9c0'), rose = color('#d94f7e'), pale = color('#fdeaf0'), bark = color('#5a3423'), grey = color('#8a6a58')
 const board = 'M7 40Q7 14 30 14Q53 14 53 40V236Q53 257 30 257Q7 257 7 236Z'
-const BRANCH = [[57, 262], [45, 230], [30, 206], [20, 184], [22, 160], [34, 140], [40, 118], [32, 96], [22, 76], [24, 52], [31, 32], [32, 18]]
-const TWIGS = [[[21, 178], [36, 172], [45, 160]], [[37, 133], [22, 126], [14, 114]], [[27, 86], [40, 76], [46, 62]], [[23, 60], [15, 48], [14, 36]], [[36, 217], [22, 222], [14, 234]], [[27, 42], [40, 38], [45, 30]]]
+const BRANCH = [[57, 262], [45, 230], [30, 206], [21, 186], [23, 166], [18, 148], [11.500, 132], [10.500, 112], [14, 95], [22, 78], [24, 52], [31, 32], [32, 18]]
+const TWIGS = [[[21, 178], [36, 172], [45, 160]], [[20, 153], [35, 143], [46.500, 130], [49.500, 112], [45, 95], [36, 88]], [[21, 80], [36, 76], [46, 62]], [[23, 60], [15, 48], [14, 36]], [[36, 217], [22, 222], [14, 234]], [[27, 42], [40, 38], [45, 30]]]
 
 export default function draw() {
   const sheet = new Sheet(board, 2.6)
@@ -25,12 +26,12 @@ export default function draw() {
   for (const twig of TWIGS) wood(twig, 1.3, 0.5)
   wood(BRANCH, 3.3, 1)
 
-  for (const [x, y, r, turn] of [[45, 158, 7, 10], [14, 112, 7.5, 50], [46, 60, 8, 30], [17, 184, 8, 0], [41, 122, 8.5, 20], [14, 234, 6.5, 40], [36, 208, 7, 60], [30, 140, 5.5, 15], [24, 72, 7, 66], [36, 95, 6, 33]]) blossom(sheet, x, y, r, turn, 5.2, say)
-  for (const [x, y, turn] of [[38, 168, 60], [28, 171, 20], [20, 121, -50], [33, 78, 50], [27, 226, -60], [21, 154, -40], [45, 110, 60], [15, 170, -70], [50, 236, 60]]) bud(sheet, x, y, turn)
+  for (const [x, y, r, turn] of [[45, 160, 7, 10], [46, 60, 8, 30], [17, 184, 8, 0], [14, 234, 6.5, 40], [36, 208, 7, 60], [44, 136, 8, 20], [14, 137, 7, 50], [24, 72, 7, 66], [44.5, 92, 7, 33], [15, 92, 5.5, 5], [30, 145, 5, 15]]) blossom(sheet, x, y, r, turn, 5.2, say)
+  for (const [x, y, turn] of [[38, 168, 60], [28, 171, 20], [34, 77, 50], [27, 226, -60], [26, 158, 40], [35, 87, -80], [15, 170, -70], [50, 236, 60]]) bud(sheet, x, y, turn)
   // Those at the top stick out over the edge
   for (const [x, y, r, turn, at] of [[12, 42, 9.5, 20, 5.5], [48, 40, 10, 44, 5.6], [40, 13, 11, 8, 6.2], [17, 20, 13, 30, 7], [34, 34, 13.5, 0, 8.2]]) blossom(sheet, x, y, r, turn, at, say)
   // And some petals are falling
-  for (const [x, y, turn, r] of [[16, 208, 40, 4.4], [44, 190, 130, 4.4], [31, 238, 75, 4.8], [13, 142, 200, 3.8], [47, 140, 20, 3.6], [24, 248, 160, 3.8]]) petal(sheet, x, y, turn, r, 3, 0.7)
+  for (const [x, y, turn, r] of [[16, 208, 40, 4.4], [44, 190, 130, 4.4], [31, 238, 75, 4.8], [14, 157, 200, 3.8], [47, 176, 20, 3.6], [24, 248, 160, 3.8]]) petal(sheet, x, y, turn, r, 3, 0.7)
   sheet.cut(sheet.outline)
   return sheet.maps()
 }

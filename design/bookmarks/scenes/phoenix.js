@@ -1,6 +1,7 @@
-// A firebird of gold and enamel. Its feathers burn from dark red to gold, and its long tail flows down in waves.
+// A firebird of gold and enamel. Its feathers burn from dark red to gold, its long tail flows down in waves, and it has a sun
+// of gold on its breast, for the number of the page.
 import { Sheet, blend, clamp, color, cover, curve, dice, distance, fbm, field, mix, ramp, range, step, times } from '../kit.js'
-import { feather } from '../parts.js'
+import { bead, feather } from '../parts.js'
 
 const gold = color('#f0b84e'), fire = ramp(0, '#5a0612', 0.3, '#a80f16', 0.55, '#dd3a10', 0.78, '#f28a1c', 1, '#ffd25a')
 const beak = 'M2.500 40Q3 31.500 8 28.500Q12.500 26.300 16 27.500Q18.500 32 16 36Q12 35.800 8.500 36.600Q5 37.600 2.500 40Z'
@@ -54,6 +55,7 @@ export default function draw() {
     }
     k -= size * 0.95
   }
+  sun(sheet, 30, 100)
   // The crest: five thin plumes that end in drops of fire
   for (const [end, bend, mid] of [[[57.500, 25], [47, 21], [36, 21]], [[24, 3], [23, 10], [23.500, 17]], [[54, 11], [43, 12], [33, 18]], [[35, 1.8], [30, 8], [26, 15]], [[46, 3.8], [37, 8], [29, 16]]]) {
     sheet.ribbon([[25, 24], mid, bend, end], 6, (t, side) => {
@@ -83,6 +85,19 @@ const LONG = NECK.map((_, i) => NECK.slice(1, i + 1).reduce((sum, [x, y], k) => 
 function widthAt(place) {
   const way = place * LONG.at(-1), k = clamp(LONG.findIndex((long) => long >= way), 1, NECK.length - 1)
   return mix(NECK[k - 1][2], NECK[k][2], clamp((way - LONG[k - 1]) / (LONG[k] - LONG[k - 1])))
+}
+function sun(sheet, x, y) {
+  const r = 17.6, count = 24
+  sheet.stamp({ x, y, reach: 26 }, (u, v) => {
+    const far = Math.hypot(u, v), turn = (Math.atan2(u, -v) / (Math.PI * 2)) * count
+    if (far < r) return { cover: (r - far) * 8, height: 11.4 + 1.3 * bead(r - far, 2.6) + (far > 14 && far < 15 ? 0.35 * Math.abs(Math.sin(turn * Math.PI * 1.5)) : 0), color: far < 14 ? color('#f6cc74') : gold, metal: 1, rough: far < 14 ? 0.42 : 0.2 }
+    // Long and short flames, which bend a bit
+    const up = (far - r) / 7, bent = turn + 0.22 * Math.sin(up * 4), k = Math.round(bent), long = Math.abs(k) % 2 ? 0.72 : 1
+    const half = 2.3 * clamp(1 - up / long) ** 0.7 * (0.75 + 0.25 * long), side = Math.abs(bent - k) * ((Math.PI * 2 * far) / count)
+    if (up > long || side > half) return
+    const wire = clamp((0.6 - (half - side)) * 6)
+    return { cover: (half - side) * 8, height: 10.2 + 1.1 * Math.sqrt(1 - (side / half) ** 2), color: blend(fire(clamp(1 - 0.75 * up)), gold, wire), metal: wire, rough: mix(0.1, 0.2, wire), shine: 0.06 * (1 - wire) }
+  })
 }
 /** Like on the tail of a peacock, but made of enamel. */
 function eye(sheet, x, y, turn, size, at) {

@@ -28,6 +28,8 @@ const inBook = (page: number) => Math.min(last.value, Math.max(0, page))
 
 /** What is in the field while the user types. */
 const typed = ref<string>()
+/** For pageNumber.css. */
+const digits = computed(() => (typed.value ?? `${page}`).length || 1)
 function type(event: Event) {
   const input = event.target as HTMLInputElement
   input.value = input.value.replace(/\D/g, '')
@@ -77,7 +79,7 @@ function click(way: number) {
 </script>
 
 <template>
-  <div class="stepper" role="group" aria-label="The page you’re on">
+  <div class="stepper" role="group" aria-label="The page you’re on" :style="{ '--digits': digits }">
     <!-- Not disabled at the ends, as a disabled button loses the focus. -->
     <button
       type="button"

@@ -1,4 +1,5 @@
-// A long-haired wiener dog that stands on its hind legs and is even longer than usual. It wears a violet collar.
+// A long-haired wiener dog that stands on its hind legs and is even longer than usual. It wears a violet collar
+// with a tag of brass, which is a bone. The number of the page is on it.
 import { Sheet, blend, blur, clamp, color, cover, dice, distance, fbm, field, mix, noise, ramp, range, step } from '../kit.js'
 
 const coat = ramp(0, '#34130a', 0.3, '#6e2c14', 0.6, '#a04820', 0.85, '#c8743a', 1, '#e6a468')
@@ -48,7 +49,7 @@ export default function draw() {
   furry(cover((c) => { c.lineWidth = 4.4; c.stroke(new Path2D('M42 236Q54 236 56 220Q56 212 54.500 205')) }), { at: 3, high: 2.4, wide: 2.2, flow: (x, y) => (y > 231 ? -100 : 172), long: () => 7, count: 900, curl: 0.6, tone: () => 0.6 })
   furry(BACK_FOOT, { at: 1.5, high: 5, wide: 7, flow: (x) => mix(75, 20, clamp((x - 6) / 20)), long: () => 4, count: 1600, tone: () => 0.4 })
   paw(sheet, 6.5, 249.5, 5.4)
-  arm(furry, sheet, [[27, 74], [21, 86], [13, 87.5]], 2.5, 0.4)
+  arm(furry, sheet, [[27, 90], [21, 103], [13, 104.5]], 2.5, 0.4)
   furry(TORSO, { at: 2, high: 11, wide: 17, flow: down, long: () => 10, count: 11000, curl: 0.6, tone: (x, y) => 0.42 + 0.34 * step(26, 13, x) + 0.1 * fbm(x / 8, y / 14) - 0.14 * step(42, 50, x) })
   furry(FOOT, { at: 5, high: 6.5, wide: 8, flow: (x, y) => mix(80, 10, clamp((x - 9) / 22)), long: () => 4.4, count: 2400, tone: (x) => mix(0.72, 0.52, clamp((x - 8) / 25)) })
   paw(sheet, 9.5, 253, 9)
@@ -56,8 +57,9 @@ export default function draw() {
   collar(sheet, distance(cover(TORSO)))
   furry(HEAD, { at: 5, high: 11.5, wide: 14, flow: (x, y) => mix(-84, -28, step(14, 40, x)) + (y > 36 ? 24 * step(36, 42, y) : 0), long: (x) => mix(1.3, 5.4, step(8, 34, x)), count: 8000, thin: 0.24, curl: 0.2, tone: (x, y) => mix(0.72, 0.55, step(8, 30, x)) + 0.18 * step(30, 40, y) * step(34, 20, x) - 0.1 * step(24, 14, y) })
   face(sheet)
-  arm(furry, sheet, [[31, 70], [27, 85], [18, 91]], 8.5, 0.6)
+  arm(furry, sheet, [[31, 87], [27, 102], [18, 108]], 8.5, 0.6)
   furry(EAR, { at: 15, high: 1.5, wide: 6, soft: 2.5, flow: (x, y) => mix(-30, 6, step(16, 36, y)) + (46 - x) * 0.6, long: (x, y) => mix(5, 10, step(20, 50, y)), count: 4200, thin: 0.34, curl: 0.7, tone: (x, y) => 0.24 + 0.2 * step(30, 62, y) + 0.1 * fbm(x / 4, y / 7) })
+  tag(sheet, 30, 83)
   sheet.cut()
   return sheet.maps()
 }
@@ -76,19 +78,22 @@ function paw(sheet, x, y, at) {
   }
 }
 function collar(sheet, body) {
-  const brass = color('#e2ac52')
   sheet.ribbon([[8, 52], [17, 60], [30, 64], [44, 62], [54, 56]], 3.2, (t, d, way, i) => {
     if (Math.abs(d) > 2.6 || body[i] < -0.9) return
     const seam = Math.abs(Math.abs(d) - 1.9) < 0.2 && (way * 0.9) % 1 < 0.65
     return { cover: Math.min(2.6 - Math.abs(d), body[i] + 0.9) * 8, height: 3.5 + 12 * Math.sqrt(1 - (1 - clamp((body[i] + 1) / 17)) ** 2) + 0.9 * Math.sqrt(1 - (d / 2.7) ** 2) + 0.12 * noise(way * 2, d * 2) + (seam ? 0.2 : 0), color: seam ? color('#cbb8ff') : blend(color('#4a30a0'), color('#7453d6'), fbm(way / 4, d)), metal: 0, rough: 0.4 }
   })
-  sheet.stamp({ x: 23, y: 68.500, reach: 5 }, (u, v) => {
-    const r = Math.hypot(u, v), loop = Math.hypot(u, v + 4.2)
-    if (loop < 1.3 && loop > 0.6) return { cover: Math.min(1.3 - loop, loop - 0.6) * 10, height: 16.5, color: brass, metal: 1, rough: 0.2 }
-    if (r > 3.6) return
-    // A bone is pressed into it
-    const bone = Math.min(Math.hypot(Math.max(0, Math.abs(u) - 1.2), v) - 0.42, Math.hypot(Math.abs(u) - 1.5, Math.abs(v) - 0.5) - 0.55)
-    return { cover: (3.6 - r) * 8, height: 16 + 0.7 * step(3.6, 2.9, r) + (r > 2.8 ? 0.3 : 0) - 0.5 * step(0.1, -0.15, bone), color: brass, metal: 1, rough: 0.2 }
+}
+function tag(sheet, x, y) {
+  const brass = color('#e2ac52'), pale = color('#f3cd84')
+  const bone = cover((c) => { c.beginPath(); c.roundRect(x - 15, y - 8.3, 30, 16.6, 1); for (const a of [-1, 1]) for (const b of [-1, 1]) { c.moveTo(x, y); c.arc(x + a * 14.6, y + b * 6, 5.8, 0, 7) } c.fill() })
+  const d = distance(blur(bone, 0.7).map((c) => step(0.4, 0.6, c)))
+  // A ring through the collar
+  sheet.stamp({ x, y: y - 14, reach: 7 }, (u, v) => { const far = 0.75 - Math.abs(Math.hypot(u, v * 0.9) - 4.4); return far > 0 ? { cover: far * 9, height: 17.6 + 0.8 * Math.sqrt(far), color: brass, metal: 1, rough: 0.18 } : undefined })
+  sheet.stamp({ x, y, reach: 23 }, (u, v, i) => {
+    if (d[i] < 0) return
+    const line = clamp(1 - Math.abs(d[i] - 1.9) / 0.3)
+    return { cover: d[i] * 8, height: 17.4 + 1.1 * step(0, 1.3, d[i]) - 0.5 * line, color: blend(brass, pale, step(1.5, 3, d[i])), metal: 1, rough: d[i] > 1.9 ? 0.4 : 0.22 }
   })
 }
 function face(sheet) {

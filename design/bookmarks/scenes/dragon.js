@@ -1,9 +1,10 @@
-// A dragon of old bronze: worn to a shine where hands touch it, and green in between. Its body winds down to the tip of its tail.
+// A dragon of old bronze: worn to a shine where hands touch it, and green in between. Its body winds around
+// a disc of jade, which it holds in its claws, and down to the tip of its tail. The number of the page is on the jade.
 import { Sheet, blend, blur, clamp, color, cover, curve, distance, fbm, field, mix, noise, range, step, times } from '../kit.js'
-import { scales } from '../parts.js'
+import { bead, inOval, scales } from '../parts.js'
 
 const bronze = color('#c98f45'), bright = color('#f3cf85'), brown = color('#4a2a12'), green = color('#2f8f78'), deep = color('#0f3d38')
-const BODY = [[40, 34], [40, 52], [37, 72], [29, 92], [21, 112], [20, 134], [29, 154], [39, 172], [40, 192], [31, 209], [22, 222], [22, 236], [32, 243], [40, 241]]
+const BODY = [[40, 34], [40, 52], [36, 69], [27, 85], [17, 101], [13.500, 118], [17.500, 135], [28, 153], [38, 171], [40, 192], [31, 209], [22, 222], [22, 236], [32, 243], [40, 241]]
 const skull = 'M2.500 37Q2 30.500 8 29Q13 27.500 20 27Q23 19.500 32 17.500Q43 16.500 49 26Q55 38 52 52L40 55Q33 47.500 27 45Q17 42.500 10 42.500Q3.500 42.500 2.500 37Z'
 const jaw = 'M8 47Q7.500 50 11 52Q20 57 30 58.500Q41 60 47 51L32 43Q22 46 14 45.500Q9.500 44.500 8 47Z'
 
@@ -50,6 +51,8 @@ export default function draw() {
     return { cover: (h - Math.abs(side)) * 8, height: 2 + round * h * 0.72 + size * 0.24 * scale.high + 0.25 * keel + 0.3 * up, ...old(way, side + 50, clamp(up * 1.05 * (0.55 + 0.45 * round) + 0.1 * keel)) }
   })
 
+  jade(sheet)
+
   // The head: two horns, and spikes behind the jaw
   horn(sheet, [[31, 23], [33, 12], [41, 5], [50, 2.500]], 2.7, 5)
   for (const [points, wide] of [[[[44, 38], [52, 40], [58, 49]], 3], [[[42, 46], [50, 51], [55, 62]], 3], [[[36, 52], [41, 60], [42, 70]], 2.6]]) spike(sheet, points, wide, 7.5)
@@ -76,6 +79,26 @@ export default function draw() {
   eye(sheet, 26.5, 30.5)
   sheet.cut()
   return sheet.maps()
+}
+function jade(sheet) {
+  const [x, y, r] = [40, 118, 18.8]
+  sheet.stamp({ x, y, reach: r + 1 }, (u, v) => {
+    const far = Math.hypot(u, v), d = r - far
+    if (d < 0) return
+    if (d < 2.4) return { cover: d * 8, height: 8.5 + 1.5 * bead(d, 2.4), ...old(u + 30, v + 60, 0.75 + 0.35 * bead(d, 2.4)) }
+    const cloud = fbm(u / 9 + 5, v / 6 + 2)
+    return { height: 8.7 + 1.1 * Math.sqrt(clamp((d - 2.4) / 9)), color: blend(color('#7fbf9a'), color('#d3ecd2'), clamp(1.5 * cloud - 0.2)), metal: 0, rough: 0.14, shine: 0.05 }
+  })
+  // Two feet hold it at its rim
+  for (const side of [-1, 1]) {
+    const at = (degrees, far) => { const a = ((180 - side * degrees) * Math.PI) / 180; return [x + Math.cos(a) * far, y + Math.sin(a) * far] }
+    for (const k of [2, 1, 0]) spike(sheet, [at(34 + k * 6, r + 5), at(28 + k * 15, r + 2.4), at(26 + k * 18, r - 0.6), at(26 + k * 18, r - 4.2)], 3, 10)
+    // The scales go on over the back of the foot
+    sheet.stamp({ x: at(38, r + 4.4)[0], y: at(38, r + 4.4)[1], turn: side * 38, reach: 7 }, (u, v) => {
+      const d = inOval(u, v, 4, 6), scale = scales(v + 40, u, 2.6, 2.8)
+      return d > 0 ? { cover: d * 5, height: 10 + 2.6 * Math.sqrt(clamp(d / 4)) + 0.4 * scale.high, ...old(u + 12, v + side * 30, clamp(0.25 + 0.8 * step(0, 0.35, scale.edge))) } : undefined
+    })
+  }
 }
 function spike(sheet, points, wide, at) {
   sheet.ribbon(points, wide + 0.5, (t, side, way) => {

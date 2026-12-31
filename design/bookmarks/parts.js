@@ -1,6 +1,11 @@
 // What several bookmarks are made of.
 import { clamp, noise, step, times } from './kit.js'
 
+/** How far a place is inside an oval, from its middle. */
+export const inOval = (u, v, wide, high) => { const r = Math.hypot(u / wide, v / high); return r < 0.01 ? high : ((1 - r) * r) / Math.hypot(u / wide ** 2, v / high ** 2) }
+/** A round rim, `wide` across: how high it is where it is `d` from its outer edge. */
+export const bead = (d, wide) => Math.sqrt(clamp(1 - (d / (wide / 2) - 1) ** 2))
+
 /**
  * A feather that hangs down from x and y. `look` says its color: how far down (0 to 1), how far from the shaft (-1 to 1) and
  * a number for the barb. It lies `at` that height, and its tip `lift` higher, so that it covers those below.

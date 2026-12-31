@@ -1,6 +1,7 @@
 // Dark lacquer with rings of gold on it, and two koi in relief that swim through it. The upper one swims out of the picture.
+// Between them is a large leaf of a water lily, for the number of the page.
 import { Sheet, blend, clamp, color, cover, curve, dice, fbm, field, mix, range, step, stroke, times } from '../kit.js'
-import { scales } from '../parts.js'
+import { inOval, scales } from '../parts.js'
 
 const gold = color('#e8b75a'), white = color('#f6eee0'), red = color('#dc3c0c'), ink = color('#14131a')
 const board = 'M6 38Q6 15 30 15Q54 15 54 38V240Q54 257 37 257H23Q6 257 6 240Z'
@@ -12,21 +13,24 @@ export default function draw() {
   const say = dice(19)
   // Lacquer, with gold dust that gets denser towards the bottom
   sheet.lay(field(1), (x, y) => ({ color: blend(color('#0b4a52'), color('#04181f'), clamp(0.15 + 0.6 * fbm(x / 18, y / 26) + 0.3 * step(90, 250, y))), rough: 0.1 }))
-  const drops = [[14, 60, 5], [47, 118, 6], [15, 146, 6], [44, 196, 5], [14, 232, 5]]
+  const drops = [[14, 60, 5], [45, 200, 5], [14, 232, 5]]
   sheet.lay(cover((c) => {
     c.save(); c.clip(new Path2D(board))
     for (const [x, y, rings] of drops) for (const k of range(rings)) { c.lineWidth = 0.6 - k * 0.055; c.beginPath(); c.ellipse(x, y, 3 + k * 4.6, 2.5 + k * 3.9, 0, 0, 7); c.stroke() }
+    // The leaf lies still, with rings around it
+    for (const k of range(4)) { c.lineWidth = 0.55 - k * 0.07; c.beginPath(); c.ellipse(LEAF.x, LEAF.y, LEAF.wide + 2.6 + k * 3.2, LEAF.high + 2.6 + k * 3.2, 0, 0, 7); c.stroke() }
     c.restore()
   }), { color: gold, metal: 1, rough: 0.26, raise: 0.22 })
   sheet.lay(cover((c) => { for (const _ of range(1500)) { const y = 258 - 90 * say() ** 2.2; c.globalAlpha = say(0.3, 1); c.beginPath(); c.arc(say(6, 54), y, say(0.08, 0.28), 0, 7); c.fill() } }), { color: gold, metal: 1, rough: 0.3 })
-  pad(sheet, 44, 142, 8.5, 200); pad(sheet, 16, 170, 6.5, 40); pad(sheet, 42, 246, 7, 120)
+  pad(sheet, 14, 178, 6, 40); pad(sheet, 44, 246, 6.5, 120)
+  leaf(sheet)
   for (let i = 0; i < edge.length; i++) if (edge[i] > 0 && edge[i] < 1.5) sheet.set(i, clamp((1.5 - edge[i]) * 8), { height: 2.8 + 0.8 * Math.sqrt(clamp(1 - ((edge[i] - 0.7) / 0.85) ** 2)), color: gold, metal: 1, rough: 0.22 })
 
   koi(sheet, [[25, 3.500], [28, 20], [36, 42], [35, 64], [25, 84], [22, 100]], 11.5, 3.4, (t, s, n) => {
     const patch = Math.max(step(0.1, 0.04, Math.abs(t - 0.1) - 0.03 + 0.07 * Math.abs(s)), step(0.12, 0.07, Math.abs(t - 0.4 - 0.1 * s) + 0.05 * n), step(0.09, 0.05, Math.abs(t - 0.7 + 0.12 * s) + 0.06 * n))
     return blend(white, red, patch)
   })
-  koi(sheet, [[30, 236], [27, 220], [22, 202], [27, 184], [35, 170], [36, 156]], 9, 3, (t, s, n) => {
+  koi(sheet, [[30, 243], [27, 228], [23, 213], [27, 198], [35, 185], [37, 174]], 8.6, 3, (t, s, n) => {
     const orange = step(0.12, 0.07, Math.abs(t - 0.2) + 0.1 * n) , more = step(0.1, 0.06, Math.abs(t - 0.62 - 0.1 * s) + 0.05 * n), black = Math.max(step(0.09, 0.05, Math.abs(t - 0.42 + 0.16 * s) + 0.06 * n), step(0.05, 0.02, Math.abs(t - 0.84) + 0.03 * n))
     return blend(blend(white, color('#ee7a14'), Math.max(orange, more)), ink, black)
   })
@@ -89,6 +93,18 @@ function fan(sheet, x, y, turn, long, spread, at, tone = white) {
     if (t > 1) return
     const ray = Math.abs(Math.sin(a * 11 + 0.5 * Math.sin(r * 0.4)))
     return { cover: Math.min((end - r) * 6, (1 - Math.abs(a)) * r * 0.6) * mix(1, 0.72, t * (1 - ray)), height: at + 1.2 * (1 - t) + 0.4 * ray + 0.5 * Math.cos(a * 4) * t, color: times(blend(blend(tone, white, 0.35), white, t), 0.62 + 0.42 * ray), metal: 0, rough: 0.2 }
+  })
+}
+/** The number is in its calm middle, so its veins only shine towards the edge. */
+const LEAF = { x: 30, y: 138, wide: 20, high: 16.5 }
+function leaf(sheet) {
+  const { x, y, wide, high } = LEAF
+  sheet.stamp({ x, y, reach: wide + 1 }, (u, v) => {
+    const a = Math.atan2(u / wide, v / high), out = Math.hypot(u / wide, v / high), turn = Math.atan2(Math.sin(a - 2.55), Math.cos(a - 2.55))
+    const d = inOval(u, v, wide, high) - 0.35 - 0.35 * Math.sin(a * 9), notch = (Math.abs(turn) - 0.34 * (out - 0.66)) * Math.hypot(u, v), end = out < 0.66 ? d : Math.min(d, notch)
+    if (end < 0) return
+    const vein = clamp(1 - Math.abs(Math.sin(a * 8)) * out * 8) * step(0.62, 0.85, out), rim = clamp((0.75 - end) * 6), shining = Math.max(rim, vein * 0.8)
+    return { cover: end * 8, height: 3.4 + 1.1 * out ** 4 + 0.3 * rim, color: blend(times(blend(color('#0d3522'), color('#2f7238'), clamp(0.05 + 0.4 * fbm(u / 6 + 3, v / 6) + 0.75 * step(0.55, 1, out))), 0.95 - 0.12 * clamp(1 - Math.abs(Math.sin(a * 8)) * out * 7)), gold, shining), metal: shining, rough: 0.3 }
   })
 }
 function pad(sheet, x, y, r, turn) {

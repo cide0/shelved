@@ -1,5 +1,7 @@
-// A pocket watch on a long brass case, through which the wheels can be seen.
+// A pocket watch on a long brass case, through which the wheels can be seen. They turn a drum behind a small
+// window, on which the number of the page is.
 import { Sheet, blend, clamp, color, cover, distance, fbm, mix, noise, step, times } from '../kit.js'
+import { bead } from '../parts.js'
 
 const brass = color('#dba64a'), pale = color('#f0cd85'), copper = color('#c9714a'), steel = color('#aeb6c4'), blue = color('#1d3f9e'), ruby = color('#b01038')
 const circle = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`
@@ -51,9 +53,9 @@ export default function draw() {
     const stripe = ((x + y) / 7) % 1
     return { height: mix(5, 0.6, step(0, 0.8, deep[i])) + 0.35 * stripe, color: times(color('#3c4358'), 0.7 + 0.5 * stripe), metal: 1, rough: 0.34 }
   })
-  wheel(sheet, { x: 24, y: 86, r: 15, teeth: 30, at: 1.2, look: steel, spokes: 4 })
-  wheel(sheet, { x: 39, y: 108, r: 13, teeth: 26, at: 2.1, look: brass, turn: 0.3 })
-  wheel(sheet, { x: 22, y: 124, r: 11, teeth: 22, at: 1.2, look: copper, turn: 0.2, spokes: 3 })
+  wheel(sheet, { x: 23, y: 83, r: 14, teeth: 28, at: 1.2, look: steel, spokes: 4 })
+  wheel(sheet, { x: 40, y: 119, r: 12, teeth: 24, at: 2.1, look: brass, turn: 0.3 })
+  wheel(sheet, { x: 20, y: 127, r: 10.5, teeth: 21, at: 1.2, look: copper, turn: 0.2, spokes: 3 })
   wheel(sheet, { x: 33, y: 151, r: 20, teeth: 44, at: 2, look: brass, turn: 0.1, spokes: 6, hub: 0.2 })
   wheel(sheet, { x: 33, y: 151, r: 6.5, teeth: 14, at: 3, look: steel, spokes: 0 })
   wheel(sheet, { x: 20, y: 178, r: 12, teeth: 24, at: 1.1, look: steel, turn: 0.4, spokes: 5 })
@@ -65,12 +67,31 @@ export default function draw() {
   const frame = sheet.outline.map((c, i) => clamp(1 - open[i]) * c)
   back.lay(back.outline, (x, y) => ({ color: times(blend(brass, pale, 0.3 * fbm(x / 6, y / 6)), 0.92 + 0.16 * noise(x * 0.6, y * 9)), metal: 1, rough: 0.26 + 0.12 * noise(x * 0.5, y * 12) }))
   sheet.lay(frame, (x, y, i) => ({ height: y < 7 && x > 22 && x < 38 ? sheet.height[i] : 5 - 1.5 * (1 - step(0, 1.8, sheet.edge[i])) - 0.4 * clamp(1 - Math.abs(deep[i] + 1.4) / 0.4), color: [0, 1, 2].map((c) => back.color[c][i]), metal: 1, rough: back.rough[i] }))
-  for (const [x, y, r, at] of [[24, 86, 2, 2.2], [39, 108, 1.8, 3.1], [22, 124, 1.6, 2.2], [33, 151, 2.4, 4], [20, 178, 1.7, 2.1], [38, 192, 1.9, 3.1], [24, 218, 2.3, 2.3], [40, 236, 1.5, 3.4]]) jewel(sheet, x, y, r, at)
-  for (const [i, [x, y]] of [[11, 72], [49, 72], [11, 128], [49, 128], [11, 184], [49, 184], [12, 244], [48, 244]].entries()) screw(sheet, x, y, 1.7, 4.8, 20 + i * 67)
+  for (const [x, y, r, at] of [[40, 119, 1.7, 3.1], [20, 127, 1.6, 2.2], [33, 151, 2.4, 4], [20, 178, 1.7, 2.1], [38, 192, 1.9, 3.1], [24, 218, 2.3, 2.3], [40, 236, 1.5, 3.4]]) jewel(sheet, x, y, r, at)
+  for (const [i, [x, y]] of [[11, 72], [49, 72], [11, 134], [49, 134], [11, 184], [49, 184], [12, 244], [48, 244]].entries()) screw(sheet, x, y, 1.7, 4.8, 20 + i * 67)
+  counter(sheet)
   face(sheet)
   return sheet.maps()
 }
 
+/** A bridge of brass over the wheels, with the window of the drum in it. */
+function counter(sheet) {
+  const [x, y] = [30, 99], box = (u, v, wide, high, r) => { const [a, b] = [Math.abs(u) - wide + r, Math.abs(v) - high + r]; return r - Math.hypot(Math.max(a, 0), Math.max(b, 0)) - Math.min(Math.max(a, b), 0) }
+  sheet.stamp({ x, y, reach: 24 }, (u, v) => {
+    const plate = box(u, v, 22, 13.5, 4), hole = box(u, v, 17.2, 9, 2.2)
+    if (plate < 0) return
+    if (hole > 1.3) {
+      // The drum is round, so its enamel gets darker above and below, and it has grooves at both ends
+      const bend = Math.sqrt(1 - (v / 9.6) ** 2), end = Math.abs(u) > 14.6, groove = Math.abs(Math.sin(Math.asin(v / 9.6) * 15))
+      if (Math.abs(Math.abs(u) - 14.6) < 0.2) return { height: 1.5, color: [0.01, 0.01, 0.015], metal: 0, rough: 0.5 }
+      return end ? { height: 0.8 + 3.4 * bend + 0.4 * groove, color: times(steel, 0.35 + 0.65 * bend), metal: 1, rough: 0.28 } : { height: 0.8 + 3.4 * bend, color: times(color('#fbf3df'), 0.25 + 0.75 * bend), metal: 0, rough: 0.2 }
+    }
+    if (hole > 0) return { height: 5.8 + 1 * bead(hole, 1.3), color: pale, metal: 1, rough: 0.18 }
+    const line = clamp(1 - Math.abs(plate - 1.7) / 0.22)
+    return { cover: plate * 8, height: 6 - 1.1 * (1 - step(0, 1, plate)) - 0.3 * line, color: times(blend(brass, pale, 0.35 + 0.3 * fbm(u / 5, v / 5)), 0.92 + 0.16 * noise(u * 9, v * 0.6)), metal: 1, rough: 0.24 + 0.1 * noise(u * 12, v * 0.5) }
+  })
+  for (const side of [-1, 1]) screw(sheet, x + side * 19.6, y, 1.6, 5.9, 60 + side * 25)
+}
 function face(sheet) {
   const [x, y] = DIAL, ink = color('#1c1a2a')
   sheet.stamp({ x, y, reach: 29 }, (u, v) => {

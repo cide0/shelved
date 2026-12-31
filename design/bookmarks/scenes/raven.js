@@ -1,6 +1,6 @@
-// A raven: black feathers with a blue and violet sheen, and a moonstone in silver.
+// A raven: black feathers with a blue and violet sheen, and a large moonstone in silver, for the number of the page.
 import { Sheet, blend, blur, clamp, color, cover, dice, distance, fbm, field, mix, noise, range, step, stroke, times } from '../kit.js'
-import { feather } from '../parts.js'
+import { bead, feather, inOval } from '../parts.js'
 
 const silver = color('#cfd6e4'), black = color('#0b0c16')
 const head = 'M2.500 33Q5 27 12 23.500Q15 13 26 8Q38 3.500 47 13Q55 23 55.500 40Q56.500 58 55 76V90H7V76Q8 62 14 52Q17 46 16 40Q10 38.500 2.500 33Z'
@@ -68,18 +68,22 @@ function eye(sheet, x, y) {
   })
 }
 function pendant(sheet) {
-  sheet.stamp({ x: 33.8, y: 74, reach: 7 }, (u, v) => {
-    const r = Math.hypot(u / 3.6, v / 4.9), far = Math.hypot(u, v + 5.8)
-    if (far < 1.3 && far > 0.55) return { cover: Math.min(1.3 - far, far - 0.55) * 10, height: 12, color: silver, metal: 1, rough: 0.2 }
-    if (r > 1.28) return
-    if (r > 0.98) return { cover: (1.28 - r) * 30, height: 11 + 1.6 * Math.sqrt(clamp(1 - ((r - 1.13) / 0.16) ** 2)) + 0.3 * Math.abs(Math.sin(Math.atan2(v, u) * 14)), color: silver, metal: 1, rough: 0.18 }
-    const light = clamp(1 - Math.hypot(u + 0.8, v - 1.4) / 4)
-    return { height: 10.6 + 3 * Math.sqrt(1 - r * r * 0.96), color: blend(color('#9fb0dc'), color('#f2f6ff'), light), metal: 0, rough: 0.06, shine: 0.18 + 0.25 * light }
+  const [x, y, wide, high] = [30, 93, 20.5, 15]
+  sheet.stamp({ x, y: y - high - 1.6, reach: 3 }, (u, v) => { const d = 0.6 - Math.abs(Math.hypot(u, v) - 1.8); return d > 0 ? { cover: d * 10, height: 13, color: silver, metal: 1, rough: 0.2 } : undefined })
+  sheet.stamp({ x, y, reach: wide + 1 }, (u, v) => {
+    const d = inOval(u, v, wide, high), angle = Math.atan2(v / high, u / wide)
+    if (d < 0) return
+    // A twisted wire of silver, and a smooth one around the stone
+    if (d < 1.7) return { cover: d * 8, height: 10.6 + 1.5 * bead(d, 1.7) + 0.35 * Math.abs(Math.sin(angle * 46 + d * 1.6)), color: silver, metal: 1, rough: 0.2 }
+    if (d < 2.6) return { height: 11.6 + 0.7 * bead(d - 1.7, 0.9), color: silver, metal: 1, rough: 0.16 }
+    const light = clamp(1.05 - Math.hypot(u + 4, (v - 3) * 1.5) / 22), cloud = fbm(u / 7 + 2, v / 5)
+    return { height: 11 + 2.4 * Math.sqrt(clamp(d / 11)), color: blend(blend(color('#7f97d8'), color('#b7a4e6'), step(0.4, 0.75, cloud)), color('#f2f6ff'), clamp(light * 0.75 + 0.1 * cloud)), metal: 0, rough: 0.07, shine: 0.12 + 0.18 * light }
   })
-  const chain = (t) => [13.500 + 41 * t, 58 + 11.5 * (1 - (2 * t - 1) ** 2) - 1.5 * t]
-  for (const i of range(43)) {
-    const [x, y] = chain(i / 42), [x2, y2] = chain((i + 0.5) / 42)
-    sheet.stamp({ x, y, turn: (Math.atan2(y2 - y, x2 - x) * 180) / Math.PI, reach: 1.4 }, (u, v) => {
+  // The chain hangs in two halves, from the ring to the neck
+  for (const [ex, ey, count] of [[13.500, 57, 26], [54.500, 55.5, 34]]) for (const i of range(count)) {
+    const at = (t) => [mix(x + Math.sign(ex - x) * 1.6, ex, t), mix(y - high - 2.6, ey, t) + 2.6 * Math.sin(Math.PI * t)]
+    const [cx, cy] = at(i / (count - 1)), [x2, y2] = at((i + 0.5) / (count - 1))
+    sheet.stamp({ x: cx, y: cy, turn: (Math.atan2(y2 - cy, x2 - cx) * 180) / Math.PI, reach: 1.4 }, (u, v) => {
       const flat = i % 2, r = flat ? Math.hypot(u / 1.2, v / 0.35) : Math.hypot(u / 1.05, v / 0.75)
       const d = flat ? 1 - r : 0.36 - Math.abs(r - 0.68)
       return d > 0 ? { cover: d * 8, height: 11.5 + 0.7 * Math.sqrt(clamp(d * 2.6)), color: silver, metal: 1, rough: 0.2 } : undefined

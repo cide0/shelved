@@ -1,0 +1,30 @@
+/* The number of the page in its place in the picture of a bookmark, see `places` in bookmarks.ts. It is the number on a
+   bookmark that moves (BookmarkLook), and the field that takes its place in the window (BookmarkOverlay). They have the
+   same look, so that nobody sees the change. Their heights are whole pixels, as browsers otherwise place the text of a
+   field a bit differently. 60 times `--unit` is the width of the bookmark. */
+:is(.look > .number, .stepper.on-bookmark > .number) {
+  position: absolute;
+  top: round(var(--y) * var(--unit), 1px);
+  left: calc(var(--x) * var(--unit));
+  display: block;
+  box-sizing: content-box;
+  /* A field cuts off slanted digits that reach over its sides. */
+  width: calc((var(--wide) + 8) * var(--unit));
+  height: round(1.2em, 2px);
+  /* Fingers need more than the height of the digits. */
+  padding: max(0px, 24px - round(1.2em, 2px) / 2) 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font), serif;
+  /* The more digits, the smaller they are. If that is not enough, they move closer together. */
+  font-size: max(var(--least, 0px), min(var(--high), var(--wide) / (var(--digits) * var(--digit))) * var(--unit));
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: var(--weight);
+  letter-spacing: min(0px, var(--wide) * var(--unit) / var(--digits) - var(--digit) * 1em);
+  line-height: round(1.2em, 2px);
+  text-align: center;
+  text-shadow: var(--made);
+  translate: -50% calc(-50% - round(var(--below) * 1em, 1px));
+}

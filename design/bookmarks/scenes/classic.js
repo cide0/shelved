@@ -1,13 +1,16 @@
 // Violet leather with a pattern of lilac and gold foil, a brass eyelet and a silk tassel.
-import { Sheet, blend, clamp, color, cover, dice, dome, fbm, mix, noise, range, step, stroke } from '../kit.js'
+import { Sheet, blend, clamp, color, cover, dice, dome, fbm, mix, noise, range, step, stroke, times } from '../kit.js'
 
 const outline = 'M13 3H47L56 12V256L30 241L4 256V12Z'
-const LONG = 32, FIRST = 6, WIDE = 18.5 // of one eye of the pattern
-const EYES = range(8)
-const eye = (i, wide) => {
-  const at = (side) => range(161).map((k) => `${30 + side * wide * Math.sin((Math.PI * k) / 160) ** 1.15} ${FIRST + LONG * (i + k / 160)}`)
+// The pattern is a chain of eyes. The third one is larger and empty: the number of the page is stamped there.
+const JOINTS = [6, 38, 70, 112, 144, 176, 208, 240, 272], WIDE = 18.5, MEDAL = 2, MEDAL_WIDE = 20
+const EYES = range(8).filter((i) => i !== MEDAL)
+const eye = (i, wide, less = 0) => {
+  const [from, to] = [JOINTS[i] + less, JOINTS[i + 1] - less]
+  const at = (side) => range(161).map((k) => `${30 + side * wide * Math.sin((Math.PI * k) / 160) ** 1.15} ${mix(from, to, k / 160)}`)
   return `M${at(1).join('L')}L${at(-1).reverse().join('L')}Z`
 }
+const spark = (x, y, r) => `M${x} ${y - r}Q${x + r * 0.1} ${y - r * 0.1} ${x + r * 0.52} ${y}Q${x + r * 0.1} ${y + r * 0.1} ${x} ${y + r}Q${x - r * 0.1} ${y + r * 0.1} ${x - r * 0.52} ${y}Q${x - r * 0.1} ${y - r * 0.1} ${x} ${y - r}Z`
 export const silk = blend(color('#9d80f0'), color('#d3c4ff'), 0.6)
 
 export default function draw() {
@@ -19,22 +22,30 @@ export default function draw() {
   const within = (drawn) => { for (let i = 0; i < drawn.length; i++) drawn[i] *= inside[i]; return drawn }
   const eyes = within(cover((c) => EYES.forEach((i) => c.fill(new Path2D(eye(i, WIDE))))))
   sheet.lay(eyes, (x, y) => ({ color: blend(mid, light, 0.35 + 0.5 * fbm(x / 7, y / 7)) }))
+  const medal = within(cover(eye(MEDAL, MEDAL_WIDE))), calm = within(cover(eye(MEDAL, 17.3, 3.4)))
   // Rays between the eyes, from both sides
   const rays = within(cover((c) => {
     c.lineWidth = 0.42
     for (const i of range(9)) for (const side of [-1, 1]) for (const k of range(9)) {
-      const [x, y, angle] = [30 + side * 21, FIRST + LONG * i, ((k - 4) * 15 * Math.PI) / 180]
+      const [x, y, angle] = [30 + side * 21, JOINTS[i], ((k - 4) * 15 * Math.PI) / 180]
       c.beginPath(); c.moveTo(x - side * Math.cos(angle) * 4.5, y + Math.sin(angle) * 4.5); c.lineTo(x - side * Math.cos(angle) * 14.5, y + Math.sin(angle) * 14.5); c.stroke()
     }
   }))
-  for (let i = 0; i < rays.length; i++) rays[i] *= 1 - eyes[i]
+  for (let i = 0; i < rays.length; i++) rays[i] *= (1 - eyes[i]) * (1 - medal[i])
   const shiny = { color: foil, metal: 0.8, rough: 0.33, raise: -0.22 }, golden = { color: gold, metal: 1, rough: 0.27, raise: -0.22 }
   sheet.lay(rays, shiny)
   sheet.lay(within(stroke(range(5).flatMap((k) => EYES.map((i) => eye(i, (WIDE * (k + 0.4)) / 5.4))), 0.42)), shiny)
   sheet.lay(within(stroke(EYES.map((i) => eye(i, WIDE)), 1.3)), golden)
+  // Around the empty field, short rays run outwards like those of the sun
+  const crown = cover((c) => { c.lineWidth = 0.42; for (const k of range(72)) { const a = (k * Math.PI) / 36, y = (JOINTS[MEDAL] + JOINTS[MEDAL + 1]) / 2; c.beginPath(); c.moveTo(30, y); c.lineTo(30 + 40 * Math.sin(a), y - 40 * Math.cos(a)); c.stroke() } })
+  sheet.lay(medal, (x, y) => ({ color: blend(mid, light, 0.35 + 0.5 * fbm(x / 7, y / 7)) }))
+  sheet.lay(crown.map((c, i) => c * medal[i] * (1 - calm[i])), shiny)
+  sheet.lay(calm, (x, y) => ({ color: times(blend(dark, mid, 0.05 + 0.4 * fbm(x / 9, y / 9)), 0.75), rough: 0.42 }))
+  sheet.lay(within(stroke([eye(MEDAL, MEDAL_WIDE), eye(MEDAL, 17.3, 3.4)], 1.1)), golden)
   sheet.lay(within(cover((c) => {
-    for (const i of range(9)) for (const x of [9, 51]) { c.beginPath(); c.arc(x, FIRST + LONG * i, 2.1, 0, 7); c.fill() }
-    for (const i of EYES) { const y = FIRST + LONG * (i + 0.5); c.fill(new Path2D(`M30 ${y - 5}Q30.500 ${y - 0.5} 32.600 ${y}Q30.500 ${y + 0.5} 30 ${y + 5}Q29.500 ${y + 0.5} 27.400 ${y}Q29.500 ${y - 0.5} 30 ${y - 5}Z`)) }
+    for (const i of range(9)) for (const x of [9, 51]) { c.beginPath(); c.arc(x, JOINTS[i], 2.1, 0, 7); c.fill() }
+    for (const i of EYES) c.fill(new Path2D(spark(30, (JOINTS[i] + JOINTS[i + 1]) / 2, 5)))
+    for (const y of [JOINTS[MEDAL] + 9.6, JOINTS[MEDAL + 1] - 9.6]) c.fill(new Path2D(spark(30, y, 3)))
   })), golden)
   // Gilded edges, and a thin line along them
   for (const [at, wide] of [[4.9, 0.4], [0, 1.5]]) sheet.lay(edge.map((d) => clamp((wide - Math.abs(d - at)) * 8 + 0.5)), golden)

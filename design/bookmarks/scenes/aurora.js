@@ -1,5 +1,7 @@
 // Clear ice over the night sky of the north. Its top has broken into crystals, and snow lies at its foot.
-import { Sheet, blend, clamp, color, cover, dice, fbm, field, noise, range, step, times } from '../kit.js'
+// Below them, a cut crystal sits in the silver frame, for the number of the page.
+import { Sheet, blend, clamp, color, cover, dice, distance, fbm, field, noise, range, step, times } from '../kit.js'
+import { bead } from '../parts.js'
 
 const silver = color('#d5deea')
 const body = 'M8 58L30 50L52 58V240L43 257H17L8 240Z'
@@ -34,6 +36,7 @@ export default function draw() {
     sheet.rough[i] = Math.min(sheet.rough[i], 0.1)
     if (edge[i] < 2.2) sheet.set(i, clamp((2.2 - edge[i]) * 8), { height: 3.2 + 1.1 * Math.sqrt(clamp(1 - ((edge[i] - 1.05) / 1.2) ** 2)), color: silver, metal: 1, rough: 0.22, shine: 0 })
   }
+  gem(sheet)
   sheet.watch()
   CRYSTALS.forEach((one, k) => crystal(sheet, ...one, 3 + k * 1.3, k * 17 + 5))
   // Splinters at their foot
@@ -43,6 +46,18 @@ export default function draw() {
   }
   sheet.cut(sheet.outline)
   return sheet.maps()
+}
+/** Its edges are cut, and its flat front is frosted. */
+function gem(sheet) {
+  const shape = cover((c) => { c.globalAlpha = 1; c.fill(new Path2D('M7.500 103L15.500 88H44.500L52.500 103L44.500 118H15.500Z')) }), d = distance(shape)
+  sheet.lay(shape, (x, y, i) => {
+    if (d[i] < 1.7) return { height: 3.3 + 1.3 * bead(d[i], 1.7), color: silver, metal: 1, rough: 0.2, shine: 0 }
+    const cut = clamp((d[i] - 1.7) / 3.2), deep = fbm(x / 9 + 4, y / 6), ridge = cut < 1 ? clamp(1 - (1 - cut) / 0.12) : 0
+    // Each side of the cut has a light of its own
+    const side = Math.floor(((Math.atan2(y - 103, (x - 30) * 0.55) + Math.PI) / (Math.PI * 2)) * 6 + 0.5) % 6
+    const ice = cut < 1 ? blend(color('#4f9fd0'), color('#d9f5fc'), [0.35, 0.85, 1, 0.6, 0.25, 0.15][side] + 0.4 * (deep - 0.5)) : blend(color('#b9e2ef'), color('#f1fcff'), clamp(1.3 * deep - 0.05))
+    return { height: 3.4 + 2.2 * cut, color: blend(ice, color('#ffffff'), 0.7 * ridge), metal: 0, rough: cut < 1 ? 0.07 : 0.4, shine: 0.14 }
+  })
 }
 /** Curtains of light, bright at their lower edge. */
 function sky(x, y) {

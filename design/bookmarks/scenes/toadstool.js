@@ -1,9 +1,11 @@
 // A house in a toadstool, carved from wood and painted: a fly agaric with a lit window, a door and moss at its foot.
+// The number of the page is that of the house, on a slice of wood above the door.
 import { Sheet, blend, blur, clamp, color, cover, dice, distance, fbm, field, mix, noise, range, step, times } from '../kit.js'
+import { bead, inOval } from '../parts.js'
 
 const cap = 'M2 42Q1 27 10 15Q19 3 30 3Q42 3 50 15Q59 27 58 42Q57.500 47 52 48Q42 45.500 30 45.500Q18 45.500 8 48Q2.500 47 2 42Z'
 const under = 'M6 45.500Q18 41 30 41Q42 41 54 45.500Q50 54 41 56.500Q30 58.500 19 56.500Q10 54 6 45.500Z'
-const stem = 'M20 50Q30 46 40 50Q41 90 43 130Q46 175 50 212Q56 232 55 246Q53 257 30 257.500Q7 257 5 246Q4 232 10 212Q14 175 17 130Q19 90 20 50Z'
+const stem = 'M20 50Q30 46 40 50Q41 90 43.500 130Q47.500 168 50 212Q56 232 55 246Q53 257 30 257.500Q7 257 5 246Q4 232 10 212Q12.500 168 16.500 130Q19 90 20 50Z'
 const skirt = 'M16 73Q23 66 30 66Q37 66 44 73Q48 80 46.500 84Q43 81 40.500 85Q37.500 81.500 34.500 86Q31.500 82 28.500 86Q25.500 82 22.500 85.500Q20 81 17 84.500Q12.500 80 16 73Z'
 const wood = color('#6b4426'), lightWood = color('#a87545'), ivory = color('#efe2c4'), brown = color('#8d6c46')
 
@@ -50,6 +52,7 @@ export default function draw() {
     })
   }
   window(sheet, 30, 128, 7.2)
+  sign(sheet, 30, 166)
   door(sheet, 30, 212)
   moss(sheet, say)
   sheet.cut()
@@ -68,6 +71,20 @@ function window(sheet, x, y, r) {
       return { cover: (r + 2.2 - far) * 8, height: (far > r ? 13.2 : 11.6) + 1.2 * Math.sqrt(clamp(1 - s * s)), color: times(blend(wood, lightWood, grain), 0.95), metal: 0, rough: 0.42 }
     }
     return { height: 10 + 0.25 * fbm(u, v), color: blend(color('#ffd98a'), color('#e8892c'), clamp(far / r - 0.1 + 0.5 * (fbm(u / 3, v / 3) - 0.5))), metal: 0, rough: 0.08, shine: 0.75 }
+  })
+}
+/** A slice of a branch with its bark, which hangs on a nail. */
+function sign(sheet, x, y) {
+  const [wide, high] = [19.5, 12.5]
+  for (const side of [-1, 1]) sheet.ribbon([[x, y - 21], [x + side * 5.5, y - 14.5], [x + side * 10.5, y - 8.5]], 1, (t, d, way) => (Math.abs(d) < 0.62 ? { cover: (0.62 - Math.abs(d)) * 9, height: 15.4 + 0.6 * Math.sqrt(1 - (d / 0.64) ** 2) + 0.25 * Math.abs(Math.sin(way * 3 + d * 2)), color: times(color('#b08a58'), 0.6 + 0.5 * Math.abs(Math.sin(way * 3 + d * 2))), metal: 0, rough: 0.6 } : undefined))
+  sheet.stamp({ x, y: y - 21, reach: 2 }, (u, v) => { const r = Math.hypot(u, v) / 1.5; return r < 1 ? { cover: (1 - r) * 8, height: 16.2 + 1.2 * Math.sqrt(1 - r * r), color: color('#4a4a52'), metal: 1, rough: 0.35 } : undefined })
+  sheet.stamp({ x, y, reach: wide + 2 }, (u, v) => {
+    const a = Math.atan2(v / high, u / wide), d = inOval(u, v, wide, high) + 0.9 * (noise(a * 2.2 + 9, 1) - 0.5) - 0.3
+    if (d < 0) return
+    if (d < 2) return { cover: d * 6, height: 14 + 2.4 * bead(d, 2.6) + 0.9 * fbm(a * 14, d * 1.5), color: times(blend(color('#4a2f1c'), color('#8a6440'), fbm(a * 16, d * 2)), 0.7 + 0.5 * fbm(a * 30, d)), metal: 0, rough: 0.65 }
+    // The rings of its years, around a middle that is not quite in the middle
+    const ring = Math.abs(Math.sin(2.1 * Math.hypot((u + 2.5) / 1.5, v - 0.8) + 1.6 * fbm(u / 6, v / 5))), late = step(9.5, 11, high - d + 1)
+    return { height: 15.4 + 0.12 * ring, color: times(blend(color('#eccf9e'), color('#cf9f62'), clamp(0.3 * (1 - ring) + 0.35 * late + 0.25 * (fbm(u / 8, v / 8) - 0.4))), 1), metal: 0, rough: 0.4 }
   })
 }
 function door(sheet, x, y) {

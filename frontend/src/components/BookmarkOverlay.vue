@@ -3,7 +3,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { bookmarkNames, type Bookmark } from '../../../shared/bookmarks.ts'
 import type { Book } from '../../../shared/books.ts'
-import { bookProgress, loadBookmarks, ownBookmarks, pictureOf, plateOf, usable } from '../bookmarks.ts'
+import { bookProgress, loadBookmarks, numberOf, ownBookmarks, pictureOf, usable } from '../bookmarks.ts'
 import { markFlight } from '../opening/markFlight.ts'
 import AppOverlay from './AppOverlay.vue'
 import BookmarkChoice from './BookmarkChoice.vue'
@@ -50,6 +50,8 @@ watch(section, async () => {
 })
 
 const shown = computed(() => chosen.value ?? book.bookmark!)
+/** Another one is just sliding into its place, and still has its number itself. */
+const isChanging = ref(false)
 async function choose(bookmark: Bookmark | undefined) {
   if (!bookmark) return
   chosen.value = bookmark
@@ -70,11 +72,14 @@ async function choose(bookmark: Bookmark | undefined) {
     <template #beside>
       <div class="scene">
         <div ref="place" class="bookmark">
-          <Transition name="change"><BookmarkLook :key="shown" :bookmark="shown" /></Transition>
+          <Transition name="change" @before-enter="isChanging = true" @after-enter="isChanging = false">
+            <BookmarkLook :key="shown" :bookmark="shown" :page="isChanging ? page : undefined" />
+          </Transition>
           <!-- Its field takes the place of the number as soon as nothing moves any more. -->
           <PageStepper
             class="stepper on-bookmark"
-            :style="plateOf(shown)"
+            :class="{ changing: isChanging }"
+            :style="numberOf(shown)"
             :page="page"
             :pages="book.pages"
             bare
@@ -123,7 +128,7 @@ async function choose(bookmark: Bookmark | undefined) {
   /* What the height of the screen is needed for apart from the bookmark. */
   --rest: 162px;
   /* With a smaller one, iPhones would enlarge the page as soon as the field gets the focus. */
-  --number: max(16px, 12.6 * var(--unit));
+  --least: 16px;
 }
 
 .choosing {
@@ -207,45 +212,51 @@ async function choose(bookmark: Bookmark | undefined) {
 
 /* Until then, the one that flies is above it. */
 .flight .scene .look,
-.flight .stepper :deep(.number) {
+.flight .stepper :deep(.number),
+.changing :deep(.number) {
   visibility: hidden;
 }
 
-/* The number is on the bookmark, see pagePlate.css, with a button on each side of it. */
+/* The number is in its place in the picture, see pageNumber.css, with a button on each side of the bookmark. */
 .stepper {
   position: absolute;
-  top: calc(92 * var(--unit));
-  left: 50%;
-  gap: calc(9 * var(--unit) + 14px);
-  translate: -50% -50%;
+  display: block;
+  inset: 0;
+  pointer-events: none;
 }
 
-/* If the plate is small, its edge can't be seen, but fingers still hit it. */
-.stepper :deep(.number) {
-  --reach: max(0px, 24px - 10.5 * var(--unit));
+.stepper :deep(> *) {
+  pointer-events: auto;
+}
 
-  border: var(--reach) solid transparent;
-  margin: calc(-1 * var(--reach));
-  caret-color: var(--rim);
+/* A line below the number, in its own color, says that it can be changed. */
+.stepper :deep(.number) {
+  background: linear-gradient(var(--ink), var(--ink)) no-repeat 50% calc(50% + var(--below) * 1em + 0.52em) / 0 max(1.5px, 0.07em);
   cursor: text;
 }
 
-.stepper :deep(.number::selection) {
-  background: color-mix(in srgb, var(--color-background) 55%, transparent);
-}
-
 .stepper :deep(.number:focus-visible) {
-  outline: 2px solid var(--rim);
-  outline-offset: calc(3px - var(--reach));
+  background-size: calc(var(--digits) * var(--digit) * 1em) max(1.5px, 0.07em);
+  outline: none;
 }
 
-/* Rings of the same metal. */
+.stepper :deep(.number::selection) {
+  background: color-mix(in srgb, var(--ink) 24%, transparent);
+}
+
 .stepper :deep(.step) {
+  position: absolute;
+  top: calc(var(--y) * var(--unit) - 24px);
+  left: -62px;
   width: 48px;
   height: 48px;
-  border: 1.5px solid color-mix(in srgb, var(--rim) 60%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--color-text) 28%, transparent);
   background: color-mix(in srgb, var(--color-background) 60%, transparent);
-  color: color-mix(in srgb, var(--rim) 45%, var(--color-text));
+}
+
+.stepper :deep(.number ~ .step) {
+  right: -62px;
+  left: auto;
 }
 
 .stepper :deep(.step[aria-disabled='true']) {
@@ -297,13 +308,13 @@ section {
 }
 
 @media (hover: hover) {
-  .stepper :deep(.number:hover) {
-    filter: brightness(1.18) drop-shadow(0 0 calc(1.5 * var(--unit)) color-mix(in srgb, var(--rim) 60%, transparent));
+  .stepper :deep(.number:hover:not(:focus-visible)) {
+    background-size: calc(var(--digits) * var(--digit) * 0.6em) max(1.5px, 0.07em);
   }
 
   .stepper :deep(.step:not([aria-disabled='true']):hover) {
-    border-color: var(--rim);
-    background: color-mix(in srgb, var(--rim) 22%, var(--color-background));
+    border-color: color-mix(in srgb, var(--color-text) 60%, transparent);
+    background: var(--color-surface-hover);
   }
 }
 
@@ -419,6 +430,11 @@ section {
 
 /* The new one slides up into the place of the other one. */
 @media (prefers-reduced-motion: no-preference) {
+  /* The buttons move along to the height of the new number. */
+  .changing :deep(.step) {
+    transition: top 0.45s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
   .change-enter-active,
   .change-leave-active {
     transition:
