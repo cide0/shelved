@@ -863,6 +863,7 @@ const origin = computed(() => {
         :sealed="isSealed"
         :layout="closedLayout"
         :width="item.width"
+        :angle="item.pose.angle"
         :brightness="shelfBrightness"
         :opacity="shelfOpacity"
         @open="open"

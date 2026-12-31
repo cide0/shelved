@@ -119,11 +119,12 @@ function letGo(event: PointerEvent, isUp: boolean) {
   outline-offset: 2px;
 }
 
-/* The rest of it is in the book. */
+/* The rest of it is in the book. On the way from the shelf, ClosedBook cuts it off somewhere else. */
 .cut {
   position: absolute;
   overflow: hidden;
-  inset: 0;
+  clip-path: var(--cut, none);
+  inset: 0 0 calc(-1 * var(--deeper, 0px));
 }
 
 img {

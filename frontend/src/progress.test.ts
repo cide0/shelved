@@ -2,8 +2,8 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OwnBookmarks } from '../../shared/bookmarks.ts'
-import type { Book } from '../../shared/books.ts'
-import { plainShelf } from '../../shared/shelf.ts'
+import { bookHeights, type Book } from '../../shared/books.ts'
+import { plainShelf, shelf } from '../../shared/shelf.ts'
 import { inBook } from './bookmarks.ts'
 import { bookSwipes } from './bookSwipes.ts'
 import PageStepper from './components/PageStepper.vue'
@@ -11,7 +11,7 @@ import { letTimePass } from './components/testClock.ts'
 import { addDialogs } from './components/testDialog.ts'
 import { createTestRouter } from './components/testRouter.ts'
 import { user } from './session.ts'
-import { shelfBookmark } from './shelf.ts'
+import { shelfBookmark, shelfDepth } from './shelf.ts'
 import ShelfPage from './ShelfPage.vue'
 
 enableAutoUnmount(afterEach)
@@ -146,12 +146,36 @@ describe('the bookmark on the shelf', () => {
   })
 
   it('is further back in the book for a later page, and never beside it', () => {
-    const at = (share: number) => shelfBookmark(share, { width: 40, height: 140 }).offset
-    expect(at(0)).toBeGreaterThan(at(0.5))
-    expect(at(0.5)).toBeCloseTo(0)
-    expect(at(1)).toBeCloseTo(-at(0))
-    expect(Math.abs(at(1)) + shelfBookmark(1, { width: 40, height: 140 }).width / 2).toBeLessThanOrEqual(20)
-    expect(Math.abs(shelfBookmark(1, { width: 6, height: 140 }).offset)).toBe(0)
+    /** The middle between its front edge and its back edge, from the middle of the spine. */
+    const at = (share: number, width = 40) => {
+      const { offset, across } = shelfBookmark(share, { width, height: 140 })
+      return { middle: offset + across / 2, half: Math.abs(across) / 2 }
+    }
+    expect(at(0).middle).toBeGreaterThan(at(0.5).middle)
+    expect(at(0.5).middle).toBeCloseTo(0)
+    expect(at(1).middle).toBeCloseTo(-at(0).middle)
+    expect(Math.abs(at(1).middle) + at(1).half).toBeLessThanOrEqual(20)
+    expect(at(1, 6).middle).toBeCloseTo(0)
+  })
+
+  it('runs to the back of the shelf, so to the left and up, however the book is turned', () => {
+    const at = (angle: number) => shelfBookmark(0.5, { width: 40, height: 120 }, angle)
+    // Lying, the upper end of the book is at the right or at the left. Up on the screen is to its side then.
+    for (const [angle, across, up] of [[0, -1, 1], [90, -1, -1], [-90, 1, 1]] as const) {
+      expect([Math.sign(at(angle).across), Math.sign(at(angle).up)]).toEqual([across, up])
+    }
+    // Leaning this way, only its edge can be seen.
+    expect(Math.abs(at((-Math.atan(shelfDepth.left / shelfDepth.top) * 180) / Math.PI).across)).toBeLessThan(0.1)
+  })
+
+  it('always fits below the next board, and is pushed into a book that stands on its head', () => {
+    const { ceiling, board } = shelf.bays[0]!
+    for (const height of [bookHeights.min, 130, bookHeights.max]) {
+      const { out, head } = shelfBookmark(0.5, { width: 40, height })
+      expect(height + out).toBeLessThan(board - ceiling)
+      expect(head).toBeGreaterThan(5)
+      expect(shelfBookmark(0.5, { width: 40, height }, 180).out).toBe(0)
+    }
   })
 
   it('needs a book that is being read', () => {

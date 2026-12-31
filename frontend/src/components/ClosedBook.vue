@@ -4,7 +4,7 @@
 import { computed, onMounted, useTemplateRef, watch } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
 import type { SuggestionDetails } from '../../../shared/recommendations.ts'
-import { inBook } from '../bookmarks.ts'
+import { bookmarkSize, inBook } from '../bookmarks.ts'
 import { colorsOf, drawingOf, fontOf } from '../covers.ts'
 import { placingAt, type CloseUp } from '../opening/closeUp.ts'
 import type { Moving } from '../opening/glide.ts'
@@ -19,14 +19,14 @@ import {
   type Placing,
 } from '../opening/layout.ts'
 import { bulgeOf, pagesOutline } from '../opening/spineArc.ts'
-import { shelfBookmark } from '../shelf.ts'
+import { markEdgeFilter, shelfBookmark } from '../shelf.ts'
 import BookBack from './BookBack.vue'
 import BookFront from './BookFront.vue'
 import BookmarkTab from './BookmarkTab.vue'
 import ReadingTint from './ReadingTint.vue'
 import RoundSpine from './RoundSpine.vue'
 
-const { book, atGoogle, atHardcover, layout, width, scale, placing, out, brightness, opacity, closeUp, detail, sealed, tile, arrived = 1, picture, page } = defineProps<{
+const { book, atGoogle, atHardcover, layout, width, scale, placing, out, brightness, opacity, closeUp, detail, sealed, tile, angle, arrived = 1, picture, page } = defineProps<{
   book: Book
   picture?: string
   /** Whether the picture is still on its way. */
@@ -52,7 +52,9 @@ const { book, atGoogle, atHardcover, layout, width, scale, placing, out, brightn
   sealed?: boolean
   /** The picture of its cover in the list that it comes from. */
   tile?: HTMLElement
-  /** How far it has come from there, from 0 to 1. */
+  /** How far it is tilted on the shelf, in degrees. */
+  angle?: number
+  /** How far it has come from either of them, from 0 to 1. */
   arrived?: number
   /** The page that the user is on, if the book is theirs to read. */
   page?: number
@@ -92,24 +94,52 @@ const outline = computed(() => ({ clipPath: pagesOutline(thickness.value) }))
 const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
 
 /**
- * On the shelf, the bookmark faces the user, as it could not be seen otherwise. While the book turns, it turns the other
- * way, until it lies between the pages. Only the part above the book is there, so it cuts through nothing.
+ * The bookmark lies between the pages. On the shelf, where only the spine can be seen, its width runs to the left and up
+ * instead of straight to the back, see `shelfBookmark`. That gets less while the book turns.
  */
 const mark = computed(() => {
   const found = inBook(page === undefined ? book : { ...book, page })
   if (!found) return
   const { at, bookmark } = found
+  const whole = bookmarkWidth(layout)
+  const left = layout.width * (0.5 + bookmarkAcross) - whole / 2
+  const depth = thickness.value / 2 - bookmarkDepth(at, thickness.value)
   const part = tile ? 1 : arrived
+  if (part === 1) {
+    const shown = page === undefined ? undefined : found.page
+    return { look: { bookmark, page: shown, width: whole }, place: { left: 0, transform: `translate3d(${left}px, 0, ${depth}px)` } }
+  }
+
   const mix = (from: number, to: number) => from + (to - from) * part
-  const across = mix(-layout.width / 2, layout.width * bookmarkAcross)
-  const onShelf = shelfBookmark(at, { width, height: book.height })
-  const depth = mix(onShelf.offset * scale, thickness.value / 2 - bookmarkDepth(at, thickness.value))
-  const own = mix(onShelf.width * scale, bookmarkWidth(layout))
+  const onShelf = shelfBookmark(at, { width, height: book.height }, angle)
+  const size = mix(onShelf.width * scale, whole)
+  // It is drawn about as big as it is on the screen, as a browser makes a rough picture out of a much bigger one.
+  const own = (size * placing.size) / layout.closedSize
+  // Where one pixel of its width and of its height go. The front of the book is at the right on the shelf.
+  const x = Math.max(0.001, (whole * part) / own)
+  const y = mix(-onShelf.up * scale, 0) / own
+  const z = mix(onShelf.across * scale, 0) / own
+  const high = size / own
+  // On the shelf, it is also deeper in the book, and goes on behind the curved end of the spine.
+  const lower = mix(((onShelf.width * bookmarkSize.head) / bookmarkSize.width - onShelf.head) * scale, 0)
+  const end = onShelf.below * scale * (1 - out) - lower
+  const [front, back] = [end / high, (end - own * y) / high]
+  const deeper = Math.max(0, front, back)
+  // The way to the side, but in the pixels of the slanted picture.
+  const edge = (onShelf.edge * (1 - part) * own) / (Math.sign(onShelf.across) * Math.max(2, Math.abs(onShelf.across)))
   return {
-    look: { bookmark, page: page === undefined ? undefined : found.page, width: own },
+    // Without the page, as the label with it would show above a book that lies on the shelf.
+    look: { bookmark, width: own },
     place: {
-      left: `${(layout.width - own) / 2}px`,
-      transform: `translate3d(${across}px, 0, ${depth}px) rotateY(${-90 * (1 - part)}deg)`,
+      left: 0,
+      transform:
+        `translate3d(${mix(1, left)}px, ${lower}px, ${mix(onShelf.offset * scale, depth)}px) ` +
+        `matrix3d(${x}, ${y}, ${z}, 0, 0, ${high}, 0, 0, ${-z}, 0, ${x}, 0, 0, 0, 0, 1)`,
+      transformOrigin: '0 100%',
+      transition: 'none',
+      filter: markEdgeFilter(edge, (edge * onShelf.up) / onShelf.width),
+      '--deeper': `${deeper}px`,
+      '--cut': `polygon(0 0, 100% 0, 100% calc(100% - ${deeper - back}px), 0 calc(100% - ${deeper - front}px))`,
     },
   }
 })
