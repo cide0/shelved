@@ -14,7 +14,7 @@ export interface Prize {
 }
 
 const coins = (id: string, amount: number, chance: number, tier: Tier): Prize => ({ id, chance, coins: amount, respins: 0, tier })
-const nothing = (id: string): Prize => ({ id, chance: 925, coins: 0, respins: 0, tier: 'none' })
+const nothing = (id: string): Prize => ({ id, chance: 1055, coins: 0, respins: 0, tier: 'none' })
 
 /** The rarest prize: a bookmark that the user doesn't have yet. */
 export const exclusive = 'exclusive'
@@ -24,11 +24,11 @@ export const allBookmarksCoins = 10_000
 /** The fields, clockwise from the top. The small ones are there several times, so that each big prize is between two of them. */
 export const prizes: Prize[] = [
   coins('coins-500-a', 500, 920, 'common'),
-  coins('coins-7500', 7500, 400, 'jackpot'),
+  coins('coins-7500', 7500, 270, 'jackpot'),
   nothing('nothing-a'),
   coins('coins-5000', 5000, 500, 'epic'),
   coins('coins-500-b', 500, 920, 'common'),
-  { id: 'respins', chance: 400, coins: 0, respins: 3, tier: 'rare' },
+  { id: 'respins', chance: 270, coins: 0, respins: 3, tier: 'rare' },
   nothing('nothing-b'),
   coins('coins-2500', 2500, 800, 'rare'),
   coins('coins-500-c', 500, 920, 'common'),

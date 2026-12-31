@@ -478,11 +478,11 @@ On computers, the round button with the wheel in the menu bar opens the wheel of
 | Prize | Chance |
 | --- | --- |
 | 500 coins | 39.9 % |
-| Nothing | 26.8 % |
+| Nothing | 30.5 % |
 | 2,500 coins | 11.6 % |
 | 5,000 coins | 7.2 % |
-| 7,500 coins | 5.8 % |
-| 3 respins | 5.8 % |
+| 7,500 coins | 3.9 % |
+| 3 respins | 3.9 % |
 | Exclusive | 2.9 % |
 
 - **Exclusive:** This narrow, shimmering field is the rarest one. It brings one of ten bookmarks that you can't get anywhere else: Phoenix, Moonlight, Koi Pond, Cathedral, Dragon, Cherry Blossom, Northern Lights, Clockwork, Toadstool House and Curious Cat. You never win the same one twice, and once you have all ten, the field brings 10,000 coins instead.

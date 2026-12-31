@@ -59,14 +59,14 @@ describe('the draw', () => {
     const percent = (fits: (prize: (typeof prizes)[number]) => boolean) =>
       Number(((prizes.filter(fits).reduce((sum, { chance }) => sum + chance, 0) / allChances) * 100).toFixed(1))
     expect(percent(({ coins }) => coins === 500)).toBe(39.9)
-    expect(percent(({ tier }) => tier === 'none')).toBe(26.8)
+    expect(percent(({ tier }) => tier === 'none')).toBe(30.5)
     expect(percent(({ coins }) => coins === 2500)).toBe(11.6)
     expect(percent(({ coins }) => coins === 5000)).toBe(7.2)
-    expect(percent(({ coins }) => coins === 7500)).toBe(5.8)
-    expect(percent(({ respins }) => respins === 3)).toBe(5.8)
+    expect(percent(({ coins }) => coins === 7500)).toBe(3.9)
+    expect(percent(({ respins }) => respins === 3)).toBe(3.9)
     // The rarest of all.
     expect(percent(({ id }) => id === exclusive)).toBe(2.9)
-    expect(Math.round(prizes.reduce((sum, { coins, chance }) => sum + coins * chance, 0) / allChances)).toBe(1285)
+    expect(Math.round(prizes.reduce((sum, { coins, chance }) => sum + coins * chance, 0) / allChances)).toBe(1144)
   })
 })
 
