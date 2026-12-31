@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The bookmark that the user has pulled out of a book: the page on it can be changed, and so can the bookmark itself.
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
-import { bookmarkNames, exclusiveBookmarks, type Bookmark } from '../../../shared/bookmarks.ts'
+import { bookmarkNames, type Bookmark } from '../../../shared/bookmarks.ts'
 import type { Book } from '../../../shared/books.ts'
 import { bookProgress, loadBookmarks, ownBookmarks, pictureOf, usable } from '../bookmarks.ts'
 import AppOverlay from './AppOverlay.vue'
@@ -36,7 +36,6 @@ async function choose(bookmark: Bookmark | undefined) {
       <div class="scene">
         <div :key="shown" class="bookmark"><img :src="pictureOf(shown)" alt="" draggable="false" /></div>
         <PageStepper class="stepper" :page="page" :pages="book.pages" bare @change="progress.turnTo(book, $event)" />
-        <div class="paper" aria-hidden="true" />
       </div>
       <p class="where" role="status">
         <template v-if="book.pages">Page {{ page }} of {{ book.pages }} <span>· {{ share }}%</span></template>
@@ -55,9 +54,6 @@ async function choose(bookmark: Bookmark | undefined) {
           :model-value="shown"
           @update:model-value="choose"
         />
-        <p v-if="ownBookmarks.won.length < exclusiveBookmarks.length" class="note">
-          {{ exclusiveBookmarks.length - ownBookmarks.won.length }} exclusive ones are still waiting for you on the Wheel of Fortune.
-        </p>
       </section>
       <p class="hidden">{{ bookmarkNames[shown] }}</p>
     </div>
@@ -94,9 +90,11 @@ async function choose(bookmark: Bookmark | undefined) {
   filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--color-shadow) 60%, transparent));
 }
 
+/* It fades out where the scene ends. */
 img {
   display: block;
   width: 100%;
+  mask-image: linear-gradient(#000 calc(106 * var(--unit)), #0000 calc(126 * var(--unit)));
 }
 
 /* The number is on the bookmark, with a button on each side of it. */
@@ -122,19 +120,6 @@ img {
   height: 48px;
 }
 
-/* The upper edge of the pages from which it was pulled out. */
-.paper {
-  --shade: hsl(from var(--color-oak-dark) h 67% 9% / 0.5);
-
-  position: absolute;
-  bottom: 0;
-  height: calc(9 * var(--unit));
-  background:
-    linear-gradient(90deg, var(--shade), transparent 12px calc(100% - 12px), var(--shade)),
-    repeating-linear-gradient(0deg, var(--color-paper) 0 2px, var(--color-paper-edge) 2px 3px);
-  inset-inline: 0;
-}
-
 h3,
 p {
   margin: 0;
@@ -153,19 +138,14 @@ h3 {
   text-align: center;
 }
 
-.where span,
-.note {
+.where span {
   color: var(--color-text-muted);
-}
-
-.note,
-.error {
-  font-size: 0.875rem;
-  line-height: 1.4;
 }
 
 .error {
   color: var(--color-danger);
+  font-size: 0.875rem;
+  line-height: 1.4;
 }
 
 section {
