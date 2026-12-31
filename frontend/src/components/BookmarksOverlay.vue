@@ -23,8 +23,8 @@ const emit = defineEmits<{ close: [] }>()
     </template>
     <div class="content">
       <p>
-        They are the rarest prize of the wheel, on its shimmering “Exclusive” field. You never win the same one twice,
-        and once you have all {{ exclusiveBookmarks.length }}, the field gives you {{ formatCoins(allBookmarksCoins) }} coins instead.
+        You never win the same one twice,
+        and once you have all {{ exclusiveBookmarks.length }}, the “Exclusive” field gives you {{ formatCoins(allBookmarksCoins) }} coins instead.
       </p>
       <h3>Choose your usual bookmark</h3>
       <StandardBookmark all />
