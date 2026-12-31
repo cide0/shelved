@@ -71,6 +71,8 @@ defineExpose({
       <!-- Stays visible while the content scrolls. -->
       <slot name="footer" />
     </div>
+    <!-- What flies over everything, also over the page beside the overlay. -->
+    <slot name="above" />
   </dialog>
 </template>
 

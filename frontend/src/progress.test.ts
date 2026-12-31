@@ -41,6 +41,7 @@ let bookmarks: OwnBookmarks
 let sent: [path: string, body: any][]
 let answer: ((body: any) => Response) | undefined
 let isPhone: boolean
+let isCalm: boolean
 
 beforeEach(() => {
   addDialogs()
@@ -51,6 +52,7 @@ beforeEach(() => {
   sent = []
   answer = undefined
   isPhone = false
+  isCalm = true
   vi.stubGlobal('fetch', async (path: string, { method = 'GET', body }: RequestInit = {}) => {
     if (path === '/api/bookmarks') return Response.json(bookmarks)
     if (/books\/\d+\/(entries|ratings|google)$/.test(path)) return new Response('', { status: 503 })
@@ -69,7 +71,7 @@ beforeEach(() => {
     return Response.json({ page: old.page ?? 0, bookmark: old.bookmark ?? 'classic', ...form, ...(form.page && { page: Number(form.page) }) })
   })
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query.includes('reduced-motion') || (query.includes('hover: none') && isPhone) || (query.includes('coarse') && isPhone),
+    matches: (query.includes('reduced-motion') && isCalm) || (query.includes('hover: none') && isPhone) || (query.includes('coarse') && isPhone),
   }))
   vi.stubGlobal(
     'ResizeObserver',
@@ -352,6 +354,95 @@ describe('the bookmark in a book that was taken out', () => {
     await click(choices[1]!)
     expect(sent).toEqual([['/api/books/1/progress', { bookmark: 'dragon' }]])
     expect(top().querySelector<HTMLInputElement>(':checked')!.value).toBe('dragon')
+  })
+
+  describe('that flies', () => {
+    beforeEach(async () => {
+      await open()
+      await takeOut()
+      isCalm = false
+      vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] })
+    })
+    afterEach(() => void vi.useRealTimers())
+    const pass = async (time: number) => {
+      await vi.advanceTimersByTimeAsync(time)
+      await flushPromises()
+    }
+    const height = () => parseFloat(mark().style.height)
+    const flight = () => top().classList.contains('flight')
+
+    it('comes out of the pages, lands in the window, and goes back when that closes', async () => {
+      const inBook = height()
+      await pull(0)
+      // The window is there from the start, so the focus is already in it.
+      expect(titles()).toContain('Your bookmark')
+      expect(top().contains(document.activeElement)).toBe(true)
+      await pass(200)
+      expect(height()).toBeGreaterThan(inBook)
+      expect(mark().classList).not.toContain('away')
+      await pass(300)
+      expect(mark().classList).toContain('away')
+      expect(flight()).toBe(true)
+      await pass(700)
+      expect(flight()).toBe(false)
+      expect(top().querySelector('.scene .plate')).toBeNull()
+
+      top().dispatchEvent(new Event('cancel', { cancelable: true }))
+      await pass(300)
+      expect(titles()).toContain('Your bookmark')
+      expect(flight()).toBe(true)
+      await pass(500)
+      expect(titles()).not.toContain('Your bookmark')
+      expect(mark().classList).not.toContain('away')
+      expect(height()).toBeCloseTo(inBook)
+    })
+
+    it('turns around with Esc, and is back at once with a second one', async () => {
+      const inBook = height()
+      await pull(0)
+      await pass(600)
+      const escape = () => top().dispatchEvent(new Event('cancel', { cancelable: true }))
+      escape()
+      await pass(60)
+      expect(titles()).toContain('Your bookmark')
+      escape()
+      await pass(20)
+      expect(titles()).not.toContain('Your bookmark')
+      expect(height()).toBeCloseTo(inBook)
+      // It can be pulled out again.
+      await pull(0)
+      await pass(1200)
+      expect(flight()).toBe(false)
+    })
+
+    it('also flies back if the browser closes the window by itself', async () => {
+      await pull(0)
+      await pass(1200)
+      const window = top() as HTMLDialogElement
+      window.dispatchEvent(new Event('cancel'))
+      window.close()
+      window.dispatchEvent(new Event('close'))
+      await pass(100)
+      expect(window.open).toBe(true)
+      expect(flight()).toBe(true)
+      await pass(700)
+      expect(titles()).not.toContain('Your bookmark')
+    })
+
+    it('follows the finger, and slides back if it was only pulled a little', async () => {
+      const inBook = height()
+      await send(mark(), 'pointerdown', { clientY: 300 })
+      await send(mark(), 'pointermove', { clientY: 290 })
+      const little = height()
+      expect(little).toBeGreaterThan(inBook)
+      await send(mark(), 'pointermove', { clientY: 260 })
+      expect(height()).toBeGreaterThan(little)
+      await send(mark(), 'pointermove', { clientY: 290 })
+      await send(mark(), 'pointerup', { clientY: 290 })
+      await pass(400)
+      expect(titles()).not.toContain('Your bookmark')
+      expect(height()).toBeCloseTo(inBook)
+    })
   })
 
   it('stays where it is for friends', async () => {

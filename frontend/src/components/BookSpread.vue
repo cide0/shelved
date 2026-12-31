@@ -35,8 +35,6 @@ const { book, pages, layout, cover, position, width, scale, page } = defineProps
   page?: number
   /** They can pull out the bookmark right now. */
   pullable?: boolean
-  /** They have done so. */
-  isMarkOut?: boolean
 }>()
 const emit = defineEmits<PageEvents & { bookmark: [] }>()
 /** Of the texts on the first page. */
@@ -128,7 +126,6 @@ const shape = computed(() => layout.width / layout.height)
       v-bind="mark.look"
       :style="mark.place"
       :pullable="Boolean(pullable)"
-      :is-out="Boolean(isMarkOut)"
       @open="emit('bookmark')"
     />
     <div v-if="!single && cover === 1" class="half left">

@@ -301,7 +301,7 @@ Notes: There is no message with a request and no date for giving a book back. An
   - If the picture is small, the closed book is smaller too, so that the cover doesn't get blurry. The open book is as large as any other. On small phones, or when you hold the phone sideways, its pages can be wider than the cover, so that there is enough room to read.
   - While the picture is loading, a circle turns on the book above "Loading cover…". This can take a few seconds.
   - Without a picture of the cover, you see a plain cover in the color of the book with its title and author.
-- **Pull out the bookmark:** If you are reading the book, pull its bookmark up with the mouse or a finger, or click it, while the book is closed or open. A window shows it with your page on it, which you can change there, and how much of the book you have read.
+- **Pull out the bookmark:** If you are reading the book, pull its bookmark up with the mouse or a finger, or click it, while the book is closed or open. The whole bookmark comes out of the pages and flies in front of the book into a window, which shows it with your page on it. There, you can change the page, and see how much of the book you have read. When you close the window, it flies back and slides into the pages again. If you pull it only a little, it slides back at once.
   - Below, you choose the bookmark for this book from all you have. The other books keep theirs.
   - Everybody has the bookmark "Classic". You win ten more on the wheel of fortune, see "Wheel of Fortune". Which one a new book gets is up to you under **Settings**.
   - In the books of your friends, you see their bookmark, but can't pull it out.

@@ -2,7 +2,7 @@
 // A book that is taken off the shelf. It flies to the middle of the screen, can be turned in every direction,
 // opened and leafed through, and goes back to its spot. A recommended book comes from its tile in the list instead. If
 // it isn't on the shelf of a friend, it is sealed: there is nothing in it, so it can only be turned.
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, onUnmounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
 import type { Entry, EntryForm, EntryKind, Quote } from '../../../shared/entries.ts'
 import type { Rating } from '../../../shared/friends.ts'
@@ -20,6 +20,7 @@ import type { Fit } from '../opening/firstPage.ts'
 import { provideFoil } from '../opening/foil.ts'
 import { useGestures } from '../opening/gestures.ts'
 import { stepsOf, useGlide } from '../opening/glide.ts'
+import { markFlight, useMarkFlight } from '../opening/markFlight.ts'
 import {
   backRotation,
   closedPlacing,
@@ -171,15 +172,22 @@ const progress = inject(bookProgress, undefined)
 const isMarkMine = computed(() => Boolean(progress && rights.value !== 'none' && inBook(item.book)))
 /** Also before the last change is saved. */
 const markedPage = computed(() => (isMarkMine.value ? progress!.pageOf(item.book) : undefined))
-/** Whether the window with the bookmark is open. */
-const marking = ref(false)
+/** It flies into its window. */
+const flight = useMarkFlight()
+provide(markFlight, flight)
+/** Whether that is open. */
+const marking = flight.isOpen
 const mark = computed(() => ({
   page: markedPage.value,
   pullable: isMarkMine.value && state.value !== 'moving',
-  isMarkOut: marking.value,
 }))
 function pullOut() {
-  if (!busy && state.value !== 'moving') marking.value = true
+  void (busy || state.value === 'moving' ? flight.slideBack() : flight.open())
+}
+/** The book goes down a bit then. */
+const isMarkComing = computed(() => flight.out.value > 0.1)
+async function putMarkBack() {
+  if (await flight.leave()) await closeWindow()
 }
 
 /** The pages with quotes and notes, as soon as it is known what fits on them. */
@@ -748,7 +756,7 @@ const commenting = ref(false)
 /** The browser gives the focus back to the button that opened the window. */
 async function closeWindow() {
   writing.value = deleting.value = likers.value = undefined
-  reading.value = rating.value = commenting.value = changingCover.value = editing.value = marking.value = false
+  reading.value = rating.value = commenting.value = changingCover.value = editing.value = false
   await nextTick()
   if (!usesKeyboard) dialog.value?.focus({ preventScroll: true })
   // The keyboard of a phone needs a moment to disappear.
@@ -881,6 +889,7 @@ const origin = computed(() => {
         asking: item.book.returnedFrom,
         recommended: suggestion,
         covering: closeUp.scale > 1,
+        beneath: isMarkComing,
       }"
     >
       <ReaderStars v-if="suggestion?.rating" class="readers" :rating="suggestion.rating" detailed />
@@ -927,7 +936,7 @@ const origin = computed(() => {
     :comment="item.book.comment"
     @close="closeWindow"
   />
-  <BookmarkOverlay v-if="marking" :book="item.book" @close="closeWindow" />
+  <BookmarkOverlay v-if="marking" :book="item.book" @close="putMarkBack" />
   <LikesOverlay v-if="likers" :likes="likers.likes" @close="closeWindow" />
 </template>
 
@@ -1009,6 +1018,11 @@ path {
   text-align: center;
 }
 
+/* The book comes down here. */
+.beneath {
+  opacity: 0;
+}
+
 /* A zoomed book is behind the controls. Then everything without a background of its own gets a small one, so that it
    can be read on every cover, and the rest of the book stays as it is. */
 .covering {
@@ -1038,6 +1052,12 @@ path {
 
 .buttons :deep(.outlined:enabled:not(:active)) {
   background: var(--behind);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .below {
+    transition: opacity 0.2s;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

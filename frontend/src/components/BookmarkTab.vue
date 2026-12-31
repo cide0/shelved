@@ -1,33 +1,48 @@
 <script setup lang="ts">
 // The part of a bookmark that sticks out of a book that was taken off the shelf. Its reader can pull it out, and then a
 // window opens in which they change the page and the bookmark. Whoever shows it says where its lower end is.
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import type { Bookmark } from '../../../shared/bookmarks.ts'
-import { bookmarkSize, pictureOf } from '../bookmarks.ts'
+import { bookmarkSize } from '../bookmarks.ts'
+import { markFlight } from '../opening/markFlight.ts'
+import BookmarkLook from './BookmarkLook.vue'
 
-const { page, width, pullable, isOut, upwards = { x: 0, y: -1 } } = defineProps<{
+const { page, width, pullable, covered = 0 } = defineProps<{
   bookmark: Bookmark
   /** Only its reader knows it. */
   page?: number
   width: number
   pullable: boolean
-  /** Its window is open. */
-  isOut: boolean
-  /** By how many pixels of the screen it moves when it is pulled out by one, as the book may be turned. */
-  upwards?: { x: number; y: number }
+  /** How much of it is still behind the cover when it is out of the pages. */
+  covered?: number
 }>()
 const emit = defineEmits<{ open: [] }>()
 
-const head = computed(() => (width * bookmarkSize.head) / bookmarkSize.width)
-/** How far it is pulled out. */
-const pulled = ref(0)
+const flight = inject(markFlight)!
+
+const unit = computed(() => width / bookmarkSize.width)
+/** From the pages to its lower end when it is completely out. */
+const gap = computed(() => Math.min(60, 8 + covered / unit.value))
+const place = computed(() => {
+  const { height, head } = bookmarkSize
+  const out = flight.out.value * (height - head + gap.value)
+  const above = Math.max(0, out - (height - head))
+  const pixels = (units: number) => `${units * unit.value}px`
+  return {
+    width: `${width}px`,
+    height: pixels(Math.min(height, head + out)),
+    bottom: `calc(100% + ${pixels(above)})`,
+    '--unit': `${unit.value}px`,
+    '--rest': pixels(gap.value - above),
+  }
+})
+
 let from: { id: number; x: number; y: number; moved: boolean } | undefined
 const isHeld = ref(false)
 
-const out = computed(() => (isOut ? head.value * 0.7 : pulled.value))
-
 function press(event: PointerEvent) {
   if (!pullable || !event.isPrimary || event.button) return
+  flight.tab = event.currentTarget as HTMLElement
   from = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
   isHeld.value = true
   try {
@@ -39,14 +54,9 @@ function press(event: PointerEvent) {
 
 function move(event: PointerEvent) {
   if (!from || event.pointerId !== from.id) return
-  const [x, y] = [event.clientX - from.x, event.clientY - from.y]
-  if (Math.hypot(x, y) > 6) from.moved = true
-  // Seen from above or below, it looks shorter, but must not jump out at once.
-  const length = Math.max(0.35, Math.hypot(upwards.x, upwards.y)) ** 2
-  const way = Math.max(0, (x * upwards.x + y * upwards.y) / length)
-  // It gets harder to pull towards the end.
-  const most = head.value * 2
-  pulled.value = most * (1 - Math.exp(-way / most))
+  const way = { x: event.clientX - from.x, y: event.clientY - from.y }
+  if (Math.hypot(way.x, way.y) > 6) from.moved = true
+  if (from.moved) flight.drag(way)
 }
 
 function letGo(event: PointerEvent, isUp: boolean) {
@@ -54,41 +64,46 @@ function letGo(event: PointerEvent, isUp: boolean) {
   const { moved } = from
   from = undefined
   isHeld.value = false
-  const isFar = pulled.value > head.value * 0.4
-  pulled.value = 0
-  if (isUp && (isFar || !moved)) emit('open')
+  if (isUp && (flight.isFarOut() || !moved)) emit('open')
+  else void flight.slideBack()
+}
+
+/** Only a click with the keyboard has no detail. The mouse and the fingers are followed from the start. */
+function click(event: MouseEvent) {
+  if (!pullable || event.detail) return
+  flight.tab = event.currentTarget as HTMLElement
+  emit('open')
 }
 </script>
 
 <template>
-  <!-- Only a click with the keyboard has no detail. The mouse and the fingers are followed from the start. -->
   <component
     :is="pullable ? 'button' : 'div'"
     :type="pullable ? 'button' : undefined"
     class="bookmark"
-    :class="{ pullable, held: isHeld }"
-    :style="{ width: `${width}px`, height: `${head + out}px`, '--unit': `${width / bookmarkSize.width}px` }"
+    :class="{ pullable, held: isHeld, away: flight.isAway.value }"
+    :style="place"
     :aria-label="pullable ? `Bookmark on page ${page}. Change the page or the bookmark` : undefined"
     :aria-hidden="pullable ? undefined : true"
     @pointerdown="press"
     @pointermove="move"
     @pointerup="letGo($event, true)"
     @pointercancel="letGo($event, false)"
-    @click.stop="pullable && !$event.detail && emit('open')"
+    @click.stop="click"
     @keydown.enter.stop
     @keydown.space.stop
   >
     <span class="cut">
-      <img :src="pictureOf(bookmark)" alt="" draggable="false" />
-      <span v-if="page !== undefined" class="plate">{{ page }}</span>
+      <BookmarkLook :bookmark="flight.chosen.value ?? bookmark" :page="page" />
     </span>
+    <!-- Where it is when it is just out of the pages, however the book is turned. The flight starts there. -->
+    <span class="whole"><i class="corner" /><i class="corner" /><i class="corner" /><i class="corner" /></span>
   </component>
 </template>
 
 <style scoped>
 .bookmark {
   position: absolute;
-  bottom: 100%;
   display: block;
   padding: 0;
   border: 0;
@@ -127,34 +142,34 @@ function letGo(event: PointerEvent, isUp: boolean) {
   inset: 0 0 calc(-1 * var(--deeper, 0px));
 }
 
-img {
+/* It flies above the book. The focus comes back to it. */
+.away {
+  opacity: 0;
+}
+
+.whole {
+  position: absolute;
+  bottom: var(--rest);
+  left: 0;
+  width: 100%;
+  height: calc(260 * var(--unit));
+  pointer-events: none;
+  visibility: hidden;
+}
+
+/* From the upper left one, clockwise. */
+.corner {
   position: absolute;
   top: 0;
   left: 0;
-  display: block;
-  width: 100%;
 }
 
-.plate {
-  position: absolute;
-  top: calc(80 * var(--unit));
-  left: calc(6 * var(--unit));
-  width: calc(48 * var(--unit));
-  height: calc(26 * var(--unit));
-  border-radius: calc(6 * var(--unit));
-  background: var(--color-surface);
-  box-shadow: 0 0 0 calc(1.5 * var(--unit)) var(--color-text);
-  color: var(--color-text);
-  font-size: calc(18 * var(--unit));
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-  line-height: calc(26 * var(--unit));
-  text-align: center;
+.corner:nth-child(2),
+.corner:nth-child(3) {
+  left: 100%;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .bookmark:not(.held) {
-    transition: height 0.32s cubic-bezier(0.2, 0.8, 0.3, 1.3);
-  }
+.corner:nth-child(n + 3) {
+  top: 100%;
 }
 </style>

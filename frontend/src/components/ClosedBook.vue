@@ -60,8 +60,6 @@ const { book, atGoogle, atHardcover, layout, width, scale, placing, out, brightn
   page?: number
   /** They can pull out the bookmark right now. */
   pullable?: boolean
-  /** They have done so. */
-  isMarkOut?: boolean
 }>()
 const emit = defineEmits<{
   open: []
@@ -143,11 +141,15 @@ const mark = computed(() => {
     },
   }
 })
-/** By how many pixels of the screen it moves up when it is pulled out by one. */
-const upwards = computed(() => {
-  const { size, rotation: [x, y, z, w] } = placing
-  const real = size * closeUp.scale
-  return { x: -2 * (x * y - z * w) * real, y: -(1 - 2 * (x * x + z * z)) * real }
+/** How far it has to be pulled out until the cover hides nothing of it, as the book may be seen from below. */
+const covered = computed(() => {
+  const [x, y, z, w] = placing.rotation
+  const up = { x: -2 * (x * y - z * w), y: -(1 - 2 * (x * x + z * z)) }
+  /** Where the front of the book points to. */
+  const front = { x: 2 * (x * z + y * w), y: 2 * (y * z - x * w), z: 1 - 2 * (x * x + y * y) }
+  const depth = bookmarkDepth(inBook(page === undefined ? book : { ...book, page })?.at ?? 0, thickness.value)
+  const way = front.z > 0 ? depth : depth - thickness.value
+  return Math.max(0, ((front.x * up.x + front.y * up.y) * way) / Math.max(0.05, up.x ** 2 + up.y ** 2))
 })
 
 /** Only for the flat spine, as the browser works out the style of everything below an element whose variables change. */
@@ -302,8 +304,7 @@ const place = computed(() => {
       v-bind="mark.look"
       :style="mark.place"
       :pullable="Boolean(pullable)"
-      :is-out="Boolean(isMarkOut)"
-      :upwards="upwards"
+      :covered="covered"
       @open="emit('bookmark')"
     />
     <div class="side edge right"><i /></div>
