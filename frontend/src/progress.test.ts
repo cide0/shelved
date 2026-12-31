@@ -444,6 +444,24 @@ describe('the bookmark in a book that was taken out', () => {
       expect(titles()).not.toContain('Your bookmark')
       expect(height()).toBeCloseTo(inBook)
     })
+
+    it('stays at its place in the book while that flies back to the shelf', async () => {
+      const bookmark = () => find('dialog .bookmark')!
+      const place = () => bookmark().style.transform.match(/-?[\d.]+/g)!.slice(1).map(Number)
+      const [across, , depth] = place()
+      const inBook = parseFloat(bookmark().style.height)
+      await click(find('dialog .close')!)
+      await pass(380)
+      expect(place()).toEqual([across, 0, depth])
+      expect(parseFloat(bookmark().style.height)).toBe(inBook)
+      // Then only its edge can be seen, and it goes further into the pages.
+      await pass(300)
+      expect(place()[0]).toBe(across)
+      expect(find('dialog .book > .edge:not(.side)')).not.toBeNull()
+      expect(parseFloat(bookmark().style.height)).toBeLessThan(inBook)
+      await pass(300)
+      expect(find('dialog')).toBeNull()
+    })
   })
 
   it('stays where it is for friends', async () => {

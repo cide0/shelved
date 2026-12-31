@@ -93,43 +93,39 @@ const outline = computed(() => ({ clipPath: pagesOutline(thickness.value) }))
 const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
 
 /**
- * The bookmark lies between the pages. On the shelf, only its edge can be seen, right behind the spine, see
- * `shelfBookmark`. While the book turns, more and more of the picture can be seen, and the edge disappears behind it.
+ * The bookmark is stuck between the pages and turns with the book. On the shelf, only its edge can be seen, see
+ * `shelfBookmark`. In the middle of the screen, it sticks out further. All of this changes in the first third of the
+ * way, while hardly anything of its picture can be seen yet. From then on, nothing moves in the book.
  */
 const mark = computed(() => {
   const found = inBook(page === undefined ? book : { ...book, page })
   if (!found) return
   const { at, bookmark } = found
   const whole = bookmarkWidth(layout)
-  const left = layout.width * (0.5 + bookmarkAcross) - whole / 2
-  const depth = thickness.value / 2 - bookmarkDepth(at, thickness.value)
-  const part = tile ? 1 : arrived
-  const mix = (from: number, to: number) => from + (to - from) * part
-  const placeAt = (x: number, z: number) => ({ left: 0, transform: `translate3d(${x}px, 0, ${z}px)` })
-  if (part === 1) {
-    const shown = page === undefined ? undefined : found.page
-    return { look: { bookmark, page: shown, width: whole }, place: placeAt(left, depth) }
-  }
+  const x = layout.width * (0.5 + bookmarkAcross) - whole / 2
+  const unit = whole / bookmarkSize.width
+  /** What is left of the edge, and of all that is different on the shelf. It gently comes to an end. */
+  const thin = tile ? 0 : Math.max(0, 1 - 3 * arrived) ** 2
+  const mix = (onShelf: number, now: number) => now + (onShelf - now) * thin
 
   const onShelf = shelfBookmark(at, { width, height: book.height }, angle)
-  const unit = whole / bookmarkSize.width
-  const head = mix((onShelf.out * scale) / unit, bookmarkSize.head)
-  const [x, z] = [mix(1, left), mix(onShelf.offset * scale, depth)]
   const thick = markThickness * scale
-  /** What is left of that. */
-  const thin = Math.max(0, 1 - 3 * part)
+  /** It is behind the spine and looks smaller from there, but has to be as big as on the shelf at first. */
+  const further = 1 + ((x + whole / 2 + bulgeOf(thickness.value)) * placing.size) / viewDistance
+  const half = layout.height / 2
+  const head = mix((half + onShelf.out * scale) * further - half, bookmarkSize.head * unit)
+  const z = mix(onShelf.offset * scale * further + thick / 2, thickness.value / 2 - bookmarkDepth(at, thickness.value))
   const below = onShelf.below * scale * (1 - out)
   return {
-    // Without the page, as the label with it would show above a book that lies on the shelf.
-    look: { bookmark, width: whole, head },
-    place: placeAt(x, z + (thick * thin) / 2),
+    look: { bookmark, page, width: whole, head: head / unit },
+    place: { left: 0, transform: `translate3d(${x}px, 0, ${z}px)` },
     // In the middle of the picture, as that may have a gap at its side. It looks the same on the shelf.
     edge: thin && {
       bottom: `calc(100% - ${below}px)`,
       left: `${(whole - thick) / 2}px`,
       width: `${thick}px`,
-      height: `${head * unit + below}px`,
-      transform: `translate3d(${x}px, 0, ${z}px) rotateY(-90deg) scaleX(${thin})`,
+      height: `${head + below}px`,
+      transform: `translate3d(${x}px, 0, ${z - (thick * thin) / 2}px) rotateY(-90deg) scaleX(${thin})`,
     },
   }
 })
