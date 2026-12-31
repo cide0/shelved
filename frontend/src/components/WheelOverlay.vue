@@ -133,13 +133,9 @@ async function spin() {
               <span class="hidden">Next free spin in </span>{{ countdown }}
             </template>
           </p>
-          <IconButton class="help" label="The exclusive bookmarks" :disabled="turning || celebrating" @click="showingBookmarks = true">
+          <IconButton class="bookmarks" label="The exclusive bookmarks" :disabled="turning || celebrating" @click="showingBookmarks = true">
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-              <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M9.2 9.8a2.8 2.8 0 1 1 4.3 2.3c-1 .7-1.5 1.1-1.5 1.9" />
-              </g>
-              <circle cx="12" cy="17" r="1.2" fill="currentColor" />
+              <path d="M6 4h12v16l-6-4.5L6 20z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" />
             </svg>
           </IconButton>
           <IconButton ref="closing" class="close" label="Close" :disabled="turning" @click="close">
@@ -185,7 +181,7 @@ async function spin() {
           <template v-if="won">
             <template v-if="won.bookmark">
               <p class="win">New bookmark: {{ bookmarkNames[won.bookmark] }}</p>
-              <p class="note">Choose it behind the question mark, or in a book you’re reading.</p>
+              <p class="note">Choose it with the bookmark button, or in a book you’re reading.</p>
             </template>
             <template v-else-if="won.coins">
               <p class="win"><CoinIcon />+{{ formatCoins(won.coins) }} coins</p>
@@ -339,7 +335,7 @@ h2 {
   stroke-width: 2;
 }
 
-.help {
+.bookmarks {
   align-self: start;
   grid-area: 1 / 2 / 3;
 }
@@ -349,7 +345,7 @@ h2 {
   grid-area: 1 / 3 / 3;
 }
 
-:is(.help, .close):disabled {
+:is(.bookmarks, .close):disabled {
   opacity: 0.4;
   pointer-events: none;
 }
@@ -646,7 +642,7 @@ h2 {
     grid-area: 1 / 3;
   }
 
-  .help {
+  .bookmarks {
     align-self: end;
     grid-area: 2 / 3;
   }

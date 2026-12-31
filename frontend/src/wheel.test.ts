@@ -335,10 +335,10 @@ describe('the exclusive prize', () => {
     expect(balance(bar)).toBe('11,000 coins')
   })
 
-  it('can be looked at behind the question mark, with all ten bookmarks', async () => {
+  it('can be looked at with the bookmark button, with all ten bookmarks', async () => {
     const { overlay, wheel } = await show()
-    const help = () => overlay.get<HTMLButtonElement>('[aria-label="The exclusive bookmarks"]')
-    await help().trigger('click')
+    const button = () => overlay.get<HTMLButtonElement>('[aria-label="The exclusive bookmarks"]')
+    await button().trigger('click')
     await flushPromises()
     const window = overlay.findAll('dialog').at(-1)!
     expect(window.get('h2').text()).toBe('Exclusive bookmarks')
@@ -350,7 +350,7 @@ describe('the exclusive prize', () => {
     expect(overlay.findAll('dialog')).toHaveLength(1)
     expect(overlay.emitted('close')).toBeUndefined()
     await wheel.trigger('click')
-    expect(help().element.disabled).toBe(true)
+    expect(button().element.disabled).toBe(true)
     await answer!()
     await draw(7500)
   })

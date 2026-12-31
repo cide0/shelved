@@ -486,7 +486,7 @@ On computers, the round button with the wheel in the menu bar opens the wheel of
 | Exclusive | 2.9 % |
 
 - **Exclusive:** This narrow, shimmering field is the rarest one. It brings one of ten bookmarks that you can't get anywhere else: Phoenix, Moonlight, Koi Pond, Cathedral, Dragon, Cherry Blossom, Northern Lights, Clockwork, Toadstool House and Curious Cat. You never win the same one twice, and once you have all ten, the field brings 10,000 coins instead.
-  - The question mark at the top shows all of them, also those you haven't won yet. There, you can also choose your usual bookmark, as under **Settings**.
+  - The bookmark button at the top shows all of them, also those you haven't won yet. There, you can also choose your usual bookmark, as under **Settings**.
 - **Coins:** Won coins fly from the wheel up to the coin next to your balance, which glows and wiggles while they land. On computers, the number counts them.
 - **Respins:** They are more spins on the same wheel. You keep them until you use them. When none is left, you can also buy a spin, see "Shop".
 - **The button:** It has a purple border and its wheel turns a little now and then while a free spin or a respin is waiting. On phones, the button with the coin has this border.

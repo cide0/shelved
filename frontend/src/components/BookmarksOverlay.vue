@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What the question mark of the wheel of fortune opens: all bookmarks that can be won there.
+// What the bookmark button of the wheel of fortune opens: all bookmarks that can be won there.
 import { exclusiveBookmarks } from '../../../shared/bookmarks.ts'
 import { allBookmarksCoins } from '../../../shared/wheel.ts'
 import { ownBookmarks } from '../bookmarks.ts'
