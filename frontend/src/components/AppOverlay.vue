@@ -67,6 +67,8 @@ defineExpose({
           </svg>
         </IconButton>
       </header>
+      <!-- Stays visible too, and can also be placed beside the rest. -->
+      <slot name="beside" />
       <div ref="content" class="content"><slot /></div>
       <!-- Stays visible while the content scrolls. -->
       <slot name="footer" />

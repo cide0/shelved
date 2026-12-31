@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The bookmark that the user has pulled out of a book: the page on it can be changed, and so can the bookmark itself.
-import { computed, inject, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { bookmarkNames, type Bookmark } from '../../../shared/bookmarks.ts'
 import type { Book } from '../../../shared/books.ts'
 import { bookProgress, loadBookmarks, ownBookmarks, pictureOf, plateOf, usable } from '../bookmarks.ts'
@@ -23,29 +23,35 @@ onBeforeUnmount(() => void progress.finish(book))
 
 // It flies here out of the book, above everything. The rest of the window only appears around it.
 const { chosen, hasLanded, shown: flightWindow } = inject(markFlight)!
-const [flying, shadow, place, picture] = [
+const [flying, shadow, place] = [
   useTemplateRef<HTMLElement>('flying'),
   useTemplateRef<HTMLElement>('shadow'),
   useTemplateRef<HTMLElement>('place'),
-  useTemplateRef<HTMLElement>('picture'),
 ]
-/** Until the user has clicked one, no other bookmark slides in. */
-const hasChanged = ref(false)
 onMounted(() => {
   flightWindow.value = {
     dialog: flying.value!.closest('dialog')!,
     flying: flying.value!,
     shadow: shadow.value!,
     place: place.value!,
-    picture: picture.value!,
   }
 })
 onBeforeUnmount(() => (flightWindow.value = undefined))
 
+/** Only with "Classic", there is nothing to choose. */
+const hasChoice = computed(() => usable.value.length > 1)
+const section = useTemplateRef('section')
+// On phones, the bookmarks are in a row that scrolls sideways. It starts at the one in this book.
+watch(section, async () => {
+  await nextTick()
+  const row = section.value?.querySelector<HTMLElement>('[role="radiogroup"]')
+  const tile = row?.querySelector(':checked')?.parentElement
+  if (row && tile) row.scrollLeft = tile.offsetLeft - (row.clientWidth - tile.offsetWidth) / 2
+})
+
 const shown = computed(() => chosen.value ?? book.bookmark!)
 async function choose(bookmark: Bookmark | undefined) {
   if (!bookmark) return
-  hasChanged.value = true
   chosen.value = bookmark
   await progress.setBookmark(book, bookmark)
   if (chosen.value === bookmark) chosen.value = undefined
@@ -53,30 +59,31 @@ async function choose(bookmark: Bookmark | undefined) {
 </script>
 
 <template>
-  <AppOverlay title="Your bookmark" class="window" :class="{ flight: !hasLanded }" :kept="!hasLanded" @close="emit('close')">
-    <div class="content">
+  <AppOverlay
+    title="Your bookmark"
+    class="window"
+    :class="{ flight: !hasLanded, choosing: hasChoice }"
+    :style="{ '--count': usable.length }"
+    :kept="!hasLanded"
+    @close="emit('close')"
+  >
+    <template #beside>
       <div class="scene">
         <div ref="place" class="bookmark">
-          <div ref="picture">
-            <!-- The field takes the place of the number as soon as nothing moves any more. -->
-            <BookmarkLook
-              :key="shown"
-              class="cut"
-              :class="{ changed: hasChanged }"
-              :bookmark="shown"
-              :page="hasLanded ? undefined : page"
-            />
-          </div>
+          <Transition name="change"><BookmarkLook :key="shown" :bookmark="shown" /></Transition>
+          <!-- Its field takes the place of the number as soon as nothing moves any more. -->
+          <PageStepper
+            class="stepper on-bookmark"
+            :style="plateOf(shown)"
+            :page="page"
+            :pages="book.pages"
+            bare
+            @change="progress.turnTo(book, $event)"
+          />
         </div>
-        <PageStepper
-          class="stepper on-bookmark"
-          :style="plateOf(shown)"
-          :page="page"
-          :pages="book.pages"
-          bare
-          @change="progress.turnTo(book, $event)"
-        />
       </div>
+    </template>
+    <div class="content">
       <p class="where" role="status">
         <template v-if="book.pages">Page {{ page }} of {{ book.pages }} <span>· {{ share }}%</span></template>
         <template v-else>Page {{ page }}</template>
@@ -84,7 +91,7 @@ async function choose(bookmark: Bookmark | undefined) {
       <p v-if="progress.errors.value[book.id] ?? problem" class="error" role="alert">
         {{ progress.errors.value[book.id] ?? problem }}
       </p>
-      <section v-if="ownBookmarks">
+      <section v-if="hasChoice" ref="section">
         <h3>Bookmark for this book</h3>
         <BookmarkChoice
           label="Bookmark for this book"
@@ -109,36 +116,44 @@ async function choose(bookmark: Bookmark | undefined) {
 </template>
 
 <style scoped>
-.content {
-  display: grid;
-  gap: 14px;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/* The flight says how far the window has appeared, and how far the bookmark has settled down in it. */
+/* The whole bookmark is in the window, as large as the screen allows: above the rest, or beside it if there is room. */
 .window {
-  /* 60 of these are the width of the bookmark. */
-  --unit: 2px;
+  /* 60 of these are the width of the bookmark, and 260 its length. */
+  --unit: clamp(0.95px, (100svh - var(--rest)) / 260, 2px);
+  /* What the height of the screen is needed for apart from the bookmark. */
+  --rest: 162px;
+  /* With a smaller one, iPhones would enlarge the page as soon as the field gets the focus. */
+  --number: max(16px, 12.6 * var(--unit));
 }
 
+.choosing {
+  --rest: 310px;
+}
+
+/* The flight says how far the window has appeared, and then how far everything in it has. */
 .window::backdrop {
   animation: none;
   opacity: var(--shown, 1);
 }
 
 .window :deep(> .panel) {
+  max-width: 440px;
   animation: none;
   opacity: var(--shown, 1);
-  scale: calc(0.94 + 0.06 * var(--shown, 1));
 }
 
 .flight {
   --shown: 0;
-  --landed: 0;
+  --filled: 0;
 }
 
 .flight :deep(> .panel) {
   pointer-events: none;
+}
+
+.content,
+.stepper :deep(.step) {
+  opacity: var(--filled, 1);
 }
 
 .sky {
@@ -156,14 +171,14 @@ async function choose(bookmark: Bookmark | undefined) {
   height: calc(260 * var(--unit));
   opacity: 0;
   transform-origin: 0 0;
-  will-change: transform, opacity;
+  will-change: transform;
 }
 
 .window:not(.flight) .sky {
   display: none;
 }
 
-/* The same as in the scene, but it can move away from the bookmark. */
+/* The same as in the window, but it can move away from the bookmark. */
 .shadow {
   position: absolute;
   width: 100%;
@@ -174,53 +189,34 @@ async function choose(bookmark: Bookmark | undefined) {
 }
 
 .scene {
-  position: relative;
-  overflow: hidden;
-  height: calc(132 * var(--unit));
-  border-radius: 12px;
-  background: radial-gradient(
-    circle at 50% 45%,
-    color-mix(in srgb, var(--color-accent) 26%, var(--color-background)),
-    var(--color-background) 72%
-  );
+  display: grid;
+  flex: none;
+  padding-bottom: 8px;
+  place-content: center;
 }
 
 .bookmark {
-  position: absolute;
-  top: calc(6 * var(--unit));
-  left: calc(50% - 30 * var(--unit));
+  position: relative;
   width: calc(60 * var(--unit));
-  filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--color-shadow) calc(60% * var(--landed, 1)), transparent));
+  height: calc(260 * var(--unit));
 }
 
-.bookmark > div {
-  transform-origin: 0 0;
+.scene .look {
+  filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--color-shadow) 60%, transparent));
 }
 
 /* Until then, the one that flies is above it. */
-.flight .bookmark {
-  opacity: min(1, var(--landed) * 100000);
-}
-
+.flight .scene .look,
 .flight .stepper :deep(.number) {
-  opacity: 0;
-}
-
-.flight .stepper :deep(.step) {
-  opacity: var(--landed);
-}
-
-/* It fades out where the scene ends. */
-.cut {
-  mask-image: linear-gradient(#000 calc(106 * var(--unit)), #0000 calc(126 * var(--unit)));
+  visibility: hidden;
 }
 
 /* The number is on the bookmark, see pagePlate.css, with a button on each side of it. */
 .stepper {
   position: absolute;
-  top: calc(98 * var(--unit));
+  top: calc(92 * var(--unit));
   left: 50%;
-  gap: 24px;
+  gap: calc(9 * var(--unit) + 14px);
   translate: -50% -50%;
 }
 
@@ -257,12 +253,20 @@ async function choose(bookmark: Bookmark | undefined) {
   color: var(--color-border);
 }
 
+.content {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 h3,
 p {
   margin: 0;
 }
 
+/* Without much room, the row below it speaks for itself. */
 h3 {
+  display: none;
   font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.2;
@@ -272,6 +276,7 @@ h3 {
   font-size: 1.125rem;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
+  line-height: 1.2;
   text-align: center;
 }
 
@@ -287,7 +292,6 @@ h3 {
 
 section {
   display: grid;
-  margin-top: 8px;
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -303,15 +307,137 @@ section {
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .changed {
-    animation: slide-out 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.15);
+@media (max-width: 679px), (max-height: 560px) {
+  /* A row up to both edges of the window. Its padding is for the outline of the focus. */
+  section :deep(.choice) {
+    display: flex;
+    overflow-x: auto;
+    justify-content: safe center;
+    margin: -4px -24px;
+    overscroll-behavior-x: contain;
+    padding: 4px 24px;
+    scrollbar-width: none;
+  }
+
+  section :deep(label) {
+    flex: 0 0 80px;
+  }
+
+  section :deep(.short .picture) {
+    height: 76px;
+  }
+
+  .window :deep(> .panel > .content) {
+    padding-bottom: 16px;
   }
 }
 
-@keyframes slide-out {
-  from {
-    translate: 0 70%;
+@media (min-width: 680px), (min-width: 520px) and (max-height: 560px) {
+  .window {
+    --rest: 144px;
+    /* For the buttons on each side of the bookmark. */
+    --beside: 76px;
+  }
+
+  .window :deep(> .panel) {
+    display: grid;
+    max-width: 560px;
+    grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+  }
+
+  .choosing :deep(> .panel) {
+    /* Four to six bookmarks fit side by side. */
+    max-width: calc(320px + 84px * clamp(4, var(--count), 6));
+  }
+
+  /* As in every overlay, without the part that the bookmark takes. */
+  .window :deep(> .panel > .content) {
+    grid-template-columns: calc(100cqi - 60 * var(--unit) - 2 * var(--beside) - 48px);
+  }
+
+  .scene {
+    padding: 32px var(--beside);
+    background: var(--color-background);
+    grid-row: 1 / 3;
+  }
+
+  .content {
+    gap: 28px;
+  }
+
+  .where {
+    text-align: left;
+  }
+
+  h3 {
+    display: block;
+  }
+
+  section :deep(.choice) {
+    justify-content: start;
+  }
+}
+
+@media (min-width: 520px) and (max-height: 560px) {
+  .window {
+    --rest: 58px;
+  }
+
+  .scene {
+    padding-block: 13px;
+  }
+
+  .content {
+    gap: 20px;
+  }
+}
+
+/* Without a choice, there is nothing to place beside it. */
+@media (min-width: 680px) and (min-height: 561px) {
+  .window:not(.choosing) {
+    --rest: 222px;
+  }
+
+  .window:not(.choosing) :deep(> .panel) {
+    display: flex;
+    max-width: 440px;
+  }
+
+  .window:not(.choosing) :deep(> .panel > .content) {
+    grid-template-columns: calc(100cqi - 48px);
+  }
+
+  .window:not(.choosing) .scene {
+    padding: 0 0 8px;
+    background: none;
+  }
+
+  .window:not(.choosing) .where {
+    text-align: center;
+  }
+}
+
+/* The new one slides up into the place of the other one. */
+@media (prefers-reduced-motion: no-preference) {
+  .change-enter-active,
+  .change-leave-active {
+    transition:
+      opacity 0.25s,
+      translate 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.1);
+  }
+
+  .change-enter-from {
+    opacity: 0;
+    translate: 0 24%;
+  }
+
+  .change-leave-active {
+    transition-duration: 0.12s;
+  }
+
+  .change-leave-to {
+    opacity: 0;
+    translate: 0 -12%;
   }
 }
 </style>

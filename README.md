@@ -302,7 +302,7 @@ Notes: There is no message with a request and no date for giving a book back. An
   - While the picture is loading, a circle turns on the book above "Loading cover…". This can take a few seconds.
   - Without a picture of the cover, you see a plain cover in the color of the book with its title and author.
 - **Pull out the bookmark:** If you are reading the book, pull its bookmark up with the mouse or a finger, or click it, while the book is closed or open. The whole bookmark comes out of the pages and flies in front of the book into a window, which shows it with your page on a small enamel plate. There, you can change the page, and see how much of the book you have read. When you close the window, it flies back and slides into the pages again. If you pull it only a little, it slides back at once.
-  - Below, you choose the bookmark for this book from all you have. The other books keep theirs.
+  - Beside it, or below it on phones, you choose the bookmark for this book from all you have, if you have more than one. The other books keep theirs.
   - Everybody has the bookmark "Classic". You win ten more on the wheel of fortune, see "Wheel of Fortune". Which one a new book gets is up to you under **Settings**.
   - In the books of your friends, you see their bookmark, but can't pull it out.
 - **Turn it around:** Drag the closed book with the mouse or a finger to turn it in every direction and see its spine, its back and its pages. When you let go, it keeps spinning for a moment. On a keyboard, the arrow keys turn it.

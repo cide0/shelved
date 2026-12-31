@@ -12,8 +12,6 @@ import { flatten, lookBetween, lookOf, type Corners } from './markWay.ts'
 const slideTime = 360
 const flyTime = 700
 const wholeTime = slideTime + flyTime
-/** It goes back faster. */
-const hurry = 1.6
 /** How fast it still is when it leaves the pages, where 1 would be its average speed. */
 const speed = 0.5
 /** From this part on, a release pulls it out. */
@@ -44,9 +42,8 @@ export interface MarkWindow {
   /** The bookmark that flies over everything, and the shadow below it. */
   flying: HTMLElement
   shadow: HTMLElement
-  /** The place of the bookmark in the window, and the picture there. */
+  /** The place of the bookmark in the window. */
   place: HTMLElement
-  picture: HTMLElement
 }
 
 export function useMarkFlight() {
@@ -106,7 +103,7 @@ export function useMarkFlight() {
 
   function draw(now: number) {
     const part = Math.max(0, (now - slideTime) / flyTime)
-    const { dialog, flying, shadow, place, picture } = shown.value ?? {}
+    const { dialog, flying, shadow, place } = shown.value ?? {}
     // First everything is measured, so that the browser arranges the page only once.
     const from = part && corners()
     const target = place?.getBoundingClientRect()
@@ -117,12 +114,11 @@ export function useMarkFlight() {
       out.value = 1
       pushBook(1 - smooth(part / 0.75))
     } else slide(slideAt(now / slideTime))
-    if (!dialog || !flying || !shadow || !picture || !target || !screen) return
+    if (!dialog || !flying || !shadow || !target || !screen) return
 
-    const landed = smooth((part - 0.8) / 0.2)
-    dialog.style.setProperty('--shown', String(smooth((part - 0.3) / 0.42)))
-    dialog.style.setProperty('--landed', String(landed))
-    flying.style.opacity = part ? String(1 - landed) : '0'
+    dialog.style.setProperty('--shown', String(smooth((part - 0.2) / 0.5)))
+    dialog.style.setProperty('--filled', String(smooth((part - 0.5) / 0.5)))
+    flying.style.opacity = part ? '1' : '0'
     if (!from || !from.length) return
 
     const { width, height, head } = bookmarkSize
@@ -140,18 +136,17 @@ export function useMarkFlight() {
     const look = lookBetween(start, end, part, push)
     const size = { width: target.width, height: end.length }
     flying.style.transform = flatten(look, { x: screen.left, y: screen.top }, size)
-    picture.style.transform = flatten(look, { x: target.left, y: target.top }, size)
-    // In the middle of the way, its shadow is the furthest away. At the end, that of the picture in the window takes over.
+    // In the middle of the way, its shadow is the furthest away. At the end, it is the same as in the window.
     const high = Math.sin(Math.PI * Math.min(1, part)) ** 2
-    shadow.style.opacity = String(smooth(part / 0.25) * (0.6 - 0.22 * high) * (1 - landed))
+    shadow.style.opacity = String(smooth(part / 0.25) * (0.6 - 0.22 * high))
     shadow.style.transform = `translate(${10 * high}px, ${8 + 34 * high}px) scale(${1 + 0.05 * high})`
   }
 
   /** Goes on to one of the two ends. Returns false if something else has come in between. */
-  async function go(to: number, pace: number) {
+  async function go(to: number) {
     const own = (running = {})
     const from = time.value
-    await animate(Math.abs(to - from) / pace, (part) => draw(from + (to - from) * part), () => running !== own)
+    await animate(Math.abs(to - from), (part) => draw(from + (to - from) * part), () => running !== own)
     return running === own
   }
 
@@ -208,7 +203,7 @@ export function useMarkFlight() {
       time.value = timeOf(out.value)
       await nextTick()
       draw(time.value)
-      if (await go(wholeTime, 1)) shown.value?.picture.style.removeProperty('transform')
+      await go(wholeTime)
     },
 
     /**
@@ -230,7 +225,7 @@ export function useMarkFlight() {
       } else {
         isLeaving = true
         if (hasLanded.value) makeRoom()
-        if (!(await go(0, hurry))) return false
+        if (!(await go(0))) return false
       }
       isOpen.value = false
       return true

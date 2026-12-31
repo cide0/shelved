@@ -7,7 +7,7 @@ import type { AtGoogle, Book } from '../../../shared/books.ts'
 import type { Entry, EntryForm, EntryKind, Quote } from '../../../shared/entries.ts'
 import type { Rating } from '../../../shared/friends.ts'
 import type { Suggestion, SuggestionDetails } from '../../../shared/recommendations.ts'
-import { bookProgress, inBook } from '../bookmarks.ts'
+import { bookProgress, inBook, loadBookmarks, ownBookmarks } from '../bookmarks.ts'
 import { loadAtGoogle } from '../books.ts'
 import { loanNews, type BorrowingHere } from '../borrowing.ts'
 import { colorsOf } from '../covers.ts'
@@ -170,6 +170,8 @@ const rights = computed(() => {
 // The bookmark in the real book, and not where the user is in this one. Only on the own shelf can it be pulled out.
 const progress = inject(bookProgress, undefined)
 const isMarkMine = computed(() => Boolean(progress && rights.value !== 'none' && inBook(item.book)))
+// The window of the bookmark is arranged by them, and shall not change any more while the bookmark flies there.
+watch(isMarkMine, (isMine) => isMine && !ownBookmarks.value && void loadBookmarks(), { immediate: true })
 /** Also before the last change is saved. */
 const markedPage = computed(() => (isMarkMine.value ? progress!.pageOf(item.book) : undefined))
 /** It flies into its window. */

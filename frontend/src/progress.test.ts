@@ -357,6 +357,15 @@ describe('the bookmark in a book that was taken out', () => {
     expect(top().querySelector<HTMLInputElement>(':checked')!.value).toBe('dragon')
   })
 
+  it('offers no choice if the user only has one', async () => {
+    bookmarks = { standard: 'classic', won: [] }
+    await open()
+    await takeOut()
+    await pull(0)
+    expect(titles().at(-1)).toBe('Your bookmark')
+    expect(top().querySelector('[type="radio"]')).toBeNull()
+  })
+
   describe('that flies', () => {
     beforeEach(async () => {
       await open()
@@ -389,10 +398,11 @@ describe('the bookmark in a book that was taken out', () => {
       expect(top().querySelector('.scene .plate')).toBeNull()
 
       top().dispatchEvent(new Event('cancel', { cancelable: true }))
-      await pass(300)
+      // The way back takes just as long.
+      await pass(900)
       expect(titles()).toContain('Your bookmark')
       expect(flight()).toBe(true)
-      await pass(500)
+      await pass(250)
       expect(titles()).not.toContain('Your bookmark')
       expect(mark().classList).not.toContain('away')
       expect(height()).toBeCloseTo(inBook)
@@ -426,7 +436,7 @@ describe('the bookmark in a book that was taken out', () => {
       await pass(100)
       expect(window.open).toBe(true)
       expect(flight()).toBe(true)
-      await pass(700)
+      await pass(1100)
       expect(titles()).not.toContain('Your bookmark')
     })
 
