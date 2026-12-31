@@ -55,3 +55,7 @@ Copy the webp files from `out/` to `frontend/src/assets`, and add the decoration
 `scenes/<name>-map.json` has polygons of longitude and latitude. The page draws them to a texture, `uniform sampler2D uMap` (see globe.glsl).
 
 `./quick.sh candle globe ...` renders quick looks at the same time: `out/quick.png`.
+
+## A set of flat things
+`node render.mjs koi set=../bookmarks` renders a bookmark. A set has the same `look.json` for all of its scenes, and a script for each one that draws `uRelief` (distance
+to the outline, height, metal, roughness) and `uPaint` (color, own light). See `../bookmarks/README.md`.

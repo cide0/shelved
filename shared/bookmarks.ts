@@ -8,13 +8,13 @@ export const exclusiveBookmarks = [
   'phoenix',
   'moonlight',
   'koi',
-  'cathedral',
+  'raven',
   'dragon',
   'blossom',
   'aurora',
   'clockwork',
   'toadstool',
-  'cat',
+  'dachshund',
 ] as const
 
 export type ExclusiveBookmark = (typeof exclusiveBookmarks)[number]
@@ -25,13 +25,13 @@ export const bookmarkNames: Record<Bookmark, string> = {
   phoenix: 'Phoenix',
   moonlight: 'Moonlight',
   koi: 'Koi Pond',
-  cathedral: 'Cathedral',
+  raven: 'Raven',
   dragon: 'Dragon',
   blossom: 'Cherry Blossom',
   aurora: 'Northern Lights',
   clockwork: 'Clockwork',
   toadstool: 'Toadstool House',
-  cat: 'Curious Cat',
+  dachshund: 'Wiener Dog',
 }
 
 export const isBookmark = (value: unknown): value is Bookmark => typeof value === 'string' && Object.hasOwn(bookmarkNames, value)

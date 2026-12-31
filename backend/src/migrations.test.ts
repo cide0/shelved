@@ -418,3 +418,31 @@ it('starts all books at page 0 with the usual bookmark when the progress is adde
   }
   expect((await db.execute(sql`select * from read_pages`)).rows).toEqual([])
 }, 20_000)
+
+it('turns the cathedral into the raven and the cat into the wiener dog wherever they are used, and keeps all other bookmarks', async () => {
+  const onUsers = sql`select bookmark, won_bookmarks from users order by id`
+  const inBooks = sql`select bookmark from books order by id`
+  const inLoans = sql`select bookmark from loans order by book_id`
+  const db = await migrateFrom(34, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code, bookmark, won_bookmarks)
+      values ('mira', 'x', 'ABCDEFGH', 'cat', '{dragon,cat,koi,cathedral}'), ('jonas', 'x', 'ABCDEFGJ', 'cathedral', '{cathedral}'),
+        ('lena', 'x', 'ABCDEFGK', 'classic', '{cat}'), ('emil', 'x', 'ABCDEFGL', 'koi', '{koi,dragon}')`)
+    await db.execute(sql`
+      insert into books (owner_id, title, author, spine_color, text_color, height, owned, comment, reading, times_read, bookmark)
+      select 1, 'Momo', 'Michael Ende', '#7A5BD0', '#FFFFFF', 140, true, '', 'now', 0, bookmark
+      from (values (1, 'cat'), (2, 'cathedral'), (3, 'dragon'), (4, null)) as v (n, bookmark) order by n`)
+    await db.execute(sql`
+      insert into loans (book_id, borrower_id, reading, times_read, bookmark)
+      values (1, 2, 'now', 0, 'cathedral'), (2, 2, 'now', 0, 'cat'), (3, 2, 'now', 0, null), (4, 2, 'now', 0, 'koi')`)
+  })
+  expect((await db.execute(onUsers)).rows).toEqual([
+    { bookmark: 'dachshund', won_bookmarks: ['dragon', 'dachshund', 'koi', 'raven'] },
+    { bookmark: 'raven', won_bookmarks: ['raven'] },
+    { bookmark: 'classic', won_bookmarks: ['dachshund'] },
+    { bookmark: 'koi', won_bookmarks: ['koi', 'dragon'] },
+  ])
+  const bookmarksOf = async (all: typeof inBooks) => (await db.execute(all)).rows.map((row) => (row as { bookmark: unknown }).bookmark)
+  expect(await bookmarksOf(inBooks)).toEqual(['dachshund', 'raven', 'dragon', null])
+  expect(await bookmarksOf(inLoans)).toEqual(['raven', 'dachshund', null, 'koi'])
+}, 20_000)

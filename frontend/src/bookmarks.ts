@@ -14,8 +14,8 @@ import { loanNews } from './borrowing.ts'
 import { saveProgress } from './books.ts'
 import { call, json, user } from './session.ts'
 
-const pictures = import.meta.glob<string>('./assets/bookmarks/*.svg', { eager: true, query: '?url', import: 'default' })
-export const pictureOf = (bookmark: Bookmark): string => pictures[`./assets/bookmarks/${bookmark}.svg`]!
+const pictures = import.meta.glob<string>('./assets/bookmarks/*.webp', { eager: true, query: '?url', import: 'default' })
+export const pictureOf = (bookmark: Bookmark): string => pictures[`./assets/bookmarks/${bookmark}.webp`]!
 
 /** Of every picture, and how much of it sticks out of a book. */
 export const bookmarkSize = { width: 60, height: 260, head: 75 }

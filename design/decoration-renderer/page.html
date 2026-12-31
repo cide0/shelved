@@ -67,10 +67,21 @@ if (options.map) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
 }
+if (options.art) {
+  // The outline, the relief and the colors of something flat, drawn by its own script: uRelief and uPaint
+  const maps = (await import(options.art)).default()
+  for (const [unit, map] of [[4, maps.relief], [5, maps.paint]]) {
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, maps.width, maps.height, 0, gl.RGBA, gl.FLOAT, map)
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR)
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)
+  }
+}
 gl.useProgram(p)
 const u = (name) => gl.getUniformLocation(p, name)
 const unit = (v) => v.map((x) => x / Math.hypot(...v))
 gl.uniform1i(u('uNoise64'), 0); gl.uniform1i(u('uNoise8'), 1); gl.uniform1i(u('uMap'), 3)
+gl.uniform1i(u('uRelief'), 4); gl.uniform1i(u('uPaint'), 5)
 gl.uniform2f(u('uSize'), full.width, full.height); gl.uniform2f(u('uOrigin'), x0, y0)
 gl.uniform1f(u('uPixel'), 1 / (config.pixelsPerUnit * scale))
 gl.uniform3f(u('uTarget'), ...config.target); gl.uniform1f(u('uElevation'), ((config.elevation ?? 9) * Math.PI) / 180)

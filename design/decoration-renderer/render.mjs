@@ -1,17 +1,23 @@
-// node render.mjs <scene> [passes=200] [scale=2] [name=<scene>] [part=x,y,w,h] [frames=1] [loop=1] [firstFrame=0]
+// node render.mjs <scene> [passes=200] [scale=2] [name=<scene>] [part=x,y,w,h] [frames=1] [loop=1] [firstFrame=0] [set=<folder>]
 // Renders scenes/<scene>.glsl with its scenes/<scene>.json in a hidden Chrome of its own, and writes out/<name>[-frame].png.
+// A set, such as ../bookmarks, has the same look.json, look.glsl and slab.glsl for all of its scenes, and draws their maps with scenes/<scene>.js.
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 const here = import.meta.dirname
 const [scene, ...rest] = process.argv.slice(2)
 const args = Object.fromEntries(rest.map((one) => one.split('=')))
 const name = args.name ?? scene
+const set = args.set && resolve(args.set)
+const textOf = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : '')
 const options = {
-  scene: readFileSync(join(here, `scenes/${scene}.glsl`), 'utf8'),
-  config: JSON.parse(readFileSync(join(here, `scenes/${scene}.json`), 'utf8')),
+  scene: set
+    ? ['look.glsl', `scenes/${scene}.glsl`, 'slab.glsl'].map((file) => textOf(join(set, file))).join('\n')
+    : readFileSync(join(here, `scenes/${scene}.glsl`), 'utf8'),
+  config: JSON.parse(readFileSync(set ? join(set, 'look.json') : join(here, `scenes/${scene}.json`), 'utf8')),
+  art: set && `/set/scenes/${scene}.js`,
   passes: Number(args.passes ?? 200),
   scale: Number(args.scale ?? 2),
   frames: Number(args.frames ?? 1),
@@ -27,6 +33,7 @@ const server = createServer(async (request, response) => {
   const url = new URL(request.url, 'http://localhost')
   if (url.pathname === '/options') return response.end(JSON.stringify(options))
   if (url.pathname === '/tracer.glsl') return response.end(readFileSync(join(here, 'tracer.glsl')))
+  if (set && /^\/set\/[\w/-]+\.js$/.test(url.pathname)) return response.setHeader('content-type', 'text/javascript').end(textOf(join(set, url.pathname.slice(5))))
   if (request.method === 'GET') return response.setHeader('content-type', 'text/html').end(readFileSync(join(here, 'page.html')))
   const body = await bodyOf(request)
   response.end()

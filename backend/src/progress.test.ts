@@ -172,12 +172,12 @@ describe('friends', () => {
   })
 
   it('have a page and a bookmark of their own in a borrowed book, and keep them afterwards', async () => {
-    await db.update(users).set({ bookmark: 'cat', wonBookmarks: ['cat', 'dragon'] }).where(eq(users.id, jonas.id))
+    await db.update(users).set({ bookmark: 'dachshund', wonBookmarks: ['dachshund', 'dragon'] }).where(eq(users.id, jonas.id))
     const { id } = await add('60', { reading: null })
     await db.insert(loans).values({ bookId: id, borrowerId: jonas.id })
     const opinion = { reading: 'now', timesRead: 0, rating: null, comment: '' }
     expect((await send(jonas, 'PUT', `books/${id}/opinion`, { ...opinion, page: '301' })).status).toBe(400)
-    expect((await send(jonas, 'PUT', `books/${id}/opinion`, { ...opinion, page: '20' })).body).toMatchObject({ page: 20, bookmark: 'cat' })
+    expect((await send(jonas, 'PUT', `books/${id}/opinion`, { ...opinion, page: '20' })).body).toMatchObject({ page: 20, bookmark: 'dachshund' })
     expect((await turnTo(id, '50', { bookmark: 'dragon' }, jonas)).body).toMatchObject({ page: 50, bookmark: 'dragon', loan: { kind: 'borrowed' } })
     expect(await readToday(jonas)).toBe(30)
     expect(await readToday()).toBe(0)
