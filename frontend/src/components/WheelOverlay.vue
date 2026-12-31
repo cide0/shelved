@@ -135,14 +135,11 @@ async function spin() {
           </p>
           <IconButton class="help" label="The exclusive bookmarks" :disabled="turning || celebrating" @click="showingBookmarks = true">
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-              <path
-                d="M8.8 9.2a3.3 3.3 0 1 1 5.2 2.7c-1.3.9-2 1.6-2 3M12 18.3v.1"
-                fill="none"
-                stroke="currentColor"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2.2"
-              />
+              <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M9.2 9.8a2.8 2.8 0 1 1 4.3 2.3c-1 .7-1.5 1.1-1.5 1.9" />
+              </g>
+              <circle cx="12" cy="17" r="1.2" fill="currentColor" />
             </svg>
           </IconButton>
           <IconButton ref="closing" class="close" label="Close" :disabled="turning" @click="close">
