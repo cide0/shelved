@@ -16,9 +16,9 @@ export const overhangOf = ({ tops }: ShelfSize): Overhang => ({
 export const bookWidth = (pages: number | null): number =>
   Math.round(Math.min(46, Math.max(17, 13.3 + 0.058 * (pages ?? 200))))
 
-/** How thick a bookmark is on the shelf, and how far it sticks out of a book if there is enough room. */
-export const markThickness = 3
-const markHead = 20
+/** How thick a bookmark is on the shelf, like cardboard, and how far it sticks out of a book if there is enough room. */
+export const markThickness = 1
+const markHead = 10
 /** How far down the upper end of a spine is curved, as a part of its width, see BookSpine. */
 const spineCurve = 0.11
 

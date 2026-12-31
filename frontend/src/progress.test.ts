@@ -154,7 +154,7 @@ describe('the bookmark on the shelf', () => {
     expect(at(0.5)).toBeCloseTo(0)
     expect(at(1)).toBeCloseTo(-at(0))
     expect(at(0) + markThickness / 2).toBeLessThan(20)
-    expect(at(1, 6)).toBeCloseTo(0)
+    expect(at(1, 5)).toBeCloseTo(0)
   })
 
   it('always fits below the next board, and is pushed into a book that stands on its head', () => {
