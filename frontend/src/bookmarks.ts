@@ -17,6 +17,27 @@ import { call, json, user } from './session.ts'
 const pictures = import.meta.glob<string>('./assets/bookmarks/*.webp', { eager: true, query: '?url', import: 'default' })
 export const pictureOf = (bookmark: Bookmark): string => pictures[`./assets/bookmarks/${bookmark}.webp`]!
 
+const plates = import.meta.glob<string>('./assets/bookmarks/plates/*.webp', { eager: true, query: '?url', import: 'default' })
+/** The enamel of the plate with the number of the page. It has the colors of the bookmark. */
+const enamels: Record<Bookmark, 'violet' | 'blue' | 'green' | 'red' | 'silver'> = {
+  classic: 'violet',
+  phoenix: 'red',
+  moonlight: 'blue',
+  koi: 'green',
+  raven: 'silver',
+  dragon: 'green',
+  blossom: 'red',
+  aurora: 'silver',
+  clockwork: 'blue',
+  toadstool: 'red',
+  dachshund: 'violet',
+}
+/** For pagePlate.css: the picture of the plate, and the metal around it. */
+export const plateOf = (bookmark: Bookmark) => ({
+  '--plate': `url("${plates[`./assets/bookmarks/plates/${enamels[bookmark]}.webp`]}")`,
+  '--rim': `var(--color-${enamels[bookmark] === 'silver' ? 'steel' : 'gold-bright'})`,
+})
+
 /** Of every picture, and how much of it sticks out of a book. */
 export const bookmarkSize = { width: 60, height: 260, head: 75 }
 

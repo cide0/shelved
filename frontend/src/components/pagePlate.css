@@ -1,0 +1,22 @@
+/* The number of the page on a bookmark: engraved in a small plate of enamel, which has a rim of metal. It is the number
+   on a bookmark that moves (BookmarkLook), and the field that takes its place in the window (BookmarkOverlay). They have
+   the same look, so that nobody sees the change. 60 times `--unit` is the width of the bookmark, `--rim` is the metal. */
+:is(.look > .plate, .stepper.on-bookmark > .number) {
+  display: block;
+  box-sizing: content-box;
+  width: calc(42 * var(--unit));
+  height: calc(20.2 * var(--unit));
+  /* The font has more room above its digits than below them. */
+  padding: 0 0 calc(0.8 * var(--unit));
+  border-radius: 100vmax;
+  background: var(--plate) center / 100% 100% no-repeat padding-box;
+  color: color-mix(in srgb, var(--rim) 45%, var(--color-text));
+  filter: drop-shadow(0 calc(0.5 * var(--unit)) var(--unit) color-mix(in srgb, var(--color-shadow) 70%, transparent));
+  font-family: 'EB Garamond', serif;
+  font-size: calc(12.6 * var(--unit));
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 700;
+  line-height: calc(20.2 * var(--unit));
+  text-align: center;
+  text-shadow: 0 calc(-0.35 * var(--unit)) calc(0.35 * var(--unit)) var(--color-shadow);
+}

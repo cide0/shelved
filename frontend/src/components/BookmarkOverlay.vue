@@ -3,7 +3,7 @@
 import { computed, inject, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { bookmarkNames, type Bookmark } from '../../../shared/bookmarks.ts'
 import type { Book } from '../../../shared/books.ts'
-import { bookProgress, loadBookmarks, ownBookmarks, pictureOf, usable } from '../bookmarks.ts'
+import { bookProgress, loadBookmarks, ownBookmarks, pictureOf, plateOf, usable } from '../bookmarks.ts'
 import { markFlight } from '../opening/markFlight.ts'
 import AppOverlay from './AppOverlay.vue'
 import BookmarkChoice from './BookmarkChoice.vue'
@@ -68,7 +68,14 @@ async function choose(bookmark: Bookmark | undefined) {
             />
           </div>
         </div>
-        <PageStepper class="stepper" :page="page" :pages="book.pages" bare @change="progress.turnTo(book, $event)" />
+        <PageStepper
+          class="stepper on-bookmark"
+          :style="plateOf(shown)"
+          :page="page"
+          :pages="book.pages"
+          bare
+          @change="progress.turnTo(book, $event)"
+        />
       </div>
       <p class="where" role="status">
         <template v-if="book.pages">Page {{ page }} of {{ book.pages }} <span>· {{ share }}%</span></template>
@@ -208,27 +215,46 @@ async function choose(bookmark: Bookmark | undefined) {
   mask-image: linear-gradient(#000 calc(106 * var(--unit)), #0000 calc(126 * var(--unit)));
 }
 
-/* The number is on the bookmark, with a button on each side of it. */
+/* The number is on the bookmark, see pagePlate.css, with a button on each side of it. */
 .stepper {
   position: absolute;
-  top: calc(86 * var(--unit));
+  top: calc(98 * var(--unit));
   left: 50%;
-  gap: 34px;
-  translate: -50%;
+  gap: 24px;
+  translate: -50% -50%;
 }
 
+/* If the plate is small, its edge can't be seen, but fingers still hit it. */
 .stepper :deep(.number) {
-  width: 84px;
-  height: 48px;
-  border: 3px solid var(--color-text);
-  background: var(--color-surface);
-  font-size: 1.5rem;
-  font-weight: 800;
+  --reach: max(0px, 24px - 10.5 * var(--unit));
+
+  border: var(--reach) solid transparent;
+  margin: calc(-1 * var(--reach));
+  caret-color: var(--rim);
+  cursor: text;
 }
 
+.stepper :deep(.number::selection) {
+  background: color-mix(in srgb, var(--color-background) 55%, transparent);
+}
+
+.stepper :deep(.number:focus-visible) {
+  outline: 2px solid var(--rim);
+  outline-offset: calc(3px - var(--reach));
+}
+
+/* Rings of the same metal. */
 .stepper :deep(.step) {
   width: 48px;
   height: 48px;
+  border: 1.5px solid color-mix(in srgb, var(--rim) 60%, transparent);
+  background: color-mix(in srgb, var(--color-background) 60%, transparent);
+  color: color-mix(in srgb, var(--rim) 45%, var(--color-text));
+}
+
+.stepper :deep(.step[aria-disabled='true']) {
+  border-color: color-mix(in srgb, var(--color-border) 45%, transparent);
+  color: var(--color-border);
 }
 
 h3,
@@ -264,6 +290,17 @@ section {
   margin-top: 8px;
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
+}
+
+@media (hover: hover) {
+  .stepper :deep(.number:hover) {
+    filter: brightness(1.18) drop-shadow(0 0 calc(1.5 * var(--unit)) color-mix(in srgb, var(--rim) 60%, transparent));
+  }
+
+  .stepper :deep(.step:not([aria-disabled='true']):hover) {
+    border-color: var(--rim);
+    background: color-mix(in srgb, var(--rim) 22%, var(--color-background));
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
