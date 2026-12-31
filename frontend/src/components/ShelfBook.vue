@@ -4,8 +4,10 @@ import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { Pose } from '../../../shared/shelf.ts'
 import { isSamePose } from '../arrange/geometry.ts'
 import { gap } from '../arrange/space.ts'
+import { inBook, pictureOf } from '../bookmarks.ts'
 import { loanText } from '../borrowing.ts'
 import { isCalm } from '../device.ts'
+import { shelfBookmark } from '../shelf.ts'
 import type { Standing } from '../standing.ts'
 import { tipping, tippingTime } from '../tipping.ts'
 import BookSpine from './BookSpine.vue'
@@ -48,10 +50,19 @@ watch(
 onUnmounted(() => cancelAnimationFrame(frame))
 
 const label = computed(() => {
-  const { author, reading, loan } = item.book
-  return [` by ${author}`, reading === 'now' && 'Currently reading', asked && 'Requested', loan && loanText(loan)]
+  const { author, reading, loan, page } = item.book
+  const now = reading === 'now' && `Currently reading${page ? `, page ${page}` : ''}`
+  return [` by ${author}`, now, asked && 'Requested', loan && loanText(loan)]
     .filter(Boolean)
     .join('. ')
+})
+
+const mark = computed(() => {
+  const found = inBook(item.book)
+  if (!found) return
+  const { width, height, offset } = shelfBookmark(found.at, item)
+  const left = (item.width + gap - width) / 2 + offset
+  return { src: pictureOf(found.bookmark), style: { left: `${left}px`, width: `${width}px`, height: `${height}px` } }
 })
 
 const style = computed(() => {
@@ -74,6 +85,8 @@ const style = computed(() => {
 
 <template>
   <li :class="{ held, tipping: isTipping, lent: item.book.loan?.kind === 'lent' }" :style="style">
+    <!-- Behind the spine and outside of it, as that cuts off everything beyond it. -->
+    <span v-if="mark" class="mark" :style="mark.style"><img :src="mark.src" alt="" draggable="false" /></span>
     <button type="button">
       <BookSpine :book="item.book" :width="item.width" :glowing="item.book.reading === 'now'" />
       <span class="hidden">{{ label }}</span>
@@ -167,6 +180,23 @@ button {
 
 .missed:not(.held) {
   --dimmed: 0.7;
+}
+
+/* Only the upper part of it can be seen, the rest is in the book. */
+.mark {
+  position: absolute;
+  bottom: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mark img {
+  display: block;
+  width: 100%;
+}
+
+.missed:not(.held) .mark {
+  filter: brightness(0.3);
 }
 
 /* It keeps its place while somebody else has it. */

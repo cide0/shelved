@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The books and decorations of a shelf, and everything the user does with them there. This goes into ShelfFrame.
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import { decorationNames, type Decoration } from '../../../shared/decorations.ts'
 import type { Dog } from '../../../shared/dog.ts'
@@ -10,15 +10,17 @@ import { bounds, corners } from '../arrange/geometry.ts'
 import { closest, place, turn } from '../arrange/place.ts'
 import { settle } from '../arrange/settle.ts'
 import { gap, type Moves, type Space } from '../arrange/space.ts'
+import { bookProgress } from '../bookmarks.ts'
 import type { BorrowingHere } from '../borrowing.ts'
 import { gapsAround, nextPlace, placeIn, poseAt, standingDecorations, type DecorationPlaces, type StandingDecoration } from '../decorating.ts'
 import { lowerEdge, onScreen, useMoving, type Thing } from '../moving.ts'
-import { belowBoard, bookNear, headsFor, infoPlace, loanHeight, requestHeight } from '../shelf.ts'
+import { belowBoard, bookNear, headsFor, infoPlace, loanHeight, pageHeight, requestHeight } from '../shelf.ts'
 import { posesOf, standingBooks, type Poses, type Standing } from '../standing.ts'
 import BookControls from './BookControls.vue'
 import BookInfo from './BookInfo.vue'
 import DecorationBox from './DecorationBox.vue'
 import OpenBook from './OpenBook.vue'
+import PageOverlay from './PageOverlay.vue'
 import ShelfBook from './ShelfBook.vue'
 import ShelfDecoration from './ShelfDecoration.vue'
 import ShelfDog from './ShelfDog.vue'
@@ -121,14 +123,21 @@ function light(item?: Standing, byTap = false) {
   lit.value = item?.book.id
 }
 const unlight = () => light()
-/** If there is a button next to the title, the mouse needs a moment to get there before another book, or none, takes over. */
+/** If something next to the title can be clicked, the mouse needs a moment to get there before another book, or none, takes over. */
 function lightSoon(item?: Standing) {
   stay()
-  leaving = setTimeout(() => light(item), 300)
+  // Nor does the mouse take the title away while the user types.
+  leaving = setTimeout(() => infoBox.value?.isTyping() || light(item), 300)
 }
 onUnmounted(stay)
 
 const isAsked = ({ book: { id } }: Standing) => borrowing.isAvailable(id) && borrowing.isAsked(id)
+
+// Only on the own shelf.
+const progress = inject(bookProgress, undefined)
+/** The book whose page the user types into a window. */
+const turning = shallowRef<number>()
+const turned = computed(() => itemWith(turning.value)?.book)
 
 const info = computed(() => {
   const item = itemWith(lit.value)
@@ -137,11 +146,12 @@ const info = computed(() => {
   const { book, pose } = item
   const x = left + pose.x * scale
   const hasButton = borrowing.isAvailable(book.id)
-  const more = hasButton ? requestHeight : book.loan ? loanHeight : 0
+  const hasPage = Boolean(progress) && !readOnly && book.reading === 'now' && !book.returnedFrom
+  const more = hasButton ? requestHeight : (book.loan ? loanHeight : 0) + (hasPage ? pageHeight : 0)
   const { covers, ...spot } = infoPlace(item, items.value, screen.value, lowerEdge(area!), more)
-  const box = { book, borrowing: hasButton ? borrowing : undefined, ...spot }
-  if (!hasButton || !covers) return { ...box, x }
-  // Next to the book, as the button would otherwise be where the user clicks to open it.
+  const box = { book, borrowing: hasButton ? borrowing : undefined, progress: hasPage ? progress : undefined, ...spot }
+  if (!(hasButton || hasPage) || !covers) return { ...box, x }
+  // Next to the book, as the buttons would otherwise be where the user clicks to open it.
   const sides = bounds(corners(item, pose))
   return x > window.innerWidth / 2
     ? { ...box, x: left + sides.left * scale - 8, beside: 'left' as const }
@@ -150,6 +160,8 @@ const info = computed(() => {
 
 // The picked book, which has a frame, a handle and a button.
 const picked = ref<number>()
+/** Whether there is something to click in the box with the title. */
+const isReachable = computed(() => Boolean(info.value?.borrowing || info.value?.progress))
 const controls = computed(() => {
   const item = itemWith(picked.value)
   // Not while the book is carried.
@@ -376,7 +388,7 @@ function hover(event: PointerEvent, item: Standing) {
   const point = { x: event.clientX, y: event.clientY }
   if (item.book.id !== lit.value) {
     // On the way to the button, the mouse may cross other books, for example in a pile.
-    const box = info.value?.borrowing && infoBox.value?.bounds()
+    const box = isReachable.value && infoBox.value?.bounds()
     if (box && trail[0] && headsFor(box, trail[0], point)) return lightSoon(item)
     light(item)
   }
@@ -388,7 +400,7 @@ function hover(event: PointerEvent, item: Standing) {
 function leave(event: PointerEvent, { book }: Standing) {
   if (event.pointerType !== 'mouse') return
   // The trail tells that the mouse has highlighted the book, and not the keyboard.
-  if (info.value?.borrowing && (trail.length || book.id === lit.value)) lightSoon()
+  if (isReachable.value && (trail.length || book.id === lit.value)) lightSoon()
   else if (book.id === lit.value) unlight()
 }
 
@@ -665,11 +677,13 @@ defineExpose({
     v-bind="info"
     :tappable="isLitByTap"
     @enter="enterInfo"
-    @leave="info.borrowing && lightSoon()"
+    @leave="isReachable && lightSoon()"
     @tab="leaveButton"
     @blur="unlight"
     @open="tapInfo($event, info.book.id)"
+    @ask-page="turning = info.book.id"
   />
+  <PageOverlay v-if="turned" :book="turned" @close="turning = undefined" />
   <Teleport to="body">
     <OpenBook
       v-if="taken && takenItem && screen"

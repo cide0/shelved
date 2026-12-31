@@ -6,9 +6,9 @@ import { flash } from './layer.ts'
 import { play } from './sounds.ts'
 
 /** How many milliseconds a win is celebrated at least, before the wheel can be turned again. */
-const times: Record<Tier, number> = { none: 2600, common: 2300, rare: 3000, epic: 5300, jackpot: 7800 }
-/** How long "Big win!" and "Jackpot!" stay on the wheel. */
-export const bannerTime: Partial<Record<Tier, number>> = { epic: 4000, jackpot: 6500 }
+const times: Record<Tier, number> = { none: 2600, common: 2300, rare: 3000, epic: 5300, jackpot: 7800, exclusive: 8600 }
+/** How long "Big win!", "Jackpot!" and a won bookmark stay on the wheel. */
+export const bannerTime: Partial<Record<Tier, number>> = { epic: 4000, jackpot: 6500, exclusive: 7300 }
 
 export const showTime = (tier: Tier) =>
   new Promise<void>((resolve) => setTimeout(resolve, isCalm() ? 600 : times[tier]))
@@ -40,7 +40,7 @@ export function celebrate(tier: Tier, panel: Element, wheel: Element) {
     return confetti(90, from, colors)
   }
 
-  const isJackpot = tier === 'jackpot'
+  const isJackpot = tier !== 'epic'
   flash(isJackpot ? 0.9 : 0.6)
   shake(panel, isJackpot ? 10 : 7)
   confetti(isJackpot ? 160 : 110, from, colors, { power: 1.2 })
@@ -48,6 +48,7 @@ export function celebrate(tier: Tier, panel: Element, wheel: Element) {
   const corner = { spread: 0.7, power: 1.5 }
   confetti(50, { x: 0, y: window.innerHeight }, colors, { ...corner, angle: -Math.PI / 3 })
   confetti(50, { x: window.innerWidth, y: window.innerHeight }, colors, { ...corner, angle: (-Math.PI * 2) / 3 })
-  coinRain(isJackpot ? 70 : 36)
+  if (tier === 'exclusive') setTimeout(() => confetti(110, from, colors, { stars: true, power: 1.3 }), 2100)
+  else coinRain(isJackpot ? 70 : 36)
   if (isJackpot) setTimeout(() => confetti(80, from, colors, { stars: true, power: 1.1 }), 900)
 }

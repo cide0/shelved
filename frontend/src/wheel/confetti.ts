@@ -24,6 +24,7 @@ export const confettiColors = {
   rare: ['--color-accent', '--color-wheel-bright', '--color-wheel-deep', '--color-gold-bright', '--color-text'],
   epic: ['--color-accent', '--color-gold', '--color-gold-bright', '--color-gold-shine', '--color-wheel-bright'],
   jackpot: ['--color-gold', '--color-gold-bright', '--color-gold-shine', '--color-gold-deep', '--color-text'],
+  exclusive: ['--color-holo-pink', '--color-holo-violet', '--color-holo-ice', '--color-holo-lilac', '--color-holo-shine'],
 } satisfies Partial<Record<Tier, string[]>>
 
 const between = (min: number, max: number) => min + Math.random() * (max - min)

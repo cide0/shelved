@@ -1,4 +1,5 @@
 // What the backend and the browser tell each other about books.
+import type { Bookmark } from './bookmarks.ts'
 import type { Person } from './friends.ts'
 import type { OwnShelf, Pose, ShelfSize } from './shelf.ts'
 import type { BoughtCover } from './shop.ts'
@@ -79,6 +80,11 @@ export interface Opinion {
   comment: string
 }
 
+/** Only in the forms: the page as it was typed in, which counts while the book is being read. Without it, it stays. */
+export interface PageForm {
+  page?: string
+}
+
 /** What a user can say about a book of their own. */
 export interface OwnDetails extends Opinion {
   owned: boolean
@@ -97,7 +103,7 @@ export interface DetailsForm {
 }
 
 /** The same for a book on the shelf. */
-export interface BookForm extends DetailsForm, OwnDetails {
+export interface BookForm extends DetailsForm, OwnDetails, PageForm {
   /** The id of an unboxed or own cover for a new book. */
   cover?: number | null
 }
@@ -122,6 +128,15 @@ export interface Book extends BookDetails, OwnDetails {
   height: number
   /** Null until the browser has found a place for it. */
   pose: Pose | null
+  /**
+   * The page that its reader is on, which only they get to know. It is kept when they stop reading, and is back at 0 when
+   * they have read the book.
+   */
+  page?: number
+  /** Only for friends of the reader, while they are reading: roughly how far they are, from 0 to 1. */
+  progress?: number
+  /** The one of its reader. Friends only get it while there is one in the book. */
+  bookmark?: Bookmark
   /** Only while an unboxed or own cover is on the book. It hides the original one, which stays as it is. */
   cover?: BoughtCover
   /** Only while the book is lent. */
@@ -139,6 +154,13 @@ export interface OwnBooks {
   shelf: OwnShelf
   /** The ids of the user's favorite books, the best one first. */
   topBooks: number[]
+}
+
+/** A change of the page or the bookmark of a book that the user is reading. What is missing stays. */
+export interface ProgressForm extends PageForm {
+  bookmark?: Bookmark
+  /** They start on this page, so nothing up to it counts as read today. */
+  isStart?: boolean
 }
 
 /** The new place of a book. */

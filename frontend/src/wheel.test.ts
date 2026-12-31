@@ -1,6 +1,6 @@
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { allChances, prizes, type SpinResult } from '../../shared/wheel.ts'
+import { allBookmarksCoins, allChances, prizes, type SpinResult } from '../../shared/wheel.ts'
 import { coins, loadCoins } from './coins.ts'
 import MenuBar from './components/MenuBar.vue'
 import { letTimePass } from './components/testClock.ts'
@@ -16,6 +16,8 @@ enableAutoUnmount(afterEach)
 /** What the backend knows. */
 let state: { coins: number; wait: number; respins: number }
 let prize: string
+/** The bookmark that comes with the exclusive prize, as long as there are any left. */
+let bookmark: SpinResult['bookmark']
 let isCalm: boolean
 /** Lets the test answer the spin itself. */
 let answer: ((response?: Response) => Promise<void>) | undefined
@@ -24,12 +26,13 @@ function book(): SpinResult {
   const won = prizes.find(({ id }) => id === prize)!
   if (state.wait) state.respins--
   else state.wait = 3_600_000
-  state.coins += won.coins
+  state.coins += prize === 'exclusive' && !bookmark ? allBookmarksCoins : won.coins
   state.respins += won.respins
-  return { prize, ...state }
+  return { prize, ...state, ...(prize === 'exclusive' && bookmark && { bookmark }) }
 }
 
 const fetchMock = vi.fn(async (path: string, _options?: RequestInit): Promise<Response> => {
+  if (path === '/api/bookmarks') return Response.json({ standard: 'classic', won: ['koi'] })
   if (path === '/api/me/coins') return Response.json({ coins: state.coins })
   if (path.startsWith('/api/wheel?')) return Response.json({ wait: state.wait, respins: state.respins })
   if (path !== '/api/wheel/spin') return Response.json({ count: 0 })
@@ -61,6 +64,7 @@ beforeEach(() => {
   letTimePass()
   state = { coins: 1000, wait: 0, respins: 0 }
   prize = 'coins-500-a'
+  bookmark = undefined
   isCalm = false
   answer = undefined
   pictures = []
@@ -303,6 +307,55 @@ describe('a spin', () => {
   })
 })
 
+describe('the exclusive prize', () => {
+  const spin = async () => {
+    // For the light, the confetti and all else that flies around.
+    HTMLElement.prototype.animate = vi.fn(() => ({ finished: Promise.resolve() }) as unknown as Animation)
+    prize = 'exclusive'
+    const shown = await show()
+    await shown.wheel.trigger('click')
+    await answer!()
+    await draw(7500)
+    return shown
+  }
+
+  it('is a new bookmark, with its picture in front of the wheel', async () => {
+    bookmark = 'phoenix'
+    const { bar, overlay } = await spin()
+    expect(overlay.get('.result .win').text()).toBe('New bookmark: Phoenix')
+    expect(overlay.find('.trophy img').exists()).toBe(true)
+    expect(balance(bar)).toBe('1,000 coins')
+  })
+
+  it('is a lot of coins once the user has all bookmarks', async () => {
+    const { bar, overlay } = await spin()
+    await flightLoaded()
+    expect(overlay.get('.result').text()).toBe('+10,000 coinsYou already have all exclusive bookmarks.')
+    expect(overlay.find('.trophy').exists()).toBe(false)
+    expect(balance(bar)).toBe('11,000 coins')
+  })
+
+  it('can be looked at behind the question mark, with all ten bookmarks', async () => {
+    const { overlay, wheel } = await show()
+    const help = () => overlay.get<HTMLButtonElement>('[aria-label="The exclusive bookmarks"]')
+    await help().trigger('click')
+    await flushPromises()
+    const window = overlay.findAll('dialog').at(-1)!
+    expect(window.get('h2').text()).toBe('Exclusive bookmarks')
+    const choices = window.findAll<HTMLInputElement>('[type="radio"]').map(({ element }) => element)
+    expect(choices).toHaveLength(11)
+    expect(choices.filter(({ disabled }) => !disabled).map(({ value }) => value)).toEqual(['classic', 'koi'])
+    window.element.dispatchEvent(new Event('cancel', { cancelable: true }))
+    await flushPromises()
+    expect(overlay.findAll('dialog')).toHaveLength(1)
+    expect(overlay.emitted('close')).toBeUndefined()
+    await wheel.trigger('click')
+    expect(help().element.disabled).toBe(true)
+    await answer!()
+    await draw(7500)
+  })
+})
+
 describe('an error', () => {
   it('is said in red, with the spins that are really left', async () => {
     const { overlay, wheel } = await show()
@@ -330,13 +383,13 @@ describe('an error', () => {
 describe('closing', () => {
   const ways: [string, (overlay: VueWrapper) => unknown][] = [
     ['the X', (overlay) => (overlay.get('.close').element as HTMLButtonElement).click()],
-    ['the Esc key', (overlay) => overlay.element.dispatchEvent(new Event('cancel', { cancelable: true }))],
+    ['the Esc key', (overlay) => overlay.get('dialog').element.dispatchEvent(new Event('cancel', { cancelable: true }))],
     [
       'a click beside it',
       async (overlay) => {
-        await overlay.trigger('mousedown')
-        await overlay.trigger('mouseup')
-        await overlay.trigger('click')
+        await overlay.get('dialog').trigger('mousedown')
+        await overlay.get('dialog').trigger('mouseup')
+        await overlay.get('dialog').trigger('click')
       },
     ],
   ]
@@ -357,7 +410,7 @@ describe('closing', () => {
   it('opens again when a browser closes it anyway while the wheel turns', async () => {
     const { overlay, wheel } = await show()
     await wheel.trigger('click')
-    const dialog = overlay.element as HTMLDialogElement
+    const dialog = overlay.get('dialog').element as HTMLDialogElement
     dialog.close()
     dialog.dispatchEvent(new Event('close'))
     expect(dialog.open).toBe(true)

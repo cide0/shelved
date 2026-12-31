@@ -3,18 +3,20 @@
 import { computed } from 'vue'
 import type { Book } from '../../../shared/books.ts'
 import type { Rating } from '../../../shared/friends.ts'
+import { inBook } from '../bookmarks.ts'
 import { colorsOf } from '../covers.ts'
 import type { Fit } from '../opening/firstPage.ts'
 import { lastSpread, leftPage, rightPage, type Page, type PageEvents } from '../opening/pages.ts'
 import { coveredByCover, shadows, type Shadow } from '../opening/sheet.ts'
-import { coverSizeOf, type Layout } from '../opening/layout.ts'
+import { bookmarkAcross, bookmarkDepth, bookmarkWidth, coverLift, coverSizeOf, type Layout } from '../opening/layout.ts'
 import BookFront from './BookFront.vue'
+import BookmarkTab from './BookmarkTab.vue'
 import BookPage from './BookPage.vue'
 import ReadingTint from './ReadingTint.vue'
 import RoundSpine from './RoundSpine.vue'
 import TurningSheet from './TurningSheet.vue'
 
-const { book, pages, layout, cover, position, width, scale } = defineProps<{
+const { book, pages, layout, cover, position, width, scale, page } = defineProps<{
   book: Book
   pages: Page[]
   /** Those of the user and their friends. */
@@ -29,8 +31,14 @@ const { book, pages, layout, cover, position, width, scale } = defineProps<{
   cover: number
   /** The spread that is open. While a page turns, it is between two of them. */
   position: number
+  /** The page that the user is on in the real book, if it is theirs to read. */
+  page?: number
+  /** They can pull out the bookmark right now. */
+  pullable?: boolean
+  /** They have done so. */
+  isMarkOut?: boolean
 }>()
-const emit = defineEmits<PageEvents>()
+const emit = defineEmits<PageEvents & { bookmark: [] }>()
 /** Of the texts on the first page. */
 const textSize = defineModel<Fit>('textSize')
 
@@ -79,6 +87,22 @@ const rims = computed(() => ({
   '--rim-x': `${layout.width * (coverSize.value - 1)}px`,
   '--rim-y': `${(layout.height * (coverSize.value - 1)) / 2}px`,
 }))
+/** At the same place as in the closed book, behind the pages. */
+const mark = computed(() => {
+  const found = inBook(page === undefined ? book : { ...book, page })
+  if (!found) return
+  const size = coverSize.value
+  const own = bookmarkWidth(layout)
+  const across = (layout.width * (size - 1)) / 2 + layout.width * bookmarkAcross * size
+  const depth = coverLift - bookmarkDepth(found.at, width * scale) * size
+  return {
+    look: { bookmark: found.bookmark, page: page === undefined ? undefined : found.page, width: own },
+    place: {
+      left: `${(layout.width - own) / 2}px`,
+      transform: `translate3d(${across}px, ${(layout.height * (1 - size)) / 2}px, ${depth}px) scale(${size})`,
+    },
+  }
+})
 /** The right pages lie on the back of the cover. On an own cover, it has its own color. */
 const backColor = computed(() => colorsOf(book, 'back').ground)
 /** On phones, the spine folds away under the page. */
@@ -98,6 +122,15 @@ const shape = computed(() => layout.width / layout.height)
   </div>
   <div class="spread" :style="{ transform: `translateX(${moved}px)`, ...rims }">
     <div class="behind" :style="behind" />
+    <BookmarkTab
+      v-if="mark"
+      class="mark"
+      v-bind="mark.look"
+      :style="mark.place"
+      :pullable="Boolean(pullable)"
+      :is-out="Boolean(isMarkOut)"
+      @open="emit('bookmark')"
+    />
     <div v-if="!single && cover === 1" class="half left">
       <ReadingTint v-if="glowing" class="rim" :title="book.title" side="front" :shape="shape" />
       <BookPage v-model:size="textSize" :book="book" :ratings="ratings" v-bind="left(spread)" v-on="listeners" />
@@ -159,6 +192,10 @@ const shape = computed(() => layout.width / layout.height)
 
 .front {
   inset: 0;
+}
+
+.mark {
+  transform-origin: 50% 100%;
 }
 
 .half {

@@ -8,6 +8,7 @@ import {
   type Cover,
   type FoundBook,
   type OwnDetails,
+  type PageForm,
 } from '../../../shared/books.ts'
 import { isVisible } from '../../../shared/text.ts'
 import type { Wish } from '../../../shared/wishes.ts'
@@ -63,7 +64,7 @@ const typedIsbn = computed({
 const typed = ref({ ...noDetails, isbn: typedIsbn })
 const details = computed(() => (step.value === 'type' ? typed.value : found.value))
 // These stay the same when the user goes back and chooses another edition.
-const own = ref<OwnDetails>({ ...noOwnDetails })
+const own = ref<OwnDetails & PageForm>({ ...noOwnDetails })
 const list = ref<'shelf' | 'wishlist'>('shelf')
 watch(list, () => (adding.errors = {}))
 
@@ -213,7 +214,7 @@ const pagesText = computed(() => {
         :options="{ shelf: 'Shelf', wishlist: 'Wishlist' }"
         :class="{ early: step === 'details' }"
       />
-      <OwnFields v-if="list === 'shelf'" v-model="own" :errors="adding.errors" />
+      <OwnFields v-if="list === 'shelf'" v-model="own" :errors="adding.errors" :pages="details.pages" />
     </form>
 
     <template #footer>

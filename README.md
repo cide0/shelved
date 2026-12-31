@@ -42,6 +42,7 @@ Notes: At most 5 accounts per hour can be created from the same internet connect
 - **Username:** Type a new name and click "Save username". The same rules as for signing up apply. You log in with the new name from then on, and somebody else can take your old one.
   - You can also change only the upper and lower case of your name.
 - **Language of recommended books:** Choose English or German. It is saved right away and is English at first. What it changes is described under "Recommendations".
+- **Your usual bookmark:** Choose which of your bookmarks sticks out of the books you are reading. It is saved right away. Books for which you have chosen another one keep it, see "Opening a book".
 - **Password:** Enter your current password and a new one, and click "Change password". This logs you out everywhere else, only the browser you are using stays logged in. A reset link that you haven't used stops working.
   - Wrong passwords count for the same limit as at the login, so after 10 of them you have to wait for 15 minutes.
 - **Delete account:** The app asks you once more before it deletes your account with your picture, your shelf, your wishlist, everything you wrote in your books, your friendships, your coins and everything you bought with them for good. After that, you are back on the login page. This also works while books are lent, see "Borrowing books". The admin account doesn't have this button.
@@ -88,6 +89,7 @@ The round button with the plus in the menu bar adds a book to your shelf or to y
 - **Shelf or wishlist:** The switch below the details decides where the book goes. It starts with "Shelf". For the wishlist, there are no own details to fill in, and your wishlist opens afterwards with the new book at the top.
 - **Your own details:** For each book on your shelf, you can save if you own it, if you are currently reading it or want to read it, how many times you have read it (up to 99), a rating from half a star to 5 stars and a comment with up to 500 characters. All of them are optional.
   - You can mark several books as "I’m currently reading this book" or "I want to read this book" at the same time, but each book only as one of the two. You can't mark a book as "I want to read this book" once "Times read" is above 0, and raising it takes either mark away. If you are reading the book again, you can mark it as "I’m currently reading this book" once more. This mark also goes away when you lend the book.
+  - When you mark a book as currently reading, you can say what page you are on, wherever you do it: in the form, in the list with all books, and by dragging a row there on phones. If you leave it empty, you start at 0. Only you can see the page number.
   - A short text below the comment tells you when you come close to the limit.
   - Ratings go in steps of half a star. Click the left half of a star for a half, for example 3.5, and the right half for the whole star. The number at "Your rating" tells you what you have chosen.
   - With a mouse, the stars show what a click would give. On phones, you can also slide your finger over the stars, and lift it where you want to stop.
@@ -112,6 +114,9 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
   - If nothing matches, a small note says "No matching books".
   - The X in the field or the Esc key ends the search. It also ends when you add a new book.
 - **Books you are reading:** A book that you have marked as currently reading shines in purple like a holo collector's card: it has a smooth foil with wide, soft bands of violet, pink and blue, and a gentle light across them. On the shelf, the foil stands still, so that the title is as sharp as on other books. When you have taken the book off the shelf, the colors slowly flow while it is closed, and they move with the book when you turn it. If your device is set to reduce motion, they only move while you turn the book. The title and the author are on top of the foil on every side, except on a cover from the internet, where they are a part of the picture. The book keeps shining when you move it. The label "Currently reading" is below its title and author when you move the mouse over it, or tap it on phones. Your friends see it too.
+- **Page and bookmark:** A bookmark sticks out of every book you are reading, about where your page is in the book. Your friends see it too, but not the number of the page.
+  - Move the mouse over the book, or tap it on phones, to see your page below its title. The minus and the plus turn one page, or many if you hold them, and you can type a number. It is saved by itself.
+  - A new page counts for your goal for pages per day, see "Tasks". How to change the bookmark is described under "Opening a book".
 - **Your top 5 books:** The round button with the star, to the right of the search field, next to the one with the list, opens your five favorite books. Click "Choose a book" to fill the next place with a book from your shelf, which you can search by title or author. Borrowed books can be chosen too. Click a book in the list to take it off the shelf, as described under "Opening a book". If it is not visible at the moment, the view moves to it. Drag a book to another place to change the order, or use the arrows. On phones, hold your finger on the book for a moment first. The X takes a book off the list. Everything is saved right away, and your friends can see the list on your shelf. A book that leaves your shelf also leaves the list, and the others move up. This also happens when you give a borrowed book back.
 - **Your books as a list:** The round button with the list, directly to the right of the search field, shows all books on your shelf below each other, sorted by title. Books you have borrowed or lent are in the list too, and say so. The covers of books you are currently reading shine in purple here too, with the same holo foil on them, and the label "Currently reading" is below the author. The search field at the top works like the one above the shelf, but only searches the list. A number next to the title shows how many books are in the list, also while you search or filter. Click a book to take it off the shelf, as described under "Opening a book". If it is not visible at the moment, the view moves to it.
   - **Filters:** The buttons below the search field show all books, or only the ones you want to read, have read or own. One of them is chosen at a time, and it is "All" each time you open the list. "Owned" leaves out books you don't own or have only borrowed. The filters also work together with the search.
@@ -155,7 +160,7 @@ Notes: Your shelf holds up to 50 books at first, including those you have borrow
 - **With the keyboard:** Press Tab until a book has a frame. Enter or the space bar opens it. The left and right arrow keys move it along the board, also into the next extension, up and down to another board. On the round handle, left and right tilt the book.
   - The decorations come after the books. The arrow keys move them to the next gaps, Enter opens the small window with "Put away", and Esc closes it.
   - Then come the dog bed, which works the same way with the left and right arrow keys, and whose window also has the field for the name, and the dog, which shows its name. Enter wakes or pets it.
-- **Title and author:** Move the mouse over a book to highlight it and to see its title and author, and if you are currently reading it. They appear just below the board, at the same height for all books on it, and have the same size at every zoom.
+- **Title and author:** Move the mouse over a book to highlight it and to see its title and author, and if you are currently reading it, with the page you are on. They appear just below the board, at the same height for all books on it, and have the same size at every zoom.
   - If there is no room below the board, they appear just above the highest book on it. If you have zoomed in so far that there is no room there either, they are at the bottom of the screen and cover a part of the books.
   - Where there is little room, long titles get wider instead of higher. If a title or an author still doesn't fit, it ends with three dots.
   - On phones, tap a book. It stays highlighted until you tap somewhere else or move the view. A second tap on the book, or a tap on its title and author, opens it. Wait a moment before the second tap, as two quick taps zoom. If you just miss a thin book, the closest one counts.
@@ -185,7 +190,7 @@ You can visit the shelves of your friends. They look and work like your own shel
   - Each name is a normal link, so you can also open the shelf in a new tab.
 - **Their kind of shelf:** You see the shelf as your friend does, with its extensions, its wood or its color, and with the decorations on it. What else they have bought or put away stays hidden.
 - **Pet their dog:** If your friend has a wiener dog, it lives in front of the shelf here too. Click or tap it to pet it. If it is asleep, it wakes up, is petted in its bed and then jumps out. If it has a name, you see it when you move the mouse over the dog or pet it with a finger. Only you see this, and the dog does something else on each screen. You can't move its bed.
-- **Look around:** Search, zoom, and the title and author of a book work as on your own shelf. The search only finds the books of your friend. Books that your friend is currently reading shine in purple and have the label "Currently reading" as on your own shelf, also in the list. They keep shining when you open them.
+- **Look around:** Search, zoom, and the title and author of a book work as on your own shelf. The search only finds the books of your friend. Books that your friend is currently reading shine in purple and have the label "Currently reading" as on your own shelf, also in the list. They keep shining when you open them. The bookmark of your friend sticks out of them, only roughly at the right place, and you can't pull it out.
 - **Open a book:** You can take books off the shelf, turn them around, look inside and leaf through them. You see your friend's rating, comment and quotes, but never notes. This also works for books your friend has borrowed, even if you don't know their owner. How to like a quote and what the average rating means is described under "Opening a book".
 - **Borrow a book:** Next to the title and author of a book, and below the closed book, there is the button **Request to borrow**. Once you have asked for a book, the label "Requested" is below its title and author. Borrowing is described under "Borrowing books".
 - **See their wishlist:** The round button with the gift next to the name opens the wishlist of your friend. There you can also mark a book that you are getting for them, without them seeing it. It is described under "Wishlist".
@@ -267,7 +272,7 @@ You can ask your friends for the books on their shelves and lend them your own o
   - You can't delete it or mark it as not owned. "Edit" tells you who has the book instead of showing the button for deleting.
 - **A book you have borrowed:** It appears on your shelf by itself and looks like your other books. In the same places, you see whose book it is, for example "Borrowed from jonas". If your shelf is already open, the book arrives there right away, without reloading the page. If you have a book open or are moving something at that moment, it waits until you are done. The same goes for a book that is given back.
   - You can move, tilt and lay it down like your own books, and the search finds it too.
-  - **Edit** only has your own details: if you are currently reading it or want to read it, how many times you have read it, your rating and your comment. They start empty, and those of the owner stay on their shelf.
+  - **Edit** only has your own details: if you are currently reading it, on which page, or want to read it, how many times you have read it, your rating and your comment. They start empty, and those of the owner stay on their shelf.
   - You can write quotes and notes in it. The quotes are in the same book, so the owner sees them too, and you see theirs. You can only change and delete your own ones, but the owner can delete all of them. Your notes are only for you.
   - You see the cover that the owner has put on the book, but only the owner can change it.
   - If the owner changes the title, the cover or anything else about the book, you see that too. With another number of pages, the book gets a new place on your shelf.
@@ -296,6 +301,10 @@ Notes: There is no message with a request and no date for giving a book back. An
   - If the picture is small, the closed book is smaller too, so that the cover doesn't get blurry. The open book is as large as any other. On small phones, or when you hold the phone sideways, its pages can be wider than the cover, so that there is enough room to read.
   - While the picture is loading, a circle turns on the book above "Loading cover…". This can take a few seconds.
   - Without a picture of the cover, you see a plain cover in the color of the book with its title and author.
+- **Pull out the bookmark:** If you are reading the book, pull its bookmark up with the mouse or a finger, or click it, while the book is closed or open. A window shows it with your page on it, which you can change there, and how much of the book you have read.
+  - Below, you choose the bookmark for this book from all you have. The other books keep theirs.
+  - Everybody has the bookmark "Classic". You win ten more on the wheel of fortune, see "Wheel of Fortune". Which one a new book gets is up to you under **Settings**.
+  - In the books of your friends, you see their bookmark, but can't pull it out.
 - **Turn it around:** Drag the closed book with the mouse or a finger to turn it in every direction and see its spine, its back and its pages. When you let go, it keeps spinning for a moment. On a keyboard, the arrow keys turn it.
 - **Zoom in on it:** Turn the mouse wheel or use two fingers on a trackpad to see the closed book from close up, up to four times as large. On phones, you pinch with two fingers, and move both to see another part. The place under the mouse or between your fingers stays where it is. On a keyboard, + and - zoom, and 0 shows the whole book again. You can still turn the book while you are zoomed in. The open book doesn't zoom.
 - **Summary:** If Google Books has a summary of the book, it is on the back of the book, with the Google logo and a link to the book at Google Books. Without a summary, the back only has the color of the book. On an unboxed cover, the summary is on a label in the middle of the pattern. On an own cover, it is at the top, right on the design and in the font of the cover.
@@ -381,7 +390,7 @@ You earn coins for what you do with your books. Every new account starts with 1,
 | Reach your goal for books per year | 100, once a year |
 | Win a quote off | 1,000, or 500 for a tie, once a day with each friend |
 | Guess all 6 quotes of a quote off | 500 more |
-| Spin the wheel of fortune | up to 7,500 |
+| Spin the wheel of fortune | up to 7,500, or 10,000 once you have all bookmarks |
 
 - **Your balance:** The coin in the menu bar, to the left of the round buttons, shows how many coins you have, on every shelf you visit. On phones, it is a round button without the number, which is at the top of the shop instead. When you earn some, they fly from where you clicked to this coin, which glows and wiggles while they land, and on computers, the number counts them. If the button you clicked is gone or has moved by then, they start in the middle of the screen. If your device is set to reduce motion, the new number is there right away and the coin only glows.
 - **Add a book:** Every new book on your shelf counts, whether you own it or not, and also one that you move there from your wishlist. A book on your wishlist earns nothing yet.
@@ -468,13 +477,16 @@ On computers, the round button with the wheel in the menu bar opens the wheel of
 
 | Prize | Chance |
 | --- | --- |
-| 500 coins | 41.0 % |
-| Nothing | 27.6 % |
-| 2,500 coins | 11.9 % |
-| 5,000 coins | 7.5 % |
-| 7,500 coins | 6.0 % |
-| 3 respins | 6.0 % |
+| 500 coins | 39.9 % |
+| Nothing | 26.8 % |
+| 2,500 coins | 11.6 % |
+| 5,000 coins | 7.2 % |
+| 7,500 coins | 5.8 % |
+| 3 respins | 5.8 % |
+| Exclusive | 2.9 % |
 
+- **Exclusive:** This narrow, shimmering field is the rarest one. It brings one of ten bookmarks that you can't get anywhere else: Phoenix, Moonlight, Koi Pond, Cathedral, Dragon, Cherry Blossom, Northern Lights, Clockwork, Toadstool House and Curious Cat. You never win the same one twice, and once you have all ten, the field brings 10,000 coins instead.
+  - The question mark at the top shows all of them, also those you haven't won yet. There, you can also choose your usual bookmark, as under **Settings**.
 - **Coins:** Won coins fly from the wheel up to the coin next to your balance, which glows and wiggles while they land. On computers, the number counts them.
 - **Respins:** They are more spins on the same wheel. You keep them until you use them. When none is left, you can also buy a spin, see "Shop".
 - **The button:** It has a purple border and its wheel turns a little now and then while a free spin or a respin is waiting. On phones, the button with the coin has this border.
@@ -488,7 +500,9 @@ Notes: The prize is saved as soon as you spin. If you leave the page while the w
 "Tasks" is the first entry in the menu of the profile button. There you set goals for yourself, and each one brings 100 coins when you reach it.
 
 - **Set a goal:** Enter a number from 1 to 999 and click **Set goal**. **Change** and **Remove** are below it afterwards. Without a goal, a task rests.
-- **Pages per day:** Click **Done** when you have read enough pages today. The app doesn't count them. The task is open again at midnight in the time zone of your device.
+- **Pages per day:** The app counts the pages when you change the page of a book you are reading, and shows how far you are, for example "12 of 30 pages today". You get the coins together with the last page. The task is open again at midnight in the time zone of your device.
+  - The page you start at doesn't count, and if you go back a few pages because of a typing error, they are taken off again.
+  - For everything else you read, for example a book that isn't on your shelf, click **Done** when you have read enough.
 - **Books per year:** The app counts these itself and shows how far you are, for example "3 of 12 books". You get the coins together with the last book, or right away if you set a goal that you have already reached. On January 1, it starts again at 0 with the same goal.
   - A book counts when you raise its "Times read" on your shelf, also for a borrowed book and with **Keep it**. Each book counts once a year, also if you read it several times or have another edition of it.
   - Books that you add as already read don't count.
@@ -554,8 +568,9 @@ Notes: You get no notification when somebody likes one of your quotes. After 10 
 - **Unboxed and own covers:** The database contains which covers you have unboxed, the colors, shapes and font of those you have made, and which book each of them is on. Everybody who can see the book sees its cover, but nobody else sees the others. A cover stays when you delete the book it is on, and all of them are deleted together with your account.
 - **Your shelf:** The database contains how many extensions your shelf has at the side and in each row on top, how many you have put away, which kinds of shelves you own, which one you use, the color of the plastic shelf, your decorations with their places, and whether you have a dog, its name, where its bed is and if it is put away. What the dog does and who pets it is not saved. Your friends see your shelf as it is, but not what else you own or have put away. All of it is deleted together with your account.
 - **Coins:** The database contains how many coins you have, but not what you have spent them on. It also remembers the title, author and ISBN of each book that you have added, read, rated or lent, and to which friend you lent it, so that a book earns its coins only once. This stays when you delete the book. Nobody else can see any of it. What belongs to a friend is deleted together with their account, and all of it together with yours.
-- **Wheel of fortune:** The database contains the day of your last free spin and how many respins you have left. Your prizes are only saved as coins and respins, not one by one. Your browser sends the name of its time zone, such as "Europe/Berlin", so that the app knows when it is midnight for you. The time zone itself is not saved. Nobody else can see any of this, and it is deleted together with your account.
+- **Wheel of fortune:** The database contains the day of your last free spin and how many respins you have left. Your prizes are only saved as coins, respins and bookmarks, not one by one. Your browser sends the name of its time zone, such as "Europe/Berlin", so that the app knows when it is midnight for you. The time zone itself is not saved. Nobody else can see any of this, and it is deleted together with your account.
 - **Tasks:** The database contains your goals and the day you last reached each of them. For the goal of the year, it also remembers the title, author and ISBN of each book you have read, in which year, and how many times you had read it before. This stays when you delete the book. Your browser sends the name of its time zone with your tasks and when you add, change or keep a book, so that the app knows which day and year it is for you. The time zone itself is not saved. Nobody else can see any of this, and it is deleted together with your account.
+- **Page and bookmarks:** The database contains the page you are on in each book you are reading, also in a borrowed one, the bookmark you have chosen for it, your usual bookmark and those you have won. For your goal, it also contains how many pages you have read on which day in which book. This stays when you delete the book. Your friends get your bookmark and roughly how far you are, but never the page. All of it is deleted together with your account.
 - **Reading dates:** The database contains on which day you started a book and on which day you finished it, each time you read it, together with its title, author and ISBN and how many times you had read it before. A book is started when you mark it as currently reading, and finished when you raise how many times you have read it, or when you keep a borrowed book that then counts as read. If you take the mark away again on the same day, the start is deleted, and if you lower the number again, the finish is. Books you had already read when you added them have no dates. The dates are not shown anywhere yet. They stay when you delete the book. Your browser sends the name of its time zone when you add, change or keep a book, so that the app knows which day it is for you. The time zone itself is not saved. Nobody else can see any of this, and it is deleted together with your account.
 - **Quote offs:** The database contains each round with its two players, copies of its quotes, the books to choose from, the answers, the scores, the coins, who has seen the result, and the name of the time zone of the challenger. After a round, only the books of its result are kept. Of a declined or expired round, only its quotes stay, so that they don't come again soon. Only the two players see a round. Your friends see your wins, losses and ties, in all and against people they know too. When you delete your account, your open rounds are deleted. Finished ones stay in the leaderboard of the other player, but only with the scores and without your name, the quotes and the books.
 - **Book search:** The app sends what you search for to Google Books and to the German National Library. It remembers the answers for an hour, but only in its memory and not in the database. For covers, also of the books it has found and of those for the wishlist, it sends the ISBN to Hardcover. If there is no good cover, it sends the ISBN to Open Library, and then the ISBN or the number of the book at Google to Google Books. Your username and your internet address are not sent along.
@@ -612,3 +627,7 @@ There are different make targets available to install and run this project:
 ## Pictures of the Decorations
 
 The candle, the hourglass, the table clock, the lava lamp, the globe, the gramophone and the terrarium in the shop were made with a small 3D renderer in `design/decoration-renderer`. Its README describes how to change them and how to make more in the same style. The app itself doesn't need it.
+
+## Pictures of the Bookmarks
+
+The bookmarks are drawn by `design/bookmarks/draw.js`, which writes them to `frontend/src/assets/bookmarks`. To change them, edit this file and run `node design/bookmarks/draw.js`. The app itself doesn't need it.

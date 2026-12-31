@@ -21,6 +21,8 @@ const asking = defineModel<boolean>('asking', { required: true })
 const emit = defineEmits<{
   close: []
   edit: []
+  /** The user is reading it from now on. */
+  start: []
   /** The user has read it another time, or takes that back. */
   read: [times: number]
   /** A book that was given back stays on the own shelf. */
@@ -35,7 +37,10 @@ const undecided = computed(() => {
   return actions.canChange(book) ? undefined : book
 })
 
-const switchReading = (reading: Reading) => actions.setReading(book, book.reading === reading ? null : reading)
+function switchReading(reading: Reading) {
+  if (reading === 'now' && book.reading !== 'now') return emit('start')
+  void actions.setReading(book, book.reading === reading ? null : reading)
+}
 
 const isAsked = computed(() => actions.isAsked(book))
 const isBlocked = computed(() => actions.isFree(book) && !isAsked.value && !actions.canAsk(book))

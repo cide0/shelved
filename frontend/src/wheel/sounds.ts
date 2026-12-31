@@ -133,6 +133,18 @@ const sounds = {
     }
     sparkle(context, start + 1.6, 24)
   },
+  /** Something magical: a harp that runs up twice, a deep swell and a chord that rings for long. */
+  exclusive(context: AudioContext, start: number) {
+    tone(context, start, 60, 40, 0.5, 1.4)
+    noise(context, start, { length: 1.5, type: 'bandpass', frequency: 400, quality: 1.5, peak: 0.16, attack: 0.9, to: 7000 })
+    const harp = [523, 622, 784, 932, 1047, 1245, 1568, 1865, 2093, 2489]
+    harp.forEach((note, i) => tone(context, start + i * 0.06, note, note, 0.09, 0.9, 'triangle'))
+    harp.forEach((note, i) => tone(context, start + 0.85 + i * 0.05, note * 1.125, note * 1.125, 0.08, 0.9, 'triangle'))
+    for (const note of [587, 740, 880, 1109, 1175]) tone(context, start + 1.5, note, note, 0.07, 2.4, 'triangle')
+    tone(context, start + 1.5, 147, 146, 0.25, 2.2, 'triangle')
+    chime(context, start + 1.5, [1175, 1480, 1760, 2217, 2349, 2960])
+    sparkle(context, start + 0.9, 40)
+  },
 }
 
 export function play(name: keyof typeof sounds) {

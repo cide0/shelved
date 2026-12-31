@@ -83,7 +83,8 @@ describe('the shelf of a friend', () => {
     expect(status).toBe(200)
     expect(body.owner).toEqual(person(mira, 'Mira'))
     const own = (await send('GET', 'books', undefined, mira.cookie)).body.books
-    expect(body.books).toEqual(own)
+    // Only the user themselves gets to know about the page.
+    expect(body.books).toEqual(own.map(({ page, bookmark, ...book }: any) => book))
     expect(Object.keys(body.books[0]).sort()).toEqual([
       'author', 'comment', 'coverSize', 'coverUrl', 'googleId', 'height', 'id', 'isbn', 'owned', 'pages', 'pose', 'rating',
       'reading', 'spineColor', 'textColor', 'timesRead', 'title',

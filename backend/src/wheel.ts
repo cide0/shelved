@@ -1,7 +1,8 @@
 import { randomInt } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
 import { prices, type Bought } from '../../shared/shop.ts'
-import { allChances, prizes, type Prize, type SpinResult, type Spins } from '../../shared/wheel.ts'
+import { allBookmarksCoins, allChances, exclusive, prizes, type Prize, type SpinResult, type Spins } from '../../shared/wheel.ts'
+import { winBookmark } from './bookmarks.ts'
 import { lockUser } from './books.ts'
 import { pay, takeCoins } from './coins.ts'
 import type { Database } from './database.ts'
@@ -58,7 +59,8 @@ export const spin = (
         respins: respins - (isFree ? 0 : 1) + prize.respins,
       })
       .where(eq(users.id, user))
-    await pay(tx, user, prize.coins)
+    const bookmark = prize.id === exclusive ? await winBookmark(tx, user) : undefined
+    await pay(tx, user, prize.id === exclusive && !bookmark ? allBookmarksCoins : prize.coins)
     const { coins } = await findUser(tx, user)
-    return { prize: prize.id, coins, ...(await findSpins(tx, user, zone)) }
+    return { prize: prize.id, coins, ...(bookmark && { bookmark }), ...(await findSpins(tx, user, zone)) }
   })

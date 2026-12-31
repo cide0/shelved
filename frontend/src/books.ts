@@ -3,7 +3,7 @@ import { earning } from './coins.ts'
 import { timeZone } from './device.ts'
 import { json, call } from './session.ts'
 import type { Pose } from '../../shared/shelf.ts'
-import type { AtGoogle, Book, BookForm, Cover, MovedBook, Opinion, OwnBooks, SearchResult } from '../../shared/books.ts'
+import type { AtGoogle, Book, BookForm, Cover, MovedBook, Opinion, OwnBooks, PageForm, ProgressForm, SearchResult } from '../../shared/books.ts'
 
 /** Books that were added while the user visited a friend. The own shelf shows them as new. */
 export const addedOnVisit = shallowRef<Book[]>([])
@@ -50,8 +50,12 @@ export const editBook = (id: number, form: BookForm, use: (book: Book) => void) 
   earning(call(`/books/${id}`, { ...json('PUT', { ...form, zone: timeZone() }), signal: patient() }, use))
 
 /** All that can be changed about a borrowed book. */
-export const saveOpinion = (id: number, opinion: Opinion, use: (book: Book) => void) =>
+export const saveOpinion = (id: number, opinion: Opinion & PageForm, use: (book: Book) => void) =>
   earning(call(`/books/${id}/opinion`, json('PUT', { ...opinion, zone: timeZone() }), use))
+
+/** The page or the bookmark of a book that the user is reading. Enough pages for the goal of the day are paid at once. */
+export const saveProgress = (id: number, form: ProgressForm, use: (book: Book) => void) =>
+  earning(call(`/books/${id}/progress`, json('PUT', { ...form, zone: timeZone() }), use))
 
 export const deleteBook = (id: number) => call(`/books/${id}`, { method: 'DELETE' })
 

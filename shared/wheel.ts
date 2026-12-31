@@ -1,7 +1,8 @@
 // The wheel of fortune: its prizes, and what the backend and the browser tell each other about it.
+import type { ExclusiveBookmark } from './bookmarks.ts'
 
 /** How big the celebration is. */
-export type Tier = 'none' | 'common' | 'rare' | 'epic' | 'jackpot'
+export type Tier = 'none' | 'common' | 'rare' | 'epic' | 'jackpot' | 'exclusive'
 
 export interface Prize {
   id: string
@@ -15,16 +16,23 @@ export interface Prize {
 const coins = (id: string, amount: number, chance: number, tier: Tier): Prize => ({ id, chance, coins: amount, respins: 0, tier })
 const nothing = (id: string): Prize => ({ id, chance: 925, coins: 0, respins: 0, tier: 'none' })
 
-/** The fields, clockwise from the top. The small ones are there twice, so that each big prize is between two of them. */
+/** The rarest prize: a bookmark that the user doesn't have yet. */
+export const exclusive = 'exclusive'
+/** Instead of it, for whoever has all of them. */
+export const allBookmarksCoins = 10_000
+
+/** The fields, clockwise from the top. The small ones are there several times, so that each big prize is between two of them. */
 export const prizes: Prize[] = [
-  coins('coins-500-a', 500, 1375, 'common'),
+  coins('coins-500-a', 500, 920, 'common'),
   coins('coins-7500', 7500, 400, 'jackpot'),
   nothing('nothing-a'),
   coins('coins-5000', 5000, 500, 'epic'),
-  coins('coins-500-b', 500, 1375, 'common'),
+  coins('coins-500-b', 500, 920, 'common'),
   { id: 'respins', chance: 400, coins: 0, respins: 3, tier: 'rare' },
   nothing('nothing-b'),
   coins('coins-2500', 2500, 800, 'rare'),
+  coins('coins-500-c', 500, 920, 'common'),
+  { id: exclusive, chance: 200, coins: 0, respins: 0, tier: 'exclusive' },
 ]
 
 export const allChances = prizes.reduce((sum, { chance }) => sum + chance, 0)
@@ -41,4 +49,6 @@ export interface Spins {
 export interface SpinResult extends Spins {
   prize: Prize['id']
   coins: number
+  /** Only for the rarest prize. Without one, the user had all of them already and got coins. */
+  bookmark?: ExclusiveBookmark
 }

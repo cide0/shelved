@@ -78,6 +78,8 @@ export function useGestures(book: Gestures) {
   }
 
   function pointerdown(event: PointerEvent) {
+    // Its reader pulls the bookmark out of the book, which has nothing to do with the book itself.
+    if ((event.target as Element).closest('.pullable')) return void (canClick = false)
     addFinger(event)
     if (!event.isPrimary) return
     if (press) end(event, false)

@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { and, asc, desc, eq, exists, getTableColumns, isNotNull, isNull, or } from 'drizzle-orm'
+import { roughPlace, type Bookmark } from '../../shared/bookmarks.ts'
 import {
   bookHeights,
   heightFor,
@@ -10,11 +11,13 @@ import {
   type MovedBook,
   type Opinion,
   type OwnDetails,
+  type Reading,
 } from '../../shared/books.ts'
 import type { Person } from '../../shared/friends.ts'
 import { bayAt, isOnShelf, plainShelf, type ShelfSize } from '../../shared/shelf.ts'
 import type { BoughtCover } from '../../shared/shop.ts'
 import { personFields } from './accounts.ts'
+import { choiceFor, findBookmarks } from './bookmarks.ts'
 import { earn, earnOpinion, keepEarnings, remember } from './coins.ts'
 import { plainColors, type SpineColors } from './colors.ts'
 import type { FoundCover } from './covers.ts'
@@ -22,10 +25,13 @@ import type { Database } from './database.ts'
 import { tell, telling } from './events.ts'
 import { mayVisit } from './friends.ts'
 import { countRead } from './readBooks.ts'
+import { countPages, takeBackRest } from './readPages.ts'
 import { saveRead, startRead } from './reads.ts'
 import { books, borrowRequests, covers, loans, users } from './schema.ts'
 
-const { ownerId, addedAt, returnedFrom, ...bookFields } = getTableColumns(books)
+// The page must not get to friends by accident, so whoever needs it has to ask for it.
+const { ownerId, addedAt, returnedFrom, page, bookmark, ...bookFields } = getTableColumns(books)
+const progressFields = { page, bookmark }
 const { bookId, borrowerId, ...loanFields } = getTableColumns(loans)
 export const coverFields = { id: covers.id, pattern: covers.pattern, design: covers.design }
 
@@ -33,11 +39,32 @@ export const coverFields = { id: covers.id, pattern: covers.pattern, design: cov
 export const showCover = ({ id, pattern, design }: Omit<typeof covers.$inferSelect, 'ownerId' | 'bookId'>): BoughtCover =>
   design ? { id, design } : { id, pattern: pattern! }
 
+interface Progress {
+  page: number
+  bookmark: Bookmark | null
+}
+
+/**
+ * How far the reader of a book is. Only they themselves get to know the page. Their friends see the bookmark in the book, at
+ * a place that is only roughly the right one.
+ */
+function showProgress(
+  { page, bookmark }: Progress,
+  { reading, pages }: { reading: Reading | null; pages: number | null },
+  standard: Bookmark,
+  isReader: boolean,
+): Pick<Book, 'page' | 'progress' | 'bookmark'> {
+  const shown = { bookmark: bookmark ?? standard }
+  if (isReader) return { ...shown, page }
+  return reading === 'now' ? { ...shown, progress: roughPlace(page, pages) } : {}
+}
+
 /** The books on the shelf of a user, as this viewer may see them: first their own ones, then the borrowed ones. */
 export async function listBooks(db: Database, owner: number, viewer: number): Promise<Book[]> {
-  const [own, borrowed] = await Promise.all([
+  const [{ standard }, own, borrowed] = await Promise.all([
+    findBookmarks(db, owner),
     db
-      .select({ book: bookFields, returnedFrom, cover: coverFields, borrower: personFields })
+      .select({ book: bookFields, progress: progressFields, returnedFrom, cover: coverFields, borrower: personFields })
       .from(books)
       .leftJoin(covers, eq(covers.bookId, books.id))
       .leftJoin(loans, eq(bookId, books.id))
@@ -46,8 +73,9 @@ export async function listBooks(db: Database, owner: number, viewer: number): Pr
       .orderBy(asc(books.id)),
     listBorrowed(db, owner, viewer),
   ])
-  const shown = own.map(({ book, returnedFrom, cover, borrower }) => ({
+  const shown = own.map(({ book, progress, returnedFrom, cover, borrower }) => ({
     ...book,
+    ...showProgress(progress, book, standard, viewer === owner),
     ...(cover && { cover: showCover(cover) }),
     ...(borrower && { loan: showLoan('lent', borrower, owner, viewer) }),
     ...(returnedFrom && viewer === owner && { returnedFrom }),
@@ -57,6 +85,7 @@ export async function listBooks(db: Database, owner: number, viewer: number): Pr
 
 /** The same book as on the shelf of its owner, but nothing that the owner says about it. */
 async function listBorrowed(db: Database, borrower: number, viewer: number, id?: number): Promise<Book[]> {
+  const { standard } = await findBookmarks(db, borrower)
   const list = await db
     .select({ book: bookFields, cover: coverFields, own: loanFields, lender: personFields })
     .from(loans)
@@ -65,9 +94,10 @@ async function listBorrowed(db: Database, borrower: number, viewer: number, id?:
     .leftJoin(covers, eq(covers.bookId, books.id))
     .where(and(eq(borrowerId, borrower), id === undefined ? undefined : eq(bookId, id)))
     .orderBy(asc(bookId))
-  return list.map(({ book, cover, own, lender }) => {
+  return list.map(({ book, cover, own: { page, bookmark, ...own }, lender }) => {
     const loan = showLoan('borrowed', lender, borrower, viewer)
-    return { ...book, ...(cover && { cover: showCover(cover) }), ...own, owned: false, loan }
+    const progress = showProgress({ page, bookmark }, { ...own, pages: book.pages }, standard, viewer === borrower)
+    return { ...book, ...(cover && { cover: showCover(cover) }), ...own, ...progress, owned: false, loan }
   })
 }
 
@@ -103,7 +133,7 @@ export const lockUser = (tx: Database, id: number) =>
 export const addBook = (
   db: Database,
   owner: number,
-  details: BookDetails & OwnDetails,
+  details: BookDetails & OwnDetails & PageChange,
   zone: string,
   cover: FoundCover | undefined,
   unboxed?: number | null,
@@ -142,18 +172,54 @@ const randomHeight = () => randomInt(bookHeights.min, bookHeights.max + 1)
 export async function insertBook(
   tx: Database,
   owner: number,
-  book: BookDetails & OwnDetails & ReturnType<typeof lookOf>,
+  { page = 0, ...book }: BookDetails & OwnDetails & PageChange & ReturnType<typeof lookOf>,
 ): Promise<Book | undefined> {
   if (await isShelfFull(tx, owner)) return
   const [added] = await tx
     .insert(books)
-    .values({ ...book, ownerId: owner, height: book.coverSize ? heightFor(book.coverSize) : randomHeight() })
+    .values({ ...book, page, ownerId: owner, height: book.coverSize ? heightFor(book.coverSize) : randomHeight() })
     .returning(bookFields)
   await earn(tx, owner, 'added', added!)
   // Whoever has already read it earns nothing for that, also not later.
   if (added!.timesRead > 0) await remember(tx, owner, 'read', added!)
   if (added!.rating !== null) await earn(tx, owner, 'rated', added!)
-  return added
+  return { ...added!, page, bookmark: (await findBookmarks(tx, owner)).standard }
+}
+
+/** The new page, if the user has entered one. */
+export interface PageChange {
+  page?: number
+}
+type Reader = Pick<Opinion, 'reading' | 'timesRead'>
+
+/**
+ * Counts what the user has read since the last time, and returns the page that they are on from now on. The page on which
+ * they start doesn't count, as nobody knows when they have read the ones before it.
+ */
+async function turnPages(
+  tx: Database,
+  user: number,
+  zone: string,
+  { id, pages }: Pick<Book, 'id' | 'pages'>,
+  old: Reader & { page: number },
+  next: Reader & PageChange,
+): Promise<number> {
+  const goesOn = old.reading === 'now' && next.timesRead === old.timesRead
+  let { page } = old
+  if (next.timesRead > old.timesRead) {
+    // They have read the rest of it too. Without a page, they don't use this, and it would be the whole book.
+    const rest = old.reading === 'now' && page && pages ? Math.max(0, pages - page) : 0
+    await countPages(tx, user, zone, id, rest, rest)
+    page = 0
+  } else if (next.timesRead < old.timesRead) {
+    const rest = await takeBackRest(tx, user, zone, id)
+    if (rest && pages) page = pages - rest
+  }
+  if (next.reading === 'now' && next.page !== undefined) {
+    if (goesOn) await countPages(tx, user, zone, id, next.page - page)
+    page = next.page
+  }
+  return Math.min(page, pages ?? page)
 }
 
 /** Only finds a book of this user, and not one they have borrowed. */
@@ -214,7 +280,7 @@ export async function findReadable(db: Database, reader: number, id: number): Pr
 /** Locks a book of this user, so that nobody can lend it in the meantime, and finds out who has it. */
 async function lockBook(tx: Database, owner: number, id: number) {
   const [book] = await tx
-    .select(bookFields)
+    .select({ ...bookFields, ...progressFields })
     .from(books)
     .where(and(isOwn(owner, id), isDecided))
     .for('update')
@@ -259,7 +325,7 @@ export async function changeBook(
   db: Database,
   owner: number,
   id: number,
-  details: BookDetails & OwnDetails,
+  { page: newPage, ...details }: BookDetails & OwnDetails & PageChange,
   zone: string,
   cover?: FoundCover | null,
 ): Promise<Book | LentTo | undefined> {
@@ -273,9 +339,10 @@ export async function changeBook(
     if (!found) return
     const { book: old, borrower } = found
     if (borrower && !details.owned) return { lentTo: borrower }
+    const page = await turnPages(tx, owner, zone, { id, pages: details.pages }, old, { ...details, page: newPage })
     const [book] = await tx
       .update(books)
-      .set({ ...details, ...newLook })
+      .set({ ...details, ...newLook, page })
       .where(isOwn(owner, id))
       .returning(bookFields)
     const isRenamed = book!.title !== old.title || book!.author !== old.author || book!.isbn !== old.isbn
@@ -289,7 +356,8 @@ export async function changeBook(
       if (ended.length) tell(tx, owner)
     }
     const [cover] = await tx.select(coverFields).from(covers).where(eq(covers.bookId, id))
-    const shown = { ...book!, ...(cover && { cover: showCover(cover) }) }
+    const bookmark = old.bookmark ?? (await findBookmarks(tx, owner)).standard
+    const shown = { ...book!, page, bookmark, ...(cover && { cover: showCover(cover) }) }
     if (!borrower) return shown
     // The borrower sees none of the rest.
     if (isRenamed || details.pages !== old.pages || newLook) tell(tx, borrower.id, 'loans')
@@ -304,20 +372,52 @@ export const changeOpinion = (
   db: Database,
   borrower: number,
   id: number,
-  opinion: Opinion,
+  { page: newPage, ...opinion }: Opinion & PageChange,
   zone: string,
 ): Promise<Book | undefined> =>
   db.transaction(async (tx) => {
     // From here on, the book can't be given back.
     await lockUser(tx, borrower)
-    const [old] = await tx.select(loanFields).from(loans).where(isBorrowed(borrower, id))
+    const [old] = await tx
+      .select({ ...loanFields, pages: books.pages })
+      .from(loans)
+      .innerJoin(books, eq(books.id, bookId))
+      .where(isBorrowed(borrower, id))
     if (!old) return
-    await tx.update(loans).set(opinion).where(isBorrowed(borrower, id))
+    const page = await turnPages(tx, borrower, zone, { id, pages: old.pages }, old, { ...opinion, page: newPage })
+    await tx.update(loans).set({ ...opinion, page }).where(isBorrowed(borrower, id))
     const [book] = await listBorrowed(tx, borrower, borrower, id)
     await earnOpinion(tx, borrower, old, book!)
     await countRead(tx, borrower, zone, old.timesRead, book!)
     await saveRead(tx, borrower, zone, old, book!)
     return book
+  })
+
+/**
+ * Changes the page or the bookmark of a book that the user is reading, which can also be a borrowed one. Expects a page that
+ * the book has.
+ */
+export const changeProgress = (
+  db: Database,
+  user: number,
+  id: number,
+  change: PageChange & { bookmark?: Bookmark; isStart?: boolean },
+  zone: string,
+): Promise<Book | 'gone' | 'resting' | 'no bookmark'> =>
+  db.transaction(async (tx) => {
+    await lockUser(tx, user)
+    const found = await lockBook(tx, user, id)
+    const [loan] = found ? [] : await tx.select(loanFields).from(loans).where(isBorrowed(user, id))
+    const old = found?.book ?? loan
+    if (!old) return 'gone'
+    if (old.reading !== 'now') return 'resting'
+    const choice = change.bookmark && (await choiceFor(tx, user, change.bookmark))
+    if (change.bookmark && !choice) return 'no bookmark'
+    if (change.page !== undefined && !change.isStart) await countPages(tx, user, zone, id, change.page - old.page)
+    const next = { page: change.page ?? old.page, ...choice }
+    if (found) await tx.update(books).set(next).where(isOwn(user, id))
+    else await tx.update(loans).set(next).where(isBorrowed(user, id))
+    return (await listBooks(tx, user, user)).find((book) => book.id === id)!
   })
 
 /** This is refused while the book is lent. Returns false if the user has no such book. */

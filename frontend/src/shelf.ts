@@ -1,5 +1,6 @@
 // How the books are drawn on the shelf, and where the things around them go on the screen.
 import { bayAt, bayWith, shelf, type Pose, type ShelfSize } from '../../shared/shelf.ts'
+import { bookmarkSize } from './bookmarks.ts'
 import { bounds, corners, type Item } from './arrange/geometry.ts'
 import type { Overhang, Point } from './zoom.ts'
 
@@ -15,6 +16,17 @@ export const overhangOf = ({ tops }: ShelfSize): Overhang => ({
 /** Books without a page count are as wide as those with 200 pages. */
 export const bookWidth = (pages: number | null): number =>
   Math.round(Math.min(46, Math.max(17, 13.3 + 0.058 * (pages ?? 200))))
+
+/**
+ * The bookmark that sticks out above a book on the shelf: as wide as it can be while it still fits below the next board,
+ * and from the middle of the spine to its own. A book starts at its front, which is on the right here.
+ */
+export function shelfBookmark(at: number, book: { width: number; height: number }) {
+  const { width, head } = bookmarkSize
+  const room = shelf.bays[0]!.board - shelf.bays[0]!.ceiling
+  const own = Math.min(14, Math.max(9.6, ((room - book.height) * width) / head))
+  return { width: own, height: (own * head) / width, offset: (0.5 - at) * Math.max(0, book.width - own - 2) }
+}
 
 /** The book at a point or, as fingers are not exact, the closest one that is not further away than `reach`. */
 export function bookNear<T extends Item>(items: readonly T[], { x, y }: Point, reach: number): T | undefined {
@@ -76,6 +88,8 @@ const infoHeight = 66
 export const requestHeight = 113
 /** The same for the line that says who has the book. */
 export const loanHeight = 36
+/** And for the page that the user is on. */
+export const pageHeight = 54
 
 /**
  * Where the title and author of a book go on a screen of this height. It is the same for all books on

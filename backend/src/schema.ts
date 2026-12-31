@@ -15,6 +15,7 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
+import { firstBookmark, type Bookmark, type ExclusiveBookmark } from '../../shared/bookmarks.ts'
 import type { CoverSize, Reading } from '../../shared/books.ts'
 import type { DecorationKind, DecorationPlace } from '../../shared/decorations.ts'
 import type { Design } from '../../shared/designs.ts'
@@ -60,6 +61,9 @@ export const users = pgTable(
     dog: jsonb('dog').$type<Dog>(),
     // In which language books are recommended.
     bookLanguage: text('book_language').$type<BookLanguage>().notNull().default('en'),
+    // The bookmark for all books without one of their own, and those that the user has won.
+    bookmark: text('bookmark').$type<Bookmark>().notNull().default(firstBookmark),
+    wonBookmarks: text('won_bookmarks').array().$type<ExclusiveBookmark[]>().notNull().default([]),
   },
   // Each username exists only once, whatever its upper and lower case.
   (table) => [uniqueIndex('users_username_unique').on(sql`lower(${table.username})`)],
@@ -106,6 +110,14 @@ const bookDetails = {
   textColor: text('text_color').notNull(),
 }
 
+// How far its reader is in a book. Friends must never learn the page, see `showProgress` in books.ts.
+const progress = {
+  // It stays when the user stops reading, and is 0 again after they have read the book.
+  page: integer('page').notNull().default(0),
+  // Only if the user has chosen another one than their usual bookmark for this book.
+  bookmark: text('bookmark').$type<Bookmark>(),
+}
+
 // The books on the shelves. A user's books are deleted together with the account.
 export const books = pgTable(
   'books',
@@ -123,6 +135,7 @@ export const books = pgTable(
     // Only while the user is reading it or wants to. Nobody wants to read a book that they have already read.
     reading: text('reading').$type<Reading>(),
     timesRead: integer('times_read').notNull(),
+    ...progress,
     // 0.5 to 5 stars in halves, which are exact in this type.
     rating: real('rating'),
     comment: text('comment').notNull(),
@@ -311,6 +324,7 @@ export const loans = pgTable(
     pose: jsonb('pose').$type<Pose>(),
     reading: text('reading').$type<Reading>(),
     timesRead: integer('times_read').notNull().default(0),
+    ...progress,
     rating: real('rating'),
     comment: text('comment').notNull().default(''),
   },
@@ -399,6 +413,25 @@ export const reads = pgTable(
     uniqueIndex('reads_one_open').on(table.userId, table.bookId).where(sql`${table.finishedOn} is null`),
     check('reads_has_a_day', sql`num_nonnulls(${table.startedOn}, ${table.finishedOn}) > 0`),
   ],
+)
+
+// How many pages the users have read in each book on each day, for their daily goal. Like the reads, it stays when the
+// book is deleted, and so it is not a reference to it.
+export const readPages = pgTable(
+  'read_pages',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    // In the user's own time zone.
+    day: date('day').notNull(),
+    bookId: integer('book_id').notNull(),
+    // Below 0 if the user has corrected a page from an earlier day. It counts as 0 then.
+    pages: integer('pages').notNull(),
+    // Those of them that were only counted because the user has read the book to its end, as they may take that back.
+    rest: integer('rest').notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.day, table.bookId] })],
 )
 
 // The favorite books of the users, at most five for each. They come from their own shelf, where borrowed books are too.

@@ -1,6 +1,7 @@
 // The size of a book that is taken off the shelf, and its way to the middle of the screen.
 import type { CoverSize } from '../../../shared/books.ts'
 import type { Pose } from '../../../shared/shelf.ts'
+import { bookmarkSize } from '../bookmarks.ts'
 import type { OnScreen } from '../shelf.ts'
 import { combine, toCss, turnAround, turnSideways, type Rotation } from './rotation.ts'
 import { barelyTurned } from './sheet.ts'
@@ -114,6 +115,18 @@ export function layoutFor(screenWidth: number, screenHeight: number, cover?: Cov
     below: y + lift + (height * closedSize) / 2 + gap,
   }
 }
+
+/** How wide the bookmark is that sticks out of the book. Its head fits above the closed book, which may be drawn smaller. */
+export function bookmarkWidth({ y, lift, width: bookWidth, height, closedSize }: Layout): number {
+  const { width, head } = bookmarkSize
+  const room = y + lift - (height * closedSize) / 2 - 8
+  const onScreen = Math.min(72, bookWidth * closedSize * 0.2, (room * width) / head)
+  return Math.max(24, onScreen) / closedSize
+}
+/** From the middle of the cover to that of the bookmark, as a part of the width. */
+export const bookmarkAcross = 0.14
+/** How far below the front of the book it is. The cover itself is a bit thicker than nothing. */
+export const bookmarkDepth = (at: number, thickness: number): number => 5 + at * (thickness - 10)
 
 /** The same when the book is as wide as its cover (0), as its pages (1), or in between. */
 export function widened(layout: Layout, part: number): Layout {

@@ -169,7 +169,7 @@ describe('answering a request', () => {
     await ask(leni, other)
     expect(await lend(mira, (await listOf(mira)).at(-1).borrowRequest)).toEqual(ok)
     expect(await db.select().from(loans)).toEqual([
-      { bookId: book, borrowerId: jonas.id, pose: null, reading: null, timesRead: 0, rating: null, comment: '' },
+      { bookId: book, borrowerId: jonas.id, pose: null, reading: null, timesRead: 0, page: 0, bookmark: null, rating: null, comment: '' },
     ])
     expect(await listOf(jonas)).toEqual([news('borrow_accepted', mira)])
     expect(await listOf(leni)).toEqual([news('borrow_missed', mira)])

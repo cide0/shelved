@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from 'vue'
-import type { Prize } from '../../../shared/wheel.ts'
+import { exclusive, type Prize } from '../../../shared/wheel.ts'
 import { formatCoins } from '../coins.ts'
 import { fields, outline, placeAt, startAngle, type Field } from '../wheel/fields.ts'
 import CoinIcon from './CoinIcon.vue'
@@ -14,10 +14,13 @@ const disc = useTemplateRef('disc')
 const glow = useTemplateRef('glow')
 
 const golden = fields.find(({ prize }) => prize.tier === 'jackpot')!
+const shimmering = fields.find(({ prize }) => prize.id === exclusive)!
 const middleOf = ({ start, end }: Field) => (start + end) / 2
 const rim = placeAt(92, middleOf(golden))
 /** The gradients of the golden field run from the middle of the wheel to its rim. */
 const along = { gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: rim.x, y2: rim.y }
+const holo = placeAt(92, middleOf(shimmering))
+const acrossHolo = { gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: holo.x, y2: holo.y }
 const frame = placeAt(56, middleOf(golden))
 
 const colors = {
@@ -26,10 +29,12 @@ const colors = {
   rare: 'var(--color-wheel-deep)',
   epic: 'var(--color-accent)',
   jackpot: 'url(#wheel-gold)',
+  exclusive: 'url(#wheel-holo)',
 }
 const colorOf = ({ tier, respins }: Prize) => (respins ? 'var(--color-wheel-bright)' : colors[tier])
 
-function nameOf({ coins, respins }: Prize) {
+function nameOf({ id, coins, respins }: Prize) {
+  if (id === exclusive) return 'Exclusive'
   if (coins) return formatCoins(coins)
   return respins ? `${respins} Respins` : 'Nothing'
 }
@@ -88,6 +93,19 @@ defineExpose({ turnTo })
         <stop offset="0.56" class="shine" stop-opacity="0.85" />
         <stop offset="0.7" class="shine" stop-opacity="0" />
       </linearGradient>
+      <linearGradient id="wheel-holo" v-bind="acrossHolo">
+        <stop offset="0.1" class="holo-violet" />
+        <stop offset="0.35" class="holo-pink" />
+        <stop offset="0.55" class="holo-lilac" />
+        <stop offset="0.75" class="holo-ice" />
+        <stop offset="1" class="holo-pink" />
+      </linearGradient>
+      <linearGradient id="wheel-shimmer" v-bind="acrossHolo">
+        <stop offset="0.3" class="shine" stop-opacity="0" />
+        <stop offset="0.5" class="shine" stop-opacity="0.9" />
+        <stop offset="0.7" class="shine" stop-opacity="0" />
+      </linearGradient>
+      <clipPath id="wheel-holo-field"><path :d="outline(shimmering)" /></clipPath>
       <radialGradient id="wheel-shade">
         <stop offset="0" class="white" stop-opacity="0.16" />
         <stop offset="0.45" class="white" stop-opacity="0" />
@@ -122,6 +140,16 @@ defineExpose({ turnTo })
           />
         </g>
       </template>
+      <g v-if="field === shimmering" clip-path="url(#wheel-holo-field)" class="light">
+        <rect
+          :style="{ '--x': `${0.7 * holo.x}px`, '--y': `${0.7 * holo.y}px` }"
+          x="-170"
+          y="-170"
+          width="340"
+          height="340"
+          fill="url(#wheel-shimmer)"
+        />
+      </g>
       <!-- Runs along the middle of the field, from the inside to the outside. -->
       <g :transform="`rotate(${middleOf(field) - 90})`" :class="field.prize.tier">
         <text :x="field.prize.coins ? 74 : 86" text-anchor="end" dominant-baseline="central" font-size="8.2">
@@ -189,6 +217,22 @@ defineExpose({ turnTo })
   stop-color: var(--color-gold-shine);
 }
 
+.holo-violet {
+  stop-color: var(--color-holo-violet);
+}
+
+.holo-pink {
+  stop-color: var(--color-holo-pink);
+}
+
+.holo-lilac {
+  stop-color: var(--color-holo-lilac);
+}
+
+.holo-ice {
+  stop-color: var(--color-holo-ice);
+}
+
 .white {
   stop-color: var(--color-text);
 }
@@ -228,8 +272,13 @@ text {
   stroke-width: 1.4px;
 }
 
-/* Dark letters on the two bright fields. */
-.epic text {
+/* Its field is the narrowest one, so its letters are a bit smaller. */
+.exclusive text {
+  font-size: 7.4px;
+}
+
+/* Dark letters on the bright fields. */
+:is(.epic, .exclusive) text {
   fill: var(--color-on-accent);
   stroke: none;
 }

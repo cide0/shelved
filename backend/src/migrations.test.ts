@@ -10,6 +10,10 @@ import { expect, it } from 'vitest'
 
 const migrations = fileURLToPath(new URL('../migrations', import.meta.url))
 
+/** What books, loans and accounts from before there were bookmarks have now. */
+const noProgress = { page: 0, bookmark: null }
+const noBookmarks = { bookmark: 'classic', won_bookmarks: [] }
+
 /** Applies all migrations before this one, then fills the tables, then applies the others. */
 async function migrateFrom(first: number, fill: (db: PgliteDatabase) => Promise<unknown>): Promise<PgliteDatabase> {
   const before = await mkdtemp(join(tmpdir(), 'shelved-'))
@@ -56,7 +60,7 @@ it('keeps all books when the wishlists are added', async () => {
     old = (await db.execute(all)).rows
   })
   expect(old).toHaveLength(3)
-  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), returned_from: null, cover_size: null, reading: null })))
+  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), returned_from: null, cover_size: null, reading: null, ...noProgress })))
   expect((await db.execute(sql`select * from wishes`)).rows).toEqual([])
 }, 20_000)
 
@@ -87,7 +91,7 @@ it('gives books that are already lent an empty opinion of the borrower and no pl
     await db.execute(sql`insert into loans (book_id, borrower_id) values (1, 2)`)
   })
   expect((await db.execute(sql`select * from loans`)).rows).toEqual([
-    { book_id: 1, borrower_id: 2, pose: null, reading: null, times_read: 0, rating: null, comment: '' },
+    { book_id: 1, borrower_id: 2, pose: null, reading: null, times_read: 0, rating: null, comment: '', ...noProgress },
   ])
   expect((await db.execute(sql`select times_read, rating, comment from books`)).rows).toEqual([
     { times_read: 2, rating: 5, comment: 'Good.' },
@@ -125,7 +129,7 @@ it('gives everybody 1,000 coins, and nothing more for what they did before there
       insert into loans (book_id, borrower_id, times_read, rating) values (1, 2, 0, null), (2, 2, 1, 4)`)
     old = (await db.execute(all)).rows
   })
-  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), cover_size: null, reading: null })))
+  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), cover_size: null, reading: null, ...noProgress })))
   expect((await db.execute(sql`select username, coins from users order by id`)).rows).toEqual([
     { username: 'mira', coins: 1000 },
     { username: 'jonas', coins: 1000 },
@@ -165,7 +169,7 @@ it('keeps all books and their covers when covers can be unboxed', async () => {
     old = (await db.execute(all)).rows
   })
   expect(old).toHaveLength(2)
-  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), cover_size: null, reading: null })))
+  expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), cover_size: null, reading: null, ...noProgress })))
   expect((await db.execute(sql`select coins, respins from users`)).rows).toEqual([{ coins: 4200, respins: 2 }])
   expect((await db.execute(sql`select * from covers`)).rows).toEqual([])
 
@@ -193,11 +197,11 @@ it('gives everybody an oak shelf without more sections, and keeps their books, p
   })
   const [accounts, ...others] = old
   expect(accounts).toHaveLength(2)
-  const look = { sections: 0, tops: [], sections_away: 0, tops_away: 0, owned_shelves: [], shelf_type: 'oak', shelf_color: '#4FA3FF', dog: null, book_language: 'en' }
+  const look = { sections: 0, tops: [], sections_away: 0, tops_away: 0, owned_shelves: [], shelf_type: 'oak', shelf_color: '#4FA3FF', dog: null, book_language: 'en', ...noBookmarks }
   expect((await db.execute(all[0]!)).rows).toEqual(accounts!.map((row) => ({ ...(row as object), ...look })))
   const [oldBooks, oldLoans] = others
-  expect((await db.execute(all[1]!)).rows).toEqual(oldBooks!.map((row) => ({ ...(row as object), cover_size: null, reading: null })))
-  expect((await db.execute(all[2]!)).rows).toEqual(oldLoans!.map((row) => ({ ...(row as object), reading: null })))
+  expect((await db.execute(all[1]!)).rows).toEqual(oldBooks!.map((row) => ({ ...(row as object), cover_size: null, reading: null, ...noProgress })))
+  expect((await db.execute(all[2]!)).rows).toEqual(oldLoans!.map((row) => ({ ...(row as object), reading: null, ...noProgress })))
 }, 20_000)
 
 it('keeps everything on the shelves when decorations are added', async () => {
@@ -231,7 +235,7 @@ it('keeps the accounts and decorations when the dog is added, which nobody has y
   })
   const [accounts, decorations] = old
   expect([accounts!.length, decorations!.length]).toEqual([2, 2])
-  expect((await db.execute(all[0]!)).rows).toEqual(accounts!.map((row) => ({ ...(row as object), dog: null, tops: [], sections_away: 0, tops_away: 0, book_language: 'en' })))
+  expect((await db.execute(all[0]!)).rows).toEqual(accounts!.map((row) => ({ ...(row as object), dog: null, tops: [], sections_away: 0, tops_away: 0, book_language: 'en', ...noBookmarks })))
   expect((await db.execute(all[1]!)).rows).toEqual(decorations)
 }, 20_000)
 
@@ -334,7 +338,10 @@ it('keeps all books, loans and books of the year when the days of reading are ad
     for (const table of all) old.push((await db.execute(table)).rows)
   })
   expect(old.map(({ length }) => length)).toEqual([2, 1, 1])
-  for (const [i, rows] of old.entries()) expect((await db.execute(all[i]!)).rows).toEqual(rows)
+  for (const [i, rows] of old.entries()) {
+    const more = i < 2 ? noProgress : {}
+    expect((await db.execute(all[i]!)).rows).toEqual(rows.map((row) => ({ ...(row as object), ...more })))
+  }
   expect((await db.execute(sql`select * from reads`)).rows).toEqual([])
 
   // Each read has at least one of the two days, and only one read of each book is open.
@@ -388,4 +395,26 @@ it('keeps all wishes when friends can get them as a gift, and nobody is getting 
   })
   expect(old).toHaveLength(2)
   expect((await db.execute(all)).rows).toEqual(old.map((row) => ({ ...(row as object), gifter_id: null })))
+}, 20_000)
+
+it('starts all books at page 0 with the usual bookmark when the progress is added, and counts no pages', async () => {
+  const all = [sql`select * from users order by id`, sql`select * from books order by id`, sql`select * from loans`]
+  const old: unknown[][] = []
+  const db = await migrateFrom(33, async (db) => {
+    await db.execute(sql`
+      insert into users (username, password_hash, friend_code, coins, respins)
+      values ('mira', 'x', 'ABCDEFGH', 4200, 2), ('jonas', 'x', 'ABCDEFGJ', 0, 0)`)
+    await db.execute(sql`
+      insert into books (owner_id, title, author, pages, spine_color, text_color, height, owned, comment, reading, times_read)
+      select 1, 'Momo', 'Michael Ende', 304, '#7A5BD0', '#FFFFFF', 140, true, '', reading, times
+      from (values (1, 'now', 0), (2, null, 2)) as v (n, reading, times) order by n`)
+    await db.execute(sql`insert into loans (book_id, borrower_id, reading, times_read) values (2, 2, 'now', 1)`)
+    for (const table of all) old.push((await db.execute(table)).rows)
+  })
+  expect(old.map(({ length }) => length)).toEqual([2, 2, 1])
+  for (const [i, rows] of old.entries()) {
+    const more = i ? noProgress : noBookmarks
+    expect((await db.execute(all[i]!)).rows).toEqual(rows.map((row) => ({ ...(row as object), ...more })))
+  }
+  expect((await db.execute(sql`select * from read_pages`)).rows).toEqual([])
 }, 20_000)

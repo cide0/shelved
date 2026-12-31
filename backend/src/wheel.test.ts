@@ -2,7 +2,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { allChances, prizes } from '../../shared/wheel.ts'
+import { allBookmarksCoins, allChances, exclusive, prizes, type SpinResult } from '../../shared/wheel.ts'
 import { createApp } from './app.ts'
 import { createCaptcha } from './captcha.ts'
 import type { Database } from './database.ts'
@@ -15,9 +15,11 @@ import { drawPrize, findSpins, spin } from './wheel.ts'
 const berlin = 'Europe/Berlin'
 const hour = 3_600_000
 /** Numbers for the draw that belong to these fields. */
-const respinsField = 1375 + 400 + 925 + 500 + 1375
-const jackpot = 1375
-const nothing = 1375 + 400
+const fieldOf = (id: string) =>
+  prizes.slice(0, prizes.findIndex((prize) => prize.id === id)).reduce((sum, { chance }) => sum + chance, 0)
+const respinsField = fieldOf('respins')
+const jackpot = fieldOf('coins-7500')
+const nothing = fieldOf('nothing-a')
 
 let db: Database
 let mira: number
@@ -56,13 +58,15 @@ describe('the draw', () => {
   it('has the chances and the average win that were planned', () => {
     const percent = (fits: (prize: (typeof prizes)[number]) => boolean) =>
       Number(((prizes.filter(fits).reduce((sum, { chance }) => sum + chance, 0) / allChances) * 100).toFixed(1))
-    expect(percent(({ coins }) => coins === 500)).toBe(41)
-    expect(percent(({ tier }) => tier === 'none')).toBe(27.6)
-    expect(percent(({ coins }) => coins === 2500)).toBe(11.9)
-    expect(percent(({ coins }) => coins === 5000)).toBe(7.5)
-    expect(percent(({ coins }) => coins === 7500)).toBe(6)
-    expect(percent(({ respins }) => respins === 3)).toBe(6)
-    expect(Math.round(prizes.reduce((sum, { coins, chance }) => sum + coins * chance, 0) / allChances)).toBe(1325)
+    expect(percent(({ coins }) => coins === 500)).toBe(39.9)
+    expect(percent(({ tier }) => tier === 'none')).toBe(26.8)
+    expect(percent(({ coins }) => coins === 2500)).toBe(11.6)
+    expect(percent(({ coins }) => coins === 5000)).toBe(7.2)
+    expect(percent(({ coins }) => coins === 7500)).toBe(5.8)
+    expect(percent(({ respins }) => respins === 3)).toBe(5.8)
+    // The rarest of all.
+    expect(percent(({ id }) => id === exclusive)).toBe(2.9)
+    expect(Math.round(prizes.reduce((sum, { coins, chance }) => sum + coins * chance, 0) / allChances)).toBe(1285)
   })
 })
 
@@ -200,10 +204,10 @@ describe('the calls', () => {
     for (let i = 0; i < 25; i++) {
       const before = await saved()
       const response = await send({ zone: berlin, value: jackpot, prize: 'coins-7500', coins: 7500, respins: 99 })
-      const { prize: id, ...rest } = (await response.json()) as { prize: string; coins: number; respins: number }
+      const { prize: id, bookmark, ...rest } = (await response.json()) as SpinResult
       const prize = prizes.find((each) => each.id === id)!
       expect(rest).toEqual({
-        coins: before.coins + prize.coins,
+        coins: before.coins + (id === exclusive && !bookmark ? allBookmarksCoins : prize.coins),
         respins: before.respins + prize.respins - (i ? 1 : 0),
         wait: 11 * hour,
       })

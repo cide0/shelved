@@ -289,6 +289,8 @@ describe('putting a wish on the shelf', () => {
       timesRead: 0,
       rating: null,
       comment: '',
+      page: 0,
+      bookmark: 'classic',
     })
     expect(findCover).not.toHaveBeenCalled()
     expect((await send('GET', 'books')).body.books).toEqual([body])

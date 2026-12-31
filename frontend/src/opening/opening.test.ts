@@ -401,8 +401,11 @@ describe('the mouse and the fingers', () => {
       startTurn: vi.fn(() => false), turn: vi.fn(), endTurn: vi.fn(), width: () => 300,
     }
     const { listeners, filterClick } = useGestures(book)
-    const send = (type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel', pointerId: number, x: number, y = 0) =>
-      listeners[type](new PointerEvent(type, { pointerId, isPrimary: pointerId === 1, pointerType: 'touch', clientX: x, clientY: y }))
+    const send = (type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel', pointerId: number, x: number, y = 0, target = document.body) => {
+      const event = new PointerEvent(type, { pointerId, isPrimary: pointerId === 1, pointerType: 'touch', clientX: x, clientY: y })
+      Object.defineProperty(event, 'target', { value: target })
+      listeners[type](event)
+    }
     const turnWheel = (init: WheelEventInit) => {
       const event = new WheelEvent('wheel', { cancelable: true, ...init })
       listeners.wheel(event)

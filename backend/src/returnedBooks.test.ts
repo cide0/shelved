@@ -89,7 +89,7 @@ const keep = (who: typeof mira, id: number) => send(who, 'PUT', `borrowing/retur
 const removeIt = (who: typeof mira, id: number) => send(who, 'DELETE', `borrowing/returned/${id}`)
 const lendTo = (who: typeof mira) => db.insert(loans).values({ bookId: book, borrowerId: who.id })
 
-const own = { id: expect.any(Number), ...details, ...look, ...owners }
+const own = { id: expect.any(Number), ...details, ...look, ...owners, page: 0, bookmark: 'classic' }
 /** On the shelf of the borrower, while the app asks if they keep it. */
 const copy = { ...own, ...theirs, owned: false }
 const notFound = { status: 404, body: { errors: { form: 'This book is no longer on your shelf.' } } }
@@ -256,8 +256,10 @@ describe('until the borrower has decided', () => {
     await db.insert(books).values(Array.from({ length: maxBooks(plainShelf) - 1 }, () => ({ ownerId: jonas.id, ...details, ...look, ...owners })))
     const form = { ...details, pages: '300', timesRead: 0, rating: null, comment: '', owned: true }
     expect((await send(jonas, 'POST', 'books', form)).status).toBe(409)
+    // The page is only for the borrower.
+    const { page, ...seen } = { ...copy, id, progress: 0 }
     for (const who of [anna, mira]) {
-      expect((await visit(who, jonas)).books.find((book: any) => book.id === id)).toEqual({ ...copy, id })
+      expect((await visit(who, jonas)).books.find((book: any) => book.id === id)).toEqual(seen)
     }
   })
 

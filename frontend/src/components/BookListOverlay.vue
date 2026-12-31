@@ -18,6 +18,7 @@ import EditBookOverlay from './EditBookOverlay.vue'
 import InputField from './InputField.vue'
 import LazyCover from './LazyCover.vue'
 import LoanNote from './LoanNote.vue'
+import PageOverlay from './PageOverlay.vue'
 import RateOverlay from './RateOverlay.vue'
 import ReadingNote from './ReadingNote.vue'
 import RowMenu from './RowMenu.vue'
@@ -44,8 +45,9 @@ const emit = defineEmits<{
 const { compare } = new Intl.Collator('en', { numeric: true })
 const sorted = computed(() => [...books].sort((a, b) => compare(a.title, b.title) || compare(a.author, b.author)))
 
+type Window = 'menu' | 'delete' | 'edit' | 'rate' | 'page'
 /** The book whose menu is open, also while that asks about deleting it, or a window from it, and its place in the list. */
-const opened = shallowRef<{ id: number; index: number; window: 'menu' | 'delete' | 'edit' | 'rate' }>()
+const opened = shallowRef<{ id: number; index: number; window: Window }>()
 /** It has another id after it was given back. */
 const chosen = computed(() => {
   const id = opened.value?.id
@@ -133,7 +135,7 @@ function openMenu({ id }: Book) {
   actions.forget(id)
   opened.value = { id, index: shown.value.findIndex((book) => book.id === id), window: 'menu' }
 }
-const openWindow = (window: 'menu' | 'delete' | 'edit' | 'rate') => (opened.value = { ...opened.value!, window })
+const openWindow = (window: Window) => (opened.value = { ...opened.value!, window })
 
 /** The browser gives the focus back to the dots. If their row is gone, it goes on in the one that takes the place. */
 async function closeWindow() {
@@ -167,6 +169,17 @@ async function read(book: Book, times: number) {
   if (!isFirst || !isRead || isElsewhere) return
   openMenu(book)
   openWindow('rate')
+}
+
+/** Marks the book as being read, and then asks for the page. */
+async function start(book: Book) {
+  const errors = await actions.setReading(book, 'now')
+  await nextTick()
+  const isReading = !errors && books.some(({ id, reading }) => id === book.id && reading === 'now')
+  const isElsewhere = opened.value && (opened.value.id !== book.id || opened.value.window !== 'menu')
+  if (!isReading || isElsewhere) return
+  openMenu(book)
+  openWindow('page')
 }
 
 function showSaved(book: Book) {
@@ -218,7 +231,7 @@ defineExpose({
       <p role="status">{{ emptyText }}</p>
       <ul v-if="shown.length" ref="list">
         <li v-for="book in shown" :key="book.id">
-          <SwipeRow v-bind="bookSwipes(book, actions, Boolean(friend))">
+          <SwipeRow v-bind="bookSwipes(book, actions, Boolean(friend), start)">
             <div class="row" :class="{ chosen: book === chosen }">
               <button type="button" class="open" @click="open(book, $event)">
                 <LazyCover class="cover" :book="book" :glowing="book.reading === 'now'" />
@@ -261,6 +274,7 @@ defineExpose({
         :actions="actions"
         :asking="opened.window === 'delete'"
         @update:asking="openWindow($event ? 'delete' : 'menu')"
+        @start="start(chosen)"
         @read="read(chosen, $event)"
         @edit="openWindow('edit')"
         @changed="showSaved"
@@ -275,6 +289,7 @@ defineExpose({
       @saved="showSaved"
       @deleted="showDeleted(chosen.id)"
     />
+    <PageOverlay v-else-if="opened.window === 'page'" :book="chosen" is-start @close="closeWindow" />
     <RateOverlay v-else :book="chosen" :actions="actions" @close="closeWindow" />
   </template>
 </template>

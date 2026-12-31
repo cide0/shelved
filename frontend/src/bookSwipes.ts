@@ -9,13 +9,16 @@ const arrowBack = 'M9 14.5l-5-5 5-5M4 9.5h10.5a5.5 5.5 0 0 1 0 11H11'
 
 type Swipes = { left?: SwipeAction; right?: SwipeAction }
 
-/** What dragging the row of a book does in the list. A direction that would change nothing is missing. */
-export function bookSwipes(book: Book, actions: BookActions, isVisit: boolean): Swipes {
+/**
+ * What dragging the row of a book does in the list. A direction that would change nothing is missing. `start` is for a
+ * book that the user is reading from now on.
+ */
+export function bookSwipes(book: Book, actions: BookActions, isVisit: boolean, start: (book: Book) => void): Swipes {
   if (!isVisit) {
     if (!actions.canChange(book)) return {}
     return book.reading === 'now'
       ? { left: { text: 'Not reading', icon: `${openBook}M4 21.5 20 2.5`, color: 'plain', run: () => actions.setReading(book, null) } }
-      : { right: { text: 'Reading', icon: openBook, color: 'accent', run: () => actions.setReading(book, 'now') } }
+      : { right: { text: 'Reading', icon: openBook, color: 'accent', run: () => start(book) } }
   }
 
   // The friend may also have a book of the user, which only the menu gives back.

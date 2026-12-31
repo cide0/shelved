@@ -2,7 +2,7 @@
 // The form for a book on the shelf: the same fields as for adding one, and a button that deletes it. For a
 // borrowed book, it only has what the borrower says about it.
 import { computed, inject, nextTick, reactive, ref, useId, useTemplateRef } from 'vue'
-import { lentText, readIsbn, type Book, type OwnDetails } from '../../../shared/books.ts'
+import { lentText, readIsbn, type Book, type OwnDetails, type PageForm } from '../../../shared/books.ts'
 import { deleteBook, editBook, saveOpinion } from '../books.ts'
 import { roomCheck } from '../room.ts'
 import { useSending } from '../sending.ts'
@@ -23,7 +23,7 @@ const borrower = isBorrowed ? undefined : book.loan?.person?.username
 
 const { title, author, isbn, pages, owned, reading, timesRead, rating, comment } = book
 const details = ref({ title, author, isbn: isbn ?? '', pages: pages ? String(pages) : '' })
-const own = ref<OwnDetails>({ owned, reading, timesRead, rating, comment })
+const own = ref<OwnDetails & PageForm>({ owned, reading, timesRead, rating, comment, page: book.page ? String(book.page) : '' })
 
 /** With the ISBN of another book, it is no longer the book at Google. The backend decides the same. */
 const googleId = computed(() => {
@@ -69,7 +69,7 @@ async function cancel() {
         <BookFields v-model="details" :errors="saving.errors" />
         <GoogleNote v-if="googleId"><GoogleLink :id="googleId" :title="details.title" /></GoogleNote>
       </template>
-      <OwnFields v-model="own" :errors="saving.errors" :is-borrowed="isBorrowed" />
+      <OwnFields v-model="own" :errors="saving.errors" :is-borrowed="isBorrowed" :pages="details.pages" />
       <p v-if="borrower" class="lent">{{ lentText(borrower, 'delete it') }}</p>
       <DeleteQuestion
         v-else-if="asking"

@@ -107,6 +107,8 @@ describe('adding a book', () => {
       timesRead: 2,
       rating: 5,
       comment: 'Every year.',
+      page: 0,
+      bookmark: 'classic',
     })
     expect(findCover).toHaveBeenCalledWith('9783522202107', null)
     expect((await get('')).body.books).toEqual([body])

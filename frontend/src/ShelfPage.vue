@@ -7,6 +7,7 @@ import type { Person } from '../../shared/friends.ts'
 import { plainShelf, type Pose, type ShelfLook } from '../../shared/shelf.ts'
 import type { Wish } from '../../shared/wishes.ts'
 import { useBookActions } from './bookActions.ts'
+import { bookProgress, useProgress } from './bookmarks.ts'
 import { addedOnVisit, loadBooks, saveMoves } from './books.ts'
 import { distantLoanNews, loanNews, useBorrowing } from './borrowing.ts'
 import AddBookOverlay from './components/AddBookOverlay.vue'
@@ -455,11 +456,13 @@ function showEdited(edited: Book) {
   move(poses)
 }
 
+const find = (id: number) => books.value.find((book) => book.id === id)
+if (!isVisit) provide(bookProgress, useProgress({ find, show: showEdited }))
 /** They are not in the list, so that what is still being saved when it is closed also arrives on the shelf. */
 const actions = useBookActions({
   friend: isVisit ? Number(id) : undefined,
   borrowing,
-  find: (id) => books.value.find((book) => book.id === id),
+  find,
   show: showEdited,
   remove,
 })

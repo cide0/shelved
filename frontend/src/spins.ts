@@ -1,5 +1,6 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { prizes, type Prize, type SpinResult, type Spins } from '../../shared/wheel.ts'
+import { allBookmarksCoins, exclusive, prizes, type Prize, type SpinResult, type Spins } from '../../shared/wheel.ts'
+import { addWon } from './bookmarks.ts'
 import { buying, holdBalance, releaseBalance } from './coins.ts'
 import { timeZone } from './device.ts'
 import { call, json, user } from './session.ts'
@@ -77,20 +78,28 @@ export const buySpin = () =>
     show(spins)
   })
 
+export interface Win extends Pick<SpinResult, 'bookmark'> {
+  prize: Prize
+  /** Whoever already has all bookmarks gets coins instead of one. */
+  coins: number
+}
+
 /** The backend saves the prize at once. The rest of the app only learns about it with stopTurning and landCoins. */
-export async function takeSpin(): Promise<{ prize?: Prize; problem?: string }> {
+export async function takeSpin(): Promise<{ win?: Win; problem?: string }> {
   turning.value = true
   changes++
   holdBalance()
   const asker = user.value?.id
-  let prize: Prize | undefined
+  let win: Win | undefined
   const errors = await call<SpinResult>('/wheel/spin', json('POST', { zone: timeZone() }), (result) => {
     if (user.value?.id !== asker) return
-    prize = prizes.find(({ id }) => id === result.prize)!
+    const prize = prizes.find(({ id }) => id === result.prize)!
+    const { bookmark } = result
+    win = { prize, bookmark, coins: prize.id === exclusive && !bookmark ? allBookmarksCoins : prize.coins }
     show({ ...result, respins: result.respins - prize.respins })
-    releaseBalance({ coins: result.coins, win: prize.coins })
+    releaseBalance({ coins: result.coins, win: win.coins })
   })
-  if (prize) return { prize }
+  if (win) return { win }
   turning.value = false
   // Another window may have used the spin, or only the answer is lost.
   releaseBalance()
@@ -98,7 +107,8 @@ export async function takeSpin(): Promise<{ prize?: Prize; problem?: string }> {
   return { problem: errors?.form }
 }
 
-export function stopTurning(prize: Prize) {
+export function stopTurning({ prize, bookmark }: Win) {
+  if (bookmark) addWon(bookmark)
   respins.value += prize.respins
   turning.value = false
 }

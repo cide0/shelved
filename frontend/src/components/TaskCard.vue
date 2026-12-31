@@ -11,7 +11,7 @@ import InputField from './InputField.vue'
 const { kind, task, read = 0 } = defineProps<{
   kind: TaskKind
   task: Task
-  /** How many books the user has read this year. */
+  /** How many pages the user has read today, or books this year. */
   read?: number
 }>()
 const emit = defineEmits<{ changed: [tasks: Tasks] }>()
@@ -113,9 +113,10 @@ async function cancel() {
         <p v-if="task.done">{{ texts.paid }}</p>
       </template>
       <template v-else>
-        <strong v-if="kind === 'books'">{{ read }} <span>of {{ amountOf(task.goal!) }}</span></strong>
-        <strong v-else>{{ task.goal }} <span>{{ task.goal === 1 ? 'page' : 'pages' }} today</span></strong>
-        <div v-if="kind === 'books'" class="bar" aria-hidden="true"><i :style="{ width: progress }" /></div>
+        <strong>
+          {{ read }} <span>of {{ amountOf(task.goal!) }}{{ kind === 'pages' ? ' today' : '' }}</span>
+        </strong>
+        <div class="bar" aria-hidden="true"><i :style="{ width: progress }" /></div>
         <div v-if="task.done" class="done">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
           <p><b>{{ texts.done }}.</b> {{ texts.again }}</p>
@@ -154,7 +155,11 @@ async function cancel() {
     <p v-if="saving.errors.form ?? ticking.errors.form" class="error" role="alert">
       {{ saving.errors.form ?? ticking.errors.form }}
     </p>
-    <p v-if="kind === 'books'" class="note">
+    <p v-if="kind === 'pages'" class="note">
+      Pages count by themselves when you change the page of a book you’re reading. For anything else you read, there is
+      the “Done” button.
+    </p>
+    <p v-else class="note">
       A book counts when you raise its “Times read” on your shelf. Books that you add as already read don’t count.
     </p>
   </section>

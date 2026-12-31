@@ -80,7 +80,7 @@ const read = (id: number, title: string, timesRead: number, more: object = {}) =
 const count = async (who = mira) => (await load(who)).books.read
 
 it('starts without goals, needs a login and a time zone, and is only about the user themselves', async () => {
-  const nothing = { pages: { goal: null, done: false }, books: { goal: null, done: false, read: 0 } }
+  const nothing = { pages: { goal: null, done: false, read: 0 }, books: { goal: null, done: false, read: 0 } }
   expect(await load()).toEqual(nothing)
   await setGoal('pages', '30')
   await setGoal('books', '12')
@@ -116,12 +116,12 @@ describe('pages per day', () => {
   it('pays 100 coins once a day, also for clicks at the same moment', async () => {
     await setGoal('pages', '30')
     expect(await gain(() => Promise.all(Array.from({ length: 5 }, () => tick())))).toBe(100)
-    expect((await load()).pages).toEqual({ goal: 30, done: true })
+    expect((await load()).pages).toEqual({ goal: 30, done: true, read: 0 })
     setTime('2026-12-24T22:59:59Z')
     expect(await gain(() => tick())).toBe(0)
     // Midnight in Berlin.
     setTime('2026-12-24T23:00:00Z')
-    expect((await load()).pages).toEqual({ goal: 30, done: false })
+    expect((await load()).pages).toEqual({ goal: 30, done: false, read: 0 })
     expect(await gain(() => tick())).toBe(100)
   })
 
@@ -130,8 +130,8 @@ describe('pages per day', () => {
     await tick()
     await setGoal('pages', '10')
     expect(await gain(() => tick())).toBe(0)
-    expect((await setGoal('pages', null)).body.pages).toEqual({ goal: null, done: true })
-    expect((await setGoal('pages', '20')).body.pages).toEqual({ goal: 20, done: true })
+    expect((await setGoal('pages', null)).body.pages).toEqual({ goal: null, done: true, read: 0 })
+    expect((await setGoal('pages', '20')).body.pages).toEqual({ goal: 20, done: true, read: 0 })
     expect(await gain(() => tick())).toBe(0)
   })
 

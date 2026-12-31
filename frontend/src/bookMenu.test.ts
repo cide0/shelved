@@ -125,6 +125,16 @@ async function click(element: HTMLElement) {
   element.click()
   await flushPromises()
 }
+/** Starts to read the book, says on which page, and opens the menu again. */
+async function start(page = '') {
+  await click(entry('Currently reading'))
+  const input = menu().querySelector('input')!
+  input.value = page
+  input.dispatchEvent(new Event('input'))
+  input.closest('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+  await flushPromises()
+  await click(dots('Momo'))
+}
 const plus = () => click(menu().querySelector<HTMLElement>('[aria-label="One more time"]')!)
 const press = (key: string) =>
   menu().dispatchEvent(key === 'Escape' ? new Event('cancel', { cancelable: true }) : new KeyboardEvent('keydown', { key }))
@@ -166,13 +176,14 @@ describe('on the own shelf', () => {
 
   it('saves each change at once, and shows it in the list and on the shelf', async () => {
     const { onShelf } = await open('Momo')
-    await click(entry('Currently reading'))
+    await start('46')
     expect(sent).toEqual([
       [
         'PUT',
         '/api/books/1',
         { ...details, owned: true, reading: 'now', timesRead: 0, rating: null, comment: '', zone: expect.any(String) },
       ],
+      ['PUT', '/api/books/1/progress', { page: '46', isStart: true, zone: expect.any(String) }],
     ])
     expect(row('Momo').textContent).toContain('Currently reading')
     expect(onShelf()[0]).toMatchObject({ reading: 'now', pose: books[0]!.pose })
@@ -193,7 +204,7 @@ describe('on the own shelf', () => {
     await plus()
     expect(checked()).toEqual(['I own this book'])
     // One time less changes nothing else.
-    await click(entry('Currently reading'))
+    await start()
     await click(menu().querySelector<HTMLElement>('[aria-label="One time less"]')!)
     expect(checked()).toEqual(['I own this book', 'Currently reading'])
   })

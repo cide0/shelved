@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import express, { type ErrorRequestHandler, type Express } from 'express'
 import { accountRoutes, refuseOtherSites, requireLogin } from './accountRoutes.ts'
 import { adminRoutes } from './adminRoutes.ts'
+import { bookmarkRoutes } from './bookmarkRoutes.ts'
 import { bookRoutes } from './bookRoutes.ts'
 import { borrowRoutes } from './borrowRoutes.ts'
 import { createCaptcha, type Captcha } from './captcha.ts'
@@ -57,6 +58,7 @@ export function createApp({
   app.use('/api/recommendations', recommendationRoutes(db))
   app.use('/api/wheel', wheelRoutes(db))
   app.use('/api/tasks', taskRoutes(db))
+  app.use('/api/bookmarks', bookmarkRoutes(db))
   app.use('/api/quote-offs', quoteOffRoutes(db))
   app.use('/api/shelf', furnishingRoutes(db))
   app.use('/api/shelves', shelfRoutes(db))

@@ -8,6 +8,7 @@ import { tell, telling } from './events.ts'
 import { lockPair } from './friends.ts'
 import { notify } from './notifications.ts'
 import { countRead, moveRead } from './readBooks.ts'
+import { movePages } from './readPages.ts'
 import { moveReads, saveRead } from './reads.ts'
 import { books, borrowRequests, loans, notes, quotes, topBooks, users } from './schema.ts'
 
@@ -164,6 +165,7 @@ async function endLoan(tx: Database, user: number, id: number, borrower: number)
   await keepEarnings(tx, borrower, book, { ...book, id: copy!.id })
   await moveRead(tx, borrower, id, copy!.id)
   await moveReads(tx, borrower, id, copy!.id)
+  await movePages(tx, borrower, id, copy!.id)
   for (const table of [quotes, notes]) {
     await tx.execute(sql`
       insert into ${table} (book_id, writer_id, page, text)
@@ -188,7 +190,9 @@ export const keepReturned = (db: Database, user: number, id: number, zone: strin
       // It stays as "read, but not owned". If that is new, they are done reading it and no longer want to.
       const timesRead = Math.max(copy.timesRead, 1)
       const reading = copy.timesRead === 0 ? null : copy.reading
-      await tx.update(books).set({ returnedFrom: null, reading, timesRead }).where(eq(books.id, id))
+      // Nobody knows if they have read the rest of it today, so it doesn't count for their goal.
+      const page = copy.timesRead === 0 ? 0 : copy.page
+      await tx.update(books).set({ returnedFrom: null, reading, timesRead, page }).where(eq(books.id, id))
       if (copy.timesRead === 0) await earn(tx, user, 'read', copy)
       await countRead(tx, user, zone, copy.timesRead, { ...copy, timesRead })
       await saveRead(tx, user, zone, copy, { ...copy, reading, timesRead })

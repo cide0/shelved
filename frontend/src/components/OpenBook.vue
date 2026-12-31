@@ -2,11 +2,12 @@
 // A book that is taken off the shelf. It flies to the middle of the screen, can be turned in every direction,
 // opened and leafed through, and goes back to its spot. A recommended book comes from its tile in the list instead. If
 // it isn't on the shelf of a friend, it is sealed: there is nothing in it, so it can only be turned.
-import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
 import type { Entry, EntryForm, EntryKind, Quote } from '../../../shared/entries.ts'
 import type { Rating } from '../../../shared/friends.ts'
 import type { Suggestion, SuggestionDetails } from '../../../shared/recommendations.ts'
+import { bookProgress, inBook } from '../bookmarks.ts'
 import { loadAtGoogle } from '../books.ts'
 import { loanNews, type BorrowingHere } from '../borrowing.ts'
 import { colorsOf } from '../covers.ts'
@@ -52,6 +53,7 @@ import type { OnScreen } from '../shelf.ts'
 import type { Standing } from '../standing.ts'
 import { viewBetween, type Point } from '../zoom.ts'
 import AppButton from './AppButton.vue'
+import BookmarkOverlay from './BookmarkOverlay.vue'
 import BookSpread from './BookSpread.vue'
 import ClosedBook from './ClosedBook.vue'
 import CommentOverlay from './CommentOverlay.vue'
@@ -164,6 +166,22 @@ const rights = computed(() => {
   // After giving a book back, the user first says whether it stays on their shelf.
   return readOnly || returnedFrom ? 'none' : loan?.kind === 'borrowed' ? 'own' : 'all'
 })
+// The bookmark in the real book, and not where the user is in this one. Only on the own shelf can it be pulled out.
+const progress = inject(bookProgress, undefined)
+const isMarkMine = computed(() => Boolean(progress && rights.value !== 'none' && inBook(item.book)))
+/** Also before the last change is saved. */
+const markedPage = computed(() => (isMarkMine.value ? progress!.pageOf(item.book) : undefined))
+/** Whether the window with the bookmark is open. */
+const marking = ref(false)
+const mark = computed(() => ({
+  page: markedPage.value,
+  pullable: isMarkMine.value && state.value !== 'moving',
+  isMarkOut: marking.value,
+}))
+function pullOut() {
+  if (!busy && state.value !== 'moving') marking.value = true
+}
+
 /** The pages with quotes and notes, as soon as it is known what fits on them. */
 const sections = shallowRef<EntriesPage[]>()
 const pages = computed(() => pagesOf(sections.value ?? (failed.value ? 'failed' : 'loading')))
@@ -539,7 +557,7 @@ const touch = () => (usesKeyboard = false)
 
 function press(event: KeyboardEvent) {
   // What is typed in a window does not mean that the user finds the way with the keyboard.
-  if (editing.value || changingCover.value || writing.value || deleting.value || likers.value || reading.value || rating.value || commenting.value) return
+  if (editing.value || changingCover.value || writing.value || deleting.value || likers.value || reading.value || rating.value || commenting.value || marking.value) return
   usesKeyboard = true
   if (event.altKey || event.ctrlKey || event.metaKey) return
   if (event.key === 'Escape') {
@@ -570,7 +588,7 @@ function measure() {
   const next = fittingLayout()
   if (busy || isReshaping.value || JSON.stringify(next) === JSON.stringify(layout.value)) return
   // This is only the keyboard of a phone.
-  if (writing.value && next.x === layout.value.x) return
+  if ((writing.value || marking.value) && next.x === layout.value.x) return
   const { single } = layout.value
   bookmark ??= bookmarkAt(pages.value, position.value, single)
   layout.value = next
@@ -730,7 +748,7 @@ const commenting = ref(false)
 /** The browser gives the focus back to the button that opened the window. */
 async function closeWindow() {
   writing.value = deleting.value = likers.value = undefined
-  reading.value = rating.value = commenting.value = changingCover.value = editing.value = false
+  reading.value = rating.value = commenting.value = changingCover.value = editing.value = marking.value = false
   await nextTick()
   if (!usesKeyboard) dialog.value?.focus({ preventScroll: true })
   // The keyboard of a phone needs a moment to disappear.
@@ -822,7 +840,7 @@ const origin = computed(() => {
       v-if="isSpread"
       v-model:text-size="textSize"
       :book="item.book"
-      v-bind="{ pages, ratings, picture, loading, scale, cover, position }"
+      v-bind="{ pages, ratings, picture, loading, scale, cover, position, ...mark }"
       :layout="openLayout"
       :width="item.width"
       @turn="turn"
@@ -832,6 +850,7 @@ const origin = computed(() => {
       @likers="likers = $event"
       @raters="rating = !busy"
       @comment="commenting = !busy"
+      @bookmark="pullOut"
       @retry="retry"
     />
     <!-- It is kept, as it would take too long to make it again while the open book turns into it. -->
@@ -840,13 +859,14 @@ const origin = computed(() => {
         v-if="!isSpread"
         ref="closedBook"
         :book="item.book"
-        v-bind="{ picture, loading, atGoogle, atHardcover, scale, placing, out, closeUp, detail, tile, arrived }"
+        v-bind="{ picture, loading, atGoogle, atHardcover, scale, placing, out, closeUp, detail, tile, arrived, ...mark }"
         :sealed="isSealed"
         :layout="closedLayout"
         :width="item.width"
         :brightness="shelfBrightness"
         :opacity="shelfOpacity"
         @open="open"
+        @bookmark="pullOut"
         @show-back="showBack"
       />
     </KeepAlive>
@@ -877,6 +897,7 @@ const origin = computed(() => {
       </div>
       <p v-if="isSealed">{{ isPhone() ? 'Swipe to turn, pinch to zoom' : 'Drag to turn, scroll to zoom' }}</p>
       <p v-else>{{ isPhone() ? 'Swipe to turn, pinch to zoom, tap to open' : 'Drag to turn, scroll to zoom, click to open' }}</p>
+      <p v-if="isMarkMine" class="tip">Pull out the bookmark to change your page</p>
     </div>
     <IconButton v-if="state !== 'moving'" class="close" label="Close the book" @click="leave">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
@@ -905,6 +926,7 @@ const origin = computed(() => {
     :comment="item.book.comment"
     @close="closeWindow"
   />
+  <BookmarkOverlay v-if="marking" :book="item.book" @close="closeWindow" />
   <LikesOverlay v-if="likers" :likes="likers.likes" @close="closeWindow" />
 </template>
 

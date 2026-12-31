@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, useTemplateRef } from 'vue'
-import type { Prize } from '../../../shared/wheel.ts'
+import { bookmarkNames } from '../../../shared/bookmarks.ts'
+import { exclusive, type Prize } from '../../../shared/wheel.ts'
 import { startAudio } from '../audio.ts'
+import { bookmarkSize, pictureOf } from '../bookmarks.ts'
 import { formatCoins, landCoins } from '../coins.ts'
 import { isCalm } from '../device.ts'
 import { useDialog } from '../dialog.ts'
-import { countdown, loadSpins, spinsLeft, stopTurning, takeSpin, turning } from '../spins.ts'
+import { countdown, loadSpins, spinsLeft, stopTurning, takeSpin, turning, type Win } from '../spins.ts'
 import { bannerTime, celebrate, showTime } from '../wheel/celebration.ts'
 import { prepareClinks } from '../wheel/clinks.ts'
 import { prepareCoin } from '../wheel/coinPicture.ts'
@@ -14,6 +16,7 @@ import { landingAngle, startAngle } from '../wheel/fields.ts'
 import { flyCoins } from '../wheel/flyingCoins.ts'
 import { layerEmpty } from '../wheel/layer.ts'
 import { turnWheel } from '../wheel/turning.ts'
+import BookmarksOverlay from './BookmarksOverlay.vue'
 import CoinIcon from './CoinIcon.vue'
 import IconButton from './IconButton.vue'
 import WheelDisc from './WheelDisc.vue'
@@ -30,7 +33,7 @@ const pointer = useTemplateRef('pointer')
 const titleId = useId()
 
 /** The last win, until the next spin. */
-const won = shallowRef<Prize>()
+const won = shallowRef<Win>()
 /** The wheel can't be turned again while coins are still flying. */
 const celebrating = ref(false)
 const problem = ref<string>()
@@ -39,9 +42,14 @@ const canSpin = computed(() => !turning.value && !celebrating.value && spinsLeft
 const isEmpty = computed(() => !turning.value && !won.value && spinsLeft.value < 1)
 const spinsText = computed(() => (spinsLeft.value === 1 ? 'spin' : 'spins'))
 const banner = computed(() => {
-  const time = won.value && bannerTime[won.value.tier]
-  return time && { text: won.value!.tier === 'jackpot' ? 'Jackpot!' : 'Big win!', time: `${time}ms` }
+  const tier = won.value?.prize.tier
+  const time = tier && bannerTime[tier]
+  const text = tier === 'exclusive' ? 'Exclusive!' : tier === 'jackpot' ? 'Jackpot!' : 'Big win!'
+  return time && { text, time: `${time}ms` }
 })
+
+/** Whether the window with all bookmarks is open. */
+const showingBookmarks = ref(false)
 
 let gone = false
 const events = useDialog(dialog, close)
@@ -85,17 +93,18 @@ async function spin() {
   clearSky()
   won.value = undefined
   problem.value = undefined
-  const { prize, problem: text } = await takeSpin()
-  if (!prize) return void (problem.value = text)
+  const { win, problem: text } = await takeSpin()
+  if (!win) return void (problem.value = text)
 
+  const { prize, coins } = win
   await turnTo(prize)
-  stopTurning(prize)
+  stopTurning(win)
   // The page was left while the wheel was turning.
-  if (gone) return landCoins(prize.coins)
-  won.value = prize
+  if (gone) return landCoins(coins)
+  won.value = win
   celebrating.value = true
   celebrate(prize.tier, panel.value!, machine.value!)
-  const landed = prize.coins ? flyCoins(prize.coins, machine.value!) : undefined
+  const landed = coins ? flyCoins(coins, machine.value!) : undefined
   machine.value!.focus({ preventScroll: true })
   await Promise.all([showTime(prize.tier), landed])
   await layerEmpty()
@@ -110,7 +119,7 @@ async function spin() {
     v-on="events"
     @keydown.esc="turning && $event.preventDefault()"
   >
-    <div ref="panel" class="panel" :class="won?.tier">
+    <div ref="panel" class="panel" :class="won?.prize.tier">
       <div class="view">
         <header>
           <h2 :id="titleId" class="golden">Wheel of Fortune</h2>
@@ -124,6 +133,18 @@ async function spin() {
               <span class="hidden">Next free spin in </span>{{ countdown }}
             </template>
           </p>
+          <IconButton class="help" label="The exclusive bookmarks" :disabled="turning || celebrating" @click="showingBookmarks = true">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <path
+                d="M8.8 9.2a3.3 3.3 0 1 1 5.2 2.7c-1.3.9-2 1.6-2 3M12 18.3v.1"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2.2"
+              />
+            </svg>
+          </IconButton>
           <IconButton ref="closing" class="close" label="Close" :disabled="turning" @click="close">
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
               <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" />
@@ -144,7 +165,7 @@ async function spin() {
           @keydown.enter.space.prevent="spin"
         >
           <div class="rays"></div>
-          <WheelDisc ref="disc" :won="won" />
+          <WheelDisc ref="disc" :won="won?.prize" />
           <svg class="rim" viewBox="-100 -100 200 200" aria-hidden="true">
             <circle r="95.5" class="outer" />
             <circle r="91.8" class="inner" />
@@ -158,13 +179,23 @@ async function spin() {
             <span class="shadow">{{ banner.text }}</span>
             <span class="golden">{{ banner.text }}</span>
           </p>
+          <div v-if="won?.bookmark && banner" class="trophy" :style="{ '--time': banner.time }" aria-hidden="true">
+            <img :src="pictureOf(won.bookmark)" :width="bookmarkSize.width" :height="bookmarkSize.height" alt="" />
+          </div>
         </div>
 
         <div class="result" role="status">
           <template v-if="won">
-            <p v-if="won.coins" class="win"><CoinIcon />+{{ formatCoins(won.coins) }} coins</p>
-            <template v-else-if="won.respins">
-              <p class="win">+{{ won.respins }} respins!</p>
+            <template v-if="won.bookmark">
+              <p class="win">New bookmark: {{ bookmarkNames[won.bookmark] }}</p>
+              <p class="note">Choose it behind the question mark, or in a book you’re reading.</p>
+            </template>
+            <template v-else-if="won.coins">
+              <p class="win"><CoinIcon />+{{ formatCoins(won.coins) }} coins</p>
+              <p v-if="won.prize.id === exclusive" class="note">You already have all exclusive bookmarks.</p>
+            </template>
+            <template v-else-if="won.prize.respins">
+              <p class="win">+{{ won.prize.respins }} respins!</p>
               <p class="note">Saved for whenever you like.</p>
             </template>
             <template v-else>
@@ -177,6 +208,7 @@ async function spin() {
       </div>
     </div>
   </dialog>
+  <BookmarksOverlay v-if="showingBookmarks" @close="showingBookmarks = false" />
 </template>
 
 <style scoped>
@@ -240,13 +272,17 @@ dialog::backdrop {
   --win-color: var(--color-gold-bright);
 }
 
+.exclusive {
+  --win-color: var(--color-holo-pink);
+}
+
 header {
   display: grid;
   align-items: center;
   align-self: stretch;
   padding-left: 5px;
   gap: 0.125rem 0.5rem;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
 }
 
 h2,
@@ -306,12 +342,17 @@ h2 {
   stroke-width: 2;
 }
 
-.close {
+.help {
   align-self: start;
   grid-area: 1 / 2 / 3;
 }
 
-.close:disabled {
+.close {
+  align-self: start;
+  grid-area: 1 / 3 / 3;
+}
+
+:is(.help, .close):disabled {
   opacity: 0.4;
   pointer-events: none;
 }
@@ -420,7 +461,7 @@ h2 {
   pointer-events: none;
 }
 
-:is(.rare, .epic, .jackpot) .rays {
+:is(.rare, .epic, .jackpot, .exclusive) .rays {
   opacity: 1;
 }
 
@@ -444,6 +485,49 @@ h2 {
 .banner span {
   position: relative;
   grid-area: 1 / 1;
+}
+
+/* The won bookmark stands in the light in front of the wheel, and the text runs across it. */
+.trophy {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  height: 92%;
+  filter: drop-shadow(0 0 26px var(--color-holo-lilac)) drop-shadow(0 10px 18px var(--color-shadow));
+  opacity: 0;
+  pointer-events: none;
+  translate: -50% -50%;
+}
+
+.trophy img {
+  display: block;
+  width: auto;
+  height: 100%;
+}
+
+/* It shimmers like its field. */
+.exclusive .banner .golden {
+  background: linear-gradient(
+    110deg,
+    var(--color-holo-ice),
+    var(--color-holo-shine) 25%,
+    var(--color-holo-pink) 50%,
+    var(--color-holo-shine) 75%,
+    var(--color-holo-ice)
+  );
+  background-clip: text;
+}
+
+.exclusive .banner .shadow {
+  color: var(--color-wheel-deep);
+  text-shadow:
+    0 3px 0 var(--color-wheel-deep),
+    0 6px 16px var(--color-shadow);
+}
+
+.exclusive .banner {
+  top: 74%;
 }
 
 /* On a layer of its own below the letters, so that the light on them doesn't paint it again and again. */
@@ -497,6 +581,12 @@ h2 {
 
 .jackpot .win {
   font-size: 1.875rem;
+}
+
+.exclusive .win {
+  text-wrap: balance;
+  color: var(--color-holo-lilac);
+  font-size: 1.375rem;
 }
 
 .note {
@@ -556,7 +646,12 @@ h2 {
   }
 
   .close {
-    grid-area: 1 / 3 / 3;
+    grid-area: 1 / 3;
+  }
+
+  .help {
+    align-self: end;
+    grid-area: 2 / 3;
   }
 
   .machine {
@@ -592,6 +687,12 @@ h2 {
       filter 0.4s ease;
   }
 
+  .trophy {
+    animation:
+      rise 0.9s cubic-bezier(0.2, 0.8, 0.3, 1.25) forwards,
+      vanish 0.5s ease-in calc(0.85s + var(--time)) forwards;
+  }
+
   .rays {
     animation: turn 12s linear infinite;
     transition: opacity 0.6s ease;
@@ -609,6 +710,28 @@ h2 {
     animation:
       slam 0.85s cubic-bezier(0.2, 0.8, 0.3, 1.2) forwards,
       blow-away 0.5s ease-in calc(0.85s + var(--time)) forwards;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(40%) scale(0.4) rotate(-20deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes vanish {
+  from {
+    opacity: 1;
+    transform: rotate(6deg);
+  }
+  to {
+    opacity: 0;
+    transform: rotate(6deg) scale(0.8);
   }
 }
 

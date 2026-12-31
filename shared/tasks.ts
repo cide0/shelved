@@ -16,8 +16,11 @@ export interface Task {
 }
 
 export interface Tasks {
-  /** The user ticks it off. Nobody counts the pages. */
-  pages: Task
+  /** The user can also tick it off, for pages that the app knows nothing of. */
+  pages: Task & {
+    /** How many were read today in the books on the shelf. They are counted without a goal too. */
+    read: number
+  }
   books: Task & {
     /** How many were read this year. They are counted without a goal too. */
     read: number

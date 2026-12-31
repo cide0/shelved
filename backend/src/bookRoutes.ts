@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import type { FormErrors } from '../../shared/accounts.ts'
+import { isBookmark } from '../../shared/bookmarks.ts'
 import {
   lentText,
   maxComment,
@@ -17,6 +18,8 @@ import {
   type Opinion,
   type OwnBooks,
   type OwnDetails,
+  type PageForm,
+  type ProgressForm,
   type Reading,
 } from '../../shared/books.ts'
 import { bayAt, bayWith, type Pose } from '../../shared/shelf.ts'
@@ -26,12 +29,15 @@ import {
   changeBook,
   changeCover,
   changeOpinion,
+  changeProgress,
   deleteBook,
   findBook,
   findReadable,
   listBooks,
   moveBooks,
+  type PageChange,
 } from './books.ts'
+import { noBookmark } from './bookmarkRoutes.ts'
 import { findCover, findCovers } from './covers.ts'
 import type { Database } from './database.ts'
 import { zoneOrUtc } from './days.ts'
@@ -108,13 +114,33 @@ export function bookRoutes(db: Database): Router {
 
   // All that a borrower can change about a book.
   router.put('/:id/opinion', async (request, response) => {
-    const { errors, opinion } = readOpinion(request.body ?? {})
-    if (!opinion) return void response.status(400).json({ errors })
     const id = readId(request.params.id)
+    const { errors, opinion } = readOpinion(request.body ?? {}, await findPages(id, response.locals.user!.id))
+    if (!opinion) return void response.status(400).json({ errors })
     const changed = id && (await changeOpinion(db, response.locals.user!.id, id, opinion, zoneOrUtc(request.body.zone)))
     if (changed) return void response.json(changed)
     response.status(404).json(notFound)
   })
+
+  // The page or the bookmark of a book that the user is reading, whether it is their own or a borrowed one.
+  router.put('/:id/progress', async (request, response) => {
+    const user = response.locals.user!.id
+    const id = readId(request.params.id)
+    const { bookmark, isStart, zone, ...form }: Unknown<ProgressForm> & { zone?: unknown } = request.body ?? {}
+    if (bookmark !== undefined && !isBookmark(bookmark)) return void response.status(400).json(noBookmark)
+    const { page, wrong } = readPage(form, await findPages(id, user))
+    if (wrong) return void response.status(400).json({ errors: { page: wrong } satisfies FormErrors })
+    const change = { page, bookmark, isStart: isStart === true }
+    const changed = id ? await changeProgress(db, user, id, change, zoneOrUtc(zone)) : 'gone'
+    if (changed === 'gone') return void response.status(404).json(notFound)
+    if (changed === 'no bookmark') return void response.status(400).json(noBookmark)
+    if (typeof changed !== 'string') return void response.json(changed)
+    response.status(409).json({ errors: { form: 'You are no longer reading this book.' } satisfies FormErrors })
+  })
+
+  /** How many pages a book has that the user can read, as far as that is known. */
+  const findPages = async (id: number | undefined, user: number) =>
+    (id && (await findReadable(db, user, id))?.pages) || null
 
   // An unboxed or own cover, or null for the original one.
   router.put('/:id/cover', async (request, response) => {
@@ -240,9 +266,9 @@ export function readDetails(form: Unknown<DetailsForm>): { errors: FormErrors; d
 }
 
 /** The same for a book on the shelf, with what the user says about it. */
-function readForm(form: Unknown<BookForm>): { errors: FormErrors; book?: BookDetails & OwnDetails } {
+function readForm(form: Unknown<BookForm>): { errors: FormErrors; book?: BookDetails & OwnDetails & PageChange } {
   const { errors: wrongDetails, details } = readDetails(form)
-  const { errors: wrongOpinion, opinion } = readOpinion(form)
+  const { errors: wrongOpinion, opinion } = readOpinion(form, details?.pages ?? null)
   const errors = { ...wrongDetails, ...wrongOpinion }
   const { owned } = form
   if (typeof owned !== 'boolean') return { errors: { ...errors, form: notValid } }
@@ -253,14 +279,29 @@ function readForm(form: Unknown<BookForm>): { errors: FormErrors; book?: BookDet
 const isReadingOrNull = (value: unknown): value is Reading | null =>
   value === null || readings.some((reading) => reading === value)
 
-/** Only what a user can say about every book on their shelf. */
-function readOpinion(form: Unknown<Opinion>): { errors: FormErrors; opinion?: Opinion } {
+/** The page that somebody is on in a book with so many pages. An empty field means the start of the book. */
+function readPage(form: Unknown<PageForm>, pages: number | null): PageChange & { wrong?: string } {
+  if (form.page === undefined) return {}
+  const text = textOf(form.page).trim() || '0'
+  const page = /^\d{1,4}$/.test(text) ? Number(text) : NaN
+  if (isNumber(page, 0, pages ?? maxPages)) return { page }
+  return { wrong: `Use a number from 0 to ${pages ?? maxPages}.` }
+}
+
+/** Only what a user can say about every book on their shelf. Wants to know how many pages the book has. */
+function readOpinion(
+  form: Unknown<Opinion & PageForm>,
+  pages: number | null,
+): { errors: FormErrors; opinion?: Opinion & PageChange } {
   const comment = cleanLines(textOf(form.comment))
   const wrongComment = tooLong(comment, maxComment)
-  const errors: FormErrors = wrongComment ? { comment: wrongComment } : {}
+  // The field is only there while the user is reading the book.
+  const { page, wrong: wrongPage } = form.reading === 'now' ? readPage(form, pages) : {}
+  const errors: FormErrors = { ...(wrongComment && { comment: wrongComment }), ...(wrongPage && { page: wrongPage }) }
   const { reading = null, timesRead, rating = null } = form
   const isRating = rating === null || (typeof rating === 'number' && isNumber(rating * 2, 1, 10))
   if (!isReadingOrNull(reading) || !isRating || !isNumber(timesRead, 0, maxTimesRead)) return { errors: { ...errors, form: notValid } }
   if (reading === 'wanted' && timesRead > 0) return { errors: { ...errors, form: notValid } }
-  return wrongComment ? { errors } : { errors, opinion: { reading, timesRead, rating, comment } }
+  if (hasErrors(errors)) return { errors }
+  return { errors, opinion: { reading, timesRead, rating, comment, ...(page !== undefined && { page }) } }
 }

@@ -1,0 +1,134 @@
+// The bookmarks of the user, and the one that sticks out of each book that somebody is reading.
+import { computed, ref, shallowRef, watch, type InjectionKey } from 'vue'
+import type { FormErrors } from '../../shared/accounts.ts'
+import {
+  bookmarkNames,
+  firstBookmark,
+  placeInBook,
+  type Bookmark,
+  type ExclusiveBookmark,
+  type OwnBookmarks,
+} from '../../shared/bookmarks.ts'
+import type { Book, ProgressForm } from '../../shared/books.ts'
+import { loanNews } from './borrowing.ts'
+import { saveProgress } from './books.ts'
+import { call, json, user } from './session.ts'
+
+const pictures = import.meta.glob<string>('./assets/bookmarks/*.svg', { eager: true, query: '?url', import: 'default' })
+export const pictureOf = (bookmark: Bookmark): string => pictures[`./assets/bookmarks/${bookmark}.svg`]!
+
+/** Of every picture, and how much of it sticks out of a book. */
+export const bookmarkSize = { width: 60, height: 260, head: 75 }
+
+/** Those of the user, as soon as the backend has said it. */
+export const ownBookmarks = shallowRef<OwnBookmarks>()
+// Somebody else may log in next.
+watch(() => user.value?.id, () => (ownBookmarks.value = undefined), { flush: 'sync' })
+
+export const loadBookmarks = () => call<OwnBookmarks>('/bookmarks', undefined, (own) => (ownBookmarks.value = own))
+
+/** All that the user can use. */
+export const usable = computed<Bookmark[]>(() =>
+  (Object.keys(bookmarkNames) as Bookmark[]).filter(
+    (bookmark) => bookmark === firstBookmark || ownBookmarks.value?.won.includes(bookmark),
+  ),
+)
+
+/** It is used in all books that have none of their own. The shelf behind the window then shows it too. */
+export async function saveStandard(bookmark: Bookmark) {
+  const errors = await call<OwnBookmarks>('/bookmarks/standard', json('PUT', { bookmark }), (own) => {
+    ownBookmarks.value = own
+    loanNews.value++
+  })
+  return errors
+}
+
+export function addWon(bookmark: ExclusiveBookmark) {
+  const own = ownBookmarks.value
+  if (own && !own.won.includes(bookmark)) ownBookmarks.value = { ...own, won: [...own.won, bookmark] }
+}
+
+export interface InBook {
+  bookmark: Bookmark
+  /** From 0 at the start of the book to 1 at its end. For friends, it is only roughly right. */
+  at: number
+  /** Only for whoever is reading the book. */
+  page?: number
+}
+
+/** The bookmark in a book, if somebody is reading it. */
+export function inBook({ reading, bookmark, page, progress, pages }: Book): InBook | undefined {
+  if (reading !== 'now' || !bookmark) return
+  return { bookmark, at: page === undefined ? (progress ?? 0) : placeInBook(page, pages), page }
+}
+
+/** How long the user can go on changing the page until it is saved. */
+const pause = 600
+
+/** The pages and bookmarks of the books on the own shelf, which can be changed in several places. */
+export function useProgress(shelf: {
+  /** The book as the shelf shows it right now. */
+  find: (id: number) => Book | undefined
+  show: (book: Book) => void
+}) {
+  /** The pages that are not saved yet, by the id of the book. */
+  const wanted = ref<Record<number, number>>({})
+  /** What went wrong last. */
+  const errors = ref<Record<number, string>>({})
+  const timers = new Map<number, ReturnType<typeof setTimeout>>()
+  const savings = new Map<number, Promise<FormErrors | undefined>>()
+
+  /** One request for a book follows the other. */
+  function save(id: number, form: ProgressForm): Promise<FormErrors | undefined> {
+    const saving = (savings.get(id) ?? Promise.resolve(undefined)).then(async () => {
+      const found = await saveProgress(id, form, ({ page, bookmark }) => {
+        const book = shelf.find(id)
+        if (book) shelf.show({ ...book, page, bookmark })
+      })
+      if (found) errors.value[id] = Object.values(found)[0]!
+      return found
+    })
+    savings.set(id, saving)
+    return saving
+  }
+
+  async function saveWanted(id: number) {
+    clearTimeout(timers.get(id))
+    timers.delete(id)
+    const page = wanted.value[id]
+    if (page === undefined) return
+    const found = await save(id, { page: String(page) })
+    // Otherwise, the user has already gone on.
+    if (wanted.value[id] === page) delete wanted.value[id]
+    return found
+  }
+
+  return {
+    errors,
+    pageOf: ({ id, page = 0 }: Pick<Book, 'id' | 'page'>) => wanted.value[id] ?? page,
+    /** Shows it at once. It is saved as soon as the user stops for a moment. */
+    turnTo({ id }: Book, page: number) {
+      delete errors.value[id]
+      wanted.value[id] = page
+      clearTimeout(timers.get(id))
+      timers.set(id, setTimeout(() => saveWanted(id), pause))
+    },
+    /** For whatever closes: doesn't wait any longer. */
+    finish: ({ id }: Book) => saveWanted(id),
+    /** The page as it was typed in. If they start there, it doesn't count as read today. */
+    async setPage({ id }: Book, page: string, isStart: boolean) {
+      await saveWanted(id)
+      delete errors.value[id]
+      return save(id, { page, isStart })
+    },
+    async setBookmark({ id }: Book, bookmark: Bookmark) {
+      delete errors.value[id]
+      return save(id, { bookmark })
+    },
+  }
+}
+
+export type Progress = ReturnType<typeof useProgress>
+
+/** ShelfPage has it on the own shelf. */
+export const bookProgress: InjectionKey<Progress> = Symbol()

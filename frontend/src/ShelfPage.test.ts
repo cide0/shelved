@@ -159,9 +159,23 @@ describe('the mouse over a book', () => {
     expect(info()).toBeNull()
   })
 
+  it('opens a window for the page on phones, where the keyboard would cover it', async () => {
+    isPhone = true
+    stored = books.map((book) => (book.id === 1 ? { ...book, reading: 'now' as const, page: 46, bookmark: 'classic' as const } : book))
+    const { tap, info } = await open()
+    await tap(...second)
+    const number = info()!.querySelector<HTMLElement>('button.number')!
+    expect(number.textContent!.trim()).toBe('46')
+    number.click()
+    await flushPromises()
+    expect(document.querySelector('dialog h2')!.textContent).toBe('What page are you on?')
+    expect(document.querySelector<HTMLInputElement>('dialog input')!.value).toBe('46')
+  })
+
   it('also says there if its owner is reading it', async () => {
     stored = books.map((book) => (book.id === 1 ? { ...book, reading: 'now' as const } : book))
-    const { mouse, info } = await open()
+    borrowing = { available: [], asked: [], isShelfFull: false }
+    const { mouse, info } = await open('8')
     await mouse(1, 'pointermove')
     expect(info()!.textContent).toContain('Currently reading')
     await mouse(0, 'pointermove')

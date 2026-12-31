@@ -22,7 +22,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 11, 24, 12))
   vi.stubGlobal('matchMedia', () => ({ matches: true }))
   coins = 1000
-  tasks = { pages: { goal: null, done: false }, books: { goal: null, done: false, read: 0 } }
+  tasks = { pages: { goal: null, done: false, read: 0 }, books: { goal: null, done: false, read: 0 } }
   sent = []
   vi.stubGlobal('fetch', async (path: string, options?: RequestInit) => {
     if (path === '/api/me/coins') return Response.json({ coins })
@@ -76,14 +76,14 @@ it('asks for the goals as long as there are none', async () => {
 
 it('sets a goal for the pages, and pays when it is ticked off', async () => {
   const { pages, button, submit, click } = await open()
-  answer = saved({ pages: { goal: 30, done: false } })
+  answer = saved({ pages: { goal: 30, done: false, read: 0 } })
   await submit(0, '30')
   expect(sent).toEqual([['PUT', '/api/tasks/pages', { goal: '30', zone }]])
-  expect(pages().get('strong').text()).toBe('30 pages today')
+  expect(pages().get('strong').text()).toBe('0 of 30 pages today')
   expect(document.activeElement).toBe(pages().get('.state').element)
 
   coins = 1100
-  answer = saved({ pages: { goal: 30, done: true } })
+  answer = saved({ pages: { goal: 30, done: true, read: 0 } })
   await click(0, 'Done')
   await import('../wheel/flyingCoins.ts')
   await flushPromises()
@@ -92,6 +92,13 @@ it('sets a goal for the pages, and pays when it is ticked off', async () => {
   expect(pages().get('.earned').text()).toBe('+100 coins')
   expect(button(0, 'Done')).toBeUndefined()
   expect(balance.value).toBe(1100)
+})
+
+it('shows how much of the goal for the pages was read today', async () => {
+  tasks.pages = { goal: 40, done: false, read: 10 }
+  const { pages } = await open()
+  expect(pages().get('strong').text()).toBe('10 of 40 pages today')
+  expect(pages().get<HTMLElement>('.bar i').element.style.width).toBe('25%')
 })
 
 it('says what is wrong with a goal, and keeps what was typed', async () => {
@@ -141,9 +148,9 @@ it('changes and removes a goal', async () => {
 })
 
 it('opens the task again on the next day', async () => {
-  tasks.pages = { goal: 30, done: true }
+  tasks.pages = { goal: 30, done: true, read: 0 }
   const { button } = await open()
-  tasks = { ...tasks, pages: { goal: 30, done: false } }
+  tasks = { ...tasks, pages: { goal: 30, done: false, read: 0 } }
   await vi.advanceTimersByTimeAsync(60_000)
   expect(button(0, 'Done')).toBeUndefined()
   vi.setSystemTime(new Date(2026, 11, 25, 0, 0, 1))

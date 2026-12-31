@@ -4,17 +4,29 @@
 import { computed, onMounted, useTemplateRef, watch } from 'vue'
 import type { AtGoogle, Book } from '../../../shared/books.ts'
 import type { SuggestionDetails } from '../../../shared/recommendations.ts'
+import { inBook } from '../bookmarks.ts'
 import { colorsOf, drawingOf, fontOf } from '../covers.ts'
 import { placingAt, type CloseUp } from '../opening/closeUp.ts'
 import type { Moving } from '../opening/glide.ts'
-import { placingToCss, viewDistance, type Flight, type Layout, type Placing } from '../opening/layout.ts'
+import {
+  bookmarkAcross,
+  bookmarkDepth,
+  bookmarkWidth,
+  placingToCss,
+  viewDistance,
+  type Flight,
+  type Layout,
+  type Placing,
+} from '../opening/layout.ts'
 import { bulgeOf, pagesOutline } from '../opening/spineArc.ts'
+import { shelfBookmark } from '../shelf.ts'
 import BookBack from './BookBack.vue'
 import BookFront from './BookFront.vue'
+import BookmarkTab from './BookmarkTab.vue'
 import ReadingTint from './ReadingTint.vue'
 import RoundSpine from './RoundSpine.vue'
 
-const { book, atGoogle, atHardcover, layout, width, scale, placing, out, brightness, opacity, closeUp, detail, sealed, tile, arrived = 1, picture } = defineProps<{
+const { book, atGoogle, atHardcover, layout, width, scale, placing, out, brightness, opacity, closeUp, detail, sealed, tile, arrived = 1, picture, page } = defineProps<{
   book: Book
   picture?: string
   /** Whether the picture is still on its way. */
@@ -42,9 +54,17 @@ const { book, atGoogle, atHardcover, layout, width, scale, placing, out, brightn
   tile?: HTMLElement
   /** How far it has come from there, from 0 to 1. */
   arrived?: number
+  /** The page that the user is on, if the book is theirs to read. */
+  page?: number
+  /** They can pull out the bookmark right now. */
+  pullable?: boolean
+  /** They have done so. */
+  isMarkOut?: boolean
 }>()
 const emit = defineEmits<{
   open: []
+  /** The bookmark was pulled out. */
+  bookmark: []
   /** The link on the back was reached with the keyboard. */
   showBack: []
 }>()
@@ -70,6 +90,35 @@ const glowing = computed(() => book.reading === 'now')
 const thickness = computed(() => width * scale)
 const outline = computed(() => ({ clipPath: pagesOutline(thickness.value) }))
 const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
+
+/**
+ * On the shelf, the bookmark faces the user, as it could not be seen otherwise. While the book turns, it turns the other
+ * way, until it lies between the pages. Only the part above the book is there, so it cuts through nothing.
+ */
+const mark = computed(() => {
+  const found = inBook(page === undefined ? book : { ...book, page })
+  if (!found) return
+  const { at, bookmark } = found
+  const part = tile ? 1 : arrived
+  const mix = (from: number, to: number) => from + (to - from) * part
+  const across = mix(-layout.width / 2, layout.width * bookmarkAcross)
+  const onShelf = shelfBookmark(at, { width, height: book.height })
+  const depth = mix(onShelf.offset * scale, thickness.value / 2 - bookmarkDepth(at, thickness.value))
+  const own = mix(onShelf.width * scale, bookmarkWidth(layout))
+  return {
+    look: { bookmark, page: page === undefined ? undefined : found.page, width: own },
+    place: {
+      left: `${(layout.width - own) / 2}px`,
+      transform: `translate3d(${across}px, 0, ${depth}px) rotateY(${-90 * (1 - part)}deg)`,
+    },
+  }
+})
+/** By how many pixels of the screen it moves up when it is pulled out by one. */
+const upwards = computed(() => {
+  const { size, rotation: [x, y, z, w] } = placing
+  const real = size * closeUp.scale
+  return { x: -2 * (x * y - z * w) * real, y: -(1 - 2 * (x * x + z * z)) * real }
+})
 
 /** Only for the flat spine, as the browser works out the style of everything below an element whose variables change. */
 const onShelf = computed(() => ({
@@ -218,6 +267,15 @@ const place = computed(() => {
     </div>
     <div class="side inside-front" />
     <div class="side inside-back" />
+    <BookmarkTab
+      v-if="mark"
+      v-bind="mark.look"
+      :style="mark.place"
+      :pullable="Boolean(pullable)"
+      :is-out="Boolean(isMarkOut)"
+      :upwards="upwards"
+      @open="emit('bookmark')"
+    />
     <div class="side edge right"><i /></div>
     <div class="side edge top" :style="outline"><i :style="pages" /></div>
     <div class="side edge bottom" :style="outline"><i :style="pages" /></div>

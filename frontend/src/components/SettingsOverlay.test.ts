@@ -1,5 +1,6 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { OwnBookmarks } from '../../../shared/bookmarks.ts'
 import { user } from '../session.ts'
 import SettingsOverlay from './SettingsOverlay.vue'
 import { addDialogs } from './testDialog.ts'
@@ -10,13 +11,18 @@ const mira = { id: 7, username: 'Mira', isAdmin: false, picture: null, bookLangu
 
 let answer: () => Response | Promise<Response>
 const fetchMock = vi.fn<typeof fetch>(async () => answer())
+let bookmarks: OwnBookmarks
 const json = (status: number, body: unknown) => () => Response.json(body, { status })
 
 beforeEach(() => {
   addDialogs()
   user.value = { ...mira }
   fetchMock.mockClear()
-  vi.stubGlobal('fetch', fetchMock)
+  bookmarks = { standard: 'classic', won: ['dragon'] }
+  // The bookmarks are always asked for, which is no matter of the other tests.
+  vi.stubGlobal('fetch', async (path: string, options?: RequestInit) =>
+    path === '/api/bookmarks' ? Response.json(bookmarks) : fetchMock(path, options),
+  )
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -78,6 +84,7 @@ describe('settings', () => {
       'Language of recommended books',
       'English',
       'German',
+      'Your usual bookmark',
       'Password',
       'Current password',
       'New password',
@@ -238,7 +245,7 @@ describe('profile picture', () => {
 
   it('is uploaded and shown at once', async () => {
     const { page, choose, messages, disabled } = open()
-    expect(page.find('img').exists()).toBe(false)
+    expect(page.find('img[src^="/api"]').exists()).toBe(false)
     const finish = wait()
     await choose(photo)
     expect(messages()).toEqual(['Uploading…'])
@@ -250,7 +257,7 @@ describe('profile picture', () => {
 
     await finish(json(200, { ...mira, picture: 'abc' }))
     expect(messages()).toEqual(['Saved.'])
-    expect(page.get('img').attributes('src')).toBe('/api/users/7/picture?v=abc')
+    expect(page.get('img[src^="/api"]').attributes('src')).toBe('/api/users/7/picture?v=abc')
   })
 
   it('says why a file cannot be used, and keeps the old picture', async () => {
@@ -320,5 +327,30 @@ describe('deleting the account', () => {
     expect(page.text()).toContain('Change password')
     expect(page.text()).not.toContain('Account')
     expect(page.text()).not.toContain('Delete')
+  })
+})
+
+describe('the usual bookmark', () => {
+  it('can be one of those that the user has, and is saved at once', async () => {
+    const { page } = open()
+    await flushPromises()
+    const choices = page.findAll<HTMLInputElement>('input[type="radio"][value="classic"], input[type="radio"][value="dragon"]')
+    expect(choices.map(({ element }) => element.checked)).toEqual([true, false])
+    expect(page.find('input[value="phoenix"]').exists()).toBe(false)
+    answer = json(200, { standard: 'dragon', won: ['dragon'] })
+    await choices[1]!.setValue()
+    await flushPromises()
+    expect(sent()).toEqual({ path: '/api/bookmarks/standard', method: 'PUT', body: { bookmark: 'dragon' } })
+    expect(choices[1]!.element.checked).toBe(true)
+  })
+
+  it('stays the same if that goes wrong', async () => {
+    const { page, errors } = open()
+    await flushPromises()
+    answer = json(500, {})
+    await page.get('input[value="dragon"]').setValue()
+    await flushPromises()
+    expect(errors()).toEqual(['Something went wrong. Try again in a moment.'])
+    expect(page.get<HTMLInputElement>('input[value="classic"]').element.checked).toBe(true)
   })
 })

@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import type { FormErrors } from '../../../shared/accounts.ts'
-import { maxComment, maxTimesRead, type OwnDetails, type Reading } from '../../../shared/books.ts'
+import { maxComment, maxTimesRead, type OwnDetails, type PageForm, type Reading } from '../../../shared/books.ts'
 import CountField from './CountField.vue'
 import LongTextField from './LongTextField.vue'
+import PageField from './PageField.vue'
 import StarRating from './StarRating.vue'
 
 defineProps<{
   errors: FormErrors
   /** The user can't say that they own a borrowed book. */
   isBorrowed?: boolean
+  /** How many pages the book has, as it is typed in. */
+  pages: string
 }>()
 const id = useId()
-const book = defineModel<OwnDetails>({ required: true })
+const book = defineModel<OwnDetails & PageForm>({ required: true })
+const page = computed({ get: () => book.value.page ?? '', set: (page) => (book.value.page = page) })
 /** A checkbox. As a book is only one of the two, checking one unchecks the other. */
 const isMarked = (reading: Reading) =>
   computed({
@@ -25,7 +29,11 @@ const isWanted = isMarked('wanted')
 const timesRead = computed({
   get: () => book.value.timesRead,
   set: (times) => {
-    if (times > book.value.timesRead) book.value.reading = null
+    if (times > book.value.timesRead) {
+      book.value.reading = null
+      // The next time starts at the beginning.
+      book.value.page = ''
+    }
     book.value.timesRead = times
   },
 })
@@ -49,6 +57,7 @@ const timesRead = computed({
     <input v-model="isReading" type="checkbox" name="reading" />
     I’m currently reading this book
   </label>
+  <PageField v-if="isReading" v-model="page" class="page" :pages="Number(pages) || null" :error="errors.page" />
   <label class="check">
     <input v-model="isWanted" type="checkbox" name="wanted" :disabled="timesRead > 0" />
     I want to read this book
@@ -92,6 +101,12 @@ const timesRead = computed({
   border-color: var(--color-surface-hover);
   color: var(--color-border);
   cursor: not-allowed;
+}
+
+/* It belongs to the checkbox above it. */
+.page {
+  padding-left: 16px;
+  border-left: 3px solid var(--color-accent);
 }
 
 .error {
