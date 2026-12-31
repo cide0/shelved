@@ -19,9 +19,10 @@ import {
   type Placing,
 } from '../opening/layout.ts'
 import { bulgeOf, pagesOutline } from '../opening/spineArc.ts'
-import { markEdgeFilter, shelfBookmark } from '../shelf.ts'
+import { markThickness, shelfBookmark } from '../shelf.ts'
 import BookBack from './BookBack.vue'
 import BookFront from './BookFront.vue'
+import BookmarkEdge from './BookmarkEdge.vue'
 import BookmarkTab from './BookmarkTab.vue'
 import ReadingTint from './ReadingTint.vue'
 import RoundSpine from './RoundSpine.vue'
@@ -92,8 +93,8 @@ const outline = computed(() => ({ clipPath: pagesOutline(thickness.value) }))
 const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
 
 /**
- * The bookmark lies between the pages. On the shelf, where only the spine can be seen, its width runs to the left and up
- * instead of straight to the back, see `shelfBookmark`. That gets less while the book turns.
+ * The bookmark lies between the pages. On the shelf, only its edge can be seen, right behind the spine, see
+ * `shelfBookmark`. While the book turns, more and more of the picture can be seen, and the edge disappears behind it.
  */
 const mark = computed(() => {
   const found = inBook(page === undefined ? book : { ...book, page })
@@ -103,41 +104,32 @@ const mark = computed(() => {
   const left = layout.width * (0.5 + bookmarkAcross) - whole / 2
   const depth = thickness.value / 2 - bookmarkDepth(at, thickness.value)
   const part = tile ? 1 : arrived
+  const mix = (from: number, to: number) => from + (to - from) * part
+  const placeAt = (x: number, z: number) => ({ left: 0, transform: `translate3d(${x}px, 0, ${z}px)` })
   if (part === 1) {
     const shown = page === undefined ? undefined : found.page
-    return { look: { bookmark, page: shown, width: whole }, place: { left: 0, transform: `translate3d(${left}px, 0, ${depth}px)` } }
+    return { look: { bookmark, page: shown, width: whole }, place: placeAt(left, depth) }
   }
 
-  const mix = (from: number, to: number) => from + (to - from) * part
   const onShelf = shelfBookmark(at, { width, height: book.height }, angle)
-  const size = mix(onShelf.width * scale, whole)
-  // It is drawn about as big as it is on the screen, as a browser makes a rough picture out of a much bigger one.
-  const own = (size * placing.size) / layout.closedSize
-  // Where one pixel of its width and of its height go. The front of the book is at the right on the shelf.
-  const x = Math.max(0.001, (whole * part) / own)
-  const y = mix(-onShelf.up * scale, 0) / own
-  const z = mix(onShelf.across * scale, 0) / own
-  const high = size / own
-  // On the shelf, it is also deeper in the book, and goes on behind the curved end of the spine.
-  const lower = mix(((onShelf.width * bookmarkSize.head) / bookmarkSize.width - onShelf.head) * scale, 0)
-  const end = onShelf.below * scale * (1 - out) - lower
-  const [front, back] = [end / high, (end - own * y) / high]
-  const deeper = Math.max(0, front, back)
-  // The way to the side, but in the pixels of the slanted picture.
-  const edge = (onShelf.edge * (1 - part) * own) / (Math.sign(onShelf.across) * Math.max(2, Math.abs(onShelf.across)))
+  const unit = whole / bookmarkSize.width
+  const head = mix((onShelf.out * scale) / unit, bookmarkSize.head)
+  const [x, z] = [mix(1, left), mix(onShelf.offset * scale, depth)]
+  const thick = markThickness * scale
+  /** What is left of that. */
+  const thin = Math.max(0, 1 - 3 * part)
+  const below = onShelf.below * scale * (1 - out)
   return {
     // Without the page, as the label with it would show above a book that lies on the shelf.
-    look: { bookmark, width: own },
-    place: {
-      left: 0,
-      transform:
-        `translate3d(${mix(1, left)}px, ${lower}px, ${mix(onShelf.offset * scale, depth)}px) ` +
-        `matrix3d(${x}, ${y}, ${z}, 0, 0, ${high}, 0, 0, ${-z}, 0, ${x}, 0, 0, 0, 0, 1)`,
-      transformOrigin: '0 100%',
-      transition: 'none',
-      filter: markEdgeFilter(edge, (edge * onShelf.up) / onShelf.width),
-      '--deeper': `${deeper}px`,
-      '--cut': `polygon(0 0, 100% 0, 100% calc(100% - ${deeper - back}px), 0 calc(100% - ${deeper - front}px))`,
+    look: { bookmark, width: whole, head },
+    place: placeAt(x, z + (thick * thin) / 2),
+    // In the middle of the picture, as that may have a gap at its side. It looks the same on the shelf.
+    edge: thin && {
+      bottom: `calc(100% - ${below}px)`,
+      left: `${(whole - thick) / 2}px`,
+      width: `${thick}px`,
+      height: `${head * unit + below}px`,
+      transform: `translate3d(${x}px, 0, ${z}px) rotateY(-90deg) scaleX(${thin})`,
     },
   }
 })
@@ -307,6 +299,7 @@ const place = computed(() => {
       :covered="covered"
       @open="emit('bookmark')"
     />
+    <BookmarkEdge v-if="mark?.edge" :bookmark="mark.look.bookmark" :style="mark.edge" />
     <div class="side edge right"><i /></div>
     <div class="side edge top" :style="outline"><i :style="pages" /></div>
     <div class="side edge bottom" :style="outline"><i :style="pages" /></div>

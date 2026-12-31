@@ -7,11 +7,13 @@ import { bookmarkSize } from '../bookmarks.ts'
 import { markFlight } from '../opening/markFlight.ts'
 import BookmarkLook from './BookmarkLook.vue'
 
-const { page, width, pullable, covered = 0 } = defineProps<{
+const { page, width, head = bookmarkSize.head, pullable, covered = 0 } = defineProps<{
   bookmark: Bookmark
   /** Only its reader knows it. */
   page?: number
   width: number
+  /** How much of it sticks out if it is not pulled, where the whole one is as long as in `bookmarkSize`. */
+  head?: number
   pullable: boolean
   /** How much of it is still behind the cover when it is out of the pages. */
   covered?: number
@@ -24,7 +26,7 @@ const unit = computed(() => width / bookmarkSize.width)
 /** From the pages to its lower end when it is completely out. */
 const gap = computed(() => Math.min(60, 8 + covered / unit.value))
 const place = computed(() => {
-  const { height, head } = bookmarkSize
+  const { height } = bookmarkSize
   const out = flight.out.value * (height - head + gap.value)
   const above = Math.max(0, out - (height - head))
   const pixels = (units: number) => `${units * unit.value}px`
@@ -134,12 +136,11 @@ function click(event: MouseEvent) {
   outline-offset: 2px;
 }
 
-/* The rest of it is in the book. On the way from the shelf, ClosedBook cuts it off somewhere else. */
+/* The rest of it is in the book. */
 .cut {
   position: absolute;
   overflow: hidden;
-  clip-path: var(--cut, none);
-  inset: 0 0 calc(-1 * var(--deeper, 0px));
+  inset: 0;
 }
 
 /* It flies above the book. The focus comes back to it. */

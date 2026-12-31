@@ -4,12 +4,13 @@ import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { Pose } from '../../../shared/shelf.ts'
 import { isSamePose } from '../arrange/geometry.ts'
 import { gap } from '../arrange/space.ts'
-import { inBook, pictureOf } from '../bookmarks.ts'
+import { inBook } from '../bookmarks.ts'
 import { loanText } from '../borrowing.ts'
 import { isCalm } from '../device.ts'
-import { markEdgeFilter, shelfBookmark } from '../shelf.ts'
+import { markThickness, shelfBookmark } from '../shelf.ts'
 import type { Standing } from '../standing.ts'
 import { tipping, tippingTime } from '../tipping.ts'
+import BookmarkEdge from './BookmarkEdge.vue'
 import BookSpine from './BookSpine.vue'
 
 const { item, pose, held, asked } = defineProps<{
@@ -60,20 +61,14 @@ const label = computed(() => {
 const mark = computed(() => {
   const found = inBook(item.book)
   if (!found) return
-  const { width, across, up, offset, head, out, edge, below } = shelfBookmark(found.at, item, seen.value.angle)
-  const left = (item.width + gap) / 2 + offset + Math.min(0, across)
+  const { offset, out, below } = shelfBookmark(found.at, item, seen.value.angle)
   return {
-    src: pictureOf(found.bookmark),
-    box: {
-      left: `${left}px`,
+    bookmark: found.bookmark,
+    style: {
+      left: `${(item.width + gap - markThickness) / 2 + offset}px`,
       bottom: `calc(100% - ${below}px)`,
-      width: `${Math.abs(across)}px`,
+      width: `${markThickness}px`,
       height: `${out + below}px`,
-      filter: markEdgeFilter(edge),
-    },
-    picture: {
-      width: `${width}px`,
-      transform: `matrix(${across / width}, ${-up / width}, 0, 1, ${Math.max(0, -across)}, ${out - head})`,
     },
   }
 })
@@ -99,9 +94,7 @@ const style = computed(() => {
 <template>
   <li :class="{ held, tipping: isTipping, lent: item.book.loan?.kind === 'lent' }" :style="style">
     <!-- Behind the spine and outside of it, as that cuts off everything beyond it. -->
-    <span v-if="mark" class="mark" :style="mark.box">
-      <img :src="mark.src" :style="mark.picture" alt="" draggable="false" />
-    </span>
+    <BookmarkEdge v-if="mark" class="mark" v-bind="mark" />
     <button type="button">
       <BookSpine :book="item.book" :width="item.width" :glowing="item.book.reading === 'now'" />
       <span class="hidden">{{ label }}</span>
@@ -197,19 +190,7 @@ button {
   --dimmed: 0.7;
 }
 
-/* Only the upper part of it can be seen, the rest is in the book. */
-.mark {
-  position: absolute;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.mark img {
-  display: block;
-  transform-origin: 0 0;
-}
-
-.missed:not(.held) .mark img {
+.missed:not(.held) .mark {
   filter: brightness(0.3);
 }
 

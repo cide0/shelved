@@ -1,6 +1,5 @@
 // How the books are drawn on the shelf, and where the things around them go on the screen.
 import { bayAt, bayWith, shelf, type Pose, type ShelfSize } from '../../shared/shelf.ts'
-import { bookmarkSize } from './bookmarks.ts'
 import { bounds, corners, type Item } from './arrange/geometry.ts'
 import type { Overhang, Point } from './zoom.ts'
 
@@ -17,49 +16,29 @@ export const overhangOf = ({ tops }: ShelfSize): Overhang => ({
 export const bookWidth = (pages: number | null): number =>
   Math.round(Math.min(46, Math.max(17, 13.3 + 0.058 * (pages ?? 200))))
 
-/** How wide a bookmark is, and how wide it looks from its side. That is a bit more than it would really be. */
-const markWidth = 17
-const markDepth = 13
-/** How thick it looks. Its front edge has the color of paper in the shade. Browsers only draw whole pixels here. */
-const markEdge = 1
-/** Draws that edge along the outline of the picture. */
-export const markEdgeFilter = (x: number, y = 0): string =>
-  `drop-shadow(${x}px ${y}px color-mix(in srgb, var(--color-paper-edge) 50%, var(--color-shadow)))`
+/** How thick a bookmark is on the shelf, and how far it sticks out of a book if there is enough room. */
+export const markThickness = 3
+const markHead = 20
 /** How far down the upper end of a spine is curved, as a part of its width, see BookSpine. */
 const spineCurve = 0.11
 
-/**
- * The bookmark that sticks out of a book on the shelf. It lies between the pages, so its width runs to the back of the
- * shelf like everything there: to the left and up, however the book is turned. All lengths are as seen from the book.
- */
-export function shelfBookmark(at: number, book: { width: number; height: number }, angle = 0) {
+/** The bookmark that sticks out of a book on the shelf. It lies between the pages, so only its edge can be seen. */
+export function shelfBookmark(at: number, { width, height }: { width: number; height: number }, angle = 0) {
   const radians = (angle * Math.PI) / 180
   const [cos, sin] = [Math.cos(radians), Math.sin(radians)]
-  const slope = Math.hypot(shelfDepth.left, shelfDepth.top)
-  const side = (-shelfDepth.left * cos - shelfDepth.top * sin) / slope
-  // A book that leans to the left shows only the edge of it. Close to that, it would be too thin to be recognized.
-  const across = Math.sign(side) * Math.sqrt(Math.abs(side)) * markDepth
-  // Below the next board, it is pushed deeper into the book and rises less, so that enough of the picture can be seen.
-  const room = Math.max(0, shelf.bays[0]!.board - shelf.bays[0]!.ceiling - book.height * cos - 1)
-  const up = Math.min(((shelfDepth.top * cos - shelfDepth.left * sin) / slope) * markDepth, room * 0.35)
-  const rise = Math.max(0, up)
-  const most = Math.min((markWidth * bookmarkSize.head) / bookmarkSize.width + rise, room)
+  // A book starts at its front, which is on the right here.
+  const offset = (0.5 - at) * Math.max(0, width - markThickness - 4)
+  // From the place where it leaves the book to the next board.
+  const { board, ceiling } = shelf.bays[0]!
+  const room = board - ceiling - 1 - height * cos - (width / 2) * Math.abs(sin) + offset * sin
   // If the book stands on its head, the board pushes all of it in.
-  const out = most * Math.min(1, Math.max(0, cos / 0.9 + 1))
+  const pushed = Math.min(1, Math.max(0, cos / 0.9 + 1))
   return {
-    width: markWidth,
-    /** From its front edge, which is the closest one, to the one at the back. */
-    across,
-    up,
-    /** From the middle of the spine to its front edge. A book starts at its front, which is on the right here. */
-    offset: (0.5 - at) * Math.max(0, book.width - Math.abs(across) - 2) - across / 2,
-    /** How far it sticks out at its front edge, and at the higher one of both. */
-    head: out - rise,
-    out,
-    /** How far its front edge goes to the side. */
-    edge: across < 0 ? markEdge : -markEdge,
+    /** From the middle of the spine to its own middle. */
+    offset,
+    out: Math.min(markHead, Math.max(0, room) / Math.max(0.1, cos)) * pushed,
     /** It goes on behind the curved end of the spine. */
-    below: book.width * spineCurve,
+    below: width * spineCurve,
   }
 }
 
