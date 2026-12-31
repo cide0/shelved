@@ -4,7 +4,7 @@
 import { computed, onUnmounted, ref, useId } from 'vue'
 import { maxPages } from '../../../shared/books.ts'
 
-const { page, pages, window = false, bare = false } = defineProps<{
+const { page, pages, window = false, bare = false, field } = defineProps<{
   page: number
   /** How many the book has, if that is known. */
   pages: number | null
@@ -12,11 +12,18 @@ const { page, pages, window = false, bare = false } = defineProps<{
   window?: boolean
   /** How many pages the book has is already said elsewhere. */
   bare?: boolean
+  /**
+   * It is a field of a form: every digit counts at once, Enter sends the form, and the backend says if there is no such
+   * page. The ids are those of the input, for its label, and of the text about it.
+   */
+  field?: { id: string; text: string; isInvalid: boolean; autofocus: boolean }
 }>()
 const emit = defineEmits<{ change: [page: number]; ask: [] }>()
 
 const id = useId()
-const last = computed(() => pages ?? maxPages)
+const last = computed(() => Math.min(pages ?? maxPages, maxPages))
+const isOfShown = computed(() => Boolean(pages) && !bare)
+const descriptions = computed(() => [isOfShown.value && id, field?.text].filter(Boolean).join(' ') || undefined)
 const inBook = (page: number) => Math.min(last.value, Math.max(0, page))
 
 /** What is in the field while the user types. */
@@ -25,11 +32,19 @@ function type(event: Event) {
   const input = event.target as HTMLInputElement
   input.value = input.value.replace(/\D/g, '')
   typed.value = input.value
+  if (field && Number(input.value) !== page) emit('change', Number(input.value))
 }
 function finish() {
   const text = typed.value
   typed.value = undefined
+  if (field) return
   if (text && inBook(Number(text)) !== page) emit('change', inBook(Number(text)))
+}
+
+function enter(event: KeyboardEvent) {
+  if (field) return
+  event.preventDefault()
+  finish()
 }
 
 function step(way: number) {
@@ -83,17 +98,21 @@ function click(way: number) {
     </button>
     <input
       v-else
+      :id="field?.id"
       class="number"
+      name="page"
       :value="typed ?? page"
       inputmode="numeric"
       autocomplete="off"
       enterkeyhint="done"
       :maxlength="String(maxPages).length"
-      aria-label="Page"
-      :aria-describedby="pages && !bare ? id : undefined"
+      :autofocus="field?.autofocus"
+      :aria-label="field ? undefined : 'Page'"
+      :aria-invalid="field?.isInvalid || undefined"
+      :aria-describedby="descriptions"
       @focus="($event.target as HTMLInputElement).select()"
       @input="type"
-      @keydown.enter.prevent="finish"
+      @keydown.enter="enter"
       @keydown.up.prevent="step(1)"
       @keydown.down.prevent="step(-1)"
       @blur="finish"
@@ -112,7 +131,7 @@ function click(way: number) {
     >
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 12h12M12 6v12" /></svg>
     </button>
-    <span v-if="pages && !bare" :id="id" class="of">of {{ pages }}</span>
+    <span v-if="isOfShown" :id="id" class="of">of {{ pages }}</span>
   </div>
 </template>
 
@@ -170,6 +189,10 @@ input {
 
 button.number {
   cursor: pointer;
+}
+
+.number[aria-invalid] {
+  border-color: var(--color-danger);
 }
 
 .number:focus-visible {

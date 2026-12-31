@@ -273,6 +273,7 @@ describe('starting to read a book', () => {
     await click([...top().querySelectorAll('button')].find((button) => button.textContent!.trim() === 'Currently reading')!)
     expect(sent.shift()).toEqual(['/api/books/2', expect.objectContaining({ reading: 'now' })])
     expect(titles().at(-1)).toBe('What page are you on?')
+    expect(document.activeElement).toBe(top().querySelector('.stepper input'))
     if (page) await type(top().querySelector('input')!, page)
     await new Promise((resolve) => setTimeout(resolve, 500))
     const button = [...top().querySelectorAll('button')].find((button) => button.textContent!.trim() === text)!

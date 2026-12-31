@@ -881,6 +881,71 @@ describe('the own details', () => {
     expect(overlay.sent()).toMatchObject({ reading: 'wanted', timesRead: 0 })
   })
 
+  describe('with the page of a book that the user is reading', () => {
+    async function reading() {
+      const overlay = await details()
+      await overlay.input('Pages').setValue('460')
+      await overlay.page.get('input[name="reading"]').setValue(true)
+      return { ...overlay, field: () => overlay.input('The page you’re on') }
+    }
+
+    it('change it with the buttons, within the pages that the book has by now', async () => {
+      const overlay = await reading()
+      expect(overlay.field().element.value).toBe('0')
+      expect(overlay.page.get('.stepper').text()).toContain('of 460')
+      await overlay.click('One page on')
+      await overlay.click('One page on')
+      await overlay.click('One page back')
+      expect(overlay.field().element.value).toBe('1')
+      await overlay.input('Pages').setValue('1')
+      await overlay.click('One page on')
+      expect(overlay.field().element.value).toBe('1')
+      await overlay.input('Pages').setValue('')
+      expect(overlay.page.get('.stepper').text()).not.toContain('of')
+      await overlay.click('One page on')
+      await overlay.submit()
+      expect(overlay.sent()).toMatchObject({ reading: 'now', page: '2', pages: '' })
+    })
+
+    it('send a number as it was typed, also with Enter while the cursor is still in the field', async () => {
+      const overlay = await reading()
+      overlay.field().element.focus()
+      await overlay.field().setValue('4x6')
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      overlay.field().element.dispatchEvent(enter)
+      // So the browser sends the form.
+      expect(enter.defaultPrevented).toBe(false)
+      await overlay.page.get('form.book').trigger('submit')
+      await flushPromises()
+      expect(overlay.sent()).toMatchObject({ page: '46' })
+    })
+
+    it('start at the beginning if the field is emptied', async () => {
+      const overlay = await reading()
+      await overlay.field().setValue('46')
+      await overlay.field().setValue('')
+      await overlay.field().trigger('blur')
+      expect(overlay.field().element.value).toBe('0')
+      await overlay.submit()
+      expect(overlay.sent()).toMatchObject({ page: '0' })
+    })
+
+    it('say what is wrong with it at the field', async () => {
+      const wrong = 'Use a number from 0 to 460.'
+      answers.add = () => Response.json({ errors: { page: wrong } }, { status: 400 })
+      const overlay = await reading()
+      await overlay.field().setValue('999')
+      await overlay.submit()
+      const field = overlay.field()
+      expect(overlay.errors()).toEqual([wrong])
+      expect(field.element.value).toBe('999')
+      expect(field.attributes('aria-invalid')).toBe('true')
+      const texts = field.attributes('aria-describedby')!.split(' ').map((id) => document.getElementById(id)!.textContent)
+      expect(texts).toEqual(['of 460', wrong])
+      expect(document.activeElement).toBe(field.element)
+    })
+  })
+
   it('can’t say that the user wants to read a book they have already read', async () => {
     const overlay = await details()
     const wanted = overlay.page.get<HTMLInputElement>('input[name="wanted"]')

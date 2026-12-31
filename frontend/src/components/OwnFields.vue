@@ -57,7 +57,7 @@ const timesRead = computed({
     <input v-model="isReading" type="checkbox" name="reading" />
     I’m currently reading this book
   </label>
-  <PageField v-if="isReading" v-model="page" class="page" :pages="Number(pages) || null" :error="errors.page" />
+  <PageField v-if="isReading" v-model="page" class="page" :pages="Math.floor(Number(pages)) || null" :error="errors.page" />
   <label class="check">
     <input v-model="isWanted" type="checkbox" name="wanted" :disabled="timesRead > 0" />
     I want to read this book
