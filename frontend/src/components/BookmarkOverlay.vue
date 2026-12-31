@@ -335,7 +335,7 @@ section {
   }
 
   section :deep(.short .picture) {
-    height: 76px;
+    --high: 76px;
   }
 
   .window :deep(> .panel > .content) {

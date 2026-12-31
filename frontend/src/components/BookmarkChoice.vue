@@ -91,9 +91,16 @@ img {
 }
 
 .short .picture {
+  --high: 92px;
+
   overflow: hidden;
-  height: 92px;
+  height: var(--high);
   mask-image: linear-gradient(var(--color-shadow) 78%, transparent);
+}
+
+/* The picture ends above the place for the number of the page. */
+.short img {
+  width: calc(0.73 * var(--high));
 }
 
 .name {
