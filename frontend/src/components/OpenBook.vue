@@ -874,6 +874,7 @@ const origin = computed(() => {
         :layout="closedLayout"
         :width="item.width"
         :angle="item.pose.angle"
+        :shelf-scale="screen?.scale"
         :brightness="shelfBrightness"
         :opacity="shelfOpacity"
         @open="open"

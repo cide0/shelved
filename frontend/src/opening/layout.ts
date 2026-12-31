@@ -125,8 +125,6 @@ export function bookmarkWidth({ y, lift, width: bookWidth, height, closedSize }:
 }
 /** From the middle of the cover to that of the bookmark, as a part of the width. */
 export const bookmarkAcross = 0.14
-/** How far below the front of the book it is. The cover itself is a bit thicker than nothing. */
-export const bookmarkDepth = (at: number, thickness: number): number => 5 + at * (thickness - 10)
 
 /** The same when the book is as wide as its cover (0), as its pages (1), or in between. */
 export function widened(layout: Layout, part: number): Layout {

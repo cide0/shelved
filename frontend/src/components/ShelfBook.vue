@@ -62,13 +62,15 @@ const mark = computed(() => {
   const found = inBook(item.book)
   if (!found) return
   const { offset, out, below } = shelfBookmark(found.at, item, seen.value.angle)
+  // Eight times as big and then smaller again. Otherwise a browser would move something so thin to whole pixels, and it
+  // would jump when the book is taken out.
+  const [x, y] = [(item.width + gap - markThickness) / 2 + offset, -out]
   return {
     bookmark: found.bookmark,
     style: {
-      left: `${(item.width + gap - markThickness) / 2 + offset}px`,
-      bottom: `calc(100% - ${below}px)`,
-      width: `${markThickness}px`,
-      height: `${out + below}px`,
+      width: `${8 * markThickness}px`,
+      height: `${8 * (out + below)}px`,
+      transform: `translate(${x}px, ${y}px) scale(0.125)`,
     },
   }
 })
@@ -128,6 +130,12 @@ const style = computed(() => {
 
 li {
   position: absolute;
+}
+
+.mark {
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
 }
 
 button {

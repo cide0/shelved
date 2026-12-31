@@ -18,16 +18,22 @@ export const bookWidth = (pages: number | null): number =>
 
 /** How thick a bookmark is on the shelf, like cardboard, and how far it sticks out of a book if there is enough room. */
 export const markThickness = 1
-const markHead = 10
+const markHead = 12
 /** How far down the upper end of a spine is curved, as a part of its width, see BookSpine. */
 const spineCurve = 0.11
+
+/**
+ * How far behind the front cover a bookmark is, where a book is as wide as on the shelf. It is the same everywhere, so
+ * that the bookmark never moves in its book. The first page is right behind the cover, which has some thickness itself.
+ */
+export const bookmarkDepth = (at: number, width: number): number => 2 + at * (width - 4)
 
 /** The bookmark that sticks out of a book on the shelf. It lies between the pages, so only its edge can be seen. */
 export function shelfBookmark(at: number, { width, height }: { width: number; height: number }, angle = 0) {
   const radians = (angle * Math.PI) / 180
   const [cos, sin] = [Math.cos(radians), Math.sin(radians)]
   // A book starts at its front, which is on the right here.
-  const offset = (0.5 - at) * Math.max(0, width - markThickness - 4)
+  const offset = width / 2 - bookmarkDepth(at, width)
   // From the place where it leaves the book to the next board.
   const { board, ceiling } = shelf.bays[0]!
   const room = board - ceiling - 1 - height * cos - (width / 2) * Math.abs(sin) + offset * sin

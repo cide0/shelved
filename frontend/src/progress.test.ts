@@ -154,7 +154,6 @@ describe('the bookmark on the shelf', () => {
     expect(at(0.5)).toBeCloseTo(0)
     expect(at(1)).toBeCloseTo(-at(0))
     expect(at(0) + markThickness / 2).toBeLessThan(20)
-    expect(at(1, 5)).toBeCloseTo(0)
   })
 
   it('always fits below the next board, and is pushed into a book that stands on its head', () => {
@@ -454,24 +453,45 @@ describe('the bookmark in a book that was taken out', () => {
       expect(titles()).not.toContain('Your bookmark')
       expect(height()).toBeCloseTo(inBook)
     })
+  })
 
-    it('stays at its place in the book while that flies back to the shelf', async () => {
-      const bookmark = () => find('dialog .bookmark')!
-      const place = () => bookmark().style.transform.match(/-?[\d.]+/g)!.slice(1).map(Number)
-      const [across, , depth] = place()
-      const inBook = parseFloat(bookmark().style.height)
-      await click(find('dialog .close')!)
-      await pass(380)
-      expect(place()).toEqual([across, 0, depth])
-      expect(parseFloat(bookmark().style.height)).toBe(inBook)
-      // Then only its edge can be seen, and it goes further into the pages.
-      await pass(300)
-      expect(place()[0]).toBe(across)
-      expect(find('dialog .book > .edge:not(.side)')).not.toBeNull()
-      expect(parseFloat(bookmark().style.height)).toBeLessThan(inBook)
-      await pass(300)
-      expect(find('dialog')).toBeNull()
-    })
+  it.each([bookHeights.min, bookHeights.max])('stays at its place while a book of the height %i flies off the shelf and back', async (height) => {
+    books[0]!.height = height
+    await open()
+    isCalm = false
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] })
+    const place = () => {
+      const { transform } = find('dialog .bookmark')!.style
+      const [at, size] = /^(translate3d\(.+\)) scale\((.+)\)$/.exec(transform)!.slice(1)
+      return { at, size: Number(size) }
+    }
+    const edge = () => find('dialog .book > .edge:not(.side)')
+    /** Every step until the book is there. */
+    const fly = async (time: number) => {
+      const seen = []
+      for (let now = 0; now < time; now += 40) {
+        await vi.advanceTimersByTimeAsync(40)
+        if (find('dialog')) seen.push(place())
+      }
+      return seen
+    }
+
+    await click(onShelf().querySelector('button')!)
+    expect(edge()).not.toBeNull()
+    const out = [place(), ...(await fly(1200))]
+    expect(edge()).toBeNull()
+    expect(out.at(-1)!.size).toBe(1)
+    await click(find('dialog .close')!)
+    const back = await fly(1000)
+    expect(find('dialog')).toBeNull()
+
+    expect(new Set([...out, ...back].map(({ at }) => at)).size).toBe(1)
+    // There is less room for it on the shelf. It grows with the book, and never so fast that somebody would notice.
+    for (const sizes of [out, back.reverse()].map((seen) => seen.map(({ size }) => size))) {
+      expect(sizes).toEqual([...sizes].sort((a, b) => a - b))
+      expect(Math.max(...sizes.slice(1).map((size, i) => size - sizes[i]!))).toBeLessThan(0.08)
+    }
+    vi.useRealTimers()
   })
 
   it('stays where it is for friends', async () => {

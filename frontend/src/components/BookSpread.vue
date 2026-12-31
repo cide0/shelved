@@ -8,7 +8,8 @@ import { colorsOf } from '../covers.ts'
 import type { Fit } from '../opening/firstPage.ts'
 import { lastSpread, leftPage, rightPage, type Page, type PageEvents } from '../opening/pages.ts'
 import { coveredByCover, shadows, type Shadow } from '../opening/sheet.ts'
-import { bookmarkAcross, bookmarkDepth, bookmarkWidth, coverLift, coverSizeOf, type Layout } from '../opening/layout.ts'
+import { bookmarkAcross, bookmarkWidth, coverLift, coverSizeOf, type Layout } from '../opening/layout.ts'
+import { bookmarkDepth } from '../shelf.ts'
 import BookFront from './BookFront.vue'
 import BookmarkTab from './BookmarkTab.vue'
 import BookPage from './BookPage.vue'
@@ -92,7 +93,7 @@ const mark = computed(() => {
   const size = coverSize.value
   const own = bookmarkWidth(layout)
   const across = (layout.width * (size - 1)) / 2 + layout.width * bookmarkAcross * size
-  const depth = coverLift - bookmarkDepth(found.at, width * scale) * size
+  const depth = coverLift - bookmarkDepth(found.at, width) * scale * size
   return {
     look: { bookmark: found.bookmark, page: page === undefined ? undefined : found.page, width: own },
     place: {

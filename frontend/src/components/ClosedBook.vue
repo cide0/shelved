@@ -10,7 +10,6 @@ import { placingAt, type CloseUp } from '../opening/closeUp.ts'
 import type { Moving } from '../opening/glide.ts'
 import {
   bookmarkAcross,
-  bookmarkDepth,
   bookmarkWidth,
   placingToCss,
   viewDistance,
@@ -27,7 +26,7 @@ import BookmarkTab from './BookmarkTab.vue'
 import ReadingTint from './ReadingTint.vue'
 import RoundSpine from './RoundSpine.vue'
 
-const { book, atGoogle, atHardcover, layout, width, scale, placing, out, brightness, opacity, closeUp, detail, sealed, tile, angle, arrived = 1, picture, page } = defineProps<{
+const { book, atGoogle, atHardcover, layout, width, scale, placing, out, brightness, opacity, closeUp, detail, sealed, tile, angle, shelfScale = 0, arrived = 1, picture, page } = defineProps<{
   book: Book
   picture?: string
   /** Whether the picture is still on its way. */
@@ -55,6 +54,8 @@ const { book, atGoogle, atHardcover, layout, width, scale, placing, out, brightn
   tile?: HTMLElement
   /** How far it is tilted on the shelf, in degrees. */
   angle?: number
+  /** How big that is drawn. */
+  shelfScale?: number
   /** How far it has come from either of them, from 0 to 1. */
   arrived?: number
   /** The page that the user is on, if the book is theirs to read. */
@@ -93,9 +94,8 @@ const outline = computed(() => ({ clipPath: pagesOutline(thickness.value) }))
 const pages = computed(() => ({ clipPath: pagesOutline(thickness.value - 8) }))
 
 /**
- * The bookmark is stuck between the pages and turns with the book. On the shelf, only its edge can be seen, see
- * `shelfBookmark`. In the middle of the screen, it sticks out further. All of this changes in the first third of the
- * way, while hardly anything of its picture can be seen yet. From then on, nothing moves in the book.
+ * The bookmark is stuck between the pages and turns with the book, always at the same place in it. On the shelf, there
+ * is only room for a shorter one. So it grows a little on all of the way, together with the book.
  */
 const mark = computed(() => {
   const found = inBook(page === undefined ? book : { ...book, page })
@@ -103,30 +103,31 @@ const mark = computed(() => {
   const { at, bookmark } = found
   const whole = bookmarkWidth(layout)
   const x = layout.width * (0.5 + bookmarkAcross) - whole / 2
-  const unit = whole / bookmarkSize.width
-  /** What is left of the edge, and of all that is different on the shelf. It gently comes to an end. */
-  const thin = tile ? 0 : Math.max(0, 1 - 3 * arrived) ** 2
-  const mix = (onShelf: number, now: number) => now + (onShelf - now) * thin
-
   const onShelf = shelfBookmark(at, { width, height: book.height }, angle)
-  const thick = markThickness * scale
-  /** It is behind the spine and looks smaller from there, but has to be as big as on the shelf at first. */
-  const further = 1 + ((x + whole / 2 + bulgeOf(thickness.value)) * placing.size) / viewDistance
+  // It is behind the spine and looks smaller from there, but has to be exactly where it is on the shelf at first.
+  const further = 1 + ((x + whole / 2 + bulgeOf(thickness.value)) * shelfScale) / scale / viewDistance
+  const z = onShelf.offset * scale * further
+
   const half = layout.height / 2
-  const head = mix((half + onShelf.out * scale) * further - half, bookmarkSize.head * unit)
-  const z = mix(onShelf.offset * scale * further + thick / 2, thickness.value / 2 - bookmarkDepth(at, thickness.value))
+  const head = (bookmarkSize.head * whole) / bookmarkSize.width
+  const short = (half + onShelf.out * scale) * further - half
+  const long = tile ? head : short + (head - short) * arrived
   const below = onShelf.below * scale * (1 - out)
+  const thick = markThickness * scale
+  /** What is left of its edge. It only gets thinner once more can be seen of the picture, so nothing gets slimmer. */
+  const thin = tile ? 0 : Math.min(1, Math.max(0, 1.3 - 4 * arrived))
   return {
-    look: { bookmark, page, width: whole, head: head / unit },
-    place: { left: 0, transform: `translate3d(${x}px, 0, ${z}px)` },
+    look: { bookmark, page, width: whole },
+    place: { left: 0, transform: `translate3d(${x}px, 0, ${z}px) scale(${long / head})`, transformOrigin: 'bottom' },
     // In the middle of the picture, as that may have a gap at its side. It looks the same on the shelf.
     edge: thin && {
       bottom: `calc(100% - ${below}px)`,
       left: `${(whole - thick) / 2}px`,
       width: `${thick}px`,
-      height: `${head + below}px`,
-      transform: `translate3d(${x}px, 0, ${z - (thick * thin) / 2}px) rotateY(-90deg) scaleX(${thin})`,
+      height: `${long + below}px`,
+      transform: `translate3d(${x}px, 0, ${z}px) rotateY(-90deg) scaleX(${thin})`,
     },
+    depth: thickness.value / 2 - z,
   }
 })
 /** How far it has to be pulled out until the cover hides nothing of it, as the book may be seen from below. */
@@ -135,7 +136,7 @@ const covered = computed(() => {
   const up = { x: -2 * (x * y - z * w), y: -(1 - 2 * (x * x + z * z)) }
   /** Where the front of the book points to. */
   const front = { x: 2 * (x * z + y * w), y: 2 * (y * z - x * w), z: 1 - 2 * (x * x + y * y) }
-  const depth = bookmarkDepth(inBook(page === undefined ? book : { ...book, page })?.at ?? 0, thickness.value)
+  const depth = mark.value?.depth ?? 0
   const way = front.z > 0 ? depth : depth - thickness.value
   return Math.max(0, ((front.x * up.x + front.y * up.y) * way) / Math.max(0.05, up.x ** 2 + up.y ** 2))
 })
